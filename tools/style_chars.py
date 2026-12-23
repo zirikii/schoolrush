@@ -102,20 +102,20 @@ LOOKS = [
 
 
 def clump(img, x, y, w, h, tones):
+    """Solid hair mass. No checkerboard edges; those read as noise."""
     shadow, base, mid, hi = tones
     for yy in range(h):
         for xx in range(w):
-            edge = xx == 0 or yy == 0 or xx == w - 1 or yy == h - 1
-            if edge and (xx + yy) % 2 == 0 and w > 2 and h > 2:
-                continue
             px(img, x + xx, y + yy, base)
     if w > 1 and h > 1:
         px(img, x + 1, y + 1, hi)
         px(img, x, y + 1, mid)
         px(img, x + 1, y, mid)
-        px(img, x + w - 1, y + h - 1, shadow)
         if w > 2:
-            px(img, x + w - 2, y + h - 1, shadow)
+            px(img, x + 2, y + 1, hi)
+        px(img, x + w - 1, y + h - 1, shadow)
+        if h > 2:
+            px(img, x + w - 1, y + h - 2, shadow)
 
 
 def draw_hair(img, style, tones, accent, facing, top, glasses_shift=0):
@@ -178,6 +178,10 @@ def draw_hair(img, style, tones, accent, facing, top, glasses_shift=0):
         clump(img, 8, top + 2, 5, 3, (shadow, base, mid, hi))
         px(img, 4, top + 4, hi)
         px(img, 11, top + 5, shadow)
+    # bright rim on the upper-left of the hair mass
+    px(img, 5, top, hi)
+    px(img, 6, top, hi)
+    px(img, 4, top + 1, mid)
     _ = glasses_shift
 
 
@@ -206,9 +210,10 @@ def draw_face(img, skin, facing, blink, expression, glasses, top):
             return
         px(img, x, eye_y, white)
         px(img, x + 1, eye_y, iris)
-        px(img, x, eye_y + 1, white)
+        px(img, x, eye_y + 1, iris)
         px(img, x + 1, eye_y + 1, pupil)
         px(img, x, eye_y, (255, 255, 255, 255))
+        px(img, x + 1, eye_y, lighter(iris, 40))
 
     sleepy = expression == "sleepy"
     if facing == "S":
