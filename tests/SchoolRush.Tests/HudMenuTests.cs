@@ -17,7 +17,17 @@ public class HudMenuTests
         Assert.False(HudLayout.ClockBox().Overlaps(HudLayout.GoldChip()));
         Assert.False(HudLayout.ToastBanner().Overlaps(HudLayout.ClockBox()));
         Assert.False(HudLayout.ToastBanner().Overlaps(HudLayout.RaceBanner()));
-        Assert.False(HudLayout.ToastBanner().Overlaps(HudLayout.TutorialBanner()));
+        Assert.True(HudLayout.ClockBox().W <= 200);
+        Assert.True(HudLayout.ClockBox().H <= 72);
+        Assert.True(HudLayout.GoldChip().Y >= HudLayout.ClockBox().Bottom);
+        Assert.Equal(HudLayout.SafeInset, HudLayout.DialogueBox().X);
+        Assert.False(HudLayout.DialogueBox().Overlaps(HudLayout.PlayerRoomFocus()));
+        Assert.False(HudLayout.DialogueBox().Overlaps(HudLayout.Hotbar(4)));
+        Assert.False(HudLayout.DialogueBox().Overlaps(HudLayout.LayoutToolbar()));
+        Assert.True(HudLayout.MenuTab(0).W == HudLayout.MenuTabSize);
+        Assert.True(HudLayout.MenuTab(0).Y < HudLayout.MenuWindow().Y);
+        var tip = HudLayout.TutorialTooltip(400, 420, 220);
+        Assert.True(tip.W <= 360 && tip.H <= 84);
         Assert.True(HudLayout.StudentTipOffset >= 22);
         Assert.True(HudLayout.StudentRow >= HudLayout.StudentTipOffset + 12);
     }
@@ -137,5 +147,25 @@ public class HudMenuTests
         var prompt = Simulation.TutorialPrompt(state);
         Assert.DoesNotContain("sidebar", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("banner", prompt, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TutorialHintPointsAtTheCurrentStepTarget()
+    {
+        var state = Engine.CreateInitialGameState(new CreateGameOptions
+        {
+            PlayerName = "Ms. Harper",
+            PlayerSubject = SubjectId.Math,
+            ConnectionMode = ConnectionMode.Solo,
+            Role = MultiplayerRole.Solo
+        });
+        Assert.Equal(TutorialTarget.Chatterbox, TutorialHint.TargetFor(state));
+        Assert.False(string.IsNullOrEmpty(TutorialHint.ChatterboxId(state)));
+        state.TutorialStep = 2;
+        Assert.Equal(TutorialTarget.Bell, TutorialHint.TargetFor(state));
+        state.TutorialStep = 4;
+        Assert.Equal(TutorialTarget.RaceBanner, TutorialHint.TargetFor(state));
+        state.TutorialActive = false;
+        Assert.Null(TutorialHint.TargetFor(state));
     }
 }

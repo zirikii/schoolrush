@@ -11,7 +11,7 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 - Live class: WASD or arrows move, Shift dash, Space interact / help, Q pop quiz, click a nearby student to help
 - Exam Day: wait for the score reveal in the centered window, click an upgrade card, R or Reroll spends 40 gold, G or Gadget spends 80 gold, then Start Term
 - Year: four terms, then a Year Finale. Enter starts the next year
-- First term shows a short guided prompt for forecast, seating, helping, and upgrades
+- First term shows a dismissible parchment hint near the object it talks about
 - Esc, E, or Tab opens the pause menu (Students, Forecast, Layout, Upgrades, Map, Rival, Settings, Help)
 - Settings covers volume, mute, window scale, fullscreen, and key bindings
 - M toggles audio

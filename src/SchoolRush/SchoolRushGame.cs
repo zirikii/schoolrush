@@ -58,6 +58,7 @@ public sealed class SchoolRushGame : Game
     private float _camY;
     private bool _camReady;
     private GamePhase? _camPhase;
+    private int _tutorialDismissedStep = -1;
     private float _viewScale;
     private Matrix _viewTransform;
     private readonly Dictionary<int, float> _lastWalk = new();
@@ -316,18 +317,25 @@ public sealed class SchoolRushGame : Game
                 });
             }
 
-            if (Clicked(mouse) && Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH) && !HudBlocksWorldClick(state, mouse.X, mouse.Y))
+            if (Clicked(mouse) && Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH))
             {
-                var world = ScreenToWorld(mouse.X, mouse.Y);
-                var events = new List<SimSoundEvent>();
-                if (state.Role == MultiplayerRole.Guest)
+                if (HudBlocksWorldClick(state, mouse.X, mouse.Y))
                 {
-                    _lan?.Send(new NetMessage { Type = "input", Side = state.LocalSide, Interact = true });
+                    HandleHudClick(state, mouse);
                 }
                 else
                 {
-                    Simulation.PerformTeacherInteract(state, state.LocalSide, events, world);
-                    _audio.PlayEvents(events);
+                    var world = ScreenToWorld(mouse.X, mouse.Y);
+                    var events = new List<SimSoundEvent>();
+                    if (state.Role == MultiplayerRole.Guest)
+                    {
+                        _lan?.Send(new NetMessage { Type = "input", Side = state.LocalSide, Interact = true });
+                    }
+                    else
+                    {
+                        Simulation.PerformTeacherInteract(state, state.LocalSide, events, world);
+                        _audio.PlayEvents(events);
+                    }
                 }
             }
         }
@@ -465,16 +473,18 @@ public sealed class SchoolRushGame : Game
         if (HudLayout.RaceBanner().Contains(x, y) || HudLayout.ClockBox().Contains(x, y)) return true;
         if (HudLayout.GoldChip().Contains(x, y) || HudLayout.PrestigeChip().Contains(x, y)) return true;
         if (HudLayout.EnergyBar().Contains(x, y) || HudLayout.StressBar().Contains(x, y)) return true;
+        if (HudLayout.EnergyIcon().Contains(x, y) || HudLayout.StressIcon().Contains(x, y)) return true;
         if (state.Phase == GamePhase.Layout)
         {
-            if (HudLayout.LayoutToolbar().Contains(x, y)) return true;
-            var inv = Math.Max(1, state.Classrooms[state.LocalSide].Inventory.Count);
-            if (HudLayout.Hotbar(inv).Contains(x, y)) return true;
+            var inv = state.Classrooms[state.LocalSide].Inventory.Count;
+            if (HudLayout.LayoutToolbar(inv).Contains(x, y)) return true;
+            if (inv > 0 && HudLayout.Hotbar(inv).Contains(x, y)) return true;
         }
         if (state.Phase == GamePhase.Period && HudLayout.Hotbar(4).Contains(x, y)) return true;
         if (state.Phase == GamePhase.Exam && HudLayout.ExamModal().Contains(x, y)) return true;
         if (state.Phase == GamePhase.Finale && HudLayout.FinaleModal().Contains(x, y)) return true;
         if (_dialogue.Visible && HudLayout.DialogueBox().Contains(x, y)) return true;
+        if (TutorialVisible(state) && CurrentTutorialTip(state).Contains(x, y)) return true;
         return false;
     }
 
@@ -488,16 +498,24 @@ public sealed class SchoolRushGame : Game
             _dialogue.Dismiss();
             return;
         }
+        if (TutorialVisible(state) && CurrentTutorialTip(state).Contains(x, y))
+        {
+            _tutorialDismissedStep = state.TutorialStep;
+            _audio.Play("click");
+            return;
+        }
         if (state.Phase != GamePhase.Layout) return;
-        if (HudLayout.RotateButton().Contains(x, y) && _selectedFurniture != null)
+        var invCount = state.Classrooms[state.LocalSide].Inventory.Count;
+        if (HudLayout.RotateButton(invCount).Contains(x, y) && _selectedFurniture != null)
         {
             state.Classrooms[state.LocalSide].Furniture = LayoutEngine.RotateFurnitureItem(state.Classrooms[state.LocalSide].Furniture, _selectedFurniture);
             SendLayout(state);
             _audio.Play("click");
         }
-        if (HudLayout.BellButton().Contains(x, y)) RingBellOrReady();
+        if (HudLayout.BellButton(invCount).Contains(x, y)) RingBellOrReady();
         var inv = state.Classrooms[state.LocalSide].Inventory;
-        var bar = HudLayout.Hotbar(Math.Max(1, inv.Count));
+        if (inv.Count == 0) return;
+        var bar = HudLayout.Hotbar(inv.Count);
         for (var i = 0; i < inv.Count; i++)
         {
             if (HudLayout.HotbarSlotAt(bar, i).Contains(x, y)) _inventoryIndex = i;
@@ -1063,7 +1081,9 @@ public sealed class SchoolRushGame : Game
         DrawViewportLighting(state, rainy);
         var mouse = MapMouse(Mouse.GetState());
         var tips = TooltipTargets(state, mouse.X, mouse.Y);
-        _hud.DrawWorldChrome(state, _settings, _dialogue, _worldTarget, mouse.X, mouse.Y, tips.Student, tips.Furniture, _inventoryIndex, _audio.Muted, _menu.Open);
+        var tutorialOn = TutorialVisible(state) && !_menu.Open;
+        var anchor = tutorialOn ? TutorialAnchorScreen(state) : (X: 0, Y: 0);
+        _hud.DrawWorldChrome(state, _settings, _dialogue, _worldTarget, mouse.X, mouse.Y, tips.Student, tips.Furniture, _inventoryIndex, _audio.Muted, _menu.Open, tutorialOn, anchor.X, anchor.Y);
         if (_menu.Open) _hud.DrawMenu(state, _menu, _settings, _worldTarget, mouse.X, mouse.Y, _selectedStudent);
     }
 
@@ -1583,7 +1603,7 @@ public sealed class SchoolRushGame : Game
             if (_finaleHold > 2.4f) Simulation.StartNextYear(_state);
         }
 
-        if (_capture.Time > 100f) Exit();
+        if (_capture.Time > (_options.HudCapture ? 150f : 100f)) Exit();
     }
 
     private void RunHudCaptureTour()
@@ -1648,6 +1668,66 @@ public sealed class SchoolRushGame : Game
         var lx = _camX + (sx - ViewX) / (float)Zoom;
         var ly = _camY + (sy - ViewY) / (float)Zoom;
         return (lx / 16f, ly / 16f);
+    }
+
+    private (int X, int Y) WorldToScreen(float worldX, float worldY)
+    {
+        var sx = ViewX + (int)MathF.Round((worldX * 16f - _camX) * Zoom);
+        var sy = ViewY + (int)MathF.Round((worldY * 16f - _camY) * Zoom);
+        return (sx, sy);
+    }
+
+    private bool TutorialVisible(GameState state) =>
+        state.TutorialActive
+        && !string.IsNullOrEmpty(Simulation.TutorialPrompt(state))
+        && _tutorialDismissedStep != state.TutorialStep
+        && state.Phase is not GamePhase.Exam and not GamePhase.Finale and not GamePhase.Rotation;
+
+    private UiRect CurrentTutorialTip(GameState state)
+    {
+        var prompt = Simulation.TutorialPrompt(state);
+        var anchor = TutorialAnchorScreen(state);
+        return HudLayout.TutorialTooltip(anchor.X, anchor.Y, Math.Min(42, prompt.Length) * 7);
+    }
+
+    private (int X, int Y) TutorialAnchorScreen(GameState state)
+    {
+        var target = TutorialHint.TargetFor(state);
+        switch (target)
+        {
+            case TutorialTarget.Clock:
+                return (HudLayout.ClockBox().CenterX, HudLayout.ClockBox().Bottom);
+            case TutorialTarget.Chatterbox:
+            {
+                var id = TutorialHint.ChatterboxId(state);
+                var stu = state.Students.FirstOrDefault(s => s.Id == id);
+                if (stu == null) return (HudLayout.ClockBox().CenterX, HudLayout.ClockBox().Bottom);
+                var pose = StudentDrawPose(state, stu);
+                return WorldToScreen(pose.X, pose.Y);
+            }
+            case TutorialTarget.Bell:
+            {
+                var inv = state.Classrooms[state.LocalSide].Inventory.Count;
+                var bell = HudLayout.BellButton(inv);
+                return (bell.CenterX, bell.Y);
+            }
+            case TutorialTarget.RaisedHand:
+            {
+                var id = TutorialHint.RaisedHandId(state);
+                var stu = state.Students.FirstOrDefault(s => s.Id == id);
+                if (stu == null) return (HudLayout.RaceBanner().CenterX, HudLayout.RaceBanner().Bottom);
+                var pose = StudentDrawPose(state, stu);
+                return WorldToScreen(pose.X, pose.Y - 0.4f);
+            }
+            case TutorialTarget.RaceBanner:
+                return (HudLayout.RaceBanner().CenterX, HudLayout.RaceBanner().Bottom);
+            case TutorialTarget.ExamCard:
+                return (HudLayout.ExamCard(0).CenterX, HudLayout.ExamCard(0).Y);
+            case null:
+                return (HudLayout.RaceBanner().CenterX, HudLayout.RaceBanner().Bottom);
+            default:
+                throw new ArgumentOutOfRangeException(nameof(target), target, null);
+        }
     }
 
     private void UpdateCamera(GameState state, float dt, MouseState mouse)
