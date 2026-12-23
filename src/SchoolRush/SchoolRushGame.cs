@@ -172,12 +172,12 @@ public sealed class SchoolRushGame : Game
         if (Clicked(mouse))
         {
             var p = mouse.Position;
-            if (Hit(p, 500, 748, 240, 44)) StartSolo();
-            else if (Hit(p, 760, 748, 200, 44)) CreateRoom();
-            else if (Hit(p, 760, 828, 200, 44)) JoinRoom();
-            else if (Hit(p, 500, 668, 280, 36)) _focus = TitleField.Name;
-            else if (Hit(p, 500, 828, 220, 36)) _focus = TitleField.Join;
-            else if (Hit(p, 800, 668, 240, 36)) CycleSubject();
+            if (Hit(p, 516, 712, 240, 44)) StartSolo();
+            else if (Hit(p, 772, 712, 200, 44)) CreateRoom();
+            else if (Hit(p, 772, 788, 200, 44)) JoinRoom();
+            else if (Hit(p, 516, 664, 280, 36)) _focus = TitleField.Name;
+            else if (Hit(p, 516, 792, 220, 36)) _focus = TitleField.Join;
+            else if (Hit(p, 816, 664, 240, 36)) CycleSubject();
         }
         if (Pressed(keys, Keys.Enter)) StartSolo();
     }
@@ -635,25 +635,39 @@ public sealed class SchoolRushGame : Game
     private void DrawTitle()
     {
         DrawScaled(_art.Title, new Rectangle(0, 0, WindowW, WindowH), Color.White);
-        DrawText("School Rush", 560, 48, 5, new Color(255, 246, 228), outline: true);
-        Fill(430, 620, 740, 310, new Color(246, 230, 196) * 0.96f);
-        Stroke(430, 620, 740, 310, new Color(90, 50, 24));
-        DrawText("Run your classroom, help the school grow, and race", 460, 636, 2, Ink);
-        DrawText("your rival for Teacher of the Term.", 460, 660, 2, Ink);
-        DrawText("Teacher name", 500, 688, 2, Ink);
-        Fill(500, 708, 280, 36, Color.White);
-        Stroke(500, 708, 280, 36, _focus == TitleField.Name ? new Color(47, 138, 82) : Ink);
-        DrawText(_playerName + (_focus == TitleField.Name ? "_" : ""), 512, 716, 2, Ink);
-        DrawText("Subject  " + Constants.Subjects.First(s => s.Id == _subject).Label, 800, 716, 2, Ink);
-        Button(500, 748, 240, 44, "Solo vs AI Rival", true);
-        Button(760, 748, 200, 44, "Create Room", false);
-        DrawText("Join with 4-letter code", 500, 804, 2, Ink);
-        Fill(500, 828, 220, 36, Color.White);
-        Stroke(500, 828, 220, 36, _focus == TitleField.Join ? new Color(47, 138, 82) : Ink);
-        DrawText(_joinCode + (_focus == TitleField.Join ? "_" : ""), 512, 836, 2, Ink);
-        Button(760, 828, 200, 44, "Join Room", false);
-        DrawText("LAN rooms: host shares a 4-letter code. Same Wi-Fi or this PC.", 460, 884, 2, Ink);
-        DrawText("WASD move   Shift dash   Space interact   Q quiz   M mute", 460, 908, 2, Ink);
+        DrawTitleStudents();
+
+        const string logo = "School Rush";
+        var logoScale = 6;
+        var logoW = logo.Length * 7 * logoScale;
+        var logoX = (WindowW - logoW) / 2;
+        DrawText(logo, logoX + 6, 22, logoScale, new Color(42, 24, 16) * 0.55f);
+        DrawText(logo, logoX, 16, logoScale, new Color(255, 246, 228), outline: true);
+
+        // wooden menu sits below the school so the door and path stay visible
+        Fill(468, 548, 664, 384, new Color(90, 50, 24));
+        Fill(476, 556, 648, 368, new Color(181, 106, 52));
+        Fill(488, 568, 624, 344, new Color(246, 230, 196));
+        Stroke(468, 548, 664, 384, new Color(42, 24, 16));
+        Stroke(488, 568, 624, 344, new Color(120, 72, 40));
+
+        DrawText("Run your classroom and race your rival", 516, 584, 2, Ink);
+        DrawText("for Teacher of the Term.", 516, 608, 2, Ink);
+        DrawText("Teacher name", 516, 640, 2, Ink);
+        Fill(516, 664, 280, 36, Color.White);
+        Stroke(516, 664, 280, 36, _focus == TitleField.Name ? new Color(47, 138, 82) : Ink);
+        DrawText(_playerName + (_focus == TitleField.Name ? "_" : ""), 528, 672, 2, Ink);
+        DrawText("Subject  " + Constants.Subjects.First(s => s.Id == _subject).Label, 816, 672, 2, Ink);
+        Button(516, 712, 240, 44, "Solo vs AI Rival", true);
+        Button(772, 712, 200, 44, "Create Room", false);
+        DrawText("Join with 4-letter code", 516, 768, 2, Ink);
+        Fill(516, 792, 220, 36, Color.White);
+        Stroke(516, 792, 220, 36, _focus == TitleField.Join ? new Color(47, 138, 82) : Ink);
+        DrawText(_joinCode + (_focus == TitleField.Join ? "_" : ""), 528, 800, 2, Ink);
+        Button(772, 788, 200, 44, "Join Room", false);
+        DrawText("LAN rooms: host shares a 4-letter code.", 516, 844, 2, Ink);
+        DrawText("Same Wi-Fi or this PC.", 516, 868, 2, Ink);
+        DrawText("WASD move   Shift dash   Space interact   Q quiz   M mute", 516, 894, 1, Ink);
 
         if (_screen == Screen.Lobby)
         {
@@ -664,6 +678,25 @@ public sealed class SchoolRushGame : Game
             DrawText(_lan?.Status ?? "", 560, 590, 2, Ink);
             if (_role == MultiplayerRole.Host) Button(700, 630, 200, 44, "Enter School", _lan?.Connected == true);
         }
+    }
+
+    private void DrawTitleStudents()
+    {
+        // idle kids on the lawn, clear of the door and the menu panel
+        DrawTitleStudent(0, 292, 392, 0);
+        DrawTitleStudent(2, 368, 424, 1);
+        DrawTitleStudent(5, 1188, 400, 2);
+        DrawTitleStudent(8, 1264, 432, 3);
+    }
+
+    private void DrawTitleStudent(int row, int x, int y, int bobSeed)
+    {
+        var bob = ((int)(_time * 2f) + bobSeed) % 2;
+        var blink = ((int)(_time * 1.4f) + bobSeed) % 7 == 0;
+        var frame = blink ? 3 : 0;
+        var src = new Rectangle((2 * 4 + frame) * 16, row * 32, 16, 32);
+        var dest = new Rectangle(x, y + bob * 2, 64, 128);
+        _batch.Draw(_art.Characters, dest, src, Color.White);
     }
 
     private void DrawPlay()

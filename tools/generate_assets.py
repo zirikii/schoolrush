@@ -537,39 +537,127 @@ def build_ui():
     sheet.save(os.path.join(OUT, "ui.png"))
 
 
+def title_cloud(img, x, y):
+    rect(img, x + 4, y + 4, 28, 8, (236, 246, 252, 255))
+    rect(img, x + 10, y, 16, 6, CREAM)
+    rect(img, x, y + 6, 10, 6, CREAM)
+    rect(img, x + 26, y + 6, 10, 6, (220, 236, 246, 255))
+    px(img, x + 12, y + 2, (255, 255, 255, 255))
+    px(img, x + 8, y + 9, (198, 220, 234, 255))
+
+
+def title_tree(img, x, y):
+    rect(img, x + 13, y + 28, 6, 22, WOOD_D)
+    rect(img, x + 14, y + 28, 2, 22, WOOD)
+    rect(img, x + 16, y + 30, 2, 18, WOOD_L)
+    # canopy with light from the upper left and shade on the lower right
+    rect(img, x + 2, y + 10, 28, 22, LEAF_D)
+    rect(img, x + 4, y + 8, 24, 20, LEAF)
+    rect(img, x + 8, y + 2, 16, 14, LEAF)
+    rect(img, x + 6, y + 6, 12, 8, LEAF_H)
+    rect(img, x + 18, y + 16, 10, 10, LEAF_D)
+    px(img, x + 10, y + 8, (168, 214, 120, 255))
+    px(img, x + 22, y + 22, (28, 72, 38, 255))
+    rect(img, x + 8, y + 48, 16, 3, (46, 104, 52, 255))
+
+
+def title_flower(img, x, y, petal):
+    rect(img, x + 1, y + 3, 1, 4, LEAF_D)
+    px(img, x, y + 1, petal)
+    px(img, x + 2, y + 1, petal)
+    px(img, x + 1, y, petal)
+    px(img, x + 1, y + 2, GOLD)
+    px(img, x, y + 6, LEAF)
+
+
+def title_window(img, x, y):
+    outline_rect(img, x, y, 22, 18, (92, 58, 32, 255))
+    rect(img, x + 2, y + 2, 18, 14, SKY)
+    rect(img, x + 2, y + 2, 18, 6, SKY_L)
+    rect(img, x + 10, y + 2, 2, 14, WOOD_D)
+    rect(img, x + 2, y + 8, 18, 2, WOOD_D)
+    rect(img, x + 3, y + 3, 5, 2, CREAM)
+    px(img, x + 4, y + 5, (255, 255, 255, 255))
+    rect(img, x - 1, y + 18, 24, 2, (120, 72, 40, 255))
+    rect(img, x, y + 18, 22, 1, WOOD_H)
+
+
 def build_title():
     img = new(400, 240)
-    rect(img, 0, 0, 400, 96, (118, 190, 228, 255))
-    rect(img, 0, 78, 400, 18, (168, 214, 236, 255))
-    for cx, cy in ((36, 22), (170, 16), (310, 28)):
-        rect(img, cx, cy, 30, 8, CREAM)
-        rect(img, cx + 6, cy - 4, 16, 6, CREAM)
-        px(img, cx + 4, cy + 2, WALL_H)
-    rect(img, 0, 96, 400, 144, (86, 150, 74, 255))
-    rect(img, 0, 96, 400, 8, (124, 180, 90, 255))
-    rect(img, 176, 150, 48, 90, (196, 168, 112, 255))
-    for tx in (18, 354):
-        rect(img, tx + 12, 112, 6, 30, WOOD_D)
-        rect(img, tx, 86, 30, 30, LEAF)
-        rect(img, tx + 4, 78, 22, 14, LEAF_H)
-        px(img, tx + 8, 90, LEAF_D)
-    # brick school
-    shade_block(img, 88, 52, 224, 118, BRICK, BRICK_H, BRICK_D)
-    for y in range(64, 160, 8):
-        rect(img, 90, y, 220, 1, BRICK_D)
-        ox = 90 if ((y // 8) % 2 == 0) else 98
-        for x in range(ox, 308, 16):
-            rect(img, x, y, 1, 8, BRICK_D)
-    rect(img, 88, 52, 224, 10, BRICK_D)
-    rect(img, 184, 28, 32, 26, GOLD)
-    rect(img, 188, 32, 24, 4, (255, 233, 160, 255))
-    for wx in (108, 148, 236, 276):
-        outline_rect(img, wx, 74, 24, 20, SKY)
-        rect(img, wx + 11, 74, 2, 20, WOOD_D)
-        rect(img, wx, 83, 24, 1, WOOD_D)
-        px(img, wx + 4, 77, CREAM)
-    shade_block(img, 184, 118, 32, 52, WOOD, WOOD_L, WOOD_D)
-    px(img, 208, 144, GOLD)
+    # sky bands
+    rect(img, 0, 0, 400, 92, (110, 186, 226, 255))
+    rect(img, 0, 58, 400, 34, (156, 210, 234, 255))
+    # clouds stay at the sides so the logo has a clear sky lane
+    title_cloud(img, 18, 18)
+    title_cloud(img, 338, 22)
+    title_cloud(img, 52, 40)
+    title_cloud(img, 312, 44)
+
+    # lawn
+    rect(img, 0, 92, 400, 148, (78, 142, 68, 255))
+    rect(img, 0, 92, 400, 6, (118, 176, 86, 255))
+    for i in range(70):
+        gx = (i * 37 + 11) % 400
+        gy = 104 + (i * 19) % 128
+        px(img, gx, gy, (62, 122, 56, 255) if i % 2 == 0 else (132, 186, 96, 255))
+
+    # path from the door toward the foreground
+    rect(img, 178, 128, 44, 112, (168, 132, 78, 255))
+    rect(img, 182, 128, 36, 112, (206, 172, 112, 255))
+    rect(img, 186, 128, 8, 112, (222, 192, 132, 255))
+    for y in range(136, 236, 10):
+        rect(img, 184, y, 32, 1, (176, 140, 86, 255))
+        px(img, 190, y + 3, (236, 210, 154, 255))
+        px(img, 208, y + 6, (150, 114, 66, 255))
+
+    title_tree(img, 16, 78)
+    title_tree(img, 352, 80)
+    title_tree(img, 58, 96)
+    title_tree(img, 318, 98)
+
+    for fx, fy, petal in (
+        (96, 150, RED), (112, 168, GOLD), (128, 188, (232, 120, 150, 255)),
+        (148, 156, CREAM), (250, 154, GOLD), (268, 172, RED),
+        (286, 190, (232, 120, 150, 255)), (300, 158, CREAM),
+        (108, 210, GOLD), (292, 214, RED), (70, 176, CREAM), (330, 178, GOLD),
+    ):
+        title_flower(img, fx, fy, petal)
+
+    # shaded brick school
+    rect(img, 92, 46, 216, 86, BRICK_D)
+    rect(img, 94, 48, 212, 82, BRICK)
+    for y in range(52, 126, 6):
+        rect(img, 96, y, 208, 1, BRICK_D)
+        ox = 96 if ((y // 6) % 2 == 0) else 104
+        for x in range(ox, 302, 16):
+            rect(img, x, y, 1, 6, BRICK_D)
+            if x + 2 < 300:
+                px(img, x + 3, y + 2, BRICK_H)
+    # left light, right shade
+    rect(img, 94, 48, 3, 82, BRICK_H)
+    rect(img, 303, 48, 3, 82, BRICK_D)
+    rect(img, 94, 126, 212, 4, BRICK_D)
+
+    # roof trim and ridge
+    rect(img, 84, 40, 232, 10, (120, 48, 40, 255))
+    rect(img, 86, 38, 228, 6, (168, 72, 58, 255))
+    rect(img, 86, 38, 228, 2, (214, 118, 92, 255))
+    rect(img, 84, 48, 232, 2, (78, 32, 28, 255))
+    rect(img, 188, 34, 24, 8, (120, 48, 40, 255))
+    rect(img, 190, 32, 20, 8, GOLD)
+    rect(img, 192, 33, 16, 2, (255, 233, 160, 255))
+
+    for wx in (112, 146, 232, 266):
+        title_window(img, wx, 62)
+
+    # door with frame, panel, and knob; kept clear of the menu
+    shade_block(img, 184, 86, 32, 44, WOOD, WOOD_L, WOOD_D)
+    rect(img, 188, 90, 24, 16, WOOD_M)
+    rect(img, 188, 108, 24, 18, WOOD_D)
+    rect(img, 190, 92, 20, 2, WOOD_H)
+    px(img, 208, 108, GOLD)
+    rect(img, 180, 128, 40, 3, (150, 114, 66, 255))
+
     img.save(os.path.join(OUT, "title.png"))
 
 
