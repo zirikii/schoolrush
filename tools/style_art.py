@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 from PIL import Image
 
+from style_chars import build_character_sheet
+
 OUT = os.path.join(os.path.dirname(__file__), "..", "src", "SchoolRush", "Content")
 
 # Shared ramps. Light comes from the upper left.
@@ -52,8 +54,9 @@ def lighter(c, n=22):
 
 
 def hue_outline(c):
+    """Darker local hue. Stay chromatic; near-black outlines flatten the sprite."""
     r, g, b = c[0], c[1], c[2]
-    return (max(24, r // 3), max(14, g // 4), max(12, b // 5), 255)
+    return (max(52, int(r * 0.46)), max(32, int(g * 0.40)), max(28, int(b * 0.42)), 255)
 
 
 def outline_sprite(img, fallback=INK):
@@ -116,24 +119,33 @@ def tile_hall(variant: int) -> Image.Image:
 def tile_wall() -> Image.Image:
     img = new(16, 16)
     rect(img, 0, 0, 16, 16, WALL[1])
-    for y in range(1, 16, 4):
-        rect(img, 0, y, 16, 1, WALL[0])
-        px(img, 3, y + 1, WALL[2])
-        px(img, 11, y + 2, WALL[2])
+    # beadboard with a picture rail and a lit top edge
     rect(img, 0, 0, 16, 1, WALL[2])
-    rect(img, 0, 15, 16, 1, WALL[0])
+    rect(img, 0, 1, 16, 1, WOOD[3])
+    rect(img, 0, 2, 16, 1, WOOD[1])
+    for x in (0, 5, 10, 15):
+        rect(img, x, 3, 1, 12, WALL[0])
+        if x + 1 < 16:
+            rect(img, x + 1, 4, 1, 10, WALL[2])
+    rect(img, 0, 14, 16, 1, WALL[0])
+    rect(img, 0, 15, 16, 1, WOOD[2])
     return img
 
 
 def tile_wainscot() -> Image.Image:
     img = new(16, 16)
     rect(img, 0, 0, 16, 16, WAIN[2])
+    # chair rail, panel, and a deeper baseboard
     rect(img, 0, 0, 16, 2, WAIN[3])
     rect(img, 0, 2, 16, 1, WAIN[1])
-    rect(img, 1, 4, 14, 8, WAIN[1])
-    rect(img, 2, 5, 12, 1, WAIN[3])
+    rect(img, 0, 3, 16, 1, WAIN[0])
+    rect(img, 1, 5, 14, 7, WAIN[1])
+    rect(img, 2, 6, 12, 1, WAIN[3])
     rect(img, 2, 10, 12, 1, WAIN[0])
-    rect(img, 7, 5, 1, 6, WAIN[0])
+    rect(img, 7, 6, 1, 5, WAIN[0])
+    px(img, 3, 7, WAIN[3])
+    px(img, 11, 8, WAIN[2])
+    rect(img, 0, 12, 16, 1, WAIN[3])
     rect(img, 0, 13, 16, 3, WAIN[0])
     rect(img, 0, 13, 16, 1, WAIN[2])
     return img
@@ -225,13 +237,23 @@ def furniture_desk(facing: str) -> Image.Image:
     rect(img, 5, chair_y, 6, 5, WOOD[0])
     rect(img, 6, chair_y + 1, 4, 3, WOOD[2])
     rect(img, 6, chair_y + 1, 4, 1, WOOD[4])
-    # top plane and front apron
+    # top plane, grain, and front apron
     rect(img, 1, 9, 14, 4, WOOD[3])
     rect(img, 1, 9, 14, 1, WOOD[4])
+    px(img, 3, 10, WOOD[2])
+    px(img, 6, 11, WOOD[4])
+    px(img, 10, 10, WOOD[2])
+    px(img, 12, 11, WOOD[1])
     rect(img, 1, 13, 14, 5, WOOD[1])
     rect(img, 2, 14, 12, 1, WOOD[2])
+    px(img, 4, 15, WOOD[0])
+    px(img, 8, 16, WOOD[2])
+    px(img, 11, 15, WOOD[0])
+    rect(img, 1, 13, 14, 1, WOOD[3])
     rect(img, 2, 18, 2, 3, WOOD[0])
     rect(img, 12, 18, 2, 3, WOOD[0])
+    px(img, 2, 18, WOOD[2])
+    px(img, 12, 18, WOOD[2])
     rect(img, 3, 10, 5, 2, CREAM)
     px(img, 4, 10, (170, 170, 180, 255))
     rect(img, 9, 11, 4, 1, WOOD[0])
@@ -289,17 +311,22 @@ def furniture_plant() -> Image.Image:
     rect(img, 4, 15, 8, 6, (140, 72, 40, 255))
     rect(img, 5, 15, 6, 1, (196, 112, 64, 255))
     rect(img, 5, 19, 6, 1, (96, 48, 28, 255))
-    rect(img, 7, 11, 2, 5, LEAF[1])
-    # leaf clusters, not rectangles
-    for x, y, c in (
-        (4, 8, LEAF[2]), (5, 7, LEAF[2]), (6, 8, LEAF[3]), (3, 9, LEAF[1]),
-        (8, 6, LEAF[3]), (9, 5, LEAF[3]), (10, 6, LEAF[2]), (11, 7, LEAF[1]),
-        (6, 4, LEAF[2]), (7, 3, LEAF[3]), (8, 4, LEAF[4]), (5, 5, LEAF[2]),
-        (9, 8, LEAF[2]), (7, 7, LEAF[4]), (4, 6, LEAF[1]), (10, 9, LEAF[0]),
-    ):
-        px(img, x, y, c)
-        px(img, x + 1, y, c)
-        px(img, x, y + 1, darker(c, 16))
+    rect(img, 7, 12, 2, 4, LEAF[1])
+    # overlapping leaf clusters, lit upper left
+    clusters = (
+        (3, 8, 4, 3, LEAF[1]),
+        (6, 6, 4, 4, LEAF[2]),
+        (9, 7, 4, 3, LEAF[2]),
+        (5, 3, 5, 4, LEAF[3]),
+        (8, 4, 4, 3, LEAF[3]),
+        (4, 5, 3, 3, LEAF[2]),
+        (10, 9, 3, 3, LEAF[0]),
+        (6, 9, 3, 2, LEAF[1]),
+    )
+    for x, y, w, h, c in clusters:
+        oval(img, x, y, w, h, c)
+        px(img, x + 1, y + 1, LEAF[4] if c != LEAF[0] else LEAF[2])
+        px(img, x + w - 1, y + h - 1, LEAF[0])
     return outline_sprite(img)
 
 
@@ -991,25 +1018,7 @@ def build_furniture():
 
 
 def build_characters():
-    facings = ["N", "E", "S", "W"]
-    sheet = new(256, 896)
-    people = STUDENTS + [
-        ("Harper", (241, 194, 155, 255), (90, 50, 30, 255), (90, 70, 140, 255), (240, 200, 120, 255), "bob", True),
-        ("Barnaby", (232, 179, 138, 255), (60, 40, 30, 255), (70, 110, 90, 255), (240, 200, 120, 255), "fluffy", True),
-    ]
-    for row, person in enumerate(people):
-        _name, skin, hair, shirt, accent, style, glasses = person
-        teacher = row >= 12
-        col = 0
-        for facing in facings:
-            # idle, stride A, stride B, blink. Walk uses A/B; idle uses column 0.
-            for frame, blink in ((0, False), (1, False), (2, False), (0, True)):
-                blit(sheet, draw_person(skin, hair, shirt, accent, style, facing, frame, blink, teacher, glasses), col * 16, row * 32)
-                col += 1
-        for fi, facing in enumerate(facings):
-            blit(sheet, draw_person(skin, hair, shirt, accent, style, facing, 0, False, teacher, glasses, True), fi * 16, (14 + row) * 32)
-            blit(sheet, draw_person(skin, hair, shirt, accent, style, facing, 0, True, teacher, glasses, True), (4 + fi) * 16, (14 + row) * 32)
-    sheet.save(os.path.join(OUT, "characters.png"))
+    build_character_sheet(OUT)
 
 
 def icon(kind: str) -> Image.Image:
@@ -1065,29 +1074,32 @@ def title_cloud(img, x, y):
 
 
 def title_tree(img, x, y):
-    rect(img, x + 4, y + 44, 18, 3, GRASS[0])
-    rect(img, x + 12, y + 28, 4, 18, WOOD[0])
-    rect(img, x + 13, y + 28, 2, 18, WOOD[2])
-    px(img, x + 15, y + 32, WOOD[3])
-    px(img, x + 11, y + 36, WOOD[1])
-    clusters = (
-        (6, 14, 9, 9, LEAF[1]),
-        (13, 12, 10, 10, LEAF[2]),
-        (3, 18, 8, 8, LEAF[2]),
-        (15, 20, 8, 8, LEAF[1]),
-        (8, 6, 10, 9, LEAF[2]),
-        (10, 8, 5, 4, LEAF[3]),
-        (6, 16, 3, 3, LEAF[4]),
-        (16, 22, 4, 3, LEAF[0]),
-        (11, 18, 4, 3, LEAF[3]),
-        (8, 22, 3, 2, LEAF[0]),
+    rect(img, x + 2, y + 46, 22, 3, GRASS[0])
+    rect(img, x + 12, y + 30, 5, 18, WOOD[0])
+    rect(img, x + 13, y + 30, 2, 18, WOOD[2])
+    rect(img, x + 15, y + 32, 1, 14, WOOD[3])
+    px(img, x + 11, y + 40, WOOD[1])
+    px(img, x + 17, y + 42, WOOD[0])
+    # layered canopy: dark underside, mid mass, lit crown
+    layers = (
+        (4, 20, 18, 12, LEAF[0]),
+        (2, 16, 12, 10, LEAF[1]),
+        (12, 15, 13, 11, LEAF[1]),
+        (6, 10, 14, 11, LEAF[2]),
+        (3, 12, 8, 8, LEAF[2]),
+        (14, 11, 9, 8, LEAF[2]),
+        (8, 5, 11, 9, LEAF[3]),
+        (6, 8, 6, 5, LEAF[3]),
+        (13, 7, 6, 5, LEAF[2]),
     )
-    for cx, cy, cw, ch, col in clusters:
+    for cx, cy, cw, ch, col in layers:
         oval(img, x + cx, y + cy, cw, ch, col)
-    # leaf flecks so the canopy is not a flat blob
-    for fx, fy, col in ((9, 10, LEAF[4]), (14, 15, LEAF[3]), (7, 20, LEAF[0]), (17, 18, LEAF[1]), (12, 13, LEAF[4])):
-        px(img, x + fx, y + fy, col)
-        px(img, x + fx + 1, y + fy, col)
+    for fx, fy in ((9, 8), (12, 7), (7, 12), (15, 13), (10, 14), (5, 17), (18, 18)):
+        px(img, x + fx, y + fy, LEAF[4])
+        px(img, x + fx + 1, y + fy + 1, LEAF[3])
+    for fx, fy in ((8, 24), (14, 25), (17, 22), (11, 26)):
+        px(img, x + fx, y + fy, LEAF[0])
+        px(img, x + fx + 1, y + fy, LEAF[1])
 
 
 def title_flower(img, x, y, petal):

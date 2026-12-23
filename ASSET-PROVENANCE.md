@@ -4,7 +4,7 @@ All shipped sprites, tiles, furniture, UI frames, and the title exterior are ori
 
 | Asset | Path | Source | License |
 |---|---|---|---|
-| Characters | `src/SchoolRush/Content/characters.png` | Original, `tools/style_art.py`, 2026-12-23 | Original work for this project |
+| Characters | `src/SchoolRush/Content/characters.png` | Original, `tools/style_chars.py`, 2026-12-23 | Original work for this project |
 | Tiles | `src/SchoolRush/Content/tiles.png` | Original, `tools/style_art.py`, 2026-12-23 | Original work for this project |
 | Furniture | `src/SchoolRush/Content/furniture.png` | Original, `tools/style_art.py`, 2026-12-23 | Original work for this project |
 | Props | `src/SchoolRush/Content/props.png` | Original, `tools/style_art.py`, 2026-12-23 | Original work for this project |
