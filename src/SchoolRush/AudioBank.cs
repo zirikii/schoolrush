@@ -8,6 +8,7 @@ public sealed class AudioBank : IDisposable
     private readonly Dictionary<string, SoundEffect> _sfx = [];
     private SoundEffectInstance? _music;
     public bool Muted { get; private set; }
+    public float Volume { get; private set; } = 0.8f;
 
     public AudioBank(bool muted)
     {
@@ -31,23 +32,40 @@ public sealed class AudioBank : IDisposable
         {
             _music = music.CreateInstance();
             _music.IsLooped = true;
-            _music.Volume = 0.28f;
+            _music.Volume = 0.28f * Volume;
             if (!Muted) _music.Play();
         }
     }
 
     public void ToggleMute()
     {
-        Muted = !Muted;
-        if (_music == null) return;
-        if (Muted) _music.Pause();
-        else _music.Resume();
+        SetMuted(!Muted);
+    }
+
+    public void SetMuted(bool muted)
+    {
+        Muted = muted;
+        ApplyMusic();
+    }
+
+    public void SetVolume(float volume)
+    {
+        Volume = Math.Clamp(volume, 0f, 1f);
+        ApplyMusic();
     }
 
     public void Play(string name, float volume = 0.7f)
     {
-        if (Muted) return;
-        if (_sfx.TryGetValue(name, out var sfx)) sfx.Play(volume, 0f, 0f);
+        if (Muted || Volume <= 0f) return;
+        if (_sfx.TryGetValue(name, out var sfx)) sfx.Play(volume * Volume, 0f, 0f);
+    }
+
+    private void ApplyMusic()
+    {
+        if (_music == null) return;
+        _music.Volume = 0.28f * Volume;
+        if (Muted || Volume <= 0f) _music.Pause();
+        else _music.Resume();
     }
 
     public void PlayEvents(IEnumerable<SimSoundEvent> events)

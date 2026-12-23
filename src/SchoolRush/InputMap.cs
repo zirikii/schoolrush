@@ -1,0 +1,67 @@
+using Microsoft.Xna.Framework.Input;
+using SchoolRush.Core;
+
+namespace SchoolRush;
+
+public static class InputMap
+{
+    public static bool Down(KeyboardState keys, GameSettings settings, GameAction action) =>
+        TryParse(settings.KeyName(action), out var key) && keys.IsKeyDown(key)
+        || AlternateDown(keys, action);
+
+    public static bool Pressed(KeyboardState keys, KeyboardState prev, GameSettings settings, GameAction action)
+    {
+        if (TryParse(settings.KeyName(action), out var key) && keys.IsKeyDown(key) && prev.IsKeyUp(key)) return true;
+        return AlternatePressed(keys, prev, action);
+    }
+
+    public static string? FirstPressedKeyName(KeyboardState keys, KeyboardState prev)
+    {
+        foreach (var key in keys.GetPressedKeys())
+        {
+            if (prev.IsKeyDown(key)) continue;
+            if (key is Keys.Escape or Keys.Tab) continue;
+            return key.ToString();
+        }
+        return null;
+    }
+
+    public static bool TryParse(string name, out Keys key) => Enum.TryParse(name, true, out key);
+
+    private static bool AlternateDown(KeyboardState keys, GameAction action) => action switch
+    {
+        GameAction.MoveUp => keys.IsKeyDown(Keys.Up),
+        GameAction.MoveDown => keys.IsKeyDown(Keys.Down),
+        GameAction.MoveLeft => keys.IsKeyDown(Keys.Left),
+        GameAction.MoveRight => keys.IsKeyDown(Keys.Right),
+        GameAction.Dash => keys.IsKeyDown(Keys.RightShift),
+        GameAction.Bell => keys.IsKeyDown(Keys.Space),
+        GameAction.Menu => keys.IsKeyDown(Keys.Tab),
+        GameAction.Pause => keys.IsKeyDown(Keys.Escape),
+        GameAction.Interact => false,
+        GameAction.PopQuiz => false,
+        GameAction.Rotate => false,
+        GameAction.Mute => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
+    };
+
+    private static bool AlternatePressed(KeyboardState keys, KeyboardState prev, GameAction action) => action switch
+    {
+        GameAction.MoveUp => PressedKey(keys, prev, Keys.Up),
+        GameAction.MoveDown => PressedKey(keys, prev, Keys.Down),
+        GameAction.MoveLeft => PressedKey(keys, prev, Keys.Left),
+        GameAction.MoveRight => PressedKey(keys, prev, Keys.Right),
+        GameAction.Dash => PressedKey(keys, prev, Keys.RightShift),
+        GameAction.Bell => PressedKey(keys, prev, Keys.Space),
+        GameAction.Menu => PressedKey(keys, prev, Keys.Tab),
+        GameAction.Pause => PressedKey(keys, prev, Keys.Escape),
+        GameAction.Interact => false,
+        GameAction.PopQuiz => false,
+        GameAction.Rotate => false,
+        GameAction.Mute => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
+    };
+
+    private static bool PressedKey(KeyboardState keys, KeyboardState prev, Keys key) =>
+        keys.IsKeyDown(key) && prev.IsKeyUp(key);
+}

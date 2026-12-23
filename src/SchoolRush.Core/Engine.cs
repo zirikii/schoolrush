@@ -78,4 +78,18 @@ public static class Engine
         if (roomStudents.Count == 0) return 0;
         return (int)MathF.Round(roomStudents.Sum(s => s.Focus) / roomStudents.Count);
     }
+
+    public static int GetClassroomEnergyAverage(GameState state, RoomSide side)
+    {
+        var roomStudents = state.Students.Where(s => s.RoomSide == side).ToList();
+        if (roomStudents.Count == 0) return 0;
+        return (int)MathF.Round(roomStudents.Sum(s => s.Energy) / roomStudents.Count);
+    }
+
+    public static int GetClassroomStressAverage(GameState state, RoomSide side)
+    {
+        var roomStudents = state.Students.Where(s => s.RoomSide == side).ToList();
+        if (roomStudents.Count == 0) return 0;
+        return (int)MathF.Round(roomStudents.Sum(s => s.Stress) / roomStudents.Count);
+    }
 }
