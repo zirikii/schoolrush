@@ -1,4 +1,4 @@
-"""Original school characters. Drawn at 16x32, shipped on a 32x64 canvas."""
+"""Original 16x32 school characters. Clustered hair, varied outfits, expression frames."""
 from __future__ import annotations
 
 import os
@@ -13,8 +13,6 @@ WALK_FRAMES = 7
 SIT_ROW = 14
 EXPR_ROW = 28
 SIT_EXPR_ROW = 42
-CELL_W = 32
-CELL_H = 64
 
 INK_SHADOW = (72, 42, 28, 70)
 
@@ -395,35 +393,6 @@ def draw_outfit(img, look, facing, walk, breath, seated):
 GOLD = (214, 164, 56, 255)
 
 
-def soften_hair_edges(img):
-    """Light fringe on hair-edge pixels so clusters are not hard stairs."""
-    src = img.copy()
-    sp = src.load()
-    dp = img.load()
-    for y in range(img.height):
-        for x in range(img.width):
-            c = sp[x, y]
-            if c[3] < 200:
-                continue
-            # hair tends to sit in the upper half and is darker than skin
-            if y > 28 or c[0] > 180:
-                continue
-            edge = False
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = x + dx, y + dy
-                if not (0 <= nx < img.width and 0 <= ny < img.height) or sp[nx, ny][3] < 40:
-                    edge = True
-                    break
-            if edge:
-                dp[x, y] = (c[0], c[1], c[2], 210)
-    return img
-
-
-def lift_to_canvas(small):
-    """2x nearest scale keeps the full figure. Canvas is 32x64."""
-    return small.resize((CELL_W, CELL_H), Image.NEAREST)
-
-
 def draw_person(look, facing, frame, blink=False, seated=False, expression="neutral"):
     img = new(16, 32)
     skin = look[1]
@@ -439,67 +408,13 @@ def draw_person(look, facing, frame, blink=False, seated=False, expression="neut
     outline_sprite(img)
     rect(img, 4, 30, 8, 1, INK_SHADOW)
     rect(img, 5, 31, 6, 1, (72, 42, 28, 40))
-    canvas = lift_to_canvas(img)
-    paint_large_face(canvas, look, facing, blink, expression)
-    rim_hair(canvas, look[2])
-    soften_hair_edges(canvas)
-    return canvas
-
-
-def rim_hair(img, hair_base):
-    """Bright upper-left rim on the enlarged hair mass."""
-    hi = lighter(hair_base, 48)
-    mid = lighter(hair_base, 22)
-    src = img.copy()
-    sp = src.load()
-    for y in range(2, 30):
-        for x in range(1, img.width - 1):
-            c = sp[x, y]
-            if c[3] < 200 or c[0] > 190:
-                continue
-            above = sp[x, y - 1]
-            if above[3] < 40:
-                px(img, x, y, hi)
-            elif sp[x - 1, y][3] < 40:
-                px(img, x, y, mid)
-
-
-def paint_large_face(img, look, facing, blink, expression):
-    if facing == "N":
-        return
-    skin = look[1]
-    white = (255, 252, 248, 255)
-    iris = (36, 92, 84, 255)
-    pupil = (18, 28, 26, 255)
-    brow = darker(skin, 50)
-    # Face sits in the upper half of the 32x48 canvas after the lift crop.
-    eye_y = 22
-    if facing == "S":
-        spots = (8, 18)
-    elif facing == "E":
-        spots = (18,)
-    else:
-        spots = (8,)
-    for x in spots:
-        if blink or expression == "sleepy":
-            rect(img, x, eye_y + 2, 4, 1, brow)
-            continue
-        rect(img, x, eye_y, 4, 4, white)
-        rect(img, x + 1, eye_y + 1, 2, 2, iris)
-        px(img, x + 2, eye_y + 2, pupil)
-        px(img, x, eye_y, (255, 255, 255, 255))
-        px(img, x + 1, eye_y, lighter(iris, 50))
-        rect(img, x, eye_y - 2, 4, 1, brow)
-        if expression == "confused":
-            px(img, x, eye_y - 3, brow)
-        if expression == "happy":
-            px(img, x + 1, eye_y + 4, (196, 96, 90, 255))
+    return img
 
 
 def build_character_sheet(out_dir):
     facings = ["N", "E", "S", "W"]
     expressions = ["happy", "sleepy", "chatty", "confused"]
-    sheet = new(WALK_FRAMES * 4 * CELL_W, (SIT_EXPR_ROW + len(LOOKS)) * CELL_H)
+    sheet = new(WALK_FRAMES * 4 * 16, (SIT_EXPR_ROW + len(LOOKS)) * 32)
     for row, look in enumerate(LOOKS):
         col = 0
         for facing in facings:
@@ -513,19 +428,19 @@ def build_character_sheet(out_dir):
                 (0, True, "neutral"),
             )
             for frame, blink, expr in frames:
-                sheet.alpha_composite(draw_person(look, facing, frame, blink, False, expr), (col * CELL_W, row * CELL_H))
+                sheet.alpha_composite(draw_person(look, facing, frame, blink, False, expr), (col * 16, row * 32))
                 col += 1
         for fi, facing in enumerate(facings):
-            sheet.alpha_composite(draw_person(look, facing, 0, False, True), (fi * CELL_W, (SIT_ROW + row) * CELL_H))
-            sheet.alpha_composite(draw_person(look, facing, 0, True, True), ((4 + fi) * CELL_W, (SIT_ROW + row) * CELL_H))
+            sheet.alpha_composite(draw_person(look, facing, 0, False, True), (fi * 16, (SIT_ROW + row) * 32))
+            sheet.alpha_composite(draw_person(look, facing, 0, True, True), ((4 + fi) * 16, (SIT_ROW + row) * 32))
         for fi, facing in enumerate(facings):
             for ei, expr in enumerate(expressions):
                 sheet.alpha_composite(
                     draw_person(look, facing, 0, False, False, expr),
-                    ((fi * 4 + ei) * CELL_W, (EXPR_ROW + row) * CELL_H),
+                    ((fi * 4 + ei) * 16, (EXPR_ROW + row) * 32),
                 )
                 sheet.alpha_composite(
                     draw_person(look, facing, 0, False, True, expr),
-                    ((fi * 4 + ei) * CELL_W, (SIT_EXPR_ROW + row) * CELL_H),
+                    ((fi * 4 + ei) * 16, (SIT_EXPR_ROW + row) * 32),
                 )
     sheet.save(os.path.join(out_dir, "characters.png"))
