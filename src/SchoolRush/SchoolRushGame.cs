@@ -57,14 +57,18 @@ public sealed class SchoolRushGame : Game
     private float _camY;
     private bool _camReady;
     private GamePhase? _camPhase;
+    private readonly float _viewScale;
+    private readonly Matrix _viewTransform;
 
     public SchoolRushGame(LaunchOptions options)
     {
         _options = options;
+        _viewScale = FitScaleToDisplay();
+        _viewTransform = Matrix.CreateScale(_viewScale);
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = WindowW,
-            PreferredBackBufferHeight = WindowH,
+            PreferredBackBufferWidth = Math.Max(1, (int)Math.Round(WindowW * _viewScale)),
+            PreferredBackBufferHeight = Math.Max(1, (int)Math.Round(WindowH * _viewScale)),
             SynchronizeWithVerticalRetrace = true
         };
         IsMouseVisible = true;
@@ -96,7 +100,7 @@ public sealed class SchoolRushGame : Game
         _time += dt;
         if (_bellTimer > 0) _bellTimer -= dt;
         var keys = Keyboard.GetState();
-        var mouse = Mouse.GetState();
+        var mouse = MapMouse(Mouse.GetState());
         var typed = TypedChars(keys, _prevKeys);
 
         if (_capture != null)
@@ -121,7 +125,7 @@ public sealed class SchoolRushGame : Game
     protected override void Draw(GameTime gameTime)
     {
         GraphicsDevice.Clear(new Color(90, 50, 24));
-        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend);
+        BeginSprites(applyViewScale: true);
         if (_screen == Screen.Title || _screen == Screen.Lobby) DrawTitle();
         else DrawPlay();
         _batch.End();
@@ -718,12 +722,12 @@ public sealed class SchoolRushGame : Game
         GraphicsDevice.SetRenderTarget(_worldTarget);
         GraphicsDevice.Clear(new Color(74, 44, 24));
         _batch.End();
-        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend);
+        BeginSprites(applyViewScale: false);
         DrawWorld(state);
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);
         GraphicsDevice.Clear(new Color(62, 36, 20));
-        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend);
+        BeginSprites(applyViewScale: true);
 
         Fill(0, 0, WindowW, WindowH, new Color(78, 46, 24));
         DrawWoodBar(0, 0, WindowW, 40);
@@ -1090,7 +1094,7 @@ public sealed class SchoolRushGame : Game
 
     private void DrawStudentNames(GameState state)
     {
-        var mouse = Mouse.GetState();
+        var mouse = MapMouse(Mouse.GetState());
         var hover = Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH) ? ScreenToWorld(mouse.X, mouse.Y) : ((float X, float Y)?)null;
         foreach (var stu in state.Students)
         {
@@ -1406,6 +1410,46 @@ public sealed class SchoolRushGame : Game
         var ids = Constants.Subjects.Select(s => s.Id).ToArray();
         var idx = (Array.IndexOf(ids, _subject) + 1) % ids.Length;
         _subject = ids[idx];
+    }
+
+    private static float FitScaleToDisplay()
+    {
+        try
+        {
+            var mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            if (mode.Width <= 0 || mode.Height <= 0) return 1f;
+            const int chromeW = 16;
+            const int chromeH = 72;
+            var fitW = Math.Max(640, mode.Width - chromeW);
+            var fitH = Math.Max(480, mode.Height - chromeH);
+            return Math.Min(1f, Math.Min(fitW / (float)WindowW, fitH / (float)WindowH));
+        }
+        catch (Exception)
+        {
+            return 1f;
+        }
+    }
+
+    private MouseState MapMouse(MouseState mouse)
+    {
+        if (_viewScale >= 0.999f) return mouse;
+        return new MouseState(
+            (int)Math.Floor(mouse.X / _viewScale),
+            (int)Math.Floor(mouse.Y / _viewScale),
+            mouse.ScrollWheelValue,
+            mouse.LeftButton,
+            mouse.MiddleButton,
+            mouse.RightButton,
+            mouse.XButton1,
+            mouse.XButton2);
+    }
+
+    private void BeginSprites(bool applyViewScale)
+    {
+        _batch.Begin(
+            samplerState: SamplerState.PointClamp,
+            blendState: BlendState.AlphaBlend,
+            transformMatrix: applyViewScale ? _viewTransform : Matrix.Identity);
     }
 
     private bool Pressed(KeyboardState keys, Keys key) => keys.IsKeyDown(key) && _prevKeys.IsKeyUp(key);
