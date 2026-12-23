@@ -26,6 +26,14 @@ public class HudMenuTests
         Assert.False(HudLayout.DialogueBox().Overlaps(HudLayout.LayoutToolbar()));
         Assert.True(HudLayout.MenuTab(0).W == HudLayout.MenuTabSize);
         Assert.True(HudLayout.MenuTab(0).Y < HudLayout.MenuWindow().Y);
+        for (var i = 0; i < HudLayout.TabCount; i++)
+        {
+            var tabTip = HudLayout.MenuTabTooltip(i);
+            Assert.True(tabTip.Bottom <= HudLayout.MenuTab(i).Y);
+            Assert.False(tabTip.Overlaps(HudLayout.MenuWindow()));
+            Assert.False(tabTip.Overlaps(HudLayout.MenuBody()));
+            Assert.True(tabTip.Y >= HudLayout.SafeInset);
+        }
         var tip = HudLayout.TutorialTooltip(400, 420, 220);
         Assert.True(tip.W <= 360 && tip.H <= 84);
         Assert.True(HudLayout.StudentTipOffset >= 22);

@@ -132,7 +132,11 @@ public static class HudLayout
     public static UiRect MenuTabTooltip(int index, int width = DesignWidth, int height = DesignHeight)
     {
         var tab = MenuTab(index, width, height);
-        return new(tab.X - 8, tab.Bottom + 4, 88, 28);
+        const int w = 88;
+        const int h = 28;
+        var x = Math.Clamp(tab.CenterX - w / 2, SafeInset, width - SafeInset - w);
+        var y = Math.Max(SafeInset, tab.Y - h - 4);
+        return new(x, y, w, h);
     }
 
     public static UiRect MenuBody(int width = DesignWidth, int height = DesignHeight)

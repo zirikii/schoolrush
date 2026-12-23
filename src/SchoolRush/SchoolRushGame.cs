@@ -1611,6 +1611,8 @@ public sealed class SchoolRushGame : Game
             if (!_menu.Open) OpenMenu();
             _menu.SelectTab(GameMenuState.Tabs[tabIndex]);
             _pausedByMenu = true;
+            var hoverTab = HudLayout.MenuTab(tabIndex);
+            Mouse.SetPosition(hoverTab.CenterX, hoverTab.CenterY);
         }
         else if (_menu.Open && t >= 13.6f)
         {
