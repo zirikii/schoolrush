@@ -839,9 +839,10 @@ public sealed class SchoolRushGame : Game
                 BlitTile(8, new Rectangle((origin.X + lx) * 16, 0, 16, 16));
                 BlitTile(8, new Rectangle((origin.X + lx) * 16, 16, 16, 16));
                 var light = state.Forecast.Id == ForecastId.RainyMorning ? new Color(170, 196, 214) : new Color(255, 220, 140);
-                Fill((origin.X + lx) * 16 + 1, 50, 14, 36, light * 0.18f);
-                Fill((origin.X + lx) * 16 + 2, 86, 13, 28, light * 0.11f);
-                Fill((origin.X + lx) * 16 + 4, 114, 11, 22, light * 0.06f);
+                Fill((origin.X + lx) * 16 + 1, 50, 14, 36, light * 0.22f);
+                Fill((origin.X + lx) * 16 + 2, 86, 13, 28, light * 0.14f);
+                Fill((origin.X + lx) * 16 + 4, 114, 11, 22, light * 0.08f);
+                Fill((origin.X + lx) * 16 + 3, 36, 10, 8, new Color(255, 236, 180) * 0.16f);
             }
             BlitTile(9, new Rectangle((origin.X + 3) * 16, 32, 16, 16));
             BlitTile(side == RoomSide.Left ? 10 : 11, new Rectangle(origin.X * 16, 16, 16, 16));
@@ -1172,14 +1173,15 @@ public sealed class SchoolRushGame : Game
 
     private static (float X, float Y, bool Seated) StudentDrawPose(GameState state, StudentState stu)
     {
-        if (state.Phase is GamePhase.Layout or GamePhase.Exam || stu.Seated)
+        // During a live period a seated student stays on the desk. Walking is only drawn while Seated is false.
+        if (state.Phase is GamePhase.Layout or GamePhase.Exam || (state.Phase == GamePhase.Period && stu.Seated) || stu.Seated)
         {
             var desk = state.Classrooms[stu.RoomSide].Furniture.FirstOrDefault(f =>
                 f.Type == FurnitureType.Desk && (f.AssignedStudentId == stu.Id || f.Id == stu.DeskId));
             if (desk != null)
             {
                 var w = Constants.LocalToWorld(stu.RoomSide, desk.X, desk.Y);
-                return (w.X + 0.5f, w.Y + 0.18f, true);
+                return (w.X + 0.5f, w.Y + 0.42f, true);
             }
         }
         return (stu.WorldX, stu.WorldY, stu.Seated);
@@ -1643,10 +1645,10 @@ public sealed class SchoolRushGame : Game
     {
         var mouse = MapMouse(Mouse.GetState());
         var hover = Hit(mouse.X, mouse.Y, x, y, w, h);
-        Fill(x, y, w, h, primary ? new Color(47, 138, 82) : new Color(181, 106, 52));
-        Fill(x + 2, y + 2, w - 4, 2, primary ? new Color(90, 180, 110) : new Color(214, 156, 86));
-        Stroke(x, y, w, h, hover ? new Color(255, 246, 228) : new Color(42, 24, 16));
-        if (hover) Stroke(x + 1, y + 1, w - 2, h - 2, new Color(42, 24, 16));
+        Fill(x, y, w, h, primary ? new Color(46, 122, 78) : new Color(122, 62, 38));
+        Fill(x + 2, y + 2, w - 4, 2, primary ? new Color(92, 176, 112) : new Color(214, 156, 78));
+        Stroke(x, y, w, h, hover ? new Color(255, 236, 180) : new Color(72, 36, 24));
+        if (hover) Stroke(x + 1, y + 1, w - 2, h - 2, new Color(232, 184, 84));
         DrawText(label, x + 10, y + h / 2 - 10, 2, primary ? Color.White : new Color(255, 246, 228));
     }
 
@@ -1665,9 +1667,9 @@ public sealed class SchoolRushGame : Game
 
     private void DrawWoodFrame(int x, int y, int w, int h)
     {
-        Fill(x, y, w, h, new Color(92, 52, 26));
-        Fill(x + 4, y + 4, w - 8, h - 8, new Color(168, 108, 54));
-        Fill(x + 8, y + 8, w - 16, h - 16, new Color(120, 72, 36));
+        Fill(x, y, w, h, new Color(74, 36, 24));
+        Fill(x + 3, y + 3, w - 6, h - 6, new Color(196, 132, 58));
+        Fill(x + 7, y + 7, w - 14, h - 14, new Color(112, 58, 34));
         DrawCorner(x, y);
         DrawCorner(x + w - 12, y);
         DrawCorner(x, y + h - 12);
@@ -1676,9 +1678,9 @@ public sealed class SchoolRushGame : Game
 
     private void DrawCorner(int x, int y)
     {
-        Fill(x, y, 12, 12, new Color(212, 156, 78));
-        Fill(x + 2, y + 2, 8, 8, new Color(138, 82, 40));
-        Fill(x + 4, y + 4, 4, 4, new Color(240, 200, 120));
+        Fill(x, y, 12, 12, new Color(232, 184, 84));
+        Fill(x + 2, y + 2, 8, 8, new Color(138, 72, 36));
+        Fill(x + 4, y + 4, 4, 4, new Color(255, 226, 150));
     }
 
     private void DrawParchment(int x, int y, int w, int h)
@@ -1719,8 +1721,9 @@ public sealed class SchoolRushGame : Game
         }
         if (!rainy)
         {
-            Fill(ViewX + 40, ViewY, 70, ViewH, new Color(255, 220, 140) * 0.05f);
-            Fill(ViewX + 180, ViewY, 36, ViewH, new Color(255, 236, 180) * 0.04f);
+            Fill(ViewX + 40, ViewY, 70, ViewH, new Color(255, 220, 140) * 0.08f);
+            Fill(ViewX + 180, ViewY, 36, ViewH, new Color(255, 236, 180) * 0.06f);
+            Fill(ViewX + 24, ViewY + 8, 120, 48, new Color(255, 228, 160) * 0.05f);
         }
         else
         {
@@ -1859,7 +1862,8 @@ internal sealed class CaptureDirector
             Save(device, Path.Combine(_dir, "between-periods-layout.png"));
             _layout = true;
         }
-        if (!_live && state?.Phase == GamePhase.Period && state.TimeRemaining < state.PeriodDuration - 1.5f)
+        var localSeated = state != null && state.Students.Where(s => s.RoomSide == state.LocalSide).All(s => s.Seated);
+        if (!_live && state?.Phase == GamePhase.Period && localSeated && state.TimeRemaining < state.PeriodDuration - 0.6f)
         {
             Save(device, Path.Combine(_dir, "live-class-period.png"));
             _live = true;

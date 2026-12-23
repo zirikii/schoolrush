@@ -86,7 +86,8 @@ def tile_plank(variant: int) -> Image.Image:
     for y in (0, 5, 10, 15):
         rect(img, 0, y, 16, 1, SEAM)
     for y in (1, 6, 11):
-        rect(img, 0, y, 16, 1, lighter(base, 16))
+        rect(img, 0, y, 16, 1, lighter(base, 22))
+    rect(img, 0, 2, 16, 1, lighter(base, 8))
     joints = ((4, 2), (12, 7), (7, 12), (2, 2))
     jx, jy = joints[variant % 4]
     rect(img, jx, jy, 1, 3, darker(base, 28))
@@ -160,6 +161,8 @@ def tile_window() -> Image.Image:
     rect(img, 2, 1, 12, 12, WOOD[1])
     rect(img, 3, 2, 10, 10, SKY[0])
     rect(img, 3, 2, 10, 4, SKY[1])
+    rect(img, 4, 3, 3, 2, (255, 244, 210, 255))
+    px(img, 11, 4, (255, 236, 180, 255))
     rect(img, 7, 2, 2, 10, WOOD[0])
     rect(img, 3, 6, 10, 1, WOOD[0])
     px(img, 4, 3, SKY[2])
