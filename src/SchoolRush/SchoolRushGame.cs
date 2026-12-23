@@ -283,7 +283,12 @@ public sealed class SchoolRushGame : Game
         }
         else if (state.Phase == GamePhase.Exam)
         {
-            HandleExamInput(state, mouse);
+            Simulation.StepExamReveal(state, dt);
+            HandleExamInput(state, keys, mouse);
+        }
+        else if (state.Phase == GamePhase.Finale)
+        {
+            HandleFinaleInput(state, keys, mouse);
         }
 
         if (isHostSim && state.Role == MultiplayerRole.Host)
@@ -310,7 +315,7 @@ public sealed class SchoolRushGame : Game
             _lan?.Send(new NetMessage { Type = "exam", Summary = state.ExamSummary });
             if (state.Role == MultiplayerRole.Solo)
             {
-                var card = AiRival.ChooseAIRivalUpgrade(state.ExamSummary.UpgradeOptions);
+                var card = AiRival.ChooseAIRivalUpgrade(state.ExamSummary.UpgradeOptions, state);
                 Simulation.ApplyUpgradeToSide(state, RoomSide.Right, card);
             }
         }
@@ -409,9 +414,24 @@ public sealed class SchoolRushGame : Game
         if (Hit(x, y, 1488, 8, 96, 26)) _audio.ToggleMute();
     }
 
-    private void HandleExamInput(GameState state, MouseState mouse)
+    private void HandleExamInput(GameState state, KeyboardState keys, MouseState mouse)
     {
-        if (!Clicked(mouse) || state.ExamSummary == null) return;
+        if (state.ExamSummary == null) return;
+        var revealDone = state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f;
+        if (!revealDone) return;
+
+        if (Pressed(keys, Keys.R) && Simulation.TryRerollUpgrades(state, state.LocalSide))
+        {
+            _lan?.Send(new NetMessage { Type = "reroll", Side = state.LocalSide });
+            _audio.Play("click");
+        }
+        if (Pressed(keys, Keys.G) && Simulation.TryBuyGadget(state, state.LocalSide))
+        {
+            _lan?.Send(new NetMessage { Type = "gadget", Side = state.LocalSide });
+            _audio.Play("click");
+        }
+
+        if (!Clicked(mouse)) return;
         for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
         {
             if (Hit(mouse.X, mouse.Y, 28 + i * 300, BottomY + 10, 284, 96))
@@ -422,12 +442,33 @@ public sealed class SchoolRushGame : Game
                 _audio.Play("click");
             }
         }
+        if (Hit(mouse.X, mouse.Y, 980, BottomY + 18, 140, 36) && Simulation.TryRerollUpgrades(state, state.LocalSide))
+        {
+            _lan?.Send(new NetMessage { Type = "reroll", Side = state.LocalSide });
+            _audio.Play("click");
+        }
+        if (Hit(mouse.X, mouse.Y, 980, BottomY + 60, 140, 36) && Simulation.TryBuyGadget(state, state.LocalSide))
+        {
+            _lan?.Send(new NetMessage { Type = "gadget", Side = state.LocalSide });
+            _audio.Play("click");
+        }
         if (Hit(mouse.X, mouse.Y, 1280, BottomY + 18, 284, 80) && state.SelectedUpgradeBySide[state.LocalSide] != null)
         {
             Simulation.StartNextTerm(state);
-            if (state.Role == MultiplayerRole.Solo) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
+            if (state.Role == MultiplayerRole.Solo && state.Phase == GamePhase.Layout) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
             _lan?.Send(new NetMessage { Type = "next_term", Term = state.Term });
         }
+    }
+
+    private void HandleFinaleInput(GameState state, KeyboardState keys, MouseState mouse)
+    {
+        var start = Pressed(keys, Keys.Enter) || Pressed(keys, Keys.Space) ||
+                    (Clicked(mouse) && Hit(mouse.X, mouse.Y, 1280, BottomY + 18, 284, 80));
+        if (!start) return;
+        Simulation.StartNextYear(state);
+        if (state.Role == MultiplayerRole.Solo) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
+        _lan?.Send(new NetMessage { Type = "next_year", Term = state.Year });
+        _audio.Play("fanfare");
     }
 
     private void StartSolo()
@@ -643,8 +684,17 @@ public sealed class SchoolRushGame : Game
                     if (card != null) Simulation.ApplyUpgradeToSide(_state, msg.Side.Value, card);
                 }
                 break;
+            case "reroll":
+                if (_state != null && msg.Side != null) Simulation.TryRerollUpgrades(_state, msg.Side.Value);
+                break;
+            case "gadget":
+                if (_state != null && msg.Side != null) Simulation.TryBuyGadget(_state, msg.Side.Value);
+                break;
             case "next_term":
                 if (_state != null && _role == MultiplayerRole.Guest) Simulation.StartNextTerm(_state);
+                break;
+            case "next_year":
+                if (_state != null && _role == MultiplayerRole.Guest) Simulation.StartNextYear(_state);
                 break;
             default:
                 break;
@@ -748,10 +798,16 @@ public sealed class SchoolRushGame : Game
         _batch.Draw(_worldTarget, new Rectangle(ViewX, ViewY, ViewW, ViewH), src, tint);
         DrawViewportLighting(state, rainy);
         DrawSidebar(state);
-        if (state.Phase != GamePhase.Exam) DrawSidebarFooter(state);
+        if (state.Phase != GamePhase.Exam && state.Phase != GamePhase.Finale) DrawSidebarFooter(state);
         if (state.Phase == GamePhase.Period) DrawPeriodHud(state);
         if (state.Phase == GamePhase.Exam) DrawExamBar(state);
+        if (state.Phase == GamePhase.Finale) DrawFinaleBar(state);
         if (state.Phase == GamePhase.Rotation) DrawRotation(state);
+        if (state.TutorialActive && !string.IsNullOrEmpty(Simulation.TutorialPrompt(state)))
+        {
+            DrawParchment(40, 88, 900, 32);
+            DrawHudText(Trim(Simulation.TutorialPrompt(state), 78), 52, 96, 1, Ink);
+        }
         if (state.ToastMessage != null)
         {
             DrawParchment(300, 52, 560, 36);
@@ -947,15 +1003,20 @@ public sealed class SchoolRushGame : Game
         DrawStatSlot(x + 130, 322, 1, stress.ToString());
         DrawStatSlot(x + 260, 322, 2, state.Teachers[local].Gold.ToString());
         DrawStatSlot(x + 390, 322, 3, state.SchoolPrestige.ToString());
-        DrawHudText($"Term {state.Term}   Period {state.Period}/3", x, 362, 2, Ink);
+        DrawHudText($"Year {state.Year}  Term {state.Term}/4  Period {state.Period}/3", x, 358, 2, Ink);
+        var rivalSide = local == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
+        var youScore = Engine.GetClassroomMasteryAverage(state, local);
+        var rivalScore = Engine.GetClassroomMasteryAverage(state, rivalSide);
+        DrawHudText($"You {youScore}   Rival {rivalScore}   Year {state.YearLeftWins}-{state.YearRightWins}", x, 382, 1, Ink);
 
         if (state.Phase == GamePhase.Layout)
         {
             var analysis = LayoutEngine.AnalyzeClassroomLayout(local, state.Classrooms[local].Furniture, kids, state.Forecast);
-            DrawHudText("Layout Puzzle", x, 390, 2, Ink);
-            DrawHudText($"Synergy {analysis.SynergyScore}   Distraction {analysis.DistractionScore}   Net {analysis.NetScore}", x, 414, 1, Ink);
-            var line = 432;
-            foreach (var b in analysis.Breakdown.Take(4))
+            DrawHudText("Layout Puzzle", x, 404, 2, Ink);
+            DrawHudText($"Synergy {analysis.SynergyScore}   Distraction {analysis.DistractionScore}   Net {analysis.NetScore}", x, 428, 1, Ink);
+            DrawHudText(Trim(state.PeriodGoal, 52), x, 444, 1, Ink);
+            var line = 460;
+            foreach (var b in analysis.Breakdown.Take(3))
             {
                 DrawHudText(Trim(b.Label, 42) + $" ({(b.Value > 0 ? "+" : "")}{b.Value})", x, line, 1, Ink);
                 line += 14;
@@ -976,21 +1037,44 @@ public sealed class SchoolRushGame : Game
         }
         else if (state.Phase == GamePhase.Period)
         {
-            DrawHudText("Live Period", x, 390, 2, Ink);
-            DrawHudText($"Time left: {Math.Ceiling(state.TimeRemaining)}s", x, 418, 2, Ink);
-            DrawHudText($"Mastery {Engine.GetClassroomMasteryAverage(state, local)}", x, 442, 2, Ink);
-            DrawHudText($"Focus {Engine.GetClassroomFocusAverage(state, local)}", x, 466, 2, Ink);
-            DrawHudText("WASD  Shift dash  Space help  Q quiz", x, 498, 1, Ink);
+            var teacher = state.Teachers[local];
+            DrawHudText("Live Period", x, 404, 2, Ink);
+            DrawHudText($"Time left: {Math.Ceiling(state.TimeRemaining)}s", x, 428, 2, Ink);
+            DrawHudText($"Mastery {youScore}   Focus {Engine.GetClassroomFocusAverage(state, local)}", x, 452, 2, Ink);
+            DrawHudText(teacher.HelpCombo >= 2 ? $"Combo x{teacher.HelpCombo}" : "Help streak: chain Space", x, 478, 1, Ink);
+            DrawHudText(Trim(state.PeriodGoal, 52), x, 496, 1, Ink);
+            if (state.ActiveEvent is { Resolved: false })
+            {
+                DrawHudText($"Event {Math.Ceiling(state.ActiveEvent.TimeRemaining)}s", x, 514, 1, Ink);
+            }
+            DrawHudText("WASD  Shift dash  Space help  Q quiz", x, 534, 1, Ink);
         }
         else if (state.Phase == GamePhase.Exam && state.ExamSummary != null)
         {
-            DrawHudText("Exam Day", x, 390, 2, Ink);
-            var winner = state.ExamSummary.Winner == "tie" ? "It is a tie!" : state.Teachers[state.ExamSummary.Winner == "left" ? RoomSide.Left : RoomSide.Right].Name + " is Teacher of the Term!";
-            DrawWrapped(winner, x, 418, 2, Ink, 32);
-            DrawHudText("Red tiles mark the bottleneck heatmap.", x, 470, 1, Ink);
-            DrawHudText($"{state.Teachers[RoomSide.Left].Name}: {state.ExamSummary.LeftAvgScore}", x, 490, 1, Ink);
-            DrawHudText($"{state.Teachers[RoomSide.Right].Name}: {state.ExamSummary.RightAvgScore}", x, 506, 1, Ink);
-            DrawHudText($"Prestige +{state.ExamSummary.SchoolPrestigeEarned}", x, 522, 1, Ink);
+            DrawHudText("Exam Day", x, 404, 2, Ink);
+            var revealed = Math.Max(1, state.ExamRevealCount);
+            var leftShown = (int)MathF.Round(state.ExamSummary.LeftAvgScore * Math.Min(1f, revealed / (float)Math.Max(1, state.ExamSummary.StudentResults.Count)));
+            var rightShown = (int)MathF.Round(state.ExamSummary.RightAvgScore * Math.Min(1f, revealed / (float)Math.Max(1, state.ExamSummary.StudentResults.Count)));
+            var revealDone = state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f;
+            var winner = !revealDone
+                ? "Counting papers..."
+                : state.ExamSummary.Winner == "tie" ? "It is a tie!" : state.Teachers[state.ExamSummary.Winner == "left" ? RoomSide.Left : RoomSide.Right].Name + " is Teacher of the Term!";
+            DrawWrapped(winner, x, 428, 2, Ink, 32);
+            DrawHudText("Red tiles mark the bottleneck heatmap.", x, 478, 1, Ink);
+            DrawHudText($"{state.Teachers[RoomSide.Left].Name}: {leftShown}", x, 498, 1, Ink);
+            DrawHudText($"{state.Teachers[RoomSide.Right].Name}: {rightShown}", x, 514, 1, Ink);
+            DrawHudText($"Honors {state.ExamSummary.LeftHonorsCount}-{state.ExamSummary.RightHonorsCount}   Prestige +{state.ExamSummary.SchoolPrestigeEarned}", x, 530, 1, Ink);
+            DrawHudText($"Gold +{(local == RoomSide.Left ? state.ExamSummary.LeftGoldEarned : state.ExamSummary.RightGoldEarned)}", x, 546, 1, Ink);
+        }
+        else if (state.Phase == GamePhase.Finale && state.YearSummary != null)
+        {
+            DrawHudText("Year Finale", x, 404, 2, Ink);
+            var yearWinner = state.YearSummary.Winner == "tie"
+                ? "The year ends in a tie."
+                : state.Teachers[state.YearSummary.Winner == "left" ? RoomSide.Left : RoomSide.Right].Name + " wins the year!";
+            DrawWrapped(yearWinner, x, 432, 2, Ink, 32);
+            DrawHudText($"Terms won {state.YearSummary.LeftWins}-{state.YearSummary.RightWins}", x, 490, 2, Ink);
+            DrawHudText($"Prestige {state.YearSummary.TotalPrestige}", x, 518, 1, Ink);
         }
         DrawRivalDialogue(state);
     }
@@ -1003,14 +1087,21 @@ public sealed class SchoolRushGame : Game
         DrawHudText("Dash", 36, BottomY + 40, 2, Ink);
         Fill(96, BottomY + 46, 140, 12, new Color(90, 50, 24));
         Fill(96, BottomY + 46, (int)(140 * Math.Max(0, 1 - teacher.DashCooldown / 2.6f)), 12, new Color(47, 138, 82));
-        DrawHudText($"Hands {teacher.HandsAnswered}   Wakes {teacher.SleepersWoken}", 260, BottomY + 40, 2, Ink);
-        DrawHudText("Q Pop Quiz     Space Interact", 560, BottomY + 40, 2, Ink);
+        DrawHudText($"Hands {teacher.HandsAnswered}  Wakes {teacher.SleepersWoken}  Combo {teacher.HelpCombo}", 250, BottomY + 40, 2, Ink);
+        DrawHudText("Q Quiz   Space Help", 700, BottomY + 40, 2, Ink);
     }
 
     private void DrawExamBar(GameState state)
     {
         if (state.ExamSummary == null) return;
         DrawWoodFrame(16, BottomY, 1568, 116);
+        var revealDone = state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f;
+        if (!revealDone)
+        {
+            DrawParchment(28, BottomY + 18, 1200, 80);
+            DrawHudText("Exam papers coming in...", 48, BottomY + 42, 2, Ink);
+            return;
+        }
         for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
         {
             var card = state.ExamSummary.UpgradeOptions[i];
@@ -1020,7 +1111,21 @@ public sealed class SchoolRushGame : Game
             DrawHudText(card.Badge, 40 + i * 300, BottomY + 40, 1, new Color(120, 72, 40));
             DrawWrapped(card.Description, 40 + i * 300, BottomY + 54, 1, Ink, 36);
         }
-        Button(1280, BottomY + 18, 284, 80, "Start Term " + (state.Term + 1), state.SelectedUpgradeBySide[state.LocalSide] != null);
+        Button(980, BottomY + 18, 140, 36, "Reroll 40g", false);
+        Button(980, BottomY + 60, 140, 36, "Gadget 80g", false);
+        var nextLabel = state.Term >= Constants.TermsPerYear ? "Year Finale" : "Start Term " + (state.Term + 1);
+        Button(1280, BottomY + 18, 284, 80, nextLabel, state.SelectedUpgradeBySide[state.LocalSide] != null);
+    }
+
+    private void DrawFinaleBar(GameState state)
+    {
+        DrawWoodFrame(16, BottomY, 1568, 116);
+        DrawParchment(28, BottomY + 18, 1200, 80);
+        var line = state.YearSummary == null
+            ? "Year complete."
+            : $"Year {state.YearSummary.Year} closed. Terms {state.YearSummary.LeftWins}-{state.YearSummary.RightWins}.";
+        DrawHudText(line, 48, BottomY + 42, 2, Ink);
+        Button(1280, BottomY + 18, 284, 80, "Start Year " + (state.Year + 1), true);
     }
 
     private void DrawRotation(GameState state)
@@ -1245,7 +1350,10 @@ public sealed class SchoolRushGame : Game
         if (top >= WindowH - 8) return;
         DrawWoodFrame(SidebarX, top, SidebarW, WindowH - top - 8);
         DrawParchment(SidebarX + 12, top + 12, SidebarW - 24, WindowH - top - 32);
-        DrawHudText(state.Phase == GamePhase.Period ? "Walk the room. Help raised hands." : "Your classroom", SidebarX + 28, top + 28, 2, Ink);
+        var footer = state.Phase == GamePhase.Period
+            ? "Walk. Help hands. Chain a combo."
+            : state.TutorialActive ? "Read the prompt. Then ring the bell." : "Your classroom";
+        DrawHudText(footer, SidebarX + 28, top + 28, 2, Ink);
         DrawHudText("M mute    Esc title", SidebarX + 28, top + 56, 1, Ink);
     }
 
@@ -1360,13 +1468,22 @@ public sealed class SchoolRushGame : Game
                 AiRival.OptimizeAIRivalLayout(_state, RoomSide.Right);
             }
         }
-        else if (_state.Phase == GamePhase.Exam && !_upgradePickedForCapture && _state.ExamSummary != null)
+        else if (_state.Phase == GamePhase.Exam && _state.ExamSummary != null)
         {
-            Simulation.ApplyUpgradeToSide(_state, RoomSide.Left, _state.ExamSummary.UpgradeOptions[0]);
-            _upgradePickedForCapture = true;
+            Simulation.StepExamReveal(_state, dt);
+            var revealDone = _state.ExamRevealCount >= _state.ExamSummary.StudentResults.Count || _state.ExamRevealTimer > 2.4f;
+            if (revealDone && !_upgradePickedForCapture)
+            {
+                Simulation.ApplyUpgradeToSide(_state, RoomSide.Left, _state.ExamSummary.UpgradeOptions[0]);
+                _upgradePickedForCapture = true;
+            }
+        }
+        else if (_state.Phase == GamePhase.Finale)
+        {
+            Simulation.StartNextYear(_state);
         }
 
-        if (_capture.Time > 52f) Exit();
+        if (_capture.Time > 58f) Exit();
     }
 
     private InputState ReadPlayInput(KeyboardState keys) => new()
@@ -1632,14 +1749,7 @@ public sealed class SchoolRushGame : Game
     {
         if (state.Role != MultiplayerRole.Solo) return;
         var rival = state.LocalSide == RoomSide.Left ? state.Teachers[RoomSide.Right] : state.Teachers[RoomSide.Left];
-        var line = state.Phase switch
-        {
-            GamePhase.Layout => "Let's see whose room holds up today.",
-            GamePhase.Period => "Keep them awake. I am watching the clock.",
-            GamePhase.Rotation => "Hallway rush. Don't lose your sleepyheads.",
-            GamePhase.Exam => "Exam marks are in. May the best classroom win.",
-            _ => throw new ArgumentOutOfRangeException(nameof(state.Phase), state.Phase, null)
-        };
+        var line = AiRival.RivalSpeech(state);
         DrawWoodFrame(SidebarX + 20, 724, SidebarW - 40, 84);
         DrawParchment(SidebarX + 32, 736, SidebarW - 64, 60);
         var row = rival.Side == RoomSide.Left ? 12 : 13;
@@ -1754,12 +1864,13 @@ internal sealed class CaptureDirector
             Save(device, Path.Combine(_dir, "live-class-period.png"));
             _live = true;
         }
-        if (!_exam && state?.Phase == GamePhase.Exam && Time > 0.2f)
+        if (!_exam && state?.Phase == GamePhase.Exam && state.ExamSummary != null &&
+            (state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f))
         {
             Save(device, Path.Combine(_dir, "exam-day-upgrades.png"));
             _exam = true;
         }
-        if (frame % 2 == 0 && Time < 50f)
+        if (frame % 2 == 0 && Time < 56f)
         {
             var frames = Path.Combine(_dir, "frames");
             Directory.CreateDirectory(frames);

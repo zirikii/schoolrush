@@ -67,6 +67,8 @@ public sealed class AudioBank : IDisposable
                 case SimSoundEvent.PopQuiz: Play("quiz"); break;
                 case SimSoundEvent.Dash: Play("dash", 0.4f); break;
                 case SimSoundEvent.ExamFanfare: Play("fanfare"); break;
+                case SimSoundEvent.Combo: Play("success", 0.7f); break;
+                case SimSoundEvent.PeriodEvent: Play("quiz", 0.5f); break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(events), ev, null);
             }

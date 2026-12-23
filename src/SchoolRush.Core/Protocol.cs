@@ -99,6 +99,17 @@ public sealed class CompactSnapshot
     public ExamDaySummary? ExamSummary { get; set; }
     public Dictionary<RoomSide, string?> SelectedUpgradeBySide { get; set; } = [];
     public string? ToastMessage { get; set; }
+    public int Year { get; set; }
+    public int YearLeftWins { get; set; }
+    public int YearRightWins { get; set; }
+    public int TutorialStep { get; set; }
+    public bool TutorialActive { get; set; }
+    public PeriodEventState? ActiveEvent { get; set; }
+    public float ExamRevealTimer { get; set; }
+    public int ExamRevealCount { get; set; }
+    public string PeriodGoal { get; set; } = "";
+    public YearSummary? YearSummary { get; set; }
+    public int RerollsUsed { get; set; }
 
     public static CompactSnapshot Pack(GameState state) => new()
     {
@@ -117,7 +128,18 @@ public sealed class CompactSnapshot
         RotationRipples = state.RotationRipples,
         ExamSummary = state.ExamSummary,
         SelectedUpgradeBySide = state.SelectedUpgradeBySide,
-        ToastMessage = state.ToastMessage
+        ToastMessage = state.ToastMessage,
+        Year = state.Year,
+        YearLeftWins = state.YearLeftWins,
+        YearRightWins = state.YearRightWins,
+        TutorialStep = state.TutorialStep,
+        TutorialActive = state.TutorialActive,
+        ActiveEvent = state.ActiveEvent,
+        ExamRevealTimer = state.ExamRevealTimer,
+        ExamRevealCount = state.ExamRevealCount,
+        PeriodGoal = state.PeriodGoal,
+        YearSummary = state.YearSummary,
+        RerollsUsed = state.RerollsUsed
     };
 
     public void Apply(GameState state)
@@ -138,5 +160,16 @@ public sealed class CompactSnapshot
         state.ExamSummary = ExamSummary;
         state.SelectedUpgradeBySide = SelectedUpgradeBySide;
         state.ToastMessage = ToastMessage;
+        state.Year = Year;
+        state.YearLeftWins = YearLeftWins;
+        state.YearRightWins = YearRightWins;
+        state.TutorialStep = TutorialStep;
+        state.TutorialActive = TutorialActive;
+        state.ActiveEvent = ActiveEvent;
+        state.ExamRevealTimer = ExamRevealTimer;
+        state.ExamRevealCount = ExamRevealCount;
+        state.PeriodGoal = PeriodGoal;
+        state.YearSummary = YearSummary;
+        state.RerollsUsed = RerollsUsed;
     }
 }

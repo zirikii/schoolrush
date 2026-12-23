@@ -33,6 +33,8 @@ public static class Simulation
             teacher.ChannelingBoardTimer = 0;
             teacher.InteractAnimTimer = 0;
             teacher.Ready = false;
+            teacher.HelpCombo = 0;
+            teacher.HelpComboTimer = 0;
 
             var roomStudents = state.Students.Where(s => s.RoomSide == side).ToList();
             state.Classrooms[side].Furniture = LayoutEngine.AutoSeatStudentsInRoom(state.Classrooms[side].Furniture, roomStudents);
@@ -45,7 +47,35 @@ public static class Simulation
         state.Effects.Clear();
         state.DustPuffs.Clear();
         state.TimeRemaining = state.PeriodDuration;
+        state.ActiveEvent = PickPeriodEvent(state, rng);
+        state.PeriodGoal = Constants.PeriodGoalFor(state.Forecast, state.ActiveEvent, state.Term, state.Period);
+        if (state.TutorialActive && state.Term == 1 && state.Period == 1)
+        {
+            state.TutorialStep = Math.Max(state.TutorialStep, 3);
+        }
+        if (state.ActiveEvent != null)
+        {
+            state.ToastMessage = state.ActiveEvent.Title + ": " + state.ActiveEvent.Description;
+            state.ToastTimer = 3.4f;
+        }
         state.Phase = GamePhase.Period;
+    }
+
+    public static PeriodEventState? PickPeriodEvent(GameState state, Func<double>? rng = null)
+    {
+        rng ??= Random.Shared.NextDouble;
+        if (state.Term == 1 && state.Period == 1) return null;
+        var pressure = Constants.TermPressure(state.Term);
+        if (rng() > Math.Min(0.92f, 0.55f + pressure * 0.12f)) return null;
+        var info = Constants.PeriodEvents[(int)(rng() * Constants.PeriodEvents.Length) % Constants.PeriodEvents.Length];
+        return new PeriodEventState
+        {
+            Id = info.Id,
+            Title = info.Title,
+            Description = info.Description,
+            TimeRemaining = Math.Min(18f, state.PeriodDuration * 0.45f),
+            Resolved = false
+        };
     }
 
     public static bool TriggerPopQuiz(GameState state, RoomSide side, List<SimSoundEvent> events)
@@ -58,17 +88,25 @@ public static class Simulation
         teacher.PopQuizzesUsed += 1;
 
         var stressFactor = Math.Max(0.55f, 1 - state.CampusUpgrades.CourtyardLevel * 0.15f);
-        foreach (var stu in state.Students.Where(s => s.RoomSide == side))
+        var room = state.Students.Where(s => s.RoomSide == side).ToList();
+        var avgFocus = room.Count == 0 ? 50f : room.Average(s => s.Focus);
+        var focused = avgFocus >= 70;
+        var masteryGain = focused ? 18f : 10f;
+        var energyHit = focused ? 14f : 20f;
+        var stressHit = focused ? 14f : 24f;
+        foreach (var stu in room)
         {
-            stu.MasteryBySide[side] = Clamp(stu.MasteryBySide[side] + 14, 0, 100);
-            stu.Energy = Clamp(stu.Energy - 18, 5, 100);
-            stu.Stress = Clamp(stu.Stress + MathF.Round(20 * stressFactor), 0, 100);
+            stu.MasteryBySide[side] = Clamp(stu.MasteryBySide[side] + masteryGain, 0, 100);
+            stu.Energy = Clamp(stu.Energy - energyHit, 5, 100);
+            stu.Stress = Clamp(stu.Stress + MathF.Round(stressHit * stressFactor), 0, 100);
             stu.Emote = StudentEmote.Stressed;
             stu.EmoteTimer = 2.0f;
-            AddFloatingEffect(state, stu.WorldX, stu.WorldY - 0.6f, "+14 Quiz!", "#e8a838", 1.4f);
+            AddFloatingEffect(state, stu.WorldX, stu.WorldY - 0.6f, focused ? $"+{(int)masteryGain} Sharp quiz!" : $"+{(int)masteryGain} Quiz", "#e8a838", 1.4f);
         }
 
-        state.ToastMessage = $"{teacher.Name} dropped a Pop Quiz! (+14 Mastery, -Energy, +Stress)";
+        state.ToastMessage = focused
+            ? $"{teacher.Name} timed a sharp Pop Quiz! Class was focused."
+            : $"{teacher.Name} dropped a Pop Quiz on a tired class.";
         state.ToastTimer = 3.2f;
         events.Add(SimSoundEvent.PopQuiz);
         return true;
@@ -81,9 +119,10 @@ public static class Simulation
         var refY = clickWorld?.Y ?? teacher.WorldY;
         teacher.InteractAnimTimer = 0.28f;
 
+        var helpRange = 2.4f + teacher.InteractRangeBonus;
         var planeIdx = state.Airplanes.FindIndex(p =>
             p.RoomSide == side &&
-            (Hypot(p.X - teacher.WorldX, p.Y - teacher.WorldY) <= 2.3f ||
+            (Hypot(p.X - teacher.WorldX, p.Y - teacher.WorldY) <= 2.3f + teacher.InteractRangeBonus ||
              (clickWorld != null && Hypot(p.X - clickWorld.Value.X, p.Y - clickWorld.Value.Y) <= 1.6f)));
         if (planeIdx >= 0)
         {
@@ -96,6 +135,7 @@ public static class Simulation
                 s.Stress = Clamp(s.Stress - 4, 0, 100);
             }
             AddFloatingEffect(state, plane.X, plane.Y - 0.4f, "Confiscated!", "#4fa870", 1.3f);
+            RegisterHelpCombo(state, teacher, side, events);
             events.Add(SimSoundEvent.AirplaneCaught);
             return true;
         }
@@ -109,7 +149,7 @@ public static class Simulation
             if (!isUrgent) continue;
             var dTeacher = Hypot(stu.WorldX - teacher.WorldX, stu.WorldY - teacher.WorldY);
             var dRef = Hypot(stu.WorldX - refX, stu.WorldY - refY);
-            var withinRange = dTeacher <= 2.4f || (clickWorld != null && dRef <= 1.4f && dTeacher <= 4.5f);
+            var withinRange = dTeacher <= helpRange || (clickWorld != null && dRef <= 1.4f && dTeacher <= 4.5f + teacher.InteractRangeBonus);
             if (withinRange && dRef < bestUrgentDist)
             {
                 bestUrgent = stu;
@@ -121,14 +161,21 @@ public static class Simulation
         {
             if (bestUrgent.Emote == StudentEmote.HandRaised)
             {
-                bestUrgent.MasteryBySide[side] = Clamp(bestUrgent.MasteryBySide[side] + 12, 0, 100);
+                var comboBonus = RegisterHelpCombo(state, teacher, side, events);
+                var gain = 12 + comboBonus;
+                bestUrgent.MasteryBySide[side] = Clamp(bestUrgent.MasteryBySide[side] + gain, 0, 100);
                 bestUrgent.Focus = Clamp(bestUrgent.Focus + 10, 0, 100);
                 bestUrgent.Stress = Clamp(bestUrgent.Stress - 6, 0, 100);
                 bestUrgent.Emote = StudentEmote.Mastery;
                 bestUrgent.EmoteTimer = 1.4f;
                 bestUrgent.HandRaisedTimer = 0;
                 teacher.HandsAnswered += 1;
-                AddFloatingEffect(state, bestUrgent.WorldX, bestUrgent.WorldY - 0.65f, "+12 Mastery", "#f4c542", 1.4f);
+                AddFloatingEffect(state, bestUrgent.WorldX, bestUrgent.WorldY - 0.65f, comboBonus > 0 ? $"+{gain:0} Combo x{teacher.HelpCombo}" : $"+{gain:0} Mastery", "#f4c542", 1.4f);
+                if (state.ActiveEvent?.Id == PeriodEventId.InspectorVisit)
+                {
+                    state.SchoolPrestige += 2;
+                }
+                if (state.TutorialActive && state.TutorialStep <= 3) state.TutorialStep = 4;
                 events.Add(SimSoundEvent.HandAnswered);
                 return true;
             }
@@ -140,6 +187,7 @@ public static class Simulation
                 bestUrgent.EmoteTimer = 1.2f;
                 bestUrgent.SleepTimer = 0;
                 teacher.SleepersWoken += 1;
+                RegisterHelpCombo(state, teacher, side, events);
                 AddFloatingEffect(state, bestUrgent.WorldX, bestUrgent.WorldY - 0.65f, "Wide Awake!", "#6ea8dc", 1.3f);
                 events.Add(SimSoundEvent.WakeUp);
                 return true;
@@ -153,6 +201,22 @@ public static class Simulation
                 bestUrgent.EmoteTimer = 1.2f;
                 bestUrgent.ChatterTimer = 0;
                 teacher.DisruptionsStopped += 1;
+                if (teacher.QuietVoiceBonus > 0)
+                {
+                    foreach (var other in roomStudents.Where(s => s.Id != bestUrgent.Id && s.Trait == StudentTrait.Chatterbox))
+                    {
+                        if (Hypot(other.WorldX - bestUrgent.WorldX, other.WorldY - bestUrgent.WorldY) > 2.4f) continue;
+                        other.Stress = Clamp(other.Stress - 8 * teacher.QuietVoiceBonus, 0, 100);
+                        other.Focus = Clamp(other.Focus + 8, 0, 100);
+                        if (other.Emote == StudentEmote.Chatting)
+                        {
+                            other.Emote = StudentEmote.Calm;
+                            other.EmoteTimer = 1.0f;
+                            other.ChatterTimer = 0;
+                        }
+                    }
+                }
+                RegisterHelpCombo(state, teacher, side, events);
                 AddFloatingEffect(state, bestUrgent.WorldX, bestUrgent.WorldY - 0.65f, "Shh! Focused", "#5ea66f", 1.3f);
                 events.Add(SimSoundEvent.QuietChatter);
                 return true;
@@ -171,7 +235,7 @@ public static class Simulation
                 teacher.ChannelingBoardTimer = 1.2f;
                 var cone = LayoutEngine.GetWhiteboardConeTiles(board);
                 var desks = state.Classrooms[side].Furniture.Where(f => f.Type == FurnitureType.Desk);
-                var bonus = (int)MathF.Round(5.5f * state.Forecast.BoardBonusMult);
+                var bonus = (int)MathF.Round((5.5f + teacher.BoardLectureBonus) * state.Forecast.BoardBonusMult);
                 var boostedCount = 0;
                 foreach (var desk in desks)
                 {
@@ -216,7 +280,27 @@ public static class Simulation
             return true;
         }
 
+        var waiting = roomStudents.FirstOrDefault(s => s.Emote is StudentEmote.HandRaised or StudentEmote.Sleeping or StudentEmote.Chatting or StudentEmote.Clown);
+        AddFloatingEffect(state, teacher.WorldX, teacher.WorldY - 0.7f, waiting != null ? "Too far!" : "All calm", "#d9534f", 0.9f);
         return false;
+    }
+
+    private static float RegisterHelpCombo(GameState state, TeacherState teacher, RoomSide side, List<SimSoundEvent> events)
+    {
+        if (teacher.HelpComboTimer > 0) teacher.HelpCombo += 1;
+        else teacher.HelpCombo = 1;
+        teacher.HelpComboTimer = Constants.HelpComboWindow;
+        teacher.BestCombo = Math.Max(teacher.BestCombo, teacher.HelpCombo);
+        var bonus = teacher.HelpCombo >= 2 ? teacher.HelpCombo * (1f + teacher.ComboBonus) : 0f;
+        if (teacher.HelpCombo >= 2)
+        {
+            foreach (var stu in state.Students.Where(s => s.RoomSide == side && s.Seated))
+            {
+                stu.MasteryBySide[side] = Clamp(stu.MasteryBySide[side] + bonus * 0.15f, 0, 100);
+            }
+            events.Add(SimSoundEvent.Combo);
+        }
+        return bonus;
     }
 
     public static void StepTeacherMovement(GameState state, RoomSide side, InputState input, float dt, List<SimSoundEvent> events, Func<double>? rng = null)
@@ -236,6 +320,11 @@ public static class Simulation
         if (teacher.PopQuizFlashTimer > 0) teacher.PopQuizFlashTimer = Math.Max(0, teacher.PopQuizFlashTimer - dt);
         if (teacher.ChannelingBoardTimer > 0) teacher.ChannelingBoardTimer = Math.Max(0, teacher.ChannelingBoardTimer - dt);
         if (teacher.InteractAnimTimer > 0) teacher.InteractAnimTimer = Math.Max(0, teacher.InteractAnimTimer - dt);
+        if (teacher.HelpComboTimer > 0)
+        {
+            teacher.HelpComboTimer = Math.Max(0, teacher.HelpComboTimer - dt);
+            if (teacher.HelpComboTimer == 0) teacher.HelpCombo = 0;
+        }
 
         float mx = 0, my = 0;
         if (input.Left) mx -= 1;
@@ -296,9 +385,13 @@ public static class Simulation
             [RoomSide.Right] = LayoutEngine.AnalyzeClassroomLayout(RoomSide.Right, state.Classrooms[RoomSide.Right].Furniture, state.Students.Where(s => s.RoomSide == RoomSide.Right).ToList(), state.Forecast)
         };
 
+        TickPeriodEvent(state, dt, events, rng);
+
         var libraryBonus = 1 + state.CampusUpgrades.LibraryLevel * 0.12f;
         var courtyardStressMult = Math.Max(0.55f, 1 - state.CampusUpgrades.CourtyardLevel * 0.15f);
         var cafeteriaDrainMult = Math.Max(0.6f, 1 - state.CampusUpgrades.CafeteriaLevel * 0.18f);
+        var pressure = Constants.TermPressure(state.Term);
+        var eventId = state.ActiveEvent is { Resolved: false } ? state.ActiveEvent.Id : PeriodEventId.None;
 
         foreach (var stu in state.Students)
         {
@@ -337,10 +430,13 @@ public static class Simulation
             }
 
             var traitDrain = stu.Trait == StudentTrait.Sleepyhead ? 1.55f * state.Forecast.SleepRateMult : 0.65f;
-            var netEnergy = (mods.EnergyRate * 0.6f - traitDrain * cafeteriaDrainMult) * dt;
+            if (eventId == PeriodEventId.PizzaParty) traitDrain *= 0.55f;
+            var netEnergy = (mods.EnergyRate * 0.6f - traitDrain * cafeteriaDrainMult * pressure) * dt;
             stu.Energy = Clamp(stu.Energy + netEnergy, 5, 100);
 
-            var distractionStress = mods.DistractionRate * 1.15f * courtyardStressMult;
+            var distractionStress = mods.DistractionRate * 1.15f * courtyardStressMult * pressure;
+            if (eventId == PeriodEventId.FireDrill) distractionStress += 1.4f;
+            if (eventId == PeriodEventId.PizzaParty && stu.Trait == StudentTrait.Chatterbox) distractionStress += 0.8f;
             var calmRelief = (0.45f + mods.CalmRate * 0.65f) * (stu.Emote == StudentEmote.Chatting ? 0.35f : 1f);
             stu.Stress = Clamp(stu.Stress + (distractionStress - calmRelief) * dt, 0, 100);
 
@@ -355,6 +451,7 @@ public static class Simulation
                     var sleepChanceBase = stu.Trait == StudentTrait.Sleepyhead
                         ? 0.055f * state.Forecast.SleepRateMult
                         : stu.Energy < 38 ? 0.04f * state.Forecast.SleepRateMult : 0f;
+                    sleepChanceBase *= pressure;
                     if (sleepChanceBase > 0 && rng() < sleepChanceBase * dt)
                     {
                         stu.Emote = StudentEmote.Sleeping;
@@ -364,7 +461,8 @@ public static class Simulation
 
                 if (stu.Emote == StudentEmote.None && stu.Trait == StudentTrait.Chatterbox && mods.DistractionRate > 0)
                 {
-                    var chatChance = 0.065f * state.Forecast.ChatterRateMult;
+                    var chatChance = 0.065f * state.Forecast.ChatterRateMult * pressure;
+                    if (eventId == PeriodEventId.PizzaParty) chatChance *= 1.45f;
                     if (rng() < chatChance * dt)
                     {
                         stu.Emote = StudentEmote.Chatting;
@@ -375,6 +473,7 @@ public static class Simulation
                 if (stu.Emote == StudentEmote.None)
                 {
                     var handChance = stu.Trait == StudentTrait.Struggler ? 0.12f : stu.Trait == StudentTrait.Overachiever ? 0.08f : 0.05f;
+                    if (eventId == PeriodEventId.InspectorVisit) handChance *= 1.7f;
                     if (rng() < handChance * dt)
                     {
                         stu.Emote = StudentEmote.HandRaised;
@@ -386,6 +485,8 @@ public static class Simulation
             if (stu.Trait == StudentTrait.ClassClown && stu.Emote != StudentEmote.Sleeping)
             {
                 var clownRate = mods.DistractionRate > 0 ? 1.55f : 0.85f;
+                if (eventId == PeriodEventId.HallwayNoise) clownRate *= 1.7f;
+                clownRate *= pressure;
                 stu.ClownCooldown -= dt * clownRate;
                 if (stu.ClownCooldown <= 0)
                 {
@@ -431,7 +532,10 @@ public static class Simulation
             {
                 var focusFactor = 0.45f + (stu.Focus / 100f) * 0.7f;
                 var waitingPenalty = stu.Emote == StudentEmote.HandRaised ? 0.45f : 1f;
-                var gain = baseMasteryRate * mods.MasteryMult * libraryBonus * focusFactor * waitingPenalty * dt;
+                var eventMastery = 1f;
+                if (eventId == PeriodEventId.FireDrill) eventMastery = 0.72f;
+                if (eventId == PeriodEventId.StarStudent && stu.Trait == StudentTrait.Overachiever && stu.Focus >= 70) eventMastery = 1.4f;
+                var gain = baseMasteryRate * mods.MasteryMult * libraryBonus * focusFactor * waitingPenalty * eventMastery * dt;
                 stu.MasteryBySide[side] = Clamp(stu.MasteryBySide[side] + gain, 0, 100);
 
                 if (stu.Emote == StudentEmote.HandRaised)
@@ -593,20 +697,30 @@ public static class Simulation
         state.Teachers[RoomSide.Right].Ready = false;
         state.Teachers[RoomSide.Left].PopQuizzesUsed = 0;
         state.Teachers[RoomSide.Right].PopQuizzesUsed = 0;
+        state.ActiveEvent = null;
+        state.PeriodGoal = Constants.PeriodGoalFor(state.Forecast, null, state.Term, state.Period);
+        if (state.TutorialActive && state.Term == 1) state.TutorialStep = 2;
         state.Phase = GamePhase.Layout;
     }
 
-    public static List<UpgradeCard> SelectUpgradeOptions(IReadOnlyList<FurnitureItem> furniture, int term)
+    public static List<UpgradeCard> SelectUpgradeOptions(IReadOnlyList<FurnitureItem> furniture, int term, int rerolls = 0)
     {
         var ownedTypes = furniture.Select(f => f.Type).ToHashSet();
         var gadgets = Constants.UpgradePool.Where(u => u.Category == UpgradeCategory.Gadget).ToList();
         var buffs = Constants.UpgradePool.Where(u => u.Category == UpgradeCategory.Buff).ToList();
         var campus = Constants.UpgradePool.Where(u => u.Category == UpgradeCategory.Campus).ToList();
         var sortedGadgets = gadgets.OrderBy(a => a.FurnitureType != null && ownedTypes.Contains(a.FurnitureType.Value) ? 1 : 0).ToList();
-        var pick1 = sortedGadgets[(term - 1) % sortedGadgets.Count];
-        var pick2 = sortedGadgets.FirstOrDefault(g => g.Id != pick1.Id && g.FurnitureType != null && !ownedTypes.Contains(g.FurnitureType.Value))
-                    ?? buffs[(term - 1) % buffs.Count];
-        var pick3 = campus[(term - 1) % campus.Count];
+        var salt = term + rerolls * 3;
+        var pick1 = sortedGadgets[(salt - 1) % sortedGadgets.Count];
+        var pick2 = buffs[(salt - 1) % buffs.Count];
+        var unusedGadget = sortedGadgets.FirstOrDefault(g => g.Id != pick1.Id && g.FurnitureType != null && !ownedTypes.Contains(g.FurnitureType.Value));
+        if (unusedGadget != null && rerolls % 2 == 0) pick2 = unusedGadget;
+        var pick3 = campus[(salt - 1) % campus.Count];
+        if (term >= 3 && rerolls == 0)
+        {
+            pick3 = buffs[(salt + 1) % buffs.Count];
+            if (pick3.Id == pick2.Id) pick3 = campus[(salt - 1) % campus.Count];
+        }
         return [pick1, pick2, pick3];
     }
 
@@ -629,14 +743,19 @@ public static class Simulation
         var count = Math.Max(1, studentResults.Count);
         var leftAvgScore = (int)MathF.Round(studentResults.Sum(r => r.LeftScore) / (float)count);
         var rightAvgScore = (int)MathF.Round(studentResults.Sum(r => r.RightScore) / (float)count);
-        var leftHonorsCount = studentResults.Count(r => r.LeftScore >= 75);
-        var rightHonorsCount = studentResults.Count(r => r.RightScore >= 75);
+        var leftHonorsNeed = Constants.HonorsThreshold - (int)MathF.Round(state.Teachers[RoomSide.Left].HonorBonus);
+        var rightHonorsNeed = Constants.HonorsThreshold - (int)MathF.Round(state.Teachers[RoomSide.Right].HonorBonus);
+        var leftHonorsCount = studentResults.Count(r => r.LeftScore >= leftHonorsNeed);
+        var rightHonorsCount = studentResults.Count(r => r.RightScore >= rightHonorsNeed);
 
         var winner = "tie";
         if (leftAvgScore > rightAvgScore) winner = "left";
         else if (rightAvgScore > leftAvgScore) winner = "right";
         else if (leftHonorsCount > rightHonorsCount) winner = "left";
         else if (rightHonorsCount > leftHonorsCount) winner = "right";
+
+        if (winner == "left") state.YearLeftWins += 1;
+        else if (winner == "right") state.YearRightWins += 1;
 
         var schoolPrestigeEarned = (int)MathF.Round((leftAvgScore + rightAvgScore) * 0.85f) + (leftHonorsCount + rightHonorsCount) * 6;
         state.SchoolPrestige += schoolPrestigeEarned;
@@ -663,13 +782,65 @@ public static class Simulation
                 [RoomSide.Left] = BuildHeatmapTiles(state.Classrooms[RoomSide.Left].HeatmapAccum),
                 [RoomSide.Right] = BuildHeatmapTiles(state.Classrooms[RoomSide.Right].HeatmapAccum)
             },
-            UpgradeOptions = SelectUpgradeOptions(state.Classrooms[state.LocalSide].Furniture, state.Term)
+            UpgradeOptions = SelectUpgradeOptions(state.Classrooms[state.LocalSide].Furniture, state.Term, state.RerollsUsed),
+            YearFinale = state.Term >= Constants.TermsPerYear,
+            YearLeftWins = state.YearLeftWins,
+            YearRightWins = state.YearRightWins
         };
 
         state.ExamSummary = summary;
         state.SelectedUpgradeBySide = new Dictionary<RoomSide, string?> { [RoomSide.Left] = null, [RoomSide.Right] = null };
+        state.ExamRevealTimer = 0;
+        state.ExamRevealCount = 0;
+        state.ActiveEvent = null;
+        if (state.TutorialActive && state.Term == 1) state.TutorialStep = 5;
         state.Phase = GamePhase.Exam;
         return summary;
+    }
+
+    public static void StepExamReveal(GameState state, float dt)
+    {
+        if (state.Phase != GamePhase.Exam || state.ExamSummary == null) return;
+        state.ExamRevealTimer += dt;
+        var total = Math.Max(1, state.ExamSummary.StudentResults.Count);
+        state.ExamRevealCount = Math.Min(total, (int)MathF.Floor(state.ExamRevealTimer * 6f));
+    }
+
+    public static bool TryRerollUpgrades(GameState state, RoomSide side)
+    {
+        if (state.Phase != GamePhase.Exam || state.ExamSummary == null) return false;
+        var teacher = state.Teachers[side];
+        if (teacher.Gold < Constants.GoldRerollCost) return false;
+        teacher.Gold -= Constants.GoldRerollCost;
+        state.RerollsUsed += 1;
+        state.ExamSummary.UpgradeOptions = SelectUpgradeOptions(state.Classrooms[side].Furniture, state.Term, state.RerollsUsed);
+        state.SelectedUpgradeBySide[side] = null;
+        state.ToastMessage = "New upgrade cards dealt.";
+        state.ToastTimer = 2.2f;
+        return true;
+    }
+
+    public static bool TryBuyGadget(GameState state, RoomSide side)
+    {
+        if (state.Phase != GamePhase.Exam) return false;
+        var teacher = state.Teachers[side];
+        if (teacher.Gold < Constants.GoldGadgetCost) return false;
+        teacher.Gold -= Constants.GoldGadgetCost;
+        var owned = state.Classrooms[side].Furniture.Select(f => f.Type).ToHashSet();
+        FurnitureType[] gadgets = [FurnitureType.Fan, FurnitureType.Divider, FurnitureType.Bench, FurnitureType.Bookshelf];
+        var pick = FurnitureType.Divider;
+        foreach (var gadget in gadgets)
+        {
+            if (!owned.Contains(gadget))
+            {
+                pick = gadget;
+                break;
+            }
+        }
+        state.Classrooms[side].Inventory.Add(pick);
+        state.ToastMessage = $"Bought a {Constants.FurnitureCatalog[pick].Name}.";
+        state.ToastTimer = 2.2f;
+        return true;
     }
 
     public static void ApplyUpgradeToSide(GameState state, RoomSide side, UpgradeCard card)
@@ -687,13 +858,26 @@ public static class Simulation
             case UpgradeEffectKey.CampusCafeteria: state.CampusUpgrades.CafeteriaLevel += 1; break;
             case UpgradeEffectKey.CampusLibrary: state.CampusUpgrades.LibraryLevel += 1; break;
             case UpgradeEffectKey.CampusCourtyard: state.CampusUpgrades.CourtyardLevel += 1; break;
+            case UpgradeEffectKey.LessonPlan: teacher.BoardLectureBonus += 3f; break;
+            case UpgradeEffectKey.HallPass: teacher.InteractRangeBonus += 0.7f; break;
+            case UpgradeEffectKey.ComboChalk: teacher.ComboBonus += 2f; break;
+            case UpgradeEffectKey.QuietVoice: teacher.QuietVoiceBonus += 1f; break;
+            case UpgradeEffectKey.GoldStarChart: teacher.HonorBonus += 5f; break;
+            case UpgradeEffectKey.AddBookshelf: room.Inventory.Add(FurnitureType.Bookshelf); break;
             default: throw new ArgumentOutOfRangeException(nameof(card), card.EffectKey, null);
         }
         state.SelectedUpgradeBySide[side] = card.Id;
+        if (state.TutorialActive) state.TutorialActive = false;
     }
 
     public static void StartNextTerm(GameState state)
     {
+        if (state.Term >= Constants.TermsPerYear)
+        {
+            BeginYearFinale(state);
+            return;
+        }
+
         state.Term += 1;
         state.Period = 1;
         state.Forecast = PickForecastForPeriod(state.Term, 1);
@@ -706,6 +890,10 @@ public static class Simulation
         state.Teachers[RoomSide.Right].Ready = false;
         state.Teachers[RoomSide.Left].PopQuizzesUsed = 0;
         state.Teachers[RoomSide.Right].PopQuizzesUsed = 0;
+        state.RerollsUsed = 0;
+        state.ActiveEvent = null;
+        state.PeriodGoal = Constants.PeriodGoalFor(state.Forecast, null, state.Term, 1);
+        if (state.Term > 1) state.TutorialActive = false;
 
         var baseEnergy = Clamp(86 + state.CampusUpgrades.CafeteriaLevel * 10, 86, 100);
         foreach (var stu in state.Students)
@@ -727,6 +915,115 @@ public static class Simulation
             state.Classrooms[side].Furniture = LayoutEngine.AutoSeatStudentsInRoom(state.Classrooms[side].Furniture, roomStudents);
         }
         state.Phase = GamePhase.Layout;
+    }
+
+    public static void BeginYearFinale(GameState state)
+    {
+        var winner = "tie";
+        if (state.YearLeftWins > state.YearRightWins) winner = "left";
+        else if (state.YearRightWins > state.YearLeftWins) winner = "right";
+        state.YearSummary = new YearSummary
+        {
+            Year = state.Year,
+            LeftWins = state.YearLeftWins,
+            RightWins = state.YearRightWins,
+            Winner = winner,
+            TotalPrestige = state.SchoolPrestige
+        };
+        state.ExamSummary = null;
+        state.Phase = GamePhase.Finale;
+    }
+
+    public static void StartNextYear(GameState state)
+    {
+        state.Year += 1;
+        state.Term = 1;
+        state.Period = 1;
+        state.YearLeftWins = 0;
+        state.YearRightWins = 0;
+        state.YearSummary = null;
+        state.TutorialActive = false;
+        state.Forecast = PickForecastForPeriod(1, 1);
+        state.ExamSummary = null;
+        state.RotationRipples = [];
+        state.SelectedUpgradeBySide = new Dictionary<RoomSide, string?> { [RoomSide.Left] = null, [RoomSide.Right] = null };
+        state.Classrooms[RoomSide.Left].HeatmapAccum = [];
+        state.Classrooms[RoomSide.Right].HeatmapAccum = [];
+        state.Teachers[RoomSide.Left].Ready = false;
+        state.Teachers[RoomSide.Right].Ready = false;
+        state.RerollsUsed = 0;
+        state.PeriodGoal = Constants.PeriodGoalFor(state.Forecast, null, 1, 1);
+
+        var baseEnergy = Clamp(86 + state.CampusUpgrades.CafeteriaLevel * 10, 86, 100);
+        foreach (var stu in state.Students)
+        {
+            stu.RoomSide = stu.Group == "A" ? RoomSide.Left : RoomSide.Right;
+            stu.Energy = baseEnergy;
+            stu.Stress = Math.Max(4, 12 - state.CampusUpgrades.CourtyardLevel * 4);
+            stu.Focus = 90;
+            stu.MasteryBySide = new Dictionary<RoomSide, float> { [RoomSide.Left] = 10, [RoomSide.Right] = 10 };
+            stu.Emote = StudentEmote.None;
+            stu.EmoteTimer = 0;
+            stu.LastPeriodDelta = null;
+            stu.Seated = false;
+        }
+
+        foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
+        {
+            var roomStudents = state.Students.Where(s => s.RoomSide == side).ToList();
+            state.Classrooms[side].Furniture = LayoutEngine.AutoSeatStudentsInRoom(state.Classrooms[side].Furniture, roomStudents);
+        }
+        state.Phase = GamePhase.Layout;
+    }
+
+    public static string TutorialPrompt(GameState state)
+    {
+        if (!state.TutorialActive) return "";
+        return state.TutorialStep switch
+        {
+            1 => "First term: read the forecast, then split chatterboxes who sit together.",
+            2 => "Seat kids so green links grow and red links break. Then ring the bell.",
+            3 => "Walk to a raised hand and press Space. A streak builds a combo.",
+            4 => "Keep helping. Watch your score against the rival in the sidebar.",
+            5 => "Exam Day: pick an upgrade that fits the room you just taught.",
+            _ => "Keep the class moving. The year ends after term 4."
+        };
+    }
+
+    private static void TickPeriodEvent(GameState state, float dt, List<SimSoundEvent> events, Func<double> rng)
+    {
+        var ev = state.ActiveEvent;
+        if (ev == null || ev.Resolved) return;
+        ev.TimeRemaining -= dt;
+        if (ev.Id == PeriodEventId.SurpriseQuiz && ev.TimeRemaining < 16f && !ev.Resolved)
+        {
+            foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
+            {
+                foreach (var stu in state.Students.Where(s => s.RoomSide == side && s.Seated))
+                {
+                    stu.MasteryBySide[side] = Clamp(stu.MasteryBySide[side] + 8, 0, 100);
+                    stu.Energy = Clamp(stu.Energy - 8, 5, 100);
+                }
+            }
+            ev.Resolved = true;
+            events.Add(SimSoundEvent.PeriodEvent);
+            state.ToastMessage = "Surprise Quiz landed in both rooms.";
+            state.ToastTimer = 2.4f;
+        }
+        if (ev.TimeRemaining <= 0)
+        {
+            if (ev.Id == PeriodEventId.StarStudent)
+            {
+                foreach (var stu in state.Students.Where(s => s.Trait == StudentTrait.Overachiever && s.Focus >= 70))
+                {
+                    stu.MasteryBySide[stu.RoomSide] = Clamp(stu.MasteryBySide[stu.RoomSide] + 10, 0, 100);
+                    AddFloatingEffect(state, stu.WorldX, stu.WorldY - 0.6f, "+10 Star!", "#f4c542", 1.3f);
+                }
+            }
+            ev.Resolved = true;
+            events.Add(SimSoundEvent.PeriodEvent);
+        }
+        _ = rng;
     }
 
     private static void PlaceInHallway(GameState state, RoomSide side)

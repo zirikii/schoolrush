@@ -14,6 +14,11 @@ public static class Constants
     public const int RoomRows = 14;
     public const float DefaultPeriodSeconds = 65f;
     public const int PeriodsPerTerm = 3;
+    public const int TermsPerYear = 4;
+    public const float HelpComboWindow = 2.6f;
+    public const int GoldRerollCost = 40;
+    public const int GoldGadgetCost = 80;
+    public const int HonorsThreshold = 75;
 
     public static readonly Dictionary<RoomSide, (int X, int Y)> RoomOrigins = new()
     {
@@ -80,8 +85,33 @@ public static class Constants
         new() { Id = "upg_sneakers", Title = "Hallway Sneakers", Category = UpgradeCategory.Buff, Badge = "Teacher Buff", Description = "+20% teacher walking speed and snappier quick-dash recovery.", EffectKey = UpgradeEffectKey.SpeedSneakers },
         new() { Id = "upg_cafeteria", Title = "Campus Cafeteria", Category = UpgradeCategory.Campus, Badge = "Shared Campus", Description = "Shared upgrade! All students in BOTH classrooms start periods with +15 Energy and tire slower.", EffectKey = UpgradeEffectKey.CampusCafeteria },
         new() { Id = "upg_library", Title = "School Library", Category = UpgradeCategory.Campus, Badge = "Shared Campus", Description = "Shared upgrade! Every student in BOTH classrooms gains +12% passive Mastery speed.", EffectKey = UpgradeEffectKey.CampusLibrary },
-        new() { Id = "upg_courtyard", Title = "Sunlit Courtyard", Category = UpgradeCategory.Campus, Badge = "Shared Campus", Description = "Shared upgrade! Reduces Stress buildup by 15% across the entire school.", EffectKey = UpgradeEffectKey.CampusCourtyard }
+        new() { Id = "upg_courtyard", Title = "Sunlit Courtyard", Category = UpgradeCategory.Campus, Badge = "Shared Campus", Description = "Shared upgrade! Reduces Stress buildup by 15% across the entire school.", EffectKey = UpgradeEffectKey.CampusCourtyard },
+        new() { Id = "upg_lesson", Title = "Lesson Plan Binder", Category = UpgradeCategory.Buff, Badge = "Teacher Buff", Description = "Whiteboard lectures grant +3 extra Mastery. Combos with a strong sightline.", EffectKey = UpgradeEffectKey.LessonPlan },
+        new() { Id = "upg_hallpass", Title = "Hall Pass Lanyard", Category = UpgradeCategory.Buff, Badge = "Teacher Buff", Description = "Help, wake, and hush range +0.7 tiles. Pairs with Hallway Sneakers.", EffectKey = UpgradeEffectKey.HallPass },
+        new() { Id = "upg_chalk", Title = "Combo Chalk", Category = UpgradeCategory.Buff, Badge = "Teacher Buff", Description = "Each help in a streak adds +2 Mastery. Rewards a tight live-period loop.", EffectKey = UpgradeEffectKey.ComboChalk },
+        new() { Id = "upg_quiet", Title = "Quiet Voice", Category = UpgradeCategory.Buff, Badge = "Teacher Buff", Description = "Hushing chatter or a clown also calms adjacent Chatterboxes.", EffectKey = UpgradeEffectKey.QuietVoice },
+        new() { Id = "upg_goldstar", Title = "Gold Star Chart", Category = UpgradeCategory.Buff, Badge = "Teacher Buff", Description = "Honors threshold drops by 5. Stacks with Library mastery speed.", EffectKey = UpgradeEffectKey.GoldStarChart },
+        new() { Id = "upg_books", Title = "Rolling Bookshelf", Category = UpgradeCategory.Gadget, Badge = "Gadget", Description = "Add a second Bookshelf so more desks sit in the reference aura.", FurnitureType = FurnitureType.Bookshelf, EffectKey = UpgradeEffectKey.AddBookshelf }
     ];
+
+    public static readonly PeriodEventInfo[] PeriodEvents =
+    [
+        new(PeriodEventId.FireDrill, "Fire Drill", "Stress jumps. Calm the room fast or mastery stalls."),
+        new(PeriodEventId.InspectorVisit, "Inspector Visit", "Raised hands appear more often. Answer them for a prestige bump."),
+        new(PeriodEventId.PizzaParty, "Pizza Party", "Energy recovers, but Chatterboxes get louder."),
+        new(PeriodEventId.SurpriseQuiz, "Surprise Quiz", "A free mini-quiz hits both rooms. Follow up or fall behind."),
+        new(PeriodEventId.HallwayNoise, "Hallway Noise", "Clowns throw more planes until someone restores order."),
+        new(PeriodEventId.StarStudent, "Star Student", "One Overachiever shines. Keep them focused for a mastery burst.")
+    ];
+
+    public static float TermPressure(int term) => 1f + Math.Max(0, term - 1) * 0.12f + (term >= TermsPerYear ? 0.08f : 0f);
+
+    public static string PeriodGoalFor(DailyForecast forecast, PeriodEventState? ev, int term, int period)
+    {
+        if (ev != null && ev.Id != PeriodEventId.None) return ev.Title + ": " + ev.Description;
+        if (term == 1 && period == 1) return "Help raised hands. Wake sleepyheads.";
+        return forecast.Title + ": " + forecast.Description;
+    }
 
     public static readonly StudentSeed[] StudentRoster =
     [
@@ -248,3 +278,4 @@ public readonly record struct SubjectInfo(SubjectId Id, string Label, string Bad
 public readonly record struct TraitInfo(string Label, string Short, string Tip);
 public readonly record struct FurnitureInfo(string Name, string ShortName, bool Rotatable, bool IsGadget, string Description);
 public sealed record StudentSeed(string Id, string Name, StudentTrait Trait, string Group, StudentAppearance Appearance);
+public readonly record struct PeriodEventInfo(PeriodEventId Id, string Title, string Description);
