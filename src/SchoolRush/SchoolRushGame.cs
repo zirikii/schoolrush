@@ -1,0 +1,1259 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using SchoolRush.Core;
+
+namespace SchoolRush;
+
+public sealed class SchoolRushGame : Game
+{
+    private const int WindowW = 1600;
+    private const int WindowH = 960;
+    private const int Scale = 3;
+    private const int WorldDrawW = Constants.LogicalWidth * Scale;
+    private const int WorldDrawH = Constants.LogicalHeight * Scale;
+    private const int WorldX = 16;
+    private const int WorldY = 44;
+    private const int SidebarX = 1184;
+    private const int SidebarW = 400;
+    private const int BottomY = 868;
+
+    private readonly LaunchOptions _options;
+    private readonly GraphicsDeviceManager _graphics;
+    private SpriteBatch _batch = null!;
+    private ContentBank _art = null!;
+    private AudioBank _audio = null!;
+    private RenderTarget2D? _worldTarget;
+
+    private Screen _screen = Screen.Title;
+    private GameState? _state;
+    private LanLink? _lan;
+    private string _playerName = "Ms. Harper";
+    private SubjectId _subject = SubjectId.Math;
+    private string _joinCode = "";
+    private string? _roomCode;
+    private MultiplayerRole _role = MultiplayerRole.Solo;
+    private TitleField _focus = TitleField.Name;
+    private string? _selectedFurniture;
+    private string? _selectedStudent;
+    private int? _inventoryIndex;
+    private string? _dragId;
+    private float _rotationTimer;
+    private float _snapTimer;
+    private float _time;
+    private float _bellTimer;
+    private InputState _remoteInput = InputState.Empty();
+    private KeyboardState _prevKeys;
+    private MouseState _prevMouse;
+    private readonly CaptureDirector? _capture;
+    private int _frame;
+    private bool _upgradePickedForCapture;
+
+    public SchoolRushGame(LaunchOptions options)
+    {
+        _options = options;
+        _graphics = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = WindowW,
+            PreferredBackBufferHeight = WindowH,
+            SynchronizeWithVerticalRetrace = true
+        };
+        IsMouseVisible = true;
+        Window.Title = "School Rush";
+        Content.RootDirectory = "Content";
+        if (options.CaptureDir != null)
+        {
+            Directory.CreateDirectory(options.CaptureDir);
+            _capture = new CaptureDirector(options.CaptureDir);
+        }
+    }
+
+    protected override void Initialize()
+    {
+        base.Initialize();
+    }
+
+    protected override void LoadContent()
+    {
+        _batch = new SpriteBatch(GraphicsDevice);
+        _art = new ContentBank(GraphicsDevice);
+        _audio = new AudioBank(_options.Mute || _options.CaptureDir != null);
+        _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        var dt = Math.Min(0.05f, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        _time += dt;
+        if (_bellTimer > 0) _bellTimer -= dt;
+        var keys = Keyboard.GetState();
+        var mouse = Mouse.GetState();
+        var typed = TypedChars(keys, _prevKeys);
+
+        if (_capture != null)
+        {
+            RunCapture(dt);
+        }
+        else
+        {
+            HandleGlobalKeys(keys);
+            if (_screen == Screen.Title) UpdateTitle(keys, mouse, typed);
+            else if (_screen == Screen.Lobby) UpdateLobby(keys, mouse);
+            else UpdateGame(dt, keys, mouse);
+        }
+
+        PumpNetwork();
+        _prevKeys = keys;
+        _prevMouse = mouse;
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        GraphicsDevice.Clear(new Color(90, 50, 24));
+        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend);
+        if (_screen == Screen.Title || _screen == Screen.Lobby) DrawTitle();
+        else DrawPlay();
+        _batch.End();
+
+        if (_capture != null)
+        {
+            _frame++;
+            _capture.MaybeSave(GraphicsDevice, _frame, _screen, _state);
+        }
+        base.Draw(gameTime);
+    }
+
+    protected override void UnloadContent()
+    {
+        _art.Dispose();
+        _audio.Dispose();
+        _worldTarget?.Dispose();
+        _lan?.Dispose();
+        base.UnloadContent();
+    }
+
+    private void HandleGlobalKeys(KeyboardState keys)
+    {
+        if (Pressed(keys, Keys.M)) _audio.ToggleMute();
+        if (Pressed(keys, Keys.Escape) && _screen != Screen.Title)
+        {
+            _lan?.Dispose();
+            _lan = null;
+            _state = null;
+            _screen = Screen.Title;
+        }
+    }
+
+    private void UpdateTitle(KeyboardState keys, MouseState mouse, string typed)
+    {
+        if (Pressed(keys, Keys.Tab))
+        {
+            _focus = _focus == TitleField.Name ? TitleField.Join : TitleField.Name;
+        }
+        if (_focus == TitleField.Name)
+        {
+            if (Pressed(keys, Keys.Back) && _playerName.Length > 0) _playerName = _playerName[..^1];
+            if (_playerName.Length < 16) _playerName += typed;
+        }
+        else
+        {
+            if (Pressed(keys, Keys.Back) && _joinCode.Length > 0) _joinCode = _joinCode[..^1];
+            _joinCode = Protocol.NormalizeRoomCode(_joinCode + typed);
+        }
+        if (Pressed(keys, Keys.Left) || Pressed(keys, Keys.Right))
+        {
+            var ids = Constants.Subjects.Select(s => s.Id).ToArray();
+            var idx = Array.IndexOf(ids, _subject);
+            idx = (idx + (Pressed(keys, Keys.Right) ? 1 : ids.Length - 1)) % ids.Length;
+            _subject = ids[idx];
+        }
+
+        if (Clicked(mouse))
+        {
+            var p = mouse.Position;
+            if (Hit(p, 500, 748, 240, 44)) StartSolo();
+            else if (Hit(p, 760, 748, 200, 44)) CreateRoom();
+            else if (Hit(p, 760, 828, 200, 44)) JoinRoom();
+            else if (Hit(p, 500, 668, 280, 36)) _focus = TitleField.Name;
+            else if (Hit(p, 500, 828, 220, 36)) _focus = TitleField.Join;
+            else if (Hit(p, 800, 668, 240, 36)) CycleSubject();
+        }
+        if (Pressed(keys, Keys.Enter)) StartSolo();
+    }
+
+    private void UpdateLobby(KeyboardState keys, MouseState mouse)
+    {
+        if (_role == MultiplayerRole.Host && _lan?.Connected == true && Clicked(mouse) && Hit(mouse.Position, 700, 620, 200, 44))
+        {
+            _screen = Screen.Game;
+        }
+        if (_role == MultiplayerRole.Guest && _state != null) _screen = Screen.Game;
+        if (Pressed(keys, Keys.Enter) && _role == MultiplayerRole.Host && _lan?.Connected == true) _screen = Screen.Game;
+    }
+
+    private void UpdateGame(float dt, KeyboardState keys, MouseState mouse)
+    {
+        var state = _state;
+        if (state == null) return;
+        var input = ReadPlayInput(keys);
+        var isHostSim = state.Role is MultiplayerRole.Solo or MultiplayerRole.Host;
+
+        if (state.Phase == GamePhase.Layout)
+        {
+            HandleLayoutInput(state, keys, mouse);
+            if (Pressed(keys, Keys.Enter) || Pressed(keys, Keys.Space)) RingBellOrReady();
+        }
+        else if (state.Phase == GamePhase.Period)
+        {
+            if (isHostSim)
+            {
+                var events = new List<SimSoundEvent>();
+                Simulation.StepTeacherMovement(state, state.LocalSide, input, dt, events);
+                if (state.Role == MultiplayerRole.Solo) _audio.PlayEvents(AiRival.StepAIRivalTeacher(state, dt, RoomSide.Right));
+                else
+                {
+                    Simulation.StepTeacherMovement(state, RoomSide.Right, _remoteInput, dt, events);
+                    _remoteInput.DashPressed = false;
+                    _remoteInput.InteractPressed = false;
+                    _remoteInput.PopQuizPressed = false;
+                }
+                _audio.PlayEvents(Simulation.StepPeriodSimulation(state, dt));
+                _audio.PlayEvents(events);
+                AfterPhaseChange(state);
+            }
+            else
+            {
+                _lan?.Send(new NetMessage
+                {
+                    Type = "input",
+                    Side = state.LocalSide,
+                    Up = input.Up,
+                    Down = input.Down,
+                    Left = input.Left,
+                    Right = input.Right,
+                    Dash = input.DashPressed,
+                    Interact = input.InteractPressed,
+                    PopQuiz = input.PopQuizPressed
+                });
+            }
+
+            if (Clicked(mouse) && mouse.X < WorldX + WorldDrawW)
+            {
+                var world = ScreenToWorld(mouse.X, mouse.Y);
+                var events = new List<SimSoundEvent>();
+                if (state.Role == MultiplayerRole.Guest)
+                {
+                    _lan?.Send(new NetMessage { Type = "input", Side = state.LocalSide, Interact = true });
+                }
+                else
+                {
+                    Simulation.PerformTeacherInteract(state, state.LocalSide, events, world);
+                    _audio.PlayEvents(events);
+                }
+            }
+        }
+        else if (state.Phase == GamePhase.Rotation)
+        {
+            Simulation.StepRotationAnimation(state, dt);
+            _rotationTimer -= dt;
+            if (_rotationTimer <= 0 && isHostSim)
+            {
+                Simulation.AdvanceToNextPeriodLayout(state);
+                if (state.Role == MultiplayerRole.Solo) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
+                _lan?.Send(new NetMessage { Type = "advance_layout", Period = state.Period, Term = state.Term, Forecast = state.Forecast });
+            }
+        }
+        else if (state.Phase == GamePhase.Exam)
+        {
+            HandleExamInput(state, mouse);
+        }
+
+        if (isHostSim && state.Role == MultiplayerRole.Host)
+        {
+            _snapTimer += dt;
+            if (_snapTimer >= 0.08f)
+            {
+                _snapTimer = 0;
+                _lan?.Send(new NetMessage { Type = "snapshot", Payload = CompactSnapshot.Pack(state) });
+            }
+        }
+    }
+
+    private void AfterPhaseChange(GameState state)
+    {
+        if (state.Phase == GamePhase.Rotation)
+        {
+            _rotationTimer = 3.2f;
+            _bellTimer = 1.1f;
+            _lan?.Send(new NetMessage { Type = "rotation", Ripples = state.RotationRipples, Students = state.Students });
+        }
+        if (state.Phase == GamePhase.Exam && state.ExamSummary != null)
+        {
+            _lan?.Send(new NetMessage { Type = "exam", Summary = state.ExamSummary });
+            if (state.Role == MultiplayerRole.Solo)
+            {
+                var card = AiRival.ChooseAIRivalUpgrade(state.ExamSummary.UpgradeOptions);
+                Simulation.ApplyUpgradeToSide(state, RoomSide.Right, card);
+            }
+        }
+    }
+
+    private void HandleLayoutInput(GameState state, KeyboardState keys, MouseState mouse)
+    {
+        if (Pressed(keys, Keys.R) && _selectedFurniture != null)
+        {
+            var side = state.LocalSide;
+            state.Classrooms[side].Furniture = LayoutEngine.RotateFurnitureItem(state.Classrooms[side].Furniture, _selectedFurniture);
+            _audio.Play("click");
+            SendLayout(state);
+        }
+
+        if (mouse.X >= SidebarX)
+        {
+            HandleSidebarClick(state, mouse);
+            return;
+        }
+
+        var local = ScreenToLocal(state, mouse.X, mouse.Y);
+        if (local == null) return;
+        var furniture = state.Classrooms[state.LocalSide].Furniture;
+        var hit = furniture.FirstOrDefault(f => f.X == local.Value.X && f.Y == local.Value.Y);
+
+        if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        {
+            if (_inventoryIndex != null)
+            {
+                var placed = LayoutEngine.PlaceFurnitureFromInventory(state.LocalSide, furniture, state.Classrooms[state.LocalSide].Inventory, _inventoryIndex.Value, local.Value.X, local.Value.Y);
+                if (placed.PlacedId != null)
+                {
+                    state.Classrooms[state.LocalSide].Furniture = placed.Furniture;
+                    state.Classrooms[state.LocalSide].Inventory = placed.Inventory;
+                    _inventoryIndex = null;
+                    _selectedFurniture = placed.PlacedId;
+                    _audio.Play("place");
+                    SendLayout(state);
+                }
+                return;
+            }
+            if (hit != null)
+            {
+                _selectedFurniture = hit.Id;
+                _dragId = hit.Id;
+                if (hit.Type == FurnitureType.Desk && _selectedStudent != null)
+                {
+                    state.Classrooms[state.LocalSide].Furniture = LayoutEngine.AssignOrSwapStudentSeat(furniture, hit.Id, _selectedStudent);
+                    _selectedStudent = null;
+                    SendLayout(state);
+                }
+                else if (hit.Type == FurnitureType.Desk && hit.AssignedStudentId != null)
+                {
+                    _selectedStudent = hit.AssignedStudentId;
+                }
+            }
+            else _selectedFurniture = null;
+        }
+
+        if (_dragId != null && mouse.LeftButton == ButtonState.Pressed)
+        {
+            state.Classrooms[state.LocalSide].Furniture = LayoutEngine.MoveFurnitureItem(state.LocalSide, state.Classrooms[state.LocalSide].Furniture, _dragId, local.Value.X, local.Value.Y);
+        }
+        if (_dragId != null && mouse.LeftButton == ButtonState.Released && _prevMouse.LeftButton == ButtonState.Pressed)
+        {
+            _audio.Play("place", 0.4f);
+            SendLayout(state);
+            _dragId = null;
+        }
+    }
+
+    private void HandleSidebarClick(GameState state, MouseState mouse)
+    {
+        if (!Clicked(mouse)) return;
+        var x = mouse.X;
+        var y = mouse.Y;
+        if (state.Phase == GamePhase.Layout)
+        {
+            if (Hit(x, y, SidebarX + 16, 430, 120, 36) && _selectedFurniture != null)
+            {
+                state.Classrooms[state.LocalSide].Furniture = LayoutEngine.RotateFurnitureItem(state.Classrooms[state.LocalSide].Furniture, _selectedFurniture);
+                SendLayout(state);
+            }
+            if (Hit(x, y, SidebarX + 148, 430, 140, 36)) RingBellOrReady();
+            var students = state.Students.Where(s => s.RoomSide == state.LocalSide).ToList();
+            for (var i = 0; i < students.Count; i++)
+            {
+                if (Hit(x, y, SidebarX + 16, 500 + i * 28, 360, 24)) _selectedStudent = students[i].Id;
+            }
+            for (var i = 0; i < state.Classrooms[state.LocalSide].Inventory.Count; i++)
+            {
+                if (Hit(x, y, SidebarX + 16 + i * 70, 390, 64, 28)) _inventoryIndex = i;
+            }
+        }
+        if (Hit(x, y, 1488, 8, 96, 26)) _audio.ToggleMute();
+    }
+
+    private void HandleExamInput(GameState state, MouseState mouse)
+    {
+        if (!Clicked(mouse) || state.ExamSummary == null) return;
+        for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
+        {
+            if (Hit(mouse.X, mouse.Y, 28 + i * 300, BottomY + 8, 284, 64))
+            {
+                var card = state.ExamSummary.UpgradeOptions[i];
+                Simulation.ApplyUpgradeToSide(state, state.LocalSide, card);
+                _lan?.Send(new NetMessage { Type = "upgrade", Side = state.LocalSide, CardId = card.Id });
+                _audio.Play("click");
+            }
+        }
+        if (Hit(mouse.X, mouse.Y, 1280, BottomY + 8, 292, 64) && state.SelectedUpgradeBySide[state.LocalSide] != null)
+        {
+            Simulation.StartNextTerm(state);
+            if (state.Role == MultiplayerRole.Solo) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
+            _lan?.Send(new NetMessage { Type = "next_term", Term = state.Term });
+        }
+    }
+
+    private void StartSolo()
+    {
+        _role = MultiplayerRole.Solo;
+        _roomCode = null;
+        _state = Engine.CreateInitialGameState(new CreateGameOptions
+        {
+            PlayerName = string.IsNullOrWhiteSpace(_playerName) ? "Ms. Harper" : _playerName,
+            PlayerSubject = _subject,
+            ConnectionMode = ConnectionMode.Solo,
+            Role = MultiplayerRole.Solo,
+            PeriodDuration = _options.PeriodSeconds
+        });
+        AiRival.OptimizeAIRivalLayout(_state, RoomSide.Right);
+        _screen = Screen.Game;
+        _audio.Play("bell");
+        _bellTimer = 1.1f;
+    }
+
+    private void CreateRoom()
+    {
+        _roomCode = Protocol.GenerateRoomCode();
+        _role = MultiplayerRole.Host;
+        _state = Engine.CreateInitialGameState(new CreateGameOptions
+        {
+            PlayerName = _playerName,
+            PlayerSubject = _subject,
+            ConnectionMode = ConnectionMode.Lan,
+            Role = MultiplayerRole.Host,
+            RoomCode = _roomCode,
+            PeriodDuration = _options.PeriodSeconds
+        });
+        _state.Teachers[RoomSide.Right].IsAI = false;
+        _state.Teachers[RoomSide.Right].Name = "Waiting...";
+        _state.PartnerConnected = false;
+        _lan?.Dispose();
+        _lan = new LanLink(true, _roomCode);
+        _lan.Start();
+        _screen = Screen.Lobby;
+        _lan.Send(new NetMessage { Type = "hello", Role = "host", Name = _playerName, Subject = _subject });
+    }
+
+    private void JoinRoom()
+    {
+        var code = Protocol.NormalizeRoomCode(_joinCode);
+        if (!Protocol.IsValidRoomCode(code)) return;
+        _roomCode = code;
+        _role = MultiplayerRole.Guest;
+        _lan?.Dispose();
+        _lan = new LanLink(false, code);
+        _lan.Start();
+        _screen = Screen.Lobby;
+        _lan.Send(new NetMessage { Type = "hello", Role = "guest", Name = _playerName, Subject = _subject });
+    }
+
+    private void RingBellOrReady()
+    {
+        var state = _state;
+        if (state == null || state.Phase != GamePhase.Layout) return;
+        if (state.Role == MultiplayerRole.Solo)
+        {
+            AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
+            Simulation.ResetPositionsForPeriodStart(state);
+            _audio.Play("bell");
+            _bellTimer = 1.1f;
+            return;
+        }
+        state.Teachers[state.LocalSide].Ready = true;
+        SendLayout(state);
+        _lan?.Send(new NetMessage { Type = "ready", Side = state.LocalSide, Ready = true });
+        if (state.Role == MultiplayerRole.Host && state.Teachers[RoomSide.Left].Ready && state.Teachers[RoomSide.Right].Ready)
+        {
+            Simulation.ResetPositionsForPeriodStart(state);
+            _audio.Play("bell");
+            _lan?.Send(new NetMessage { Type = "start_period", Period = state.Period, Term = state.Term, Forecast = state.Forecast });
+        }
+    }
+
+    private void SendLayout(GameState state)
+    {
+        if (state.Role == MultiplayerRole.Solo) return;
+        _lan?.Send(new NetMessage
+        {
+            Type = "layout",
+            Side = state.LocalSide,
+            Furniture = state.Classrooms[state.LocalSide].Furniture,
+            Inventory = state.Classrooms[state.LocalSide].Inventory
+        });
+    }
+
+    private void PumpNetwork()
+    {
+        if (_lan == null) return;
+        foreach (var msg in _lan.Drain()) HandleNet(msg);
+        if (_state != null) _state.PartnerConnected = _lan.Connected;
+        if (_role == MultiplayerRole.Guest && _lan.Connected && _screen == Screen.Lobby && _state == null)
+        {
+            _lan.Send(new NetMessage { Type = "hello", Role = "guest", Name = _playerName, Subject = _subject });
+        }
+    }
+
+    private void HandleNet(NetMessage msg)
+    {
+        switch (msg.Type)
+        {
+            case "hello":
+                if (_role == MultiplayerRole.Host && _state != null)
+                {
+                    _state.Teachers[RoomSide.Right].Name = msg.Name ?? "Partner";
+                    _state.Teachers[RoomSide.Right].Subject = msg.Subject ?? SubjectId.Science;
+                    _state.Teachers[RoomSide.Right].IsAI = false;
+                    _state.PartnerConnected = true;
+                    _lan?.Send(new NetMessage { Type = "welcome", HostName = _state.Teachers[RoomSide.Left].Name, HostSubject = _state.Teachers[RoomSide.Left].Subject, PeriodDuration = _state.PeriodDuration });
+                    _lan?.Send(new NetMessage { Type = "snapshot", Payload = CompactSnapshot.Pack(_state) });
+                    _screen = Screen.Game;
+                }
+                break;
+            case "welcome":
+                if (_role == MultiplayerRole.Guest)
+                {
+                    _state = Engine.CreateInitialGameState(new CreateGameOptions
+                    {
+                        PlayerName = _playerName,
+                        PlayerSubject = _subject,
+                        RivalName = msg.HostName,
+                        RivalSubject = msg.HostSubject,
+                        ConnectionMode = ConnectionMode.Lan,
+                        Role = MultiplayerRole.Guest,
+                        RoomCode = _roomCode,
+                        PeriodDuration = msg.PeriodDuration ?? _options.PeriodSeconds
+                    });
+                    _state.PartnerConnected = true;
+                    _screen = Screen.Game;
+                }
+                break;
+            case "ready":
+                if (_state != null && msg.Side != null)
+                {
+                    _state.Teachers[msg.Side.Value].Ready = msg.Ready ?? false;
+                    if (_role == MultiplayerRole.Host && _state.Phase == GamePhase.Layout && _state.Teachers[RoomSide.Left].Ready && _state.Teachers[RoomSide.Right].Ready)
+                    {
+                        Simulation.ResetPositionsForPeriodStart(_state);
+                        _lan?.Send(new NetMessage { Type = "start_period", Period = _state.Period, Term = _state.Term, Forecast = _state.Forecast });
+                    }
+                }
+                break;
+            case "layout":
+                if (_state != null && msg.Side != null && msg.Furniture != null && msg.Inventory != null)
+                {
+                    _state.Classrooms[msg.Side.Value].Furniture = msg.Furniture;
+                    _state.Classrooms[msg.Side.Value].Inventory = msg.Inventory;
+                }
+                break;
+            case "start_period":
+                if (_state != null && _role == MultiplayerRole.Guest)
+                {
+                    Simulation.ResetPositionsForPeriodStart(_state);
+                    _audio.Play("bell");
+                }
+                break;
+            case "input":
+                if (_role == MultiplayerRole.Host)
+                {
+                    _remoteInput = new InputState
+                    {
+                        Up = msg.Up ?? false,
+                        Down = msg.Down ?? false,
+                        Left = msg.Left ?? false,
+                        Right = msg.Right ?? false,
+                        DashPressed = msg.Dash ?? false,
+                        InteractPressed = msg.Interact ?? false,
+                        PopQuizPressed = msg.PopQuiz ?? false
+                    };
+                }
+                break;
+            case "snapshot":
+                if (_state != null && _role == MultiplayerRole.Guest && msg.Payload != null) msg.Payload.Apply(_state);
+                break;
+            case "rotation":
+                if (_state != null && _role == MultiplayerRole.Guest)
+                {
+                    _state.RotationRipples = msg.Ripples ?? [];
+                    if (msg.Students != null) _state.Students = msg.Students;
+                    _state.Phase = GamePhase.Rotation;
+                    _rotationTimer = 3.2f;
+                }
+                break;
+            case "advance_layout":
+                if (_state != null && _role == MultiplayerRole.Guest)
+                {
+                    _state.Period = msg.Period ?? _state.Period;
+                    _state.Term = msg.Term ?? _state.Term;
+                    if (msg.Forecast != null) _state.Forecast = msg.Forecast;
+                    _state.Phase = GamePhase.Layout;
+                }
+                break;
+            case "exam":
+                if (_state != null && _role == MultiplayerRole.Guest && msg.Summary != null)
+                {
+                    _state.ExamSummary = msg.Summary;
+                    _state.Phase = GamePhase.Exam;
+                    _audio.Play("fanfare");
+                }
+                break;
+            case "upgrade":
+                if (_state?.ExamSummary != null && msg.Side != null && msg.CardId != null)
+                {
+                    var card = _state.ExamSummary.UpgradeOptions.FirstOrDefault(c => c.Id == msg.CardId)
+                               ?? Constants.UpgradePool.FirstOrDefault(c => c.Id == msg.CardId);
+                    if (card != null) Simulation.ApplyUpgradeToSide(_state, msg.Side.Value, card);
+                }
+                break;
+            case "next_term":
+                if (_state != null && _role == MultiplayerRole.Guest) Simulation.StartNextTerm(_state);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void DrawTitle()
+    {
+        DrawScaled(_art.Title, new Rectangle(0, 0, WindowW, WindowH), Color.White);
+        DrawText("School Rush", 560, 48, 5, new Color(255, 246, 228), outline: true);
+        Fill(430, 620, 740, 310, new Color(246, 230, 196) * 0.96f);
+        Stroke(430, 620, 740, 310, new Color(90, 50, 24));
+        DrawText("Run your classroom, help the school grow, and race", 460, 636, 2, Ink);
+        DrawText("your rival for Teacher of the Term.", 460, 660, 2, Ink);
+        DrawText("Teacher name", 500, 688, 2, Ink);
+        Fill(500, 708, 280, 36, Color.White);
+        Stroke(500, 708, 280, 36, _focus == TitleField.Name ? new Color(47, 138, 82) : Ink);
+        DrawText(_playerName + (_focus == TitleField.Name ? "_" : ""), 512, 716, 2, Ink);
+        DrawText("Subject  " + Constants.Subjects.First(s => s.Id == _subject).Label, 800, 716, 2, Ink);
+        Button(500, 748, 240, 44, "Solo vs AI Rival", true);
+        Button(760, 748, 200, 44, "Create Room", false);
+        DrawText("Join with 4-letter code", 500, 804, 2, Ink);
+        Fill(500, 828, 220, 36, Color.White);
+        Stroke(500, 828, 220, 36, _focus == TitleField.Join ? new Color(47, 138, 82) : Ink);
+        DrawText(_joinCode + (_focus == TitleField.Join ? "_" : ""), 512, 836, 2, Ink);
+        Button(760, 828, 200, 44, "Join Room", false);
+        DrawText("LAN rooms: host shares a 4-letter code. Same Wi-Fi or this PC.", 460, 884, 2, Ink);
+        DrawText("WASD move   Shift dash   Space interact   Q quiz   M mute", 460, 908, 2, Ink);
+
+        if (_screen == Screen.Lobby)
+        {
+            Fill(500, 500, 600, 220, new Color(246, 230, 196));
+            Stroke(500, 500, 600, 220, Ink);
+            DrawText(_role == MultiplayerRole.Host ? "Room ready" : "Joining room", 560, 520, 3, Ink);
+            if (_roomCode != null) DrawText("Share this code: " + _roomCode, 560, 560, 2, Ink);
+            DrawText(_lan?.Status ?? "", 560, 590, 2, Ink);
+            if (_role == MultiplayerRole.Host) Button(700, 630, 200, 44, "Enter School", _lan?.Connected == true);
+        }
+    }
+
+    private void DrawPlay()
+    {
+        var state = _state;
+        if (state == null || _worldTarget == null) return;
+        GraphicsDevice.SetRenderTarget(_worldTarget);
+        GraphicsDevice.Clear(new Color(74, 44, 24));
+        _batch.End();
+        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend);
+        DrawWorld(state);
+        _batch.End();
+        GraphicsDevice.SetRenderTarget(null);
+        GraphicsDevice.Clear(new Color(90, 50, 24));
+        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend);
+
+        Fill(0, 0, WindowW, 40, new Color(90, 50, 24));
+        DrawText("School Rush", 16, 12, 2, new Color(255, 246, 228));
+        DrawText(state.Teachers[RoomSide.Left].Name + " vs " + state.Teachers[RoomSide.Right].Name, 220, 12, 2, new Color(255, 246, 228));
+        DrawText(state.Role == MultiplayerRole.Solo ? "Solo vs AI Rival" : "LAN " + (state.RoomCode ?? ""), 1080, 12, 2, new Color(255, 246, 228));
+        Button(1488, 8, 96, 26, _audio.Muted ? "Unmute" : "Mute", false);
+
+        DrawScaled(_worldTarget, new Rectangle(WorldX, WorldY, WorldDrawW, WorldDrawH), Color.White);
+        DrawSidebar(state);
+        if (state.Phase == GamePhase.Period) DrawPeriodHud(state);
+        if (state.Phase == GamePhase.Exam) DrawExamBar(state);
+        if (state.Phase == GamePhase.Rotation) DrawRotation(state);
+        if (state.ToastMessage != null)
+        {
+            Fill(360, 48, 520, 32, new Color(246, 230, 196));
+            DrawText(state.ToastMessage, 372, 56, 2, Ink);
+        }
+    }
+
+    private void DrawWorld(GameState state)
+    {
+        for (var y = 0; y < Constants.WorldRows; y++)
+        {
+            for (var x = 0; x < Constants.WorldCols; x++)
+            {
+                var dest = new Rectangle(x * 16, y * 16, 16, 16);
+                var inHall = x >= Constants.Hallway.MinX && x <= Constants.Hallway.MaxX && y >= Constants.Hallway.MinY - 1 && y <= Constants.Hallway.MaxY;
+                var inLeft = InRoom(RoomSide.Left, x, y);
+                var inRight = InRoom(RoomSide.Right, x, y);
+                if (y <= 1) BlitTile(6, dest);
+                else if (y == 2) BlitTile(7, dest);
+                else if (inHall) BlitTile(4 + ((x + y) & 1), dest);
+                else if (inLeft || inRight) BlitTile((x * 17 + y * 31) % 4, dest);
+                else if (y == Constants.WorldRows - 1) BlitTile(7, dest);
+                else BlitTile(7, dest);
+            }
+        }
+
+        foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
+        {
+            var origin = Constants.RoomOrigins[side];
+            foreach (var lx in Constants.WindowLocalXs)
+            {
+                BlitTile(8, new Rectangle((origin.X + lx) * 16, 16, 16, 16));
+                Fill((origin.X + lx) * 16 + 2, 48, 12, 70, new Color(255, 214, 120) * 0.18f);
+            }
+            BlitTile(9, new Rectangle((origin.X + 3) * 16, 32, 16, 16));
+            BlitTile(side == RoomSide.Left ? 10 : 11, new Rectangle(origin.X * 16, 16, 16, 16));
+            BlitTile(13, new Rectangle((origin.X + 4) * 16, 0, 16, 16));
+            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 2) * 16, (origin.Y + 11) * 16, 32, 16), Color.White);
+        }
+
+        for (var i = 0; i < 8; i++)
+        {
+            var col = i % 2 == 0 ? Constants.Hallway.MinX : Constants.Hallway.MaxX;
+            var ly = (Constants.Hallway.MinY + i / 2 * 3) * 16 - 8;
+            Blit(_art.Props, new Rectangle((i % 4) * 16, 0, 16, 24), new Rectangle(col * 16, ly, 16, 24), Color.White);
+        }
+        Blit(_art.Props, new Rectangle(64, 0, 16, 32), new Rectangle(9 * 16, 6 * 16, 16, 32), Color.White);
+        Blit(_art.Props, new Rectangle(64, 0, 16, 32), new Rectangle(14 * 16, 6 * 16, 16, 32), Color.White);
+        var swing = _bellTimer > 0 ? (int)MathF.Round(MathF.Sin(_time * 16)) : 0;
+        Blit(_art.Props, new Rectangle(80, 0, 16, 16), new Rectangle((int)(Constants.Hallway.CenterX * 16) - 8 + swing, 32, 16, 16), Color.White);
+
+        if (state.Phase == GamePhase.Layout)
+        {
+            foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
+            {
+                var analysis = LayoutEngine.AnalyzeClassroomLayout(side, state.Classrooms[side].Furniture, state.Students.Where(s => s.RoomSide == side).ToList(), state.Forecast);
+                foreach (var t in analysis.WhiteboardConeTiles)
+                {
+                    var w = Constants.LocalToWorld(side, t.X, t.Y);
+                    Fill(w.X * 16, w.Y * 16, 16, 16, new Color(90, 180, 120) * 0.18f);
+                }
+                foreach (var link in analysis.SynergyLinks) DrawLink(side, link.From, link.To, new Color(62, 207, 122));
+                var pulse = (MathF.Sin(_time * 4) + 1) / 2;
+                foreach (var link in analysis.DistractionLinks) DrawLink(side, link.From, link.To, new Color(239, 90, 74) * (0.55f + pulse * 0.45f));
+            }
+        }
+
+        if (state.Phase == GamePhase.Exam && state.ExamSummary != null)
+        {
+            foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
+            {
+                foreach (var tile in state.ExamSummary.Heatmaps[side])
+                {
+                    var w = Constants.LocalToWorld(side, tile.X, tile.Y);
+                    Fill(w.X * 16, w.Y * 16, 16, 16, new Color(220, 36, 28) * 0.7f);
+                }
+            }
+        }
+
+        var draws = new List<(float Y, Action Draw)>();
+        foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
+        {
+            foreach (var item in state.Classrooms[side].Furniture)
+            {
+                var captured = item;
+                var capturedSide = side;
+                draws.Add((Constants.LocalToWorld(side, item.X, item.Y).Y + 0.9f, () => DrawFurniture(capturedSide, captured, captured.Id == _selectedFurniture)));
+            }
+        }
+        foreach (var stu in state.Students)
+        {
+            var captured = stu;
+            draws.Add((stu.WorldY, () => DrawPerson(captured)));
+        }
+        foreach (var teacher in state.Teachers.Values)
+        {
+            var captured = teacher;
+            draws.Add((teacher.WorldY + 0.05f, () => DrawTeacher(captured)));
+        }
+        draws.Sort((a, b) => a.Y.CompareTo(b.Y));
+        foreach (var d in draws) d.Draw();
+
+        foreach (var plane in state.Airplanes)
+        {
+            Fill((int)(plane.X * 16) - 2, (int)(plane.Y * 16) - 1, 5, 3, Color.White);
+        }
+        foreach (var puff in state.DustPuffs)
+        {
+            var a = 1f - puff.Age / puff.Duration;
+            Fill((int)(puff.WorldX * 16) - 2, (int)(puff.WorldY * 16), 4, 3, new Color(210, 190, 150) * a);
+        }
+        foreach (var fx in state.Effects)
+        {
+            DrawText(fx.Text, (int)(fx.WorldX * 16) - 10, (int)((fx.WorldY - fx.Age * 0.4f) * 16), 1, ParseColor(fx.Color));
+        }
+
+        // dust motes + vignette
+        for (var i = 0; i < 28; i++)
+        {
+            var x = (i * 47 + (int)(_time * 8 + i * 3)) % Constants.LogicalWidth;
+            var y = ((i * 29 + (int)(_time * 5 + i)) % (Constants.LogicalHeight - 20)) + 16;
+            Fill(x, y, 1, 1, new Color(255, 236, 180) * 0.55f);
+        }
+        Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(255, 196, 96) * 0.05f);
+        if (state.Phase == GamePhase.Exam)
+        {
+            for (var i = 0; i < 30; i++)
+            {
+                var x = (i * 29 + (int)(_time * 40)) % Constants.LogicalWidth;
+                var y = ((int)(_time * 28) + i * 17) % Constants.LogicalHeight;
+                Fill(x, y, 2, 2, i % 2 == 0 ? new Color(240, 200, 90) : new Color(196, 80, 64));
+            }
+        }
+
+        DrawText("HALL", 178, 52, 1, Ink);
+    }
+
+    private void DrawSidebar(GameState state)
+    {
+        Fill(SidebarX, WorldY, SidebarW, WorldDrawH, new Color(246, 230, 196));
+        Stroke(SidebarX, WorldY, SidebarW, WorldDrawH, new Color(90, 50, 24));
+        var x = SidebarX + 16;
+        DrawText("Today's Forecast", x, 56, 2, Ink);
+        DrawText(state.Forecast.Title, x, 80, 2, Ink);
+        DrawWrapped(state.Forecast.Description, x, 104, 1, Ink, 42);
+        var local = state.LocalSide;
+        var kids = state.Students.Where(s => s.RoomSide == local).ToList();
+        var energy = kids.Count == 0 ? 0 : (int)kids.Average(s => s.Energy);
+        var stress = kids.Count == 0 ? 0 : (int)kids.Average(s => s.Stress);
+        DrawText($"Energy {energy}   Stress {stress}", x, 128, 2, Ink);
+        DrawText($"Gold {state.Teachers[local].Gold}   Prestige {state.SchoolPrestige}", x, 152, 2, Ink);
+        DrawText($"Term {state.Term}  Period {state.Period}/3", x, 176, 2, Ink);
+
+        if (state.Phase == GamePhase.Layout)
+        {
+            var analysis = LayoutEngine.AnalyzeClassroomLayout(local, state.Classrooms[local].Furniture, kids, state.Forecast);
+            DrawText("Layout Puzzle", x, 204, 2, Ink);
+            DrawText($"Synergy {analysis.SynergyScore}", x, 228, 2, new Color(47, 138, 82));
+            DrawText($"Distraction {analysis.DistractionScore}", x, 250, 2, new Color(196, 69, 58));
+            DrawText($"Net {analysis.NetScore}", x, 272, 2, Ink);
+            var line = 296;
+            foreach (var b in analysis.Breakdown.Take(6))
+            {
+                DrawText(Trim(b.Label, 34) + $" ({(b.Value > 0 ? "+" : "")}{b.Value})", x, line, 1, Ink);
+                line += 14;
+            }
+            for (var i = 0; i < state.Classrooms[local].Inventory.Count; i++)
+            {
+                Button(SidebarX + 16 + i * 70, 390, 64, 28, Constants.FurnitureCatalog[state.Classrooms[local].Inventory[i]].ShortName, _inventoryIndex == i);
+            }
+            Button(SidebarX + 16, 430, 120, 36, "Rotate", false);
+            Button(SidebarX + 148, 430, 140, 36, state.Role == MultiplayerRole.Solo ? "Ring Bell" : (state.Teachers[local].Ready ? "Waiting" : "Ready Up"), true);
+            DrawText("Students", x, 476, 2, Ink);
+            for (var i = 0; i < kids.Count; i++)
+            {
+                var s = kids[i];
+                DrawText($"{s.Name}  {Constants.Traits[s.Trait].Short}", x, 500 + i * 28, 2, _selectedStudent == s.Id ? new Color(47, 138, 82) : Ink);
+            }
+            DrawText("Drag furniture. R rotates. Click student then desk.", x, 680, 1, Ink);
+        }
+        else if (state.Phase == GamePhase.Period)
+        {
+            DrawText("Live Period", x, 204, 2, Ink);
+            DrawText($"Time left: {Math.Ceiling(state.TimeRemaining)}s", x, 232, 2, Ink);
+            DrawText($"Mastery {Engine.GetClassroomMasteryAverage(state, local)}", x, 256, 2, Ink);
+            DrawText($"Focus {Engine.GetClassroomFocusAverage(state, local)}", x, 280, 2, Ink);
+            DrawText("WASD  Shift dash  Space help  Q quiz", x, 312, 1, Ink);
+        }
+        else if (state.Phase == GamePhase.Exam && state.ExamSummary != null)
+        {
+            DrawText("Exam Day", x, 204, 2, Ink);
+            var winner = state.ExamSummary.Winner == "tie" ? "It is a tie!" : state.Teachers[state.ExamSummary.Winner == "left" ? RoomSide.Left : RoomSide.Right].Name + " is Teacher of the Term!";
+            DrawWrapped(winner, x, 232, 2, Ink, 24);
+            DrawText("Red tiles mark the bottleneck heatmap.", x, 284, 1, Ink);
+            DrawText($"{state.Teachers[RoomSide.Left].Name}: {state.ExamSummary.LeftAvgScore}", x, 304, 1, Ink);
+            DrawText($"{state.Teachers[RoomSide.Right].Name}: {state.ExamSummary.RightAvgScore}", x, 320, 1, Ink);
+            DrawText($"Prestige +{state.ExamSummary.SchoolPrestigeEarned}", x, 336, 1, Ink);
+        }
+    }
+
+    private void DrawPeriodHud(GameState state)
+    {
+        Fill(WorldX, BottomY, WorldDrawW, 76, new Color(246, 230, 196));
+        Stroke(WorldX, BottomY, WorldDrawW, 76, Ink);
+        var teacher = state.Teachers[state.LocalSide];
+        DrawText("Dash", 28, BottomY + 28, 2, Ink);
+        Fill(80, BottomY + 32, 120, 10, new Color(90, 50, 24));
+        Fill(80, BottomY + 32, (int)(120 * Math.Max(0, 1 - teacher.DashCooldown / 2.6f)), 10, new Color(47, 138, 82));
+        DrawText($"Hands {teacher.HandsAnswered}  Wakes {teacher.SleepersWoken}", 220, BottomY + 28, 2, Ink);
+        DrawText("Q Pop Quiz    Space Interact", 520, BottomY + 28, 2, Ink);
+    }
+
+    private void DrawExamBar(GameState state)
+    {
+        if (state.ExamSummary == null) return;
+        Fill(16, BottomY, 1568, 80, new Color(246, 230, 196));
+        Stroke(16, BottomY, 1568, 80, Ink);
+        for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
+        {
+            var card = state.ExamSummary.UpgradeOptions[i];
+            var selected = state.SelectedUpgradeBySide[state.LocalSide] == card.Id;
+            Fill(28 + i * 300, BottomY + 8, 284, 64, selected ? new Color(220, 236, 200) : Color.White);
+            Stroke(28 + i * 300, BottomY + 8, 284, 64, selected ? new Color(47, 138, 82) : Ink);
+            DrawText(Trim(card.Title, 22), 36 + i * 300, BottomY + 12, 2, Ink);
+            DrawText(card.Badge, 36 + i * 300, BottomY + 36, 1, Ink);
+            DrawText(Trim(card.Description, 38), 36 + i * 300, BottomY + 52, 1, Ink);
+        }
+        Button(1280, BottomY + 8, 292, 64, "Start Term " + (state.Term + 1), state.SelectedUpgradeBySide[state.LocalSide] != null);
+    }
+
+    private void DrawRotation(GameState state)
+    {
+        Fill(280, 220, 640, 280, new Color(246, 230, 196));
+        Stroke(280, 220, 640, 280, Ink);
+        DrawText("Hallway Rotation Ripple", 310, 236, 2, Ink);
+        DrawText("Students cross the hall carrying leftover Energy and Stress.", 310, 264, 1, Ink);
+        var y = 292;
+        foreach (var r in state.RotationRipples.Where(r => r.ArrivingSide == state.LocalSide).Take(6))
+        {
+            DrawText(Trim(r.StudentName + " - " + r.Note, 62), 310, y, 1, Ink);
+            y += 18;
+        }
+    }
+
+    private void DrawFurniture(RoomSide side, FurnitureItem item, bool selected)
+    {
+        var w = Constants.LocalToWorld(side, item.X, item.Y);
+        var row = item.Type switch
+        {
+            FurnitureType.Desk => 0,
+            FurnitureType.Whiteboard => 1,
+            FurnitureType.Bookshelf => 2,
+            FurnitureType.Plant => 3,
+            FurnitureType.Espresso => 4,
+            FurnitureType.Fan => 5,
+            FurnitureType.Divider => 6,
+            FurnitureType.Bench => 7,
+            _ => 0
+        };
+        var col = item.Facing switch { Direction.N => 0, Direction.E => 1, Direction.S => 2, Direction.W => 3, _ => 2 };
+        var dest = new Rectangle(w.X * 16, w.Y * 16 - 8, 16, 24);
+        if (selected) Fill(dest.X, dest.Y, dest.Width, dest.Height, new Color(255, 230, 120) * 0.25f);
+        Blit(_art.Furniture, new Rectangle(col * 16, row * 24, 16, 24), dest, Color.White);
+    }
+
+    private void DrawPerson(StudentState stu)
+    {
+        var row = Constants.StudentRoster.Select((s, i) => (s, i)).First(t => t.s.Id == stu.Id).i;
+        DrawActor(row, stu.Facing, stu.WalkPhase, stu.Seated, stu.WorldX, stu.WorldY);
+        if (_state?.Phase == GamePhase.Layout)
+        {
+            DrawText(stu.Name, (int)(stu.WorldX * 16) - 8, (int)(stu.WorldY * 16) - 22, 1, Ink, outline: true);
+        }
+        if (stu.Emote != StudentEmote.None)
+        {
+            var mark = stu.Emote switch
+            {
+                StudentEmote.HandRaised => "!",
+                StudentEmote.Sleeping => "z",
+                StudentEmote.Chatting => "...",
+                StudentEmote.Clown => "*",
+                StudentEmote.Stressed => "!!",
+                StudentEmote.Calm => "+",
+                StudentEmote.Mastery => "+",
+                StudentEmote.None => "",
+                _ => ""
+            };
+            DrawText(mark, (int)(stu.WorldX * 16) + 6, (int)(stu.WorldY * 16) - 28, 1, new Color(196, 69, 58));
+        }
+    }
+
+    private void DrawTeacher(TeacherState teacher)
+    {
+        var row = teacher.Side == RoomSide.Left ? 12 : 13;
+        DrawActor(row, teacher.Facing, teacher.WalkPhase, false, teacher.WorldX, teacher.WorldY);
+    }
+
+    private void DrawActor(int row, Direction facing, float walk, bool seated, float worldX, float worldY)
+    {
+        var dir = facing switch { Direction.N => 0, Direction.E => 1, Direction.S => 2, Direction.W => 3, _ => 2 };
+        var frame = seated ? 0 : ((int)walk % 2) + 1;
+        if (!seated && ((int)(_time * 2) + row) % 11 == 0) frame = 3;
+        var src = new Rectangle((dir * 4 + frame) * 16, row * 32, 16, 32);
+        var dest = new Rectangle((int)(worldX * 16) - 8, (int)(worldY * 16) - 24, 16, 32);
+        Blit(_art.Characters, src, dest, Color.White);
+    }
+
+    private void DrawLink(RoomSide side, GridCoord from, GridCoord to, Color color)
+    {
+        var a = Constants.LocalToWorld(side, from.X, from.Y);
+        var b = Constants.LocalToWorld(side, to.X, to.Y);
+        var x0 = a.X * 16 + 8;
+        var y0 = a.Y * 16 + 8;
+        var x1 = b.X * 16 + 8;
+        var y1 = b.Y * 16 + 8;
+        var steps = Math.Max(4, (int)MathF.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)));
+        for (var i = 0; i <= steps; i += 3)
+        {
+            var t = i / (float)steps;
+            Fill((int)(x0 + (x1 - x0) * t), (int)(y0 + (y1 - y0) * t), 2, 2, color);
+        }
+    }
+
+    private void RunCapture(float dt)
+    {
+        if (_capture == null) return;
+        _capture.Time += dt;
+        if (_screen == Screen.Title && _capture.Time > 0.8f)
+        {
+            StartSolo();
+        }
+        if (_state == null) return;
+        if (_state.Phase == GamePhase.Layout && _capture.Time > 2.2f)
+        {
+            RingBellOrReady();
+        }
+        if (_state.Phase == GamePhase.Period)
+        {
+            // gentle autoplay so the capture shows a live classroom
+            var input = new InputState { Right = _capture.Time % 2 < 1, Down = _capture.Time % 3 < 0.4f };
+            if ((int)(_capture.Time * 2) % 7 == 0) input.InteractPressed = true;
+            var events = new List<SimSoundEvent>();
+            Simulation.StepTeacherMovement(_state, RoomSide.Left, input, dt, events);
+            AiRival.StepAIRivalTeacher(_state, dt, RoomSide.Right);
+            Simulation.StepPeriodSimulation(_state, dt);
+            AfterPhaseChange(_state);
+        }
+        else if (_state.Phase == GamePhase.Rotation)
+        {
+            Simulation.StepRotationAnimation(_state, dt);
+            _rotationTimer -= dt;
+            if (_rotationTimer <= 0)
+            {
+                Simulation.AdvanceToNextPeriodLayout(_state);
+                AiRival.OptimizeAIRivalLayout(_state, RoomSide.Right);
+            }
+        }
+        else if (_state.Phase == GamePhase.Exam && !_upgradePickedForCapture && _state.ExamSummary != null)
+        {
+            Simulation.ApplyUpgradeToSide(_state, RoomSide.Left, _state.ExamSummary.UpgradeOptions[0]);
+            _upgradePickedForCapture = true;
+        }
+
+        if (_capture.Time > 52f) Exit();
+    }
+
+    private InputState ReadPlayInput(KeyboardState keys) => new()
+    {
+        Up = keys.IsKeyDown(Keys.W) || keys.IsKeyDown(Keys.Up),
+        Down = keys.IsKeyDown(Keys.S) || keys.IsKeyDown(Keys.Down),
+        Left = keys.IsKeyDown(Keys.A) || keys.IsKeyDown(Keys.Left),
+        Right = keys.IsKeyDown(Keys.D) || keys.IsKeyDown(Keys.Right),
+        DashPressed = Pressed(keys, Keys.LeftShift) || Pressed(keys, Keys.RightShift),
+        InteractPressed = Pressed(keys, Keys.Space),
+        PopQuizPressed = Pressed(keys, Keys.Q)
+    };
+
+    private GridCoord? ScreenToLocal(GameState state, int sx, int sy)
+    {
+        var world = ScreenToWorld(sx, sy);
+        return Constants.WorldToLocal(state.LocalSide, world.X, world.Y);
+    }
+
+    private static (float X, float Y) ScreenToWorld(int sx, int sy)
+    {
+        var lx = (sx - WorldX) / (float)Scale;
+        var ly = (sy - WorldY) / (float)Scale;
+        return (lx / 16f, ly / 16f);
+    }
+
+    private void CycleSubject()
+    {
+        var ids = Constants.Subjects.Select(s => s.Id).ToArray();
+        var idx = (Array.IndexOf(ids, _subject) + 1) % ids.Length;
+        _subject = ids[idx];
+    }
+
+    private bool Pressed(KeyboardState keys, Keys key) => keys.IsKeyDown(key) && _prevKeys.IsKeyUp(key);
+    private bool Clicked(MouseState mouse) => mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released;
+    private static bool Hit(Point p, int x, int y, int w, int h) => Hit(p.X, p.Y, x, y, w, h);
+    private static bool Hit(int px, int py, int x, int y, int w, int h) => px >= x && py >= y && px < x + w && py < y + h;
+    private static bool InRoom(RoomSide side, int x, int y)
+    {
+        var o = Constants.RoomOrigins[side];
+        return x >= o.X && x < o.X + Constants.RoomCols && y >= o.Y && y < o.Y + Constants.RoomRows;
+    }
+
+    private void BlitTile(int index, Rectangle dest) =>
+        Blit(_art.Tiles, new Rectangle((index % 16) * 16, (index / 16) * 16, 16, 16), dest, Color.White);
+
+    private void Blit(Texture2D tex, Rectangle src, Rectangle dest, Color color) =>
+        _batch.Draw(tex, dest, src, color);
+
+    private void DrawScaled(Texture2D tex, Rectangle dest, Color color) =>
+        _batch.Draw(tex, dest, color);
+
+    private void Fill(int x, int y, int w, int h, Color color) =>
+        _batch.Draw(_art.Pixel, new Rectangle(x, y, w, h), color);
+
+    private void Stroke(int x, int y, int w, int h, Color color)
+    {
+        Fill(x, y, w, 2, color);
+        Fill(x, y + h - 2, w, 2, color);
+        Fill(x, y, 2, h, color);
+        Fill(x + w - 2, y, 2, h, color);
+    }
+
+    private void Button(int x, int y, int w, int h, string label, bool primary)
+    {
+        Fill(x, y, w, h, primary ? new Color(47, 138, 82) : new Color(181, 106, 52));
+        Stroke(x, y, w, h, new Color(42, 24, 16));
+        DrawText(label, x + 10, y + h / 2 - 6, 2, primary ? Color.White : new Color(255, 246, 228));
+    }
+
+    private void DrawText(string text, int x, int y, int scale, Color color, bool outline = false)
+    {
+        if (outline)
+        {
+            DrawTextRaw(text, x - 1, y, scale, Ink);
+            DrawTextRaw(text, x + 1, y, scale, Ink);
+            DrawTextRaw(text, x, y - 1, scale, Ink);
+            DrawTextRaw(text, x, y + 1, scale, Ink);
+        }
+        DrawTextRaw(text, x, y, scale, color);
+    }
+
+    private void DrawTextRaw(string text, int x, int y, int scale, Color color)
+    {
+        var cx = x;
+        foreach (var ch in text)
+        {
+            var code = ch < 32 || ch > 127 ? 63 : ch;
+            var i = code - 32;
+            var src = new Rectangle((i % 16) * 8, (i / 16) * 10, 8, 10);
+            _batch.Draw(_art.Font, new Rectangle(cx, y, 8 * scale, 10 * scale), src, color);
+            cx += 7 * scale;
+        }
+    }
+
+    private static Color ParseColor(string hex)
+    {
+        if (hex.StartsWith('#') && hex.Length >= 7)
+        {
+            return new Color(Convert.ToInt32(hex[1..3], 16), Convert.ToInt32(hex[3..5], 16), Convert.ToInt32(hex[5..7], 16));
+        }
+        return Color.White;
+    }
+
+    private void DrawWrapped(string text, int x, int y, int scale, Color color, int maxChars)
+    {
+        var words = text.Split(' ');
+        var line = "";
+        var cy = y;
+        foreach (var word in words)
+        {
+            var next = line.Length == 0 ? word : line + " " + word;
+            if (next.Length > maxChars && line.Length > 0)
+            {
+                DrawText(line, x, cy, scale, color);
+                cy += 12 * scale;
+                line = word;
+            }
+            else line = next;
+        }
+        if (line.Length > 0) DrawText(line, x, cy, scale, color);
+    }
+
+    private static string Trim(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + ".";
+
+    private static string TypedChars(KeyboardState now, KeyboardState prev)
+    {
+        var s = "";
+        foreach (var key in now.GetPressedKeys())
+        {
+            if (prev.IsKeyDown(key)) continue;
+            if (key >= Keys.A && key <= Keys.Z)
+            {
+                var c = (char)('a' + (key - Keys.A));
+                if (now.IsKeyDown(Keys.LeftShift) || now.IsKeyDown(Keys.RightShift)) c = char.ToUpperInvariant(c);
+                s += c;
+            }
+            else if (key == Keys.Space) s += " ";
+            else if (key == Keys.OemPeriod) s += ".";
+        }
+        return s;
+    }
+
+    private static readonly Color Ink = new(42, 24, 16);
+    private static readonly Color Cream = new(255, 246, 228);
+
+    private enum Screen { Title, Lobby, Game }
+    private enum TitleField { Name, Join }
+}
+
+internal sealed class CaptureDirector
+{
+    private readonly string _dir;
+    public float Time { get; set; }
+    private bool _title, _layout, _live, _exam;
+    private int _videoFrames;
+
+    public CaptureDirector(string dir) => _dir = dir;
+
+    public void MaybeSave(GraphicsDevice device, int frame, object screen, GameState? state)
+    {
+        if (!_title && Time > 0.4f)
+        {
+            Save(device, Path.Combine(_dir, "title-screen.png"));
+            _title = true;
+        }
+        if (!_layout && state?.Phase == GamePhase.Layout && Time > 1.4f)
+        {
+            Save(device, Path.Combine(_dir, "between-periods-layout.png"));
+            _layout = true;
+        }
+        if (!_live && state?.Phase == GamePhase.Period && state.TimeRemaining < state.PeriodDuration - 1.5f)
+        {
+            Save(device, Path.Combine(_dir, "live-class-period.png"));
+            _live = true;
+        }
+        if (!_exam && state?.Phase == GamePhase.Exam && Time > 0.2f)
+        {
+            Save(device, Path.Combine(_dir, "exam-day-upgrades.png"));
+            _exam = true;
+        }
+        if (frame % 2 == 0 && Time < 50f)
+        {
+            var frames = Path.Combine(_dir, "frames");
+            Directory.CreateDirectory(frames);
+            Save(device, Path.Combine(frames, $"f{_videoFrames:0000}.png"));
+            _videoFrames++;
+        }
+    }
+
+    private static void Save(GraphicsDevice device, string path)
+    {
+        var w = device.PresentationParameters.BackBufferWidth;
+        var h = device.PresentationParameters.BackBufferHeight;
+        var data = new Color[w * h];
+        device.GetBackBufferData(data);
+        using var tex = new Texture2D(device, w, h);
+        tex.SetData(data);
+        using var stream = File.Create(path);
+        tex.SaveAsPng(stream, w, h);
+    }
+}

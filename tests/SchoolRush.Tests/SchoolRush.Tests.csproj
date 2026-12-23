@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>SchoolRush.Tests</RootNamespace>
+    <GenerateProgramFile>false</GenerateProgramFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SchoolRush.Core\SchoolRush.Core.csproj" />
+    <ProjectReference Include="..\..\vendor\xunit\Xunit.Assert\Xunit.Assert.csproj" />
+    <ProjectReference Include="..\..\vendor\xunit\Xunit.Core\Xunit.Core.csproj" />
+  </ItemGroup>
+  <Target Name="VSTest" DependsOnTargets="Build">
+    <Exec Command="dotnet exec &quot;$(TargetPath)&quot;" />
+  </Target>
+</Project>

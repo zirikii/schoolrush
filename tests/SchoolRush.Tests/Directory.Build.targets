@@ -1,0 +1,6 @@
+<Project>
+  <!-- Override the SDK VSTest target so `dotnet test` runs our in-process xUnit host without NuGet testhost packages. -->
+  <Target Name="VSTest" DependsOnTargets="Build">
+    <Exec Command="dotnet exec &quot;$(TargetPath)&quot;" />
+  </Target>
+</Project>

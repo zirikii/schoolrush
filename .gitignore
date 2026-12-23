@@ -1,0 +1,9 @@
+bin/
+obj/
+**/bin/
+**/obj/
+vendor/Artifacts/
+*.user
+*.suo
+.vs/
+publish/
