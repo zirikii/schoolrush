@@ -422,6 +422,59 @@ def stamp_on(sprite: Image.Image, fill: tuple[int, int, int, int], tw: int, th: 
     return canvas
 
 
+def classroom_window() -> Image.Image:
+    """One 32x32 classroom window with curtains, panes, and a sill."""
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    px = im.load()
+    wood = (112, 52, 32, 255)
+    wood_d = (72, 40, 24, 255)
+    wood_l = (181, 106, 52, 255)
+    glass = (156, 198, 210, 255)
+    glass_l = (214, 232, 236, 255)
+    curtain = (232, 196, 120, 255)
+    curtain_d = (184, 124, 52, 255)
+    sill = (138, 78, 40, 255)
+    for y in range(2, 26):
+        for x in range(0, 6):
+            px[x, y] = curtain_d if x in (0, 5) or y % 5 == 0 else curtain
+        for x in range(26, 32):
+            px[x, y] = curtain_d if x in (26, 31) or y % 5 == 0 else curtain
+    for x in range(32):
+        px[x, 1] = wood_d
+        px[x, 2] = wood_l
+    for y in range(3, 25):
+        for x in range(5, 27):
+            frame = x in (5, 26) or y in (3, 24) or x == 15 or y == 13
+            if frame:
+                px[x, y] = wood
+            else:
+                px[x, y] = glass_l if x in (8, 9, 19, 20) and y in (6, 7, 16, 17) else glass
+    for y in range(25, 29):
+        for x in range(3, 29):
+            px[x, y] = wood_l if y == 25 else sill
+    return outline_sprite(im)
+
+
+def lift_floor(tile: Image.Image, target: tuple[int, int, int] = (176, 112, 58)) -> Image.Image:
+    """Warm the plank tile so the classroom floor reads as daylight wood."""
+    src = tile.convert("RGBA")
+    data = [p for p in flatten(src) if p[3] >= 16]
+    avg = tuple(sum(p[i] for p in data) // len(data) for i in range(3))
+    out = src.copy()
+    px = src.load()
+    dst = out.load()
+    for y in range(src.size[1]):
+        for x in range(src.size[0]):
+            r, g, b, a = px[x, y]
+            dst[x, y] = (
+                max(0, min(255, r + (target[0] - avg[0]))),
+                max(0, min(255, g + (target[1] - avg[1]))),
+                max(0, min(255, b + (target[2] - avg[2]))),
+                a,
+            )
+    return out
+
+
 def pack_tiles(src: str, extras: list[Image.Image]) -> Image.Image:
     grid = slice_grid(load_rgb(os.path.join(src, "env-tileset.jpg")), 4, 4, inset=0.05)
     sheet = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
@@ -479,6 +532,9 @@ def pack_tiles(src: str, extras: list[Image.Image]) -> Image.Image:
         sheet.paste(tile, ((i % 16) * 16, (i // 16) * 16))
     extras.append(brick)
     sheet.paste(brick, (0, 16))
+    window_prop = classroom_window()
+    extras.append(window_prop)
+    sheet.paste(window_prop, (16, 16), window_prop)
     return sheet
 
 
@@ -676,9 +732,12 @@ def main() -> None:
     tiles = quantize_rgba(tiles, palette)
     # Palette snapping can turn a one-step floor shade into a checkerboard.
     # Keep the classroom floor on one quantized plank tile.
-    floor = tiles.crop((0, 0, 16, 16))
+    floor = lift_floor(tiles.crop((0, 0, 16, 16)))
     for i in range(4):
         tiles.paste(floor, (i * 16, 0))
+    # Keep the composed classroom window crisp after the shared palette pass.
+    window_prop = classroom_window()
+    tiles.paste(window_prop, (16, 16), window_prop)
     furniture = quantize_rgba(furniture, palette)
     props = quantize_rgba(props, palette)
     # Leave the UI kit unquantized so the prestige purple and gold frames

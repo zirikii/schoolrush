@@ -752,11 +752,11 @@ public sealed class SchoolRushGame : Game
 
     private void DrawTitleStudents()
     {
-        // idle kids on the lawn, clear of the door and the menu panel
-        DrawTitleStudent(0, 196, 408, 0);
-        DrawTitleStudent(2, 276, 436, 1);
-        DrawTitleStudent(5, 1260, 408, 2);
-        DrawTitleStudent(8, 1340, 436, 3);
+        // Stand the kids on the lawn in front of the school, clear of the trunks and the menu.
+        DrawTitleStudent(0, 72, 628, 0);
+        DrawTitleStudent(2, 168, 656, 1);
+        DrawTitleStudent(5, 1368, 628, 2);
+        DrawTitleStudent(8, 1464, 656, 3);
     }
 
     private void DrawTitleStudent(int row, int x, int y, int bobSeed)
@@ -767,6 +767,8 @@ public sealed class SchoolRushGame : Game
         var frame = blink ? 6 : breath;
         var src = new Rectangle((2 * 7 + frame) * 16, row * 32, 16, 32);
         var dest = new Rectangle(x, y + bob * 2, 64, 128);
+        Fill(x + 4, y + 114, 56, 16, new Color(18, 28, 12) * 0.62f);
+        Fill(x + 12, y + 118, 40, 10, new Color(12, 20, 8) * 0.45f);
         _batch.Draw(_art.Characters, dest, src, Color.White);
     }
 
@@ -792,7 +794,8 @@ public sealed class SchoolRushGame : Game
         Button(1488, 8, 96, 26, _audio.Muted ? "Unmute" : "Mute", false);
 
         var rainy = state.Forecast.Id == ForecastId.RainyMorning;
-        var tint = rainy ? new Color(186, 206, 220) : new Color(255, 236, 206);
+        // Keep the indoor floor warm. Rain is drawn only in the window glass.
+        var tint = rainy ? new Color(236, 226, 210) : new Color(255, 236, 206);
         var src = new Rectangle((int)MathF.Round(_camX), (int)MathF.Round(_camY), ViewW / Zoom, ViewH / Zoom);
         DrawWoodFrame(ViewX - 8, ViewY - 8, ViewW + 16, ViewH + 16);
         _batch.Draw(_worldTarget, new Rectangle(ViewX, ViewY, ViewW, ViewH), src, tint);
@@ -835,19 +838,11 @@ public sealed class SchoolRushGame : Game
         foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
         {
             var origin = Constants.RoomOrigins[side];
-            foreach (var lx in Constants.WindowLocalXs)
-            {
-                BlitTile(8, new Rectangle((origin.X + lx) * 16, 0, 16, 16));
-                BlitTile(8, new Rectangle((origin.X + lx) * 16, 16, 16, 16));
-                var light = state.Forecast.Id == ForecastId.RainyMorning ? new Color(170, 196, 214) : new Color(255, 220, 140);
-                Fill((origin.X + lx) * 16 + 1, 50, 14, 36, light * 0.22f);
-                Fill((origin.X + lx) * 16 + 2, 86, 13, 28, light * 0.14f);
-                Fill((origin.X + lx) * 16 + 4, 114, 11, 22, light * 0.08f);
-                Fill((origin.X + lx) * 16 + 3, 36, 10, 8, new Color(255, 236, 180) * 0.16f);
-            }
-            BlitTile(9, new Rectangle((origin.X + 3) * 16, 32, 16, 16));
-            BlitTile(side == RoomSide.Left ? 10 : 11, new Rectangle(origin.X * 16, 16, 16, 16));
-            BlitTile(12, new Rectangle((origin.X + 7) * 16, 16, 16, 16));
+            foreach (var lx in new[] { 1, 5 })
+                DrawClassroomWindow(origin.X + lx, state.Forecast.Id == ForecastId.RainyMorning);
+            BlitTile(9, new Rectangle((origin.X + 3) * 16, 10, 16, 16));
+            BlitTile(side == RoomSide.Left ? 10 : 11, new Rectangle(origin.X * 16, 18, 16, 16));
+            BlitTile(12, new Rectangle((origin.X + 7) * 16, 18, 16, 16));
             BlitTile(13, new Rectangle((origin.X + 4) * 16, 0, 16, 16));
             // baseboard and wall shadow where the back wall meets the floor
             var wallX = side == RoomSide.Left ? 0 : origin.X * 16;
@@ -859,10 +854,10 @@ public sealed class SchoolRushGame : Game
             DrawSideWall(side);
             Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 2) * 16, (origin.Y + 4) * 16, 32, 16), Color.White);
             Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 4) * 16, (origin.Y + 5) * 16, 32, 16), Color.White);
-            Blit(_art.Props, new Rectangle(64, 32, 32, 24), new Rectangle((origin.X + 3) * 16, 28, 32, 24), Color.White);
-            Blit(_art.Props, new Rectangle(32, 32, 16, 24), new Rectangle((origin.X + 1) * 16, 36, 16, 24), Color.White);
-            Blit(_art.Props, new Rectangle(48, 32, 16, 24), new Rectangle((origin.X + 6) * 16, 36, 16, 24), Color.White);
-            Blit(_art.Props, new Rectangle(0, 64, 32, 24), new Rectangle((origin.X + 5) * 16, 40, 32, 24), Color.White);
+            Blit(_art.Props, new Rectangle(64, 32, 32, 24), new Rectangle((origin.X + 3) * 16 + 6, 36, 20, 16), Color.White);
+            Blit(_art.Props, new Rectangle(32, 32, 16, 24), new Rectangle((origin.X + 1) * 16 + 3, 40, 11, 16), Color.White);
+            Blit(_art.Props, new Rectangle(48, 32, 16, 24), new Rectangle((origin.X + 6) * 16 + 3, 40, 11, 16), Color.White);
+            Blit(_art.Props, new Rectangle(0, 64, 32, 24), new Rectangle((origin.X + 5) * 16 + 5, 44, 22, 16), Color.White);
             DrawCornerDressing(state, side);
         }
 
@@ -879,7 +874,7 @@ public sealed class SchoolRushGame : Game
         Fill(Constants.Hallway.MinX * 16, 51, 4 * 16, 10, new Color(42, 24, 16) * 0.22f);
         Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(10 * 16, 0, 16, 32), Color.White);
         Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(13 * 16, 0, 16, 32), Color.White);
-        Blit(_art.Props, new Rectangle(0, 32, 32, 24), new Rectangle(11 * 16, 28, 32, 24), Color.White);
+        Blit(_art.Props, new Rectangle(0, 32, 32, 24), new Rectangle(11 * 16 + 4, 32, 24, 18), Color.White);
         Blit(_art.Props, new Rectangle(96, 0, 16, 24), new Rectangle(12 * 16, 52, 16, 24), Color.White);
         Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(11 * 16, 8, 16, 16), Color.White);
         Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(12 * 16, 8, 16, 16), Color.White);
@@ -935,7 +930,7 @@ public sealed class SchoolRushGame : Game
         {
             var captured = stu;
             var pose = StudentDrawPose(state, stu);
-            var sortY = pose.Seated ? pose.Y - 0.35f : pose.Y;
+            var sortY = pose.Seated ? pose.Y + 0.55f : pose.Y;
             draws.Add((sortY, () => DrawPerson(captured, pose.X, pose.Y, pose.Seated)));
         }
         foreach (var teacher in state.Teachers.Values)
@@ -965,18 +960,7 @@ public sealed class SchoolRushGame : Game
             var y = ((i * 29 + (int)(_time * 5 + i)) % (Constants.LogicalHeight - 20)) + 16;
             Fill(x, y, 1, 1, new Color(255, 236, 180) * 0.55f);
         }
-        if (state.Forecast.Id == ForecastId.RainyMorning)
-        {
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(90, 120, 150) * 0.12f);
-            for (var i = 0; i < 28; i++)
-            {
-                var x = (i * 37 + (int)(_time * 46)) % Constants.LogicalWidth;
-                var y = (i * 19 + (int)(_time * 70)) % Constants.LogicalHeight;
-                Fill(x, y, 1, 3, new Color(186, 210, 226) * 0.45f);
-            }
-        }
-        else
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(255, 196, 96) * 0.06f);
+        Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(255, 196, 96) * 0.05f);
         if (state.Phase == GamePhase.Exam)
         {
             for (var i = 0; i < 30; i++)
@@ -1182,7 +1166,7 @@ public sealed class SchoolRushGame : Game
             if (desk != null)
             {
                 var w = Constants.LocalToWorld(stu.RoomSide, desk.X, desk.Y);
-                return (w.X + 0.5f, w.Y + 0.42f, true);
+                return (w.X + 0.5f, w.Y + 0.55f, true);
             }
         }
         return (stu.WorldX, stu.WorldY, stu.Seated);
@@ -1191,7 +1175,7 @@ public sealed class SchoolRushGame : Game
     private void DrawPerson(StudentState stu, float worldX, float worldY, bool seated)
     {
         var row = Constants.StudentRoster.Select((s, i) => (s, i)).First(t => t.s.Id == stu.Id).i;
-        DrawActor(row, stu.Facing, stu.WalkPhase, seated, worldX, worldY, stu.Emote);
+        DrawActor(row, seated ? Direction.N : stu.Facing, stu.WalkPhase, seated, worldX, worldY, stu.Emote);
         if (stu.Emote != StudentEmote.None && _state?.Phase is GamePhase.Period or GamePhase.Rotation)
         {
             var mark = stu.Emote switch
@@ -1208,7 +1192,7 @@ public sealed class SchoolRushGame : Game
             };
             var bubbleW = Math.Max(12, mark.Length * 7 + 6);
             var bx = (int)(worldX * 16) - bubbleW / 2;
-            var by = (int)(worldY * 16) - (seated ? 40 : 46);
+            var by = (int)(worldY * 16) - (seated ? 54 : 46);
             Fill(bx, by, bubbleW, 12, new Color(255, 246, 228));
             Stroke(bx, by, bubbleW, 12, new Color(42, 24, 16));
             Fill(bx + bubbleW / 2 - 1, by + 12, 3, 3, new Color(255, 246, 228));
@@ -1230,16 +1214,16 @@ public sealed class SchoolRushGame : Game
                 var dy = hover.Value.Y - pose.Y;
                 show = dx * dx + dy * dy < 0.7f;
             }
-            if (show) DrawStudentName(stu, pose.X, pose.Y);
+            if (show) DrawStudentName(stu, pose.X, pose.Y, pose.Seated);
         }
     }
 
-    private void DrawStudentName(StudentState stu, float worldX, float worldY)
+    private void DrawStudentName(StudentState stu, float worldX, float worldY, bool seated)
     {
         var label = stu.Name;
         var width = label.Length * 7;
         var x = (int)(worldX * 16) - width / 2;
-        var y = (int)(worldY * 16) - 42;
+        var y = (int)(worldY * 16) - (seated ? 56 : 42);
         Fill(x - 3, y - 2, width + 6, 13, new Color(246, 230, 196));
         Stroke(x - 3, y - 2, width + 6, 13, new Color(90, 50, 24));
         DrawText(label, x, y, 1, _selectedStudent == stu.Id ? new Color(47, 138, 82) : Ink);
@@ -1394,13 +1378,11 @@ public sealed class SchoolRushGame : Game
         Rectangle src;
         if (seated)
         {
-            if (expr >= 0 && !blink)
-                src = new Rectangle((dir * 4 + expr) * 16, (42 + row) * 32, 16, 32);
-            else
-            {
-                var sitFrame = blink ? 4 + dir : dir;
-                src = new Rectangle(sitFrame * 16, (14 + row) * 32, 16, 32);
-            }
+            // Several packed sit frames are three-quarter views. The standing
+            // north idle is a clean back view, so seated students face the board.
+            var sitBreath = ((int)(_time * 1.6f) + row) % 2;
+            var sitFrame = blink ? 6 : sitBreath;
+            src = new Rectangle(sitFrame * 16, row * 32, 16, 32);
         }
         else if (expr >= 0 && !blink && !moving)
         {
@@ -1415,10 +1397,36 @@ public sealed class SchoolRushGame : Game
         }
         var bob = !seated ? ((int)(_time * 2.2f) + row) % 2 : 0;
         var dx = (int)(worldX * 16) - 8;
-        var dy = (int)(worldY * 16) - 24 + (seated ? 2 : bob);
-        Fill(dx + 3, dy + 28, 10, 3, new Color(42, 24, 16) * 0.28f);
-        Fill(dx + 4, dy + 29, 8, 2, new Color(42, 24, 16) * 0.18f);
-        Blit(_art.Characters, src, new Rectangle(dx, dy, 16, 32), Color.White);
+        // Seated students sit high enough that the head, shoulders, and arms
+        // stay above the desk. The lower body is clipped where the desk begins.
+        var dy = seated ? (int)(worldY * 16) - 26 : (int)(worldY * 16) - 24 + bob;
+        if (!seated)
+        {
+            Fill(dx + 3, dy + 28, 10, 3, new Color(42, 24, 16) * 0.28f);
+            Fill(dx + 4, dy + 29, 8, 2, new Color(42, 24, 16) * 0.18f);
+            Blit(_art.Characters, src, new Rectangle(dx, dy, 16, 32), Color.White);
+            return;
+        }
+        // Sit the torso on the desk so the head, shoulders, and arms stay visible.
+        const int sitVisible = 24;
+        Blit(_art.Characters, new Rectangle(src.X, src.Y, 16, sitVisible), new Rectangle(dx, dy, 16, sitVisible), Color.White);
+    }
+
+    private void DrawClassroomWindow(int worldTileX, bool rainy)
+    {
+        var dest = new Rectangle(worldTileX * 16, 2, 32, 32);
+        Blit(_art.Tiles, new Rectangle(16, 16, 32, 32), dest, Color.White);
+        var light = rainy ? new Color(196, 214, 226) : new Color(255, 220, 140);
+        Fill(dest.X + 2, 50, 28, 34, light * 0.20f);
+        Fill(dest.X + 4, 84, 24, 26, light * 0.12f);
+        Fill(dest.X + 6, 110, 20, 20, light * 0.07f);
+        if (!rainy) return;
+        for (var i = 0; i < 8; i++)
+        {
+            var rx = dest.X + 8 + ((i * 3 + (int)(_time * 22)) % 16);
+            var ry = dest.Y + 5 + ((i * 5 + (int)(_time * 36)) % 16);
+            Fill(rx, ry, 1, 4, new Color(72, 108, 148) * 0.9f);
+        }
     }
 
     private void DrawLink(RoomSide side, GridCoord from, GridCoord to, Color color)
@@ -1526,7 +1534,8 @@ public sealed class SchoolRushGame : Game
         {
             var teacher = state.Teachers[state.LocalSide];
             focusX = teacher.WorldX * 16f;
-            focusY = teacher.WorldY * 16f;
+            // Keep the back wall, windows, and seated students in the live frame.
+            focusY = (ViewH / (float)Zoom) * 0.5f;
         }
         else
         {
@@ -1719,21 +1728,21 @@ public sealed class SchoolRushGame : Game
             samplerState: SamplerState.PointClamp,
             blendState: BlendState.Additive,
             transformMatrix: _viewScale >= 0.999f ? Matrix.Identity : _viewTransform);
-        var glow = rainy ? new Color(70, 90, 120) : new Color(255, 196, 96);
+        var glow = rainy ? new Color(255, 214, 160) : new Color(255, 196, 96);
         foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
         {
             var origin = Constants.RoomOrigins[side];
-            foreach (var lx in Constants.WindowLocalXs)
+            foreach (var lx in new[] { 1, 5 })
             {
-                var wx = (origin.X + lx) * 16 + 8;
+                var wx = (origin.X + lx) * 16 + 16;
                 var sx = ViewX + (int)((wx - _camX) * Zoom);
                 var sy = ViewY + (int)((28 - _camY) * Zoom);
                 if (sx < ViewX - 40 || sx > ViewX + ViewW + 40) continue;
-                Fill(sx - 28, sy, 56, 70, glow * 0.10f);
-                Fill(sx - 16, sy + 8, 32, 46, glow * 0.08f);
+                Fill(sx - 36, sy, 72, 78, glow * 0.10f);
+                Fill(sx - 20, sy + 8, 40, 50, glow * 0.08f);
             }
         }
-        Fill(ViewX, ViewY, ViewW, ViewH, (rainy ? new Color(40, 60, 90) : new Color(80, 48, 24)) * 0.04f);
+        Fill(ViewX, ViewY, ViewW, ViewH, new Color(80, 48, 24) * 0.04f);
         _batch.End();
         BeginSprites(applyViewScale: true);
         _ = state;
@@ -1749,16 +1758,9 @@ public sealed class SchoolRushGame : Game
             Fill(ViewX + i, ViewY, 1, ViewH, new Color(42, 24, 16) * (a / 80f));
             Fill(ViewX + ViewW - 1 - i, ViewY, 1, ViewH, new Color(42, 24, 16) * (a / 80f));
         }
-        if (!rainy)
-        {
-            Fill(ViewX + 40, ViewY, 70, ViewH, new Color(255, 220, 140) * 0.08f);
-            Fill(ViewX + 180, ViewY, 36, ViewH, new Color(255, 236, 180) * 0.06f);
-            Fill(ViewX + 24, ViewY + 8, 120, 48, new Color(255, 228, 160) * 0.05f);
-        }
-        else
-        {
-            Fill(ViewX, ViewY, ViewW, ViewH, new Color(80, 110, 140) * 0.08f);
-        }
+        Fill(ViewX + 40, ViewY, 70, ViewH, new Color(255, 220, 140) * (rainy ? 0.07f : 0.08f));
+        Fill(ViewX + 180, ViewY, 36, ViewH, new Color(255, 236, 180) * (rainy ? 0.05f : 0.06f));
+        Fill(ViewX + 24, ViewY + 8, 120, 48, new Color(255, 228, 160) * 0.05f);
         _ = state;
     }
 
