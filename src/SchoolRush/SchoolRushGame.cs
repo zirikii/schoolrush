@@ -9,14 +9,19 @@ public sealed class SchoolRushGame : Game
 {
     private const int WindowW = 1600;
     private const int WindowH = 960;
-    private const int Scale = 3;
-    private const int WorldDrawW = Constants.LogicalWidth * Scale;
-    private const int WorldDrawH = Constants.LogicalHeight * Scale;
-    private const int WorldX = 16;
-    private const int WorldY = 44;
-    private const int SidebarX = 1184;
-    private const int SidebarW = 400;
-    private const int BottomY = 862;
+    private const int Zoom = 4;
+    private const int ViewX = 20;
+    private const int ViewY = 48;
+    private const int ViewW = 960;
+    private const int ViewH = 768;
+    private const int SidebarX = 1000;
+    private const int SidebarW = 580;
+    private const int BottomY = 832;
+    private const int WorldX = ViewX;
+    private const int WorldY = ViewY;
+    private const int Scale = Zoom;
+    private const int WorldDrawW = ViewW;
+    private const int WorldDrawH = ViewH;
 
     private readonly LaunchOptions _options;
     private readonly GraphicsDeviceManager _graphics;
@@ -48,6 +53,10 @@ public sealed class SchoolRushGame : Game
     private readonly CaptureDirector? _capture;
     private int _frame;
     private bool _upgradePickedForCapture;
+    private float _camX;
+    private float _camY;
+    private bool _camReady;
+    private GamePhase? _camPhase;
 
     public SchoolRushGame(LaunchOptions options)
     {
@@ -103,6 +112,7 @@ public sealed class SchoolRushGame : Game
         }
 
         PumpNetwork();
+        if (_state != null && _screen == Screen.Game) UpdateCamera(_state, dt, mouse);
         _prevKeys = keys;
         _prevMouse = mouse;
         base.Update(gameTime);
@@ -238,7 +248,7 @@ public sealed class SchoolRushGame : Game
                 });
             }
 
-            if (Clicked(mouse) && mouse.X < WorldX + WorldDrawW)
+            if (Clicked(mouse) && Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH))
             {
                 var world = ScreenToWorld(mouse.X, mouse.Y);
                 var events = new List<SimSoundEvent>();
@@ -309,7 +319,7 @@ public sealed class SchoolRushGame : Game
             SendLayout(state);
         }
 
-        if (mouse.X >= SidebarX)
+        if (mouse.X >= SidebarX || !Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH))
         {
             HandleSidebarClick(state, mouse);
             return;
@@ -373,20 +383,20 @@ public sealed class SchoolRushGame : Game
         var y = mouse.Y;
         if (state.Phase == GamePhase.Layout)
         {
-            if (Hit(x, y, SidebarX + 16, 430, 120, 36) && _selectedFurniture != null)
+            if (Hit(x, y, SidebarX + 28, 548, 120, 36) && _selectedFurniture != null)
             {
                 state.Classrooms[state.LocalSide].Furniture = LayoutEngine.RotateFurnitureItem(state.Classrooms[state.LocalSide].Furniture, _selectedFurniture);
                 SendLayout(state);
             }
-            if (Hit(x, y, SidebarX + 148, 430, 140, 36)) RingBellOrReady();
+            if (Hit(x, y, SidebarX + 160, 548, 160, 36)) RingBellOrReady();
             var students = state.Students.Where(s => s.RoomSide == state.LocalSide).ToList();
             for (var i = 0; i < students.Count; i++)
             {
-                if (Hit(x, y, SidebarX + 16, 500 + i * 28, 360, 24)) _selectedStudent = students[i].Id;
+                if (Hit(x, y, SidebarX + 28 + (i % 2) * 250, 622 + (i / 2) * 24, 230, 22)) _selectedStudent = students[i].Id;
             }
             for (var i = 0; i < state.Classrooms[state.LocalSide].Inventory.Count; i++)
             {
-                if (Hit(x, y, SidebarX + 16 + i * 70, 390, 64, 28)) _inventoryIndex = i;
+                if (Hit(x, y, SidebarX + 28 + (i % 6) * 86, 500 + (i / 6) * 36, 78, 32)) _inventoryIndex = i;
             }
         }
         if (Hit(x, y, 1488, 8, 96, 26)) _audio.ToggleMute();
@@ -397,7 +407,7 @@ public sealed class SchoolRushGame : Game
         if (!Clicked(mouse) || state.ExamSummary == null) return;
         for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
         {
-            if (Hit(mouse.X, mouse.Y, 28 + i * 300, BottomY + 6, 284, 80))
+            if (Hit(mouse.X, mouse.Y, 28 + i * 300, BottomY + 10, 284, 96))
             {
                 var card = state.ExamSummary.UpgradeOptions[i];
                 Simulation.ApplyUpgradeToSide(state, state.LocalSide, card);
@@ -405,7 +415,7 @@ public sealed class SchoolRushGame : Game
                 _audio.Play("click");
             }
         }
-        if (Hit(mouse.X, mouse.Y, 1280, BottomY + 6, 292, 80) && state.SelectedUpgradeBySide[state.LocalSide] != null)
+        if (Hit(mouse.X, mouse.Y, 1280, BottomY + 18, 284, 80) && state.SelectedUpgradeBySide[state.LocalSide] != null)
         {
             Simulation.StartNextTerm(state);
             if (state.Role == MultiplayerRole.Solo) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
@@ -427,6 +437,8 @@ public sealed class SchoolRushGame : Game
         });
         AiRival.OptimizeAIRivalLayout(_state, RoomSide.Right);
         _screen = Screen.Game;
+        _camReady = false;
+        _camPhase = null;
         _audio.Play("bell");
         _bellTimer = 1.1f;
     }
@@ -710,24 +722,30 @@ public sealed class SchoolRushGame : Game
         DrawWorld(state);
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);
-        GraphicsDevice.Clear(new Color(90, 50, 24));
+        GraphicsDevice.Clear(new Color(62, 36, 20));
         _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend);
 
-        Fill(0, 0, WindowW, 40, new Color(90, 50, 24));
-        DrawText("School Rush", 16, 12, 2, new Color(255, 246, 228));
-        DrawText(state.Teachers[RoomSide.Left].Name + " vs " + state.Teachers[RoomSide.Right].Name, 220, 12, 2, new Color(255, 246, 228));
-        DrawText(state.Role == MultiplayerRole.Solo ? "Solo vs AI Rival" : "LAN " + (state.RoomCode ?? ""), 1080, 12, 2, new Color(255, 246, 228));
+        Fill(0, 0, WindowW, WindowH, new Color(78, 46, 24));
+        DrawWoodBar(0, 0, WindowW, 40);
+        DrawHudText("School Rush", 16, 12, 2, Cream);
+        DrawHudText(state.Teachers[RoomSide.Left].Name + " vs " + state.Teachers[RoomSide.Right].Name, 220, 12, 2, Cream);
+        DrawHudText(state.Role == MultiplayerRole.Solo ? "Solo vs AI Rival" : "LAN " + (state.RoomCode ?? ""), 1080, 12, 2, Cream);
         Button(1488, 8, 96, 26, _audio.Muted ? "Unmute" : "Mute", false);
 
-        DrawScaled(_worldTarget, new Rectangle(WorldX, WorldY, WorldDrawW, WorldDrawH), Color.White);
+        var rainy = state.Forecast.Id == ForecastId.RainyMorning;
+        var tint = rainy ? new Color(186, 206, 220) : new Color(255, 236, 206);
+        var src = new Rectangle((int)MathF.Round(_camX), (int)MathF.Round(_camY), ViewW / Zoom, ViewH / Zoom);
+        DrawWoodFrame(ViewX - 8, ViewY - 8, ViewW + 16, ViewH + 16);
+        _batch.Draw(_worldTarget, new Rectangle(ViewX, ViewY, ViewW, ViewH), src, tint);
+        DrawViewportLighting(state, rainy);
         DrawSidebar(state);
         if (state.Phase == GamePhase.Period) DrawPeriodHud(state);
         if (state.Phase == GamePhase.Exam) DrawExamBar(state);
         if (state.Phase == GamePhase.Rotation) DrawRotation(state);
         if (state.ToastMessage != null)
         {
-            Fill(360, 48, 520, 32, new Color(246, 230, 196));
-            DrawText(state.ToastMessage, 372, 56, 2, Ink);
+            DrawParchment(300, 52, 560, 36);
+            DrawHudText(state.ToastMessage, 316, 62, 2, Ink);
         }
     }
 
@@ -744,8 +762,7 @@ public sealed class SchoolRushGame : Game
                 if (y <= 1) BlitTile(6, dest);
                 else if (y == 2) BlitTile(7, dest);
                 else if (inHall) BlitTile(4 + ((x + y) & 1), dest);
-                else if (inLeft || inRight) BlitTile((x * 17 + y * 31) % 4, dest);
-                else if (y == Constants.WorldRows - 1) BlitTile(7, dest);
+                else if (inLeft || inRight) BlitTile(y % 5 == 0 ? 1 + (x % 3) : (x + y) % 4, dest);
                 else BlitTile(7, dest);
             }
         }
@@ -755,13 +772,21 @@ public sealed class SchoolRushGame : Game
             var origin = Constants.RoomOrigins[side];
             foreach (var lx in Constants.WindowLocalXs)
             {
+                BlitTile(8, new Rectangle((origin.X + lx) * 16, 0, 16, 16));
                 BlitTile(8, new Rectangle((origin.X + lx) * 16, 16, 16, 16));
-                Fill((origin.X + lx) * 16 + 2, 48, 12, 70, new Color(255, 214, 120) * 0.18f);
+                Fill((origin.X + lx) * 16 + 3, 48, 10, 78, new Color(255, 214, 120) * 0.16f);
+                Fill((origin.X + lx) * 16 + 5, 48, 4, 54, new Color(255, 236, 180) * 0.12f);
             }
             BlitTile(9, new Rectangle((origin.X + 3) * 16, 32, 16, 16));
             BlitTile(side == RoomSide.Left ? 10 : 11, new Rectangle(origin.X * 16, 16, 16, 16));
+            BlitTile(12, new Rectangle((origin.X + 7) * 16, 16, 16, 16));
             BlitTile(13, new Rectangle((origin.X + 4) * 16, 0, 16, 16));
+            Fill(origin.X * 16, 46, Constants.RoomCols * 16, 10, new Color(42, 24, 16) * 0.28f);
+            Fill(origin.X * 16, 56, Constants.RoomCols * 16, 6, new Color(42, 24, 16) * 0.12f);
             Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 2) * 16, (origin.Y + 11) * 16, 32, 16), Color.White);
+            Blit(_art.Props, new Rectangle(64, 32, 32, 24), new Rectangle((origin.X + 3) * 16, 28, 32, 24), Color.White);
+            Blit(_art.Props, new Rectangle(32, 32, 16, 24), new Rectangle((origin.X + 1) * 16, 36, 16, 24), Color.White);
+            Blit(_art.Props, new Rectangle(48, 32, 16, 24), new Rectangle((origin.X + 6) * 16, 36, 16, 24), Color.White);
         }
 
         for (var i = 0; i < 8; i++)
@@ -772,6 +797,12 @@ public sealed class SchoolRushGame : Game
         }
         Blit(_art.Props, new Rectangle(64, 0, 16, 32), new Rectangle(9 * 16, 6 * 16, 16, 32), Color.White);
         Blit(_art.Props, new Rectangle(64, 0, 16, 32), new Rectangle(14 * 16, 6 * 16, 16, 32), Color.White);
+        Blit(_art.Props, new Rectangle(96, 0, 16, 24), new Rectangle(11 * 16, 8, 16, 24), Color.White);
+        Blit(_art.Props, new Rectangle(0, 32, 32, 24), new Rectangle(10 * 16, 36, 32, 24), Color.White);
+        Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(10 * 16, 0, 16, 32), Color.White);
+        Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(13 * 16, 0, 16, 32), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(10 * 16, 14 * 16, 16, 24), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(13 * 16, 14 * 16, 16, 24), Color.White);
         var swing = _bellTimer > 0 ? (int)MathF.Round(MathF.Sin(_time * 16)) : 0;
         Blit(_art.Props, new Rectangle(80, 0, 16, 16), new Rectangle((int)(Constants.Hallway.CenterX * 16) - 8 + swing, 32, 16, 16), Color.White);
 
@@ -817,7 +848,8 @@ public sealed class SchoolRushGame : Game
         {
             var captured = stu;
             var pose = StudentDrawPose(state, stu);
-            draws.Add((pose.Y, () => DrawPerson(captured, pose.X, pose.Y, pose.Seated)));
+            var sortY = pose.Seated ? pose.Y - 0.35f : pose.Y;
+            draws.Add((sortY, () => DrawPerson(captured, pose.X, pose.Y, pose.Seated)));
         }
         foreach (var teacher in state.Teachers.Values)
         {
@@ -853,14 +885,16 @@ public sealed class SchoolRushGame : Game
             }
         }
 
-        // dust motes + vignette
-        for (var i = 0; i < 28; i++)
+        for (var i = 0; i < 36; i++)
         {
             var x = (i * 47 + (int)(_time * 8 + i * 3)) % Constants.LogicalWidth;
             var y = ((i * 29 + (int)(_time * 5 + i)) % (Constants.LogicalHeight - 20)) + 16;
             Fill(x, y, 1, 1, new Color(255, 236, 180) * 0.55f);
         }
-        Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(255, 196, 96) * 0.05f);
+        if (state.Forecast.Id == ForecastId.RainyMorning)
+            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(90, 120, 150) * 0.12f);
+        else
+            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(255, 196, 96) * 0.06f);
         if (state.Phase == GamePhase.Exam)
         {
             for (var i = 0; i < 30; i++)
@@ -870,114 +904,112 @@ public sealed class SchoolRushGame : Game
                 Fill(x, y, 2, 2, i % 2 == 0 ? new Color(240, 200, 90) : new Color(196, 80, 64));
             }
         }
-
-        DrawText("HALL", 178, 52, 1, Ink);
     }
 
     private void DrawSidebar(GameState state)
     {
-        Fill(SidebarX, WorldY, SidebarW, WorldDrawH, new Color(246, 230, 196));
-        Stroke(SidebarX, WorldY, SidebarW, WorldDrawH, new Color(90, 50, 24));
-        var x = SidebarX + 16;
-        DrawText("Today's Forecast", x, 56, 2, Ink);
-        DrawText(state.Forecast.Title, x, 80, 2, Ink);
-        DrawWrapped(state.Forecast.Description, x, 104, 1, Ink, 42);
+        DrawWoodFrame(SidebarX, ViewY - 8, SidebarW, ViewH + 16);
+        DrawParchment(SidebarX + 12, ViewY + 8, SidebarW - 24, ViewH - 16);
+        var x = SidebarX + 28;
+        DrawRivalPeek(state);
+        DrawHudText("Today's Forecast", x, 250, 2, Ink);
+        DrawHudText(state.Forecast.Title, x, 274, 2, Ink);
+        DrawWrapped(state.Forecast.Description, x, 298, 1, Ink, 48);
         var local = state.LocalSide;
         var kids = state.Students.Where(s => s.RoomSide == local).ToList();
         var energy = kids.Count == 0 ? 0 : (int)kids.Average(s => s.Energy);
         var stress = kids.Count == 0 ? 0 : (int)kids.Average(s => s.Stress);
-        DrawText($"Energy {energy}   Stress {stress}", x, 128, 2, Ink);
-        DrawText($"Gold {state.Teachers[local].Gold}   Prestige {state.SchoolPrestige}", x, 152, 2, Ink);
-        DrawText($"Term {state.Term}  Period {state.Period}/3", x, 176, 2, Ink);
+        DrawStatSlot(x, 322, 0, energy.ToString());
+        DrawStatSlot(x + 130, 322, 1, stress.ToString());
+        DrawStatSlot(x + 260, 322, 2, state.Teachers[local].Gold.ToString());
+        DrawStatSlot(x + 390, 322, 3, state.SchoolPrestige.ToString());
+        DrawHudText($"Term {state.Term}   Period {state.Period}/3", x, 362, 2, Ink);
 
         if (state.Phase == GamePhase.Layout)
         {
             var analysis = LayoutEngine.AnalyzeClassroomLayout(local, state.Classrooms[local].Furniture, kids, state.Forecast);
-            DrawText("Layout Puzzle", x, 204, 2, Ink);
-            DrawText($"Synergy {analysis.SynergyScore}", x, 228, 2, new Color(47, 138, 82));
-            DrawText($"Distraction {analysis.DistractionScore}", x, 250, 2, new Color(196, 69, 58));
-            DrawText($"Net {analysis.NetScore}", x, 272, 2, Ink);
-            var line = 296;
-            foreach (var b in analysis.Breakdown.Take(6))
+            DrawHudText("Layout Puzzle", x, 390, 2, Ink);
+            DrawHudText($"Synergy {analysis.SynergyScore}   Distraction {analysis.DistractionScore}   Net {analysis.NetScore}", x, 414, 1, Ink);
+            var line = 432;
+            foreach (var b in analysis.Breakdown.Take(4))
             {
-                DrawText(Trim(b.Label, 34) + $" ({(b.Value > 0 ? "+" : "")}{b.Value})", x, line, 1, Ink);
+                DrawHudText(Trim(b.Label, 42) + $" ({(b.Value > 0 ? "+" : "")}{b.Value})", x, line, 1, Ink);
                 line += 14;
             }
             for (var i = 0; i < state.Classrooms[local].Inventory.Count; i++)
             {
-                Button(SidebarX + 16 + i * 70, 390, 64, 28, Constants.FurnitureCatalog[state.Classrooms[local].Inventory[i]].ShortName, _inventoryIndex == i);
+                Button(SidebarX + 28 + (i % 6) * 86, 500 + (i / 6) * 36, 78, 32, Constants.FurnitureCatalog[state.Classrooms[local].Inventory[i]].ShortName, _inventoryIndex == i);
             }
-            Button(SidebarX + 16, 430, 120, 36, "Rotate", false);
-            Button(SidebarX + 148, 430, 140, 36, state.Role == MultiplayerRole.Solo ? "Ring Bell" : (state.Teachers[local].Ready ? "Waiting" : "Ready Up"), true);
-            DrawText("Students", x, 476, 2, Ink);
+            Button(SidebarX + 28, 548, 120, 36, "Rotate", false);
+            Button(SidebarX + 160, 548, 160, 36, state.Role == MultiplayerRole.Solo ? "Ring Bell" : (state.Teachers[local].Ready ? "Waiting" : "Ready Up"), true);
+            DrawHudText("Students", x, 596, 2, Ink);
             for (var i = 0; i < kids.Count; i++)
             {
                 var s = kids[i];
-                DrawText($"{s.Name}  {Constants.Traits[s.Trait].Short}", x, 500 + i * 28, 2, _selectedStudent == s.Id ? new Color(47, 138, 82) : Ink);
+                DrawHudText($"{s.Name}  {Constants.Traits[s.Trait].Short}", x + (i % 2) * 250, 622 + (i / 2) * 24, 2, _selectedStudent == s.Id ? new Color(47, 138, 82) : Ink);
             }
-            DrawText("Drag furniture. R rotates. Click student then desk.", x, 680, 1, Ink);
+            DrawHudText("Drag furniture. R rotates. Click student then desk.", x, 700, 1, Ink);
         }
         else if (state.Phase == GamePhase.Period)
         {
-            DrawText("Live Period", x, 204, 2, Ink);
-            DrawText($"Time left: {Math.Ceiling(state.TimeRemaining)}s", x, 232, 2, Ink);
-            DrawText($"Mastery {Engine.GetClassroomMasteryAverage(state, local)}", x, 256, 2, Ink);
-            DrawText($"Focus {Engine.GetClassroomFocusAverage(state, local)}", x, 280, 2, Ink);
-            DrawText("WASD  Shift dash  Space help  Q quiz", x, 312, 1, Ink);
+            DrawHudText("Live Period", x, 390, 2, Ink);
+            DrawHudText($"Time left: {Math.Ceiling(state.TimeRemaining)}s", x, 418, 2, Ink);
+            DrawHudText($"Mastery {Engine.GetClassroomMasteryAverage(state, local)}", x, 442, 2, Ink);
+            DrawHudText($"Focus {Engine.GetClassroomFocusAverage(state, local)}", x, 466, 2, Ink);
+            DrawHudText("WASD  Shift dash  Space help  Q quiz", x, 498, 1, Ink);
         }
         else if (state.Phase == GamePhase.Exam && state.ExamSummary != null)
         {
-            DrawText("Exam Day", x, 204, 2, Ink);
+            DrawHudText("Exam Day", x, 390, 2, Ink);
             var winner = state.ExamSummary.Winner == "tie" ? "It is a tie!" : state.Teachers[state.ExamSummary.Winner == "left" ? RoomSide.Left : RoomSide.Right].Name + " is Teacher of the Term!";
-            DrawWrapped(winner, x, 232, 2, Ink, 24);
-            DrawText("Red tiles mark the bottleneck heatmap.", x, 284, 1, Ink);
-            DrawText($"{state.Teachers[RoomSide.Left].Name}: {state.ExamSummary.LeftAvgScore}", x, 304, 1, Ink);
-            DrawText($"{state.Teachers[RoomSide.Right].Name}: {state.ExamSummary.RightAvgScore}", x, 320, 1, Ink);
-            DrawText($"Prestige +{state.ExamSummary.SchoolPrestigeEarned}", x, 336, 1, Ink);
+            DrawWrapped(winner, x, 418, 2, Ink, 32);
+            DrawHudText("Red tiles mark the bottleneck heatmap.", x, 470, 1, Ink);
+            DrawHudText($"{state.Teachers[RoomSide.Left].Name}: {state.ExamSummary.LeftAvgScore}", x, 490, 1, Ink);
+            DrawHudText($"{state.Teachers[RoomSide.Right].Name}: {state.ExamSummary.RightAvgScore}", x, 506, 1, Ink);
+            DrawHudText($"Prestige +{state.ExamSummary.SchoolPrestigeEarned}", x, 522, 1, Ink);
         }
+        DrawRivalDialogue(state);
     }
 
     private void DrawPeriodHud(GameState state)
     {
-        Fill(WorldX, BottomY, WorldDrawW, 76, new Color(246, 230, 196));
-        Stroke(WorldX, BottomY, WorldDrawW, 76, Ink);
+        DrawWoodFrame(ViewX - 8, BottomY, ViewW + 16, 112);
+        DrawParchment(ViewX + 8, BottomY + 12, ViewW - 16, 88);
         var teacher = state.Teachers[state.LocalSide];
-        DrawText("Dash", 28, BottomY + 28, 2, Ink);
-        Fill(80, BottomY + 32, 120, 10, new Color(90, 50, 24));
-        Fill(80, BottomY + 32, (int)(120 * Math.Max(0, 1 - teacher.DashCooldown / 2.6f)), 10, new Color(47, 138, 82));
-        DrawText($"Hands {teacher.HandsAnswered}  Wakes {teacher.SleepersWoken}", 220, BottomY + 28, 2, Ink);
-        DrawText("Q Pop Quiz    Space Interact", 520, BottomY + 28, 2, Ink);
+        DrawHudText("Dash", 36, BottomY + 40, 2, Ink);
+        Fill(96, BottomY + 46, 140, 12, new Color(90, 50, 24));
+        Fill(96, BottomY + 46, (int)(140 * Math.Max(0, 1 - teacher.DashCooldown / 2.6f)), 12, new Color(47, 138, 82));
+        DrawHudText($"Hands {teacher.HandsAnswered}   Wakes {teacher.SleepersWoken}", 260, BottomY + 40, 2, Ink);
+        DrawHudText("Q Pop Quiz     Space Interact", 560, BottomY + 40, 2, Ink);
     }
 
     private void DrawExamBar(GameState state)
     {
         if (state.ExamSummary == null) return;
-        Fill(16, BottomY, 1568, 92, new Color(246, 230, 196));
-        Stroke(16, BottomY, 1568, 92, Ink);
+        DrawWoodFrame(16, BottomY, 1568, 116);
         for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
         {
             var card = state.ExamSummary.UpgradeOptions[i];
             var selected = state.SelectedUpgradeBySide[state.LocalSide] == card.Id;
-            Fill(28 + i * 300, BottomY + 6, 284, 80, selected ? new Color(220, 236, 200) : Color.White);
-            Stroke(28 + i * 300, BottomY + 6, 284, 80, selected ? new Color(47, 138, 82) : Ink);
-            DrawText(Trim(card.Title, 22), 36 + i * 300, BottomY + 10, 2, Ink);
-            DrawText(card.Badge, 36 + i * 300, BottomY + 32, 1, Ink);
-            DrawWrapped(card.Description, 36 + i * 300, BottomY + 44, 1, Ink, 38);
+            DrawTooltipCard(28 + i * 300, BottomY + 10, 284, 96, selected);
+            DrawHudText(Trim(card.Title, 22), 40 + i * 300, BottomY + 18, 2, Ink);
+            DrawHudText(card.Badge, 40 + i * 300, BottomY + 40, 1, new Color(120, 72, 40));
+            DrawWrapped(card.Description, 40 + i * 300, BottomY + 54, 1, Ink, 36);
         }
-        Button(1280, BottomY + 6, 292, 80, "Start Term " + (state.Term + 1), state.SelectedUpgradeBySide[state.LocalSide] != null);
+        Button(1280, BottomY + 18, 284, 80, "Start Term " + (state.Term + 1), state.SelectedUpgradeBySide[state.LocalSide] != null);
     }
 
     private void DrawRotation(GameState state)
     {
-        Fill(280, 220, 640, 280, new Color(246, 230, 196));
-        Stroke(280, 220, 640, 280, Ink);
-        DrawText("Hallway Rotation Ripple", 310, 236, 2, Ink);
-        DrawText("Students cross the hall carrying leftover Energy and Stress.", 310, 264, 1, Ink);
-        var y = 292;
-        foreach (var r in state.RotationRipples.Where(r => r.ArrivingSide == state.LocalSide).Take(6))
+        DrawWoodFrame(ViewX + 40, ViewY + 16, 720, 168);
+        DrawParchment(ViewX + 56, ViewY + 32, 688, 136);
+        DrawHudText("Hallway Rotation Ripple", ViewX + 72, ViewY + 44, 2, Ink);
+        DrawHudText("Students cross the hall carrying leftover Energy and Stress.", ViewX + 72, ViewY + 68, 1, Ink);
+        var y = ViewY + 88;
+        foreach (var r in state.RotationRipples.Where(r => r.ArrivingSide == state.LocalSide).Take(4))
         {
-            DrawText(Trim(r.StudentName + " - " + r.Note, 62), 310, y, 1, Ink);
-            y += 18;
+            DrawHudText(Trim(r.StudentName + " - " + r.Note, 62), ViewX + 72, y, 1, Ink);
+            y += 16;
         }
     }
 
@@ -1011,13 +1043,14 @@ public sealed class SchoolRushGame : Game
 
     private static (float X, float Y, bool Seated) StudentDrawPose(GameState state, StudentState stu)
     {
-        if (state.Phase is GamePhase.Layout or GamePhase.Exam)
+        if (state.Phase is GamePhase.Layout or GamePhase.Exam || stu.Seated)
         {
-            var desk = state.Classrooms[stu.RoomSide].Furniture.FirstOrDefault(f => f.Type == FurnitureType.Desk && f.AssignedStudentId == stu.Id);
+            var desk = state.Classrooms[stu.RoomSide].Furniture.FirstOrDefault(f =>
+                f.Type == FurnitureType.Desk && (f.AssignedStudentId == stu.Id || f.Id == stu.DeskId));
             if (desk != null)
             {
                 var w = Constants.LocalToWorld(stu.RoomSide, desk.X, desk.Y);
-                return (w.X + 0.5f, w.Y + 0.62f, true);
+                return (w.X + 0.5f, w.Y + 0.18f, true);
             }
         }
         return (stu.WorldX, stu.WorldY, stu.Seated);
@@ -1050,9 +1083,9 @@ public sealed class SchoolRushGame : Game
         var label = stu.Name;
         var width = label.Length * 7;
         var x = (int)(worldX * 16) - width / 2;
-        var y = (int)(worldY * 16) - 36;
-        Fill(x - 1, y - 1, width + 2, 12, new Color(246, 230, 196));
-        DrawText(label, x, y, 1, _selectedStudent == stu.Id ? new Color(47, 138, 82) : Ink);
+        var y = (int)(worldY * 16) - 34;
+        DrawText(label, x + 1, y + 1, 1, new Color(42, 24, 16) * 0.7f);
+        DrawText(label, x, y, 1, _selectedStudent == stu.Id ? new Color(180, 255, 180) : Cream);
     }
 
     private void DrawTeacher(TeacherState teacher)
@@ -1071,11 +1104,25 @@ public sealed class SchoolRushGame : Game
             Direction.W => 3,
             _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, null)
         };
-        var frame = seated ? 0 : ((int)walk % 2) + 1;
-        if (!seated && ((int)(_time * 2) + row) % 11 == 0) frame = 3;
-        var src = new Rectangle((dir * 4 + frame) * 16, row * 32, 16, 32);
-        var dest = new Rectangle((int)(worldX * 16) - 8, (int)(worldY * 16) - 24, 16, 32);
-        Blit(_art.Characters, src, dest, Color.White);
+        var blink = ((int)(_time * 2) + row) % 11 == 0;
+        Rectangle src;
+        if (seated)
+        {
+            var sitFrame = blink ? 4 + dir : dir;
+            src = new Rectangle(sitFrame * 16, (14 + row) * 32, 16, 32);
+        }
+        else
+        {
+            var frame = ((int)walk % 2) + 1;
+            if (blink) frame = 3;
+            src = new Rectangle((dir * 4 + frame) * 16, row * 32, 16, 32);
+        }
+        var bob = !seated ? ((int)(_time * 2.2f) + row) % 2 : 0;
+        var dx = (int)(worldX * 16) - 8;
+        var dy = (int)(worldY * 16) - 24 + (seated ? 2 : bob);
+        Fill(dx + 3, dy + 28, 10, 3, new Color(42, 24, 16) * 0.28f);
+        Fill(dx + 4, dy + 29, 8, 2, new Color(42, 24, 16) * 0.18f);
+        Blit(_art.Characters, src, new Rectangle(dx, dy, 16, 32), Color.White);
     }
 
     private void DrawLink(RoomSide side, GridCoord from, GridCoord to, Color color)
@@ -1154,11 +1201,63 @@ public sealed class SchoolRushGame : Game
         return Constants.WorldToLocal(state.LocalSide, world.X, world.Y);
     }
 
-    private static (float X, float Y) ScreenToWorld(int sx, int sy)
+    private (float X, float Y) ScreenToWorld(int sx, int sy)
     {
-        var lx = (sx - WorldX) / (float)Scale;
-        var ly = (sy - WorldY) / (float)Scale;
+        var lx = _camX + (sx - ViewX) / (float)Zoom;
+        var ly = _camY + (sy - ViewY) / (float)Zoom;
         return (lx / 16f, ly / 16f);
+    }
+
+    private void UpdateCamera(GameState state, float dt, MouseState mouse)
+    {
+        float focusX;
+        float focusY;
+        if (state.Phase == GamePhase.Rotation)
+        {
+            focusX = Constants.Hallway.CenterX * 16f;
+            focusY = Constants.Hallway.CenterY * 16f;
+        }
+        else if (state.Phase == GamePhase.Period)
+        {
+            var teacher = state.Teachers[state.LocalSide];
+            focusX = teacher.WorldX * 16f;
+            focusY = teacher.WorldY * 16f;
+        }
+        else
+        {
+            var origin = Constants.RoomOrigins[state.LocalSide];
+            focusX = (origin.X + Constants.RoomCols * 0.5f) * 16f;
+            // Keep the tall back wall in frame; pan down only when the cursor asks for the rear desks.
+            focusY = (ViewH / (float)Zoom) * 0.5f;
+            if (state.Phase == GamePhase.Layout && Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH))
+            {
+                if (mouse.Y > ViewY + ViewH - 70) focusY += 56f;
+            }
+        }
+
+        var viewWorldW = ViewW / (float)Zoom;
+        var viewWorldH = ViewH / (float)Zoom;
+        var desiredX = focusX - viewWorldW * 0.5f;
+        var desiredY = focusY - viewWorldH * 0.5f;
+        if (state.Phase != GamePhase.Rotation)
+        {
+            if (state.LocalSide == RoomSide.Left) desiredX = Math.Clamp(desiredX, 0f, 4f);
+            else desiredX = Math.Clamp(desiredX, Constants.LogicalWidth - viewWorldW - 4f, Constants.LogicalWidth - viewWorldW);
+        }
+        desiredX = Math.Clamp(desiredX, 0f, Math.Max(0f, Constants.LogicalWidth - viewWorldW));
+        desiredY = Math.Clamp(desiredY, 0f, Math.Max(0f, Constants.LogicalHeight - viewWorldH));
+
+        if (!_camReady || _camPhase != state.Phase)
+        {
+            _camX = desiredX;
+            _camY = desiredY;
+            _camReady = true;
+            _camPhase = state.Phase;
+            return;
+        }
+        var k = 1f - MathF.Exp(-dt * 6.5f);
+        _camX += (desiredX - _camX) * k;
+        _camY += (desiredY - _camY) * k;
     }
 
     private void CycleSubject()
@@ -1205,6 +1304,121 @@ public sealed class SchoolRushGame : Game
         DrawText(label, x + 10, y + h / 2 - 6, 2, primary ? Color.White : new Color(255, 246, 228));
     }
 
+    private void DrawHudText(string text, int x, int y, int scale, Color color)
+    {
+        DrawText(text, x + scale, y + scale, scale, new Color(42, 24, 16) * 0.55f);
+        DrawText(text, x, y, scale, color);
+    }
+
+    private void DrawWoodBar(int x, int y, int w, int h)
+    {
+        Fill(x, y, w, h, new Color(120, 72, 36));
+        Fill(x, y, w, 3, new Color(196, 138, 72));
+        Fill(x, y + h - 3, w, 3, new Color(72, 40, 20));
+    }
+
+    private void DrawWoodFrame(int x, int y, int w, int h)
+    {
+        Fill(x, y, w, h, new Color(92, 52, 26));
+        Fill(x + 4, y + 4, w - 8, h - 8, new Color(168, 108, 54));
+        Fill(x + 8, y + 8, w - 16, h - 16, new Color(120, 72, 36));
+        DrawCorner(x, y);
+        DrawCorner(x + w - 12, y);
+        DrawCorner(x, y + h - 12);
+        DrawCorner(x + w - 12, y + h - 12);
+    }
+
+    private void DrawCorner(int x, int y)
+    {
+        Fill(x, y, 12, 12, new Color(212, 156, 78));
+        Fill(x + 2, y + 2, 8, 8, new Color(138, 82, 40));
+        Fill(x + 4, y + 4, 4, 4, new Color(240, 200, 120));
+    }
+
+    private void DrawParchment(int x, int y, int w, int h)
+    {
+        Fill(x, y, w, h, new Color(246, 230, 196));
+        Stroke(x, y, w, h, new Color(120, 72, 40));
+        Fill(x + 3, y + 3, w - 6, 2, new Color(255, 246, 228));
+    }
+
+    private void DrawTooltipCard(int x, int y, int w, int h, bool selected)
+    {
+        Fill(x, y, w, h, selected ? new Color(232, 236, 196) : new Color(255, 246, 220));
+        Stroke(x, y, w, h, selected ? new Color(47, 138, 82) : new Color(90, 50, 24));
+        Fill(x + 3, y + 3, w - 6, 2, new Color(255, 252, 236));
+        DrawCorner(x, y);
+        DrawCorner(x + w - 12, y);
+        DrawCorner(x, y + h - 12);
+        DrawCorner(x + w - 12, y + h - 12);
+    }
+
+    private void DrawStatSlot(int x, int y, int icon, string value)
+    {
+        Fill(x, y, 118, 32, new Color(92, 52, 26));
+        Fill(x + 2, y + 2, 114, 28, new Color(168, 108, 54));
+        Blit(_art.Ui, new Rectangle(icon * 16, 40, 16, 16), new Rectangle(x + 6, y + 8, 16, 16), Color.White);
+        DrawHudText(value, x + 28, y + 8, 2, Cream);
+    }
+
+    private void DrawViewportLighting(GameState state, bool rainy)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            var a = 18 - i;
+            Fill(ViewX, ViewY + i, ViewW, 1, new Color(42, 24, 16) * (a / 80f));
+            Fill(ViewX, ViewY + ViewH - 1 - i, ViewW, 1, new Color(42, 24, 16) * (a / 70f));
+            Fill(ViewX + i, ViewY, 1, ViewH, new Color(42, 24, 16) * (a / 80f));
+            Fill(ViewX + ViewW - 1 - i, ViewY, 1, ViewH, new Color(42, 24, 16) * (a / 80f));
+        }
+        if (!rainy)
+        {
+            Fill(ViewX + 40, ViewY, 70, ViewH, new Color(255, 220, 140) * 0.05f);
+            Fill(ViewX + 180, ViewY, 36, ViewH, new Color(255, 236, 180) * 0.04f);
+        }
+        else
+        {
+            Fill(ViewX, ViewY, ViewW, ViewH, new Color(80, 110, 140) * 0.08f);
+        }
+        _ = state;
+    }
+
+    private void DrawRivalPeek(GameState state)
+    {
+        if (_worldTarget == null) return;
+        var rival = state.LocalSide == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
+        var origin = Constants.RoomOrigins[rival];
+        var src = new Rectangle(origin.X * 16 - 8, 0, 8 * 16 + 16, 12 * 16);
+        DrawHudText("Rival room", SidebarX + 28, 64, 1, Ink);
+        DrawWoodFrame(SidebarX + 16, 80, 250, 150);
+        _batch.Draw(_worldTarget, new Rectangle(SidebarX + 28, 92, 226, 126), src, Color.White);
+
+        DrawHudText("School map", SidebarX + 286, 64, 1, Ink);
+        var mini = new Rectangle(SidebarX + 286, 92, 260, 126);
+        DrawWoodFrame(SidebarX + 274, 80, 284, 150);
+        _batch.Draw(_worldTarget, mini, Color.White);
+    }
+
+    private void DrawRivalDialogue(GameState state)
+    {
+        if (state.Role != MultiplayerRole.Solo) return;
+        var rival = state.LocalSide == RoomSide.Left ? state.Teachers[RoomSide.Right] : state.Teachers[RoomSide.Left];
+        var line = state.Phase switch
+        {
+            GamePhase.Layout => "Let's see whose room holds up today.",
+            GamePhase.Period => "Keep them awake. I am watching the clock.",
+            GamePhase.Rotation => "Hallway rush. Don't lose your sleepyheads.",
+            GamePhase.Exam => "Exam marks are in. May the best classroom win.",
+            _ => throw new ArgumentOutOfRangeException(nameof(state.Phase), state.Phase, null)
+        };
+        DrawWoodFrame(SidebarX + 20, 724, SidebarW - 40, 84);
+        DrawParchment(SidebarX + 32, 736, SidebarW - 64, 60);
+        var row = rival.Side == RoomSide.Left ? 12 : 13;
+        Blit(_art.Characters, new Rectangle(2 * 4 * 16, row * 32, 16, 32), new Rectangle(SidebarX + 40, 740, 32, 64), Color.White);
+        DrawHudText(rival.Name, SidebarX + 80, 742, 1, Ink);
+        DrawHudText(Trim(line, 42), SidebarX + 80, 760, 1, Ink);
+    }
+
     private void DrawText(string text, int x, int y, int scale, Color color, bool outline = false)
     {
         if (outline)
@@ -1249,13 +1463,13 @@ public sealed class SchoolRushGame : Game
             var next = line.Length == 0 ? word : line + " " + word;
             if (next.Length > maxChars && line.Length > 0)
             {
-                DrawText(line, x, cy, scale, color);
+                DrawHudText(line, x, cy, scale, color);
                 cy += 12 * scale;
                 line = word;
             }
             else line = next;
         }
-        if (line.Length > 0) DrawText(line, x, cy, scale, color);
+        if (line.Length > 0) DrawHudText(line, x, cy, scale, color);
     }
 
     private static string Trim(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + ".";
