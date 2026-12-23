@@ -59,6 +59,7 @@ public sealed class SchoolRushGame : Game
     private GamePhase? _camPhase;
     private readonly float _viewScale;
     private readonly Matrix _viewTransform;
+    private readonly Dictionary<int, float> _lastWalk = new();
 
     public SchoolRushGame(LaunchOptions options)
     {
@@ -681,9 +682,10 @@ public sealed class SchoolRushGame : Game
         Stroke(516, 792, 220, 36, _focus == TitleField.Join ? new Color(47, 138, 82) : Ink);
         DrawText(_joinCode + (_focus == TitleField.Join ? "_" : ""), 528, 800, 2, Ink);
         Button(772, 788, 200, 44, "Join Room", false);
-        DrawText("LAN rooms: host shares a 4-letter code.", 516, 844, 2, Ink);
-        DrawText("Same Wi-Fi or this PC.", 516, 868, 2, Ink);
-        DrawText("WASD move   Shift dash   Space interact   Q quiz   M mute", 516, 894, 1, Ink);
+        DrawText("LAN rooms: host shares a 4-letter code.", 516, 840, 2, Ink);
+        const string help = "WASD move  Shift dash  Space  Q quiz  M mute";
+        DrawText(help, (WindowW - help.Length * 7 * 2) / 2, 864, 2, Ink);
+        DrawText("Same Wi-Fi or this PC.", 516, 888, 1, Ink);
 
         if (_screen == Screen.Lobby)
         {
@@ -699,10 +701,10 @@ public sealed class SchoolRushGame : Game
     private void DrawTitleStudents()
     {
         // idle kids on the lawn, clear of the door and the menu panel
-        DrawTitleStudent(0, 292, 392, 0);
-        DrawTitleStudent(2, 368, 424, 1);
-        DrawTitleStudent(5, 1188, 400, 2);
-        DrawTitleStudent(8, 1264, 432, 3);
+        DrawTitleStudent(0, 196, 408, 0);
+        DrawTitleStudent(2, 276, 436, 1);
+        DrawTitleStudent(5, 1260, 408, 2);
+        DrawTitleStudent(8, 1340, 436, 3);
     }
 
     private void DrawTitleStudent(int row, int x, int y, int bobSeed)
@@ -778,9 +780,9 @@ public sealed class SchoolRushGame : Game
                 BlitTile(8, new Rectangle((origin.X + lx) * 16, 0, 16, 16));
                 BlitTile(8, new Rectangle((origin.X + lx) * 16, 16, 16, 16));
                 var light = state.Forecast.Id == ForecastId.RainyMorning ? new Color(170, 196, 214) : new Color(255, 220, 140);
-                Fill((origin.X + lx) * 16 + 1, 50, 14, 28, light * 0.16f);
-                Fill((origin.X + lx) * 16 + 3, 78, 12, 22, light * 0.10f);
-                Fill((origin.X + lx) * 16 + 5, 100, 10, 16, light * 0.07f);
+                Fill((origin.X + lx) * 16 + 1, 50, 14, 36, light * 0.18f);
+                Fill((origin.X + lx) * 16 + 2, 86, 13, 28, light * 0.11f);
+                Fill((origin.X + lx) * 16 + 4, 114, 11, 22, light * 0.06f);
             }
             BlitTile(9, new Rectangle((origin.X + 3) * 16, 32, 16, 16));
             BlitTile(side == RoomSide.Left ? 10 : 11, new Rectangle(origin.X * 16, 16, 16, 16));
@@ -820,10 +822,7 @@ public sealed class SchoolRushGame : Game
         Blit(_art.Props, new Rectangle(96, 0, 16, 24), new Rectangle(12 * 16, 52, 16, 24), Color.White);
         Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(11 * 16, 8, 16, 16), Color.White);
         Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(12 * 16, 8, 16, 16), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(11 * 16, 14 * 16, 16, 24), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(12 * 16, 14 * 16, 16, 24), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(11 * 16, 10 * 16, 16, 24), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(12 * 16, 10 * 16, 16, 24), Color.White);
+        // Hallway floor plants are added to the y-sorted draw list below.
         var swing = _bellTimer > 0 ? (int)MathF.Round(MathF.Sin(_time * 16)) : 0;
         Blit(_art.Props, new Rectangle(80, 0, 16, 16), new Rectangle((int)(Constants.Hallway.CenterX * 16) - 8 + swing, 32, 16, 16), Color.White);
 
@@ -856,6 +855,12 @@ public sealed class SchoolRushGame : Game
         }
 
         var draws = new List<(float Y, Action Draw)>();
+        foreach (var plant in new[] { (11, 14), (12, 14), (11, 10), (12, 10) })
+        {
+            var px = plant.Item1;
+            var py = plant.Item2;
+            draws.Add((py + 0.85f, () => Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(px * 16, py * 16 - 8, 16, 24), Color.White)));
+        }
         foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
         {
             foreach (var item in state.Classrooms[side].Furniture)
@@ -900,7 +905,15 @@ public sealed class SchoolRushGame : Game
             Fill(x, y, 1, 1, new Color(255, 236, 180) * 0.55f);
         }
         if (state.Forecast.Id == ForecastId.RainyMorning)
+        {
             Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(90, 120, 150) * 0.12f);
+            for (var i = 0; i < 28; i++)
+            {
+                var x = (i * 37 + (int)(_time * 46)) % Constants.LogicalWidth;
+                var y = (i * 19 + (int)(_time * 70)) % Constants.LogicalHeight;
+                Fill(x, y, 1, 3, new Color(186, 210, 226) * 0.45f);
+            }
+        }
         else
             Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(255, 196, 96) * 0.06f);
         if (state.Phase == GamePhase.Exam)
@@ -1250,6 +1263,8 @@ public sealed class SchoolRushGame : Game
             _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, null)
         };
         var blink = ((int)(_time * 2) + row) % 11 == 0;
+        var moving = _lastWalk.TryGetValue(row, out var prevWalk) && Math.Abs(walk - prevWalk) > 0.001f;
+        _lastWalk[row] = walk;
         Rectangle src;
         if (seated)
         {
@@ -1258,7 +1273,7 @@ public sealed class SchoolRushGame : Game
         }
         else
         {
-            var frame = ((int)walk % 2) + 1;
+            var frame = moving ? 1 + ((int)walk % 2) : 0;
             if (blink) frame = 3;
             src = new Rectangle((dir * 4 + frame) * 16, row * 32, 16, 32);
         }
@@ -1484,9 +1499,13 @@ public sealed class SchoolRushGame : Game
 
     private void Button(int x, int y, int w, int h, string label, bool primary)
     {
+        var mouse = MapMouse(Mouse.GetState());
+        var hover = Hit(mouse.X, mouse.Y, x, y, w, h);
         Fill(x, y, w, h, primary ? new Color(47, 138, 82) : new Color(181, 106, 52));
-        Stroke(x, y, w, h, new Color(42, 24, 16));
-        DrawText(label, x + 10, y + h / 2 - 6, 2, primary ? Color.White : new Color(255, 246, 228));
+        Fill(x + 2, y + 2, w - 4, 2, primary ? new Color(90, 180, 110) : new Color(214, 156, 86));
+        Stroke(x, y, w, h, hover ? new Color(255, 246, 228) : new Color(42, 24, 16));
+        if (hover) Stroke(x + 1, y + 1, w - 2, h - 2, new Color(42, 24, 16));
+        DrawText(label, x + 10, y + h / 2 - 10, 2, primary ? Color.White : new Color(255, 246, 228));
     }
 
     private void DrawHudText(string text, int x, int y, int scale, Color color)

@@ -9,6 +9,8 @@ import sys
 import wave
 from PIL import Image, ImageDraw, ImageFont
 
+from style_art import build_all_art
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUT = os.path.join(ROOT, "src", "SchoolRush", "Content")
 os.makedirs(OUT, exist_ok=True)
@@ -945,13 +947,9 @@ def build_audio():
 
 
 def main():
-    build_tiles()
-    build_furniture()
-    build_characters()
-    build_ui()
-    # Title, font, and audio stay as they are unless a full rebuild is requested.
+    build_all_art()
+    # Font and audio stay as they are unless a full rebuild is requested.
     if "--all" in sys.argv:
-        build_title()
         build_font()
         build_audio()
     print("Wrote assets to", OUT)
