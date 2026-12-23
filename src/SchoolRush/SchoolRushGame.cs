@@ -758,8 +758,9 @@ public sealed class SchoolRushGame : Game
             {
                 var dest = new Rectangle(x * 16, y * 16, 16, 16);
                 var inHall = x >= Constants.Hallway.MinX && x <= Constants.Hallway.MaxX && y >= Constants.Hallway.MinY && y <= Constants.Hallway.MaxY;
+                var sideMargin = x == 0 || x == Constants.WorldCols - 1;
                 if (y <= 1) BlitTile(6, dest);
-                else if (y == 2) BlitTile(7, dest);
+                else if (y == 2 || sideMargin) BlitTile(7, dest);
                 else if (inHall) BlitTile(4 + ((x + y) & 1), dest);
                 else BlitTile(y % 5 == 0 ? 1 + (x % 3) : (x + y) % 4, dest);
             }
@@ -782,13 +783,15 @@ public sealed class SchoolRushGame : Game
             BlitTile(12, new Rectangle((origin.X + 7) * 16, 16, 16, 16));
             BlitTile(13, new Rectangle((origin.X + 4) * 16, 0, 16, 16));
             // baseboard and wall shadow where the back wall meets the floor
-            Fill(origin.X * 16, 44, Constants.RoomCols * 16, 4, new Color(120, 72, 36));
-            Fill(origin.X * 16, 48, Constants.RoomCols * 16, 3, new Color(72, 40, 20));
+            var wallX = side == RoomSide.Left ? 0 : origin.X * 16;
+            var wallW = Constants.RoomCols * 16 + 16;
+            Fill(wallX, 44, wallW, 4, new Color(120, 72, 36));
+            Fill(wallX, 48, wallW, 3, new Color(72, 40, 20));
             Fill(origin.X * 16, 51, Constants.RoomCols * 16, 12, new Color(42, 24, 16) * 0.28f);
             Fill(origin.X * 16, 63, Constants.RoomCols * 16, 6, new Color(42, 24, 16) * 0.12f);
             DrawSideWall(side);
-            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 2) * 16, (origin.Y + 10) * 16, 32, 16), Color.White);
-            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 5) * 16, (origin.Y + 12) * 16, 32, 16), Color.White);
+            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 2) * 16, (origin.Y + 4) * 16, 32, 16), Color.White);
+            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 4) * 16, (origin.Y + 5) * 16, 32, 16), Color.White);
             Blit(_art.Props, new Rectangle(64, 32, 32, 24), new Rectangle((origin.X + 3) * 16, 28, 32, 24), Color.White);
             Blit(_art.Props, new Rectangle(32, 32, 16, 24), new Rectangle((origin.X + 1) * 16, 36, 16, 24), Color.White);
             Blit(_art.Props, new Rectangle(48, 32, 16, 24), new Rectangle((origin.X + 6) * 16, 36, 16, 24), Color.White);
@@ -809,14 +812,14 @@ public sealed class SchoolRushGame : Game
         Fill(Constants.Hallway.MinX * 16, 51, 4 * 16, 10, new Color(42, 24, 16) * 0.22f);
         Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(10 * 16, 0, 16, 32), Color.White);
         Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(13 * 16, 0, 16, 32), Color.White);
-        Blit(_art.Props, new Rectangle(0, 32, 32, 24), new Rectangle(10 * 16, 20, 32, 24), Color.White);
-        Blit(_art.Props, new Rectangle(96, 0, 16, 24), new Rectangle(12 * 16, 20, 16, 24), Color.White);
-        Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(10 * 16, 4, 16, 16), Color.White);
-        Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(13 * 16, 4, 16, 16), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(10 * 16, 14 * 16, 16, 24), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(13 * 16, 14 * 16, 16, 24), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(10 * 16, 8 * 16, 16, 24), Color.White);
-        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(13 * 16, 8 * 16, 16, 24), Color.White);
+        Blit(_art.Props, new Rectangle(0, 32, 32, 24), new Rectangle(11 * 16, 28, 32, 24), Color.White);
+        Blit(_art.Props, new Rectangle(96, 0, 16, 24), new Rectangle(12 * 16, 52, 16, 24), Color.White);
+        Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(11 * 16, 8, 16, 16), Color.White);
+        Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(12 * 16, 8, 16, 16), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(11 * 16, 14 * 16, 16, 24), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(12 * 16, 14 * 16, 16, 24), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(11 * 16, 10 * 16, 16, 24), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(12 * 16, 10 * 16, 16, 24), Color.White);
         var swing = _bellTimer > 0 ? (int)MathF.Round(MathF.Sin(_time * 16)) : 0;
         Blit(_art.Props, new Rectangle(80, 0, 16, 16), new Rectangle((int)(Constants.Hallway.CenterX * 16) - 8 + swing, 32, 16, 16), Color.White);
 
@@ -1075,7 +1078,13 @@ public sealed class SchoolRushGame : Game
                 StudentEmote.None => "",
                 _ => throw new ArgumentOutOfRangeException(nameof(stu.Emote), stu.Emote, null)
             };
-            DrawText(mark, (int)(worldX * 16) + 6, (int)(worldY * 16) - 28, 1, new Color(196, 69, 58));
+            var bubbleW = Math.Max(12, mark.Length * 7 + 6);
+            var bx = (int)(worldX * 16) - bubbleW / 2;
+            var by = (int)(worldY * 16) - (seated ? 40 : 46);
+            Fill(bx, by, bubbleW, 12, new Color(255, 246, 228));
+            Stroke(bx, by, bubbleW, 12, new Color(42, 24, 16));
+            Fill(bx + bubbleW / 2 - 1, by + 12, 3, 3, new Color(255, 246, 228));
+            DrawText(mark, bx + 3, by + 1, 1, Ink);
         }
     }
 
@@ -1170,9 +1179,23 @@ public sealed class SchoolRushGame : Game
     private void DrawSideWall(RoomSide side)
     {
         var origin = Constants.RoomOrigins[side];
-        var x = side == RoomSide.Left ? origin.X * 16 : (origin.X + Constants.RoomCols) * 16 - 4;
-        Fill(x, 48, 4, (Constants.RoomRows) * 16, new Color(168, 112, 64));
-        Fill(x + (side == RoomSide.Left ? 4 : -2), 48, 2, Constants.RoomRows * 16, new Color(42, 24, 16) * 0.25f);
+        var floorTop = 48;
+        var wallH = Constants.LogicalHeight - floorTop;
+        if (side == RoomSide.Left)
+        {
+            Fill(13, 32, 3, Constants.LogicalHeight - 32, new Color(220, 162, 90));
+            Fill(16, floorTop, 3, wallH, new Color(120, 72, 36));
+            Fill(19, floorTop, 2, wallH, new Color(72, 40, 20));
+            Fill(21, floorTop, 4, wallH, new Color(42, 24, 16) * 0.18f);
+        }
+        else
+        {
+            var wallRight = (origin.X + Constants.RoomCols) * 16;
+            Fill(wallRight, 32, 3, Constants.LogicalHeight - 32, new Color(220, 162, 90));
+            Fill(wallRight - 3, floorTop, 3, wallH, new Color(120, 72, 36));
+            Fill(wallRight - 5, floorTop, 2, wallH, new Color(72, 40, 20));
+            Fill(wallRight - 9, floorTop, 4, wallH, new Color(42, 24, 16) * 0.18f);
+        }
     }
 
     private void DrawCornerDressing(GameState state, RoomSide side)
