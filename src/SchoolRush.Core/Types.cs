@@ -10,7 +10,7 @@ public enum FurnitureType { Desk, Whiteboard, Bookshelf, Plant, Espresso, Fan, D
 
 public enum RoomSide { Left, Right }
 
-public enum GamePhase { Title, Layout, Period, Rotation, Exam }
+public enum GamePhase { Title, Layout, Period, Rotation, Exam, Finale }
 
 public enum ConnectionMode { Solo, Lan }
 
@@ -22,9 +22,9 @@ public enum StudentEmote { None, HandRaised, Sleeping, Chatting, Stressed, Calm,
 
 public enum ForecastId { RainyMorning, ScienceFair, SugarRush, SunlitBreeze, EspressoMorning }
 
-public enum SynergyLinkKind { Tutoring, TutoringBench, Whiteboard, Bookshelf, Plant, Espresso, Fan }
+public enum SynergyLinkKind { Tutoring, TutoringBench, Whiteboard, Bookshelf, Plant, Espresso, Fan, StudyCircle, CalmHelper }
 
-public enum DistractionLinkKind { ChatterboxPair, ClownDoor, ClownWindow }
+public enum DistractionLinkKind { ChatterboxPair, ClownDoor, ClownWindow, ClownChatter, SleepyPair }
 
 public enum UpgradeCategory { Gadget, Buff, Campus }
 
@@ -38,7 +38,24 @@ public enum UpgradeEffectKey
     SpeedSneakers,
     CampusCafeteria,
     CampusLibrary,
-    CampusCourtyard
+    CampusCourtyard,
+    LessonPlan,
+    HallPass,
+    ComboChalk,
+    QuietVoice,
+    GoldStarChart,
+    AddBookshelf
+}
+
+public enum PeriodEventId
+{
+    None,
+    FireDrill,
+    InspectorVisit,
+    PizzaParty,
+    SurpriseQuiz,
+    HallwayNoise,
+    StarStudent
 }
 
 public enum SimSoundEvent
@@ -51,7 +68,9 @@ public enum SimSoundEvent
     Whiteboard,
     PopQuiz,
     Dash,
-    ExamFanfare
+    ExamFanfare,
+    Combo,
+    PeriodEvent
 }
 
 public readonly record struct GridCoord(int X, int Y);
@@ -183,6 +202,14 @@ public sealed class TeacherState
     public int Gold { get; set; }
     public float SpeedBonus { get; set; }
     public bool Ready { get; set; }
+    public int HelpCombo { get; set; }
+    public float HelpComboTimer { get; set; }
+    public int BestCombo { get; set; }
+    public float InteractRangeBonus { get; set; }
+    public float BoardLectureBonus { get; set; }
+    public float ComboBonus { get; set; }
+    public float QuietVoiceBonus { get; set; }
+    public float HonorBonus { get; set; }
 }
 
 public sealed class DailyForecast
@@ -317,6 +344,27 @@ public sealed class ExamDaySummary
     public List<StudentExamResult> StudentResults { get; set; } = [];
     public Dictionary<RoomSide, List<HeatmapTile>> Heatmaps { get; set; } = [];
     public List<UpgradeCard> UpgradeOptions { get; set; } = [];
+    public bool YearFinale { get; set; }
+    public int YearLeftWins { get; set; }
+    public int YearRightWins { get; set; }
+}
+
+public sealed class PeriodEventState
+{
+    public PeriodEventId Id { get; set; }
+    public required string Title { get; set; }
+    public required string Description { get; set; }
+    public float TimeRemaining { get; set; }
+    public bool Resolved { get; set; }
+}
+
+public sealed class YearSummary
+{
+    public int Year { get; set; }
+    public int LeftWins { get; set; }
+    public int RightWins { get; set; }
+    public string Winner { get; set; } = "tie";
+    public int TotalPrestige { get; set; }
 }
 
 public sealed class RotationRippleEntry
@@ -366,6 +414,17 @@ public sealed class GameState
     public bool PartnerConnected { get; set; }
     public string? ToastMessage { get; set; }
     public float ToastTimer { get; set; }
+    public int Year { get; set; } = 1;
+    public int YearLeftWins { get; set; }
+    public int YearRightWins { get; set; }
+    public int TutorialStep { get; set; }
+    public bool TutorialActive { get; set; }
+    public PeriodEventState? ActiveEvent { get; set; }
+    public float ExamRevealTimer { get; set; }
+    public int ExamRevealCount { get; set; }
+    public string PeriodGoal { get; set; } = "";
+    public YearSummary? YearSummary { get; set; }
+    public int RerollsUsed { get; set; }
 }
 
 public sealed class InputState

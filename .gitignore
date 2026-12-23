@@ -11,3 +11,4 @@ publish/
 builds/
 *.exe
 *.zip
+**/__pycache__/

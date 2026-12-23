@@ -57,7 +57,11 @@ public static class Engine
             ConnectionMode = options.ConnectionMode,
             Role = options.Role,
             RoomCode = options.RoomCode,
-            PartnerConnected = isSolo
+            PartnerConnected = isSolo,
+            Year = 1,
+            TutorialActive = true,
+            TutorialStep = 1,
+            PeriodGoal = Constants.PeriodGoalFor(Simulation.PickForecastForPeriod(1, 1), null, 1, 1)
         };
     }
 

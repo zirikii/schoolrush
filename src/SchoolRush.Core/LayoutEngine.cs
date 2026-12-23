@@ -268,6 +268,45 @@ public static class LayoutEngine
             }
         }
 
+        foreach (var oaDesk in overachieverDesks)
+        {
+            var oaStudent = studentMap[oaDesk.AssignedStudentId!];
+            foreach (var shelf in bookshelves)
+            {
+                if (Dist(oaDesk, shelf) > 2.2f) continue;
+                analysis.SynergyLinks.Add(new SynergyLink
+                {
+                    Id = $"circle_{oaDesk.Id}_{shelf.Id}",
+                    Kind = SynergyLinkKind.StudyCircle,
+                    From = new GridCoord(oaDesk.X, oaDesk.Y),
+                    To = new GridCoord(shelf.X, shelf.Y),
+                    Bonus = 12,
+                    Label = $"{oaStudent.Name} study circle at the books"
+                });
+                analysis.DeskModifiers[oaDesk.Id].MasteryMult += 0.14f;
+            }
+        }
+
+        foreach (var plant in plants)
+        {
+            foreach (var desk in strugglerDesks)
+            {
+                if (Dist(plant, desk) > 2.3f) continue;
+                var st = studentMap[desk.AssignedStudentId!];
+                analysis.SynergyLinks.Add(new SynergyLink
+                {
+                    Id = $"calm_{plant.Id}_{desk.Id}",
+                    Kind = SynergyLinkKind.CalmHelper,
+                    From = new GridCoord(plant.X, plant.Y),
+                    To = new GridCoord(desk.X, desk.Y),
+                    Bonus = 8,
+                    Label = $"Plant calms {st.Name}"
+                });
+                analysis.DeskModifiers[desk.Id].CalmRate += 1.4f;
+                analysis.DeskModifiers[desk.Id].MasteryMult += 0.08f;
+            }
+        }
+
         var chatterDesks = desks.Where(d =>
             d.AssignedStudentId != null &&
             studentMap.TryGetValue(d.AssignedStudentId, out var st) &&
@@ -309,6 +348,95 @@ public static class LayoutEngine
                     analysis.DeskModifiers[a.Id].DistractionRate += 1.8f * forecast.ChatterRateMult;
                     analysis.DeskModifiers[b.Id].DistractionRate += 1.8f * forecast.ChatterRateMult;
                 }
+            }
+        }
+
+        var clownDesks = desks.Where(d =>
+            d.AssignedStudentId != null &&
+            studentMap.TryGetValue(d.AssignedStudentId, out var st) &&
+            st.Trait == StudentTrait.ClassClown).ToList();
+        var sleepyDesks = desks.Where(d =>
+            d.AssignedStudentId != null &&
+            studentMap.TryGetValue(d.AssignedStudentId, out var st) &&
+            st.Trait == StudentTrait.Sleepyhead).ToList();
+
+        foreach (var clownDesk in clownDesks)
+        {
+            var clown = studentMap[clownDesk.AssignedStudentId!];
+            foreach (var chatDesk in chatterDesks)
+            {
+                if (Dist(clownDesk, chatDesk) > 2.35f) continue;
+                var chatter = studentMap[chatDesk.AssignedStudentId!];
+                var blocker = FindBlockingDivider(new GridCoord(clownDesk.X, clownDesk.Y), new GridCoord(chatDesk.X, chatDesk.Y), dividers);
+                if (blocker != null)
+                {
+                    analysis.BlockedDistractions.Add(new BlockedDistraction
+                    {
+                        Id = $"blk_cc_{clownDesk.Id}_{chatDesk.Id}",
+                        From = new GridCoord(clownDesk.X, clownDesk.Y),
+                        To = new GridCoord(chatDesk.X, chatDesk.Y),
+                        DividerPos = new GridCoord(blocker.X, blocker.Y),
+                        Label = $"Divider splits {clown.Name} & {chatter.Name}"
+                    });
+                }
+                else
+                {
+                    analysis.DistractionLinks.Add(new DistractionLink
+                    {
+                        Id = $"cc_{clownDesk.Id}_{chatDesk.Id}",
+                        Kind = DistractionLinkKind.ClownChatter,
+                        From = new GridCoord(clownDesk.X, clownDesk.Y),
+                        To = new GridCoord(chatDesk.X, chatDesk.Y),
+                        Penalty = 11,
+                        Label = $"{clown.Name} & {chatter.Name} feeding off each other!"
+                    });
+                    analysis.DeskModifiers[clownDesk.Id].DistractionRate += 1.1f;
+                    analysis.DeskModifiers[chatDesk.Id].DistractionRate += 1.1f;
+                }
+            }
+        }
+
+        foreach (var sleepyDesk in sleepyDesks)
+        {
+            var sleeper = studentMap[sleepyDesk.AssignedStudentId!];
+            foreach (var clownDesk in clownDesks)
+            {
+                if (Dist(sleepyDesk, clownDesk) > 2.2f) continue;
+                var clown = studentMap[clownDesk.AssignedStudentId!];
+                analysis.DistractionLinks.Add(new DistractionLink
+                {
+                    Id = $"nap_{sleepyDesk.Id}_{clownDesk.Id}",
+                    Kind = DistractionLinkKind.SleepyPair,
+                    From = new GridCoord(sleepyDesk.X, sleepyDesk.Y),
+                    To = new GridCoord(clownDesk.X, clownDesk.Y),
+                    Penalty = 9,
+                    Label = $"{clown.Name} keeps {sleeper.Name} restless"
+                });
+                analysis.DeskModifiers[sleepyDesk.Id].DistractionRate += 0.7f;
+                analysis.DeskModifiers[clownDesk.Id].DistractionRate += 0.5f;
+            }
+        }
+
+        for (var i = 0; i < sleepyDesks.Count; i++)
+        {
+            for (var j = i + 1; j < sleepyDesks.Count; j++)
+            {
+                var a = sleepyDesks[i];
+                var b = sleepyDesks[j];
+                if (Dist(a, b) > 2.15f) continue;
+                var stA = studentMap[a.AssignedStudentId!];
+                var stB = studentMap[b.AssignedStudentId!];
+                analysis.DistractionLinks.Add(new DistractionLink
+                {
+                    Id = $"nap2_{a.Id}_{b.Id}",
+                    Kind = DistractionLinkKind.SleepyPair,
+                    From = new GridCoord(a.X, a.Y),
+                    To = new GridCoord(b.X, b.Y),
+                    Penalty = 9,
+                    Label = $"{stA.Name} & {stB.Name} nap cluster"
+                });
+                analysis.DeskModifiers[a.Id].DistractionRate += 0.7f;
+                analysis.DeskModifiers[b.Id].DistractionRate += 0.7f;
             }
         }
 

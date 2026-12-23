@@ -156,31 +156,94 @@ public static class AiRival
                 if (dx > 0.18f) input.Right = true;
                 if (dy < -0.18f) input.Up = true;
                 if (dy > 0.18f) input.Down = true;
-                if (urgency >= 3.5f && dist > 2.6f && teacher.DashCooldown <= 0) input.DashPressed = true;
+                if (urgency >= 3.5f && dist > 2.2f && teacher.DashCooldown <= 0) input.DashPressed = true;
             }
-            if (dist <= 1.75f && teacher.InteractAnimTimer <= 0 && teacher.ChannelingBoardTimer <= 0)
+            if (dist <= 2.25f && teacher.InteractAnimTimer <= 0 && teacher.ChannelingBoardTimer <= 0)
             {
-                if (urgency >= 3 || (urgency == 1 && roomStudents.Count > 0 && rng() < dt * 1.4))
+                if (urgency >= 3 || (urgency == 1 && roomStudents.Count > 0))
                 {
-                    Simulation.PerformTeacherInteract(state, side, events);
+                    input.InteractPressed = true;
                 }
             }
         }
 
+        var myScore = Engine.GetClassroomMasteryAverage(state, side);
+        var rivalSide = side == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
+        var rivalScore = Engine.GetClassroomMasteryAverage(state, rivalSide);
+        var behind = myScore + 3 < rivalScore;
+        var ahead = myScore > rivalScore + 4;
+        var energyNeed = behind ? 48f : 56f;
         if (teacher.PopQuizCooldown <= 0 && roomStudents.Count >= 4 &&
-            state.TimeRemaining < state.PeriodDuration * 0.65f && state.TimeRemaining > 8)
+            state.TimeRemaining < state.PeriodDuration * (behind ? 0.8f : 0.62f) && state.TimeRemaining > 7)
         {
             var avgEnergy = roomStudents.Average(s => s.Energy);
-            if (avgEnergy > 58 && rng() < dt * 0.045)
+            var avgFocus = roomStudents.Average(s => s.Focus);
+            if (avgEnergy > energyNeed && avgFocus >= (ahead ? 72 : 64))
             {
-                Simulation.TriggerPopQuiz(state, side, events);
+                input.PopQuizPressed = true;
             }
+        }
+
+        if (behind && urgency >= 3.5f && teacher.DashCooldown <= 0)
+        {
+            input.DashPressed = true;
         }
 
         Simulation.StepTeacherMovement(state, side, input, dt, events, rng);
         return events;
     }
 
-    public static UpgradeCard ChooseAIRivalUpgrade(IReadOnlyList<UpgradeCard> options) =>
-        options.FirstOrDefault(c => c.Category == UpgradeCategory.Gadget) ?? options[0];
+    public static UpgradeCard ChooseAIRivalUpgrade(IReadOnlyList<UpgradeCard> options, GameState? state = null)
+    {
+        if (state != null)
+        {
+            if (state.Forecast.Id == ForecastId.RainyMorning)
+            {
+                var fan = options.FirstOrDefault(c => c.EffectKey == UpgradeEffectKey.AddFan);
+                if (fan != null) return fan;
+            }
+            if (state.Forecast.Id == ForecastId.SugarRush)
+            {
+                var divider = options.FirstOrDefault(c => c.EffectKey == UpgradeEffectKey.AddDivider);
+                if (divider != null) return divider;
+            }
+            if (state.Forecast.Id == ForecastId.ScienceFair)
+            {
+                var lesson = options.FirstOrDefault(c => c.EffectKey is UpgradeEffectKey.LessonPlan or UpgradeEffectKey.AddBookshelf);
+                if (lesson != null) return lesson;
+            }
+            var my = Engine.GetClassroomMasteryAverage(state, RoomSide.Right);
+            var rival = Engine.GetClassroomMasteryAverage(state, RoomSide.Left);
+            if (my + 2 < rival)
+            {
+                var tempo = options.FirstOrDefault(c => c.EffectKey is UpgradeEffectKey.ComboChalk or UpgradeEffectKey.HallPass or UpgradeEffectKey.SpeedSneakers);
+                if (tempo != null) return tempo;
+            }
+        }
+        return options.FirstOrDefault(c => c.Category == UpgradeCategory.Gadget) ?? options[0];
+    }
+
+    public static string RivalSpeech(GameState state)
+    {
+        var rivalSide = state.LocalSide == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
+        var my = Engine.GetClassroomMasteryAverage(state, state.LocalSide);
+        var rival = Engine.GetClassroomMasteryAverage(state, rivalSide);
+        if (state.Phase == GamePhase.Period)
+        {
+            if (state.ActiveEvent is { Resolved: false }) return state.ActiveEvent.Title + "? I already have a plan.";
+            if (rival > my + 3) return "You are ahead. I will quiz them before the bell.";
+            if (my > rival + 3) return "Keep helping. I am catching the sleepy ones.";
+            return "Close race. Every raised hand counts.";
+        }
+        return state.Phase switch
+        {
+            GamePhase.Layout => state.Forecast.Title + ": " + state.Forecast.Description,
+            GamePhase.Period => "Keep them awake. I am watching the clock.",
+            GamePhase.Rotation => "Hallway rush. Don't lose your sleepyheads.",
+            GamePhase.Exam => "Exam marks are in. May the best classroom win.",
+            GamePhase.Finale => "A whole year. Let us see who owns the trophy.",
+            GamePhase.Title => "Welcome back to School Rush.",
+            _ => throw new ArgumentOutOfRangeException(nameof(state.Phase), state.Phase, null)
+        };
+    }
 }
