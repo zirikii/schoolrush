@@ -1,7 +1,6 @@
 # UI kit atlas
 
-`ui-kit.png` is 256x256. It is not loaded by the current HUD.
-A later full-screen HUD can slice these regions. Coordinates are x, y, w, h.
+`ui-kit.png` is 256x256. The full-screen HUD slices these regions in `UiSkin`. Coordinates are x, y, w, h.
 
 9-slice the window and tooltip with a 12 px corner. Draw labels in code.
 

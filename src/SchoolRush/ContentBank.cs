@@ -9,6 +9,7 @@ public sealed class ContentBank : IDisposable
     public Texture2D Furniture { get; }
     public Texture2D Characters { get; }
     public Texture2D Ui { get; }
+    public Texture2D UiKit { get; }
     public Texture2D Title { get; }
     public Texture2D Font { get; }
     public Texture2D Pixel { get; }
@@ -20,6 +21,7 @@ public sealed class ContentBank : IDisposable
         Furniture = Load(device, "furniture.png");
         Characters = Load(device, "characters.png");
         Ui = Load(device, "ui.png");
+        UiKit = Load(device, "ui-kit.png");
         Title = Load(device, "title.png");
         Font = Load(device, "font.png");
         Pixel = new Texture2D(device, 1, 1);
@@ -60,6 +62,7 @@ public sealed class ContentBank : IDisposable
         Furniture.Dispose();
         Characters.Dispose();
         Ui.Dispose();
+        UiKit.Dispose();
         Title.Dispose();
         Font.Dispose();
         Pixel.Dispose();

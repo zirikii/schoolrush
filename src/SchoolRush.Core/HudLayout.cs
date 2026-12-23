@@ -31,7 +31,7 @@ public static class HudLayout
         new(0, 0, width, height);
 
     public static UiRect RaceBanner(int width = DesignWidth) =>
-        new(width / 2 - 280, SafeInset, 560, 32);
+        new(width / 2 - 280, SafeInset, 560, 40);
 
     public static UiRect ClockBox(int width = DesignWidth) =>
         new(width - SafeInset - 176, SafeInset, 176, 64);
@@ -39,13 +39,13 @@ public static class HudLayout
     public static UiRect GoldChip(int width = DesignWidth)
     {
         var clock = ClockBox(width);
-        return new(clock.X, clock.Bottom + 6, 84, 24);
+        return new(clock.X, clock.Bottom + 6, 84, 28);
     }
 
     public static UiRect PrestigeChip(int width = DesignWidth)
     {
         var clock = ClockBox(width);
-        return new(clock.Right - 86, clock.Bottom + 6, 86, 24);
+        return new(clock.Right - 86, clock.Bottom + 6, 86, 28);
     }
 
     public static UiRect EnergyBar(int width = DesignWidth, int height = DesignHeight) =>
@@ -69,30 +69,30 @@ public static class HudLayout
     public static UiRect Hotbar(int slotCount, int width = DesignWidth, int height = DesignHeight)
     {
         var count = Math.Max(1, slotCount);
-        var w = count * HotbarSlot + (count - 1) * HotbarGap + 12;
-        return new(width / 2 - w / 2, height - SafeInset - HotbarSlot - 8, w, HotbarSlot + 8);
+        var w = count * HotbarSlot + (count - 1) * HotbarGap + 24;
+        return new(width / 2 - w / 2, height - SafeInset - HotbarSlot - 16, w, HotbarSlot + 16);
     }
 
     public static UiRect HotbarSlotAt(UiRect bar, int index) =>
-        new(bar.X + 6 + index * (HotbarSlot + HotbarGap), bar.Y + 4, HotbarSlot, HotbarSlot);
+        new(bar.X + 12 + index * (HotbarSlot + HotbarGap), bar.Y + 8, HotbarSlot, HotbarSlot);
 
     public static UiRect LayoutToolbar(int inventoryCount = 0, int width = DesignWidth, int height = DesignHeight)
     {
-        var y = height - SafeInset - 48;
-        if (inventoryCount > 0) y -= HotbarSlot + 16;
-        return new(width / 2 - 168, y, 336, 44);
+        var y = height - SafeInset - 56;
+        if (inventoryCount > 0) y -= HotbarSlot + 24;
+        return new(width / 2 - 176, y, 352, 56);
     }
 
     public static UiRect RotateButton(int inventoryCount = 0, int width = DesignWidth, int height = DesignHeight)
     {
         var bar = LayoutToolbar(inventoryCount, width, height);
-        return new(bar.X + 8, bar.Y + 6, 112, 32);
+        return new(bar.X + 12, bar.Y + 12, 120, 32);
     }
 
     public static UiRect BellButton(int inventoryCount = 0, int width = DesignWidth, int height = DesignHeight)
     {
         var bar = LayoutToolbar(inventoryCount, width, height);
-        return new(bar.X + 128, bar.Y + 6, 200, 32);
+        return new(bar.X + 140, bar.Y + 12, 200, 32);
     }
 
     public static UiRect DialogueBox(int width = DesignWidth, int height = DesignHeight) =>
@@ -118,7 +118,7 @@ public static class HudLayout
         new(tip.Right - 22, tip.Y + 6, 16, 16);
 
     public static UiRect ToastBanner(int width = DesignWidth) =>
-        new(width / 2 - 240, 56, 480, 28);
+        new(width / 2 - 240, 60, 480, 32);
 
     public static UiRect MenuWindow(int width = DesignWidth, int height = DesignHeight) =>
         new(width / 2 - 460, height / 2 - 292, 920, 600);
@@ -132,7 +132,7 @@ public static class HudLayout
     public static UiRect MenuTabTooltip(int index, int width = DesignWidth, int height = DesignHeight)
     {
         var tab = MenuTab(index, width, height);
-        return new(tab.X - 8, tab.Bottom + 4, 88, 22);
+        return new(tab.X - 8, tab.Bottom + 4, 88, 28);
     }
 
     public static UiRect MenuBody(int width = DesignWidth, int height = DesignHeight)
@@ -202,7 +202,7 @@ public static class HudLayout
     }
 
     public static UiRect MeterHoverLabel(UiRect bar, int width = DesignWidth) =>
-        new(Math.Max(SafeInset, bar.X - 92), bar.Y + 8, 86, 22);
+        new(Math.Max(SafeInset, bar.X - 92), bar.Y + 8, 86, 28);
 
     public static int PlayZoom(GamePhase phase) => phase switch
     {

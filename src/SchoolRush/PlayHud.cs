@@ -44,8 +44,8 @@ public sealed class PlayHud
         if (state.ToastMessage != null)
         {
             var toast = HudLayout.ToastBanner();
-            _skin.ParchmentPanel(toast);
-            _skin.HudText(UiSkin.Trim(state.ToastMessage, 62), toast.X + 10, toast.Y + 8, 1, UiSkin.Ink);
+            _skin.TooltipCard(toast, false);
+            _skin.HudText(UiSkin.Trim(state.ToastMessage, 62), toast.X + 12, toast.Y + 10, 1, UiSkin.Ink);
         }
         if (state.Phase == GamePhase.Rotation) DrawRotation(state);
         var hideDialogue = menuOpen || state.Phase is GamePhase.Exam or GamePhase.Finale;
@@ -111,7 +111,7 @@ public sealed class PlayHud
         var close = HudLayout.MenuClose();
         var quit = HudLayout.MenuQuit();
         _skin.Button(close, "Close", true, close.Contains(mouseX, mouseY), false);
-        _skin.Button(quit, "Title", false, quit.Contains(mouseX, mouseY), false);
+        _skin.DangerButton(quit, "Title", quit.Contains(mouseX, mouseY));
         _skin.HudText("Esc / E / Tab close     LB/RB tabs     A / Enter confirm", window.X + 200, window.Bottom - 78, 1, UiSkin.Ink);
 
         if (hovered != null)
@@ -119,15 +119,14 @@ public sealed class PlayHud
             var idx = Array.IndexOf(GameMenuState.Tabs, hovered.Value);
             var tip = HudLayout.MenuTabTooltip(idx);
             _skin.TooltipCard(tip, true);
-            _skin.HudText(GameMenuState.TabLabel(hovered.Value), tip.X + 8, tip.Y + 6, 1, UiSkin.Ink);
+            _skin.HudText(GameMenuState.TabLabel(hovered.Value), tip.X + 10, tip.Y + 8, 1, UiSkin.Ink);
         }
     }
 
     private void DrawRaceBanner(GameState state)
     {
         var banner = HudLayout.RaceBanner();
-        _skin.WoodFrame(banner);
-        _skin.ParchmentPanel(banner.Inset(4));
+        _skin.Window(banner);
         var local = state.LocalSide;
         var rival = local == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
         var you = Engine.GetClassroomMasteryAverage(state, local);
@@ -135,28 +134,27 @@ public sealed class PlayHud
         var rivalName = UiSkin.Trim(state.Teachers[rival].Name, 14);
         var line = $"You {you}   vs   {rivalName} {them}    {state.YearLeftWins}-{state.YearRightWins}";
         var tx = banner.CenterX - UiSkin.TextWidth(line, 1) / 2;
-        _skin.HudText(line, tx, banner.Y + 10, 1, UiSkin.Ink);
+        _skin.HudText(line, tx, banner.Y + 14, 1, UiSkin.Ink);
     }
 
     private void DrawClock(GameState state)
     {
         var box = HudLayout.ClockBox();
-        _skin.WoodFrame(box);
-        _skin.ParchmentPanel(box.Inset(6));
-        _skin.Glyph(UiGlyph.Clock, box.X + 10, box.Y + 10, 16);
-        _skin.HudText($"Y{state.Year}  T{state.Term}/4  P{state.Period}/3", box.X + 30, box.Y + 12, 1, UiSkin.Ink);
+        _skin.Window(box);
+        _skin.Glyph(UiGlyph.Clock, box.X + 12, box.Y + 12, 16, UiSkin.Ink);
+        _skin.HudText($"Y{state.Year}  T{state.Term}/4  P{state.Period}/3", box.X + 32, box.Y + 14, 1, UiSkin.Ink);
         var time = state.Phase == GamePhase.Period ? $"{Math.Ceiling(state.TimeRemaining)}s" : PhaseLabel(state.Phase);
-        _skin.HudText(time, box.X + 30, box.Y + 28, 2, UiSkin.Ink);
-        _skin.HudText(UiSkin.Trim(state.Forecast.Title, 18), box.X + 10, box.Y + 48, 1, UiSkin.Ink);
+        _skin.HudText(time, box.X + 32, box.Y + 30, 2, UiSkin.Ink);
+        _skin.HudText(UiSkin.Trim(state.Forecast.Title, 18), box.X + 12, box.Y + 50, 1, UiSkin.Ink);
 
         var gold = HudLayout.GoldChip();
         var prestige = HudLayout.PrestigeChip();
-        _skin.WoodFrame(gold);
-        _skin.WoodFrame(prestige);
-        _skin.Glyph(UiGlyph.Coin, gold.X + 6, gold.Y + 4, 16);
-        _skin.HudText(state.Teachers[state.LocalSide].Gold.ToString(), gold.X + 26, gold.Y + 6, 1, UiSkin.Cream);
-        _skin.Glyph(UiGlyph.Star, prestige.X + 6, prestige.Y + 4, 16);
-        _skin.HudText(state.SchoolPrestige.ToString(), prestige.X + 26, prestige.Y + 6, 1, UiSkin.Cream);
+        _skin.Window(gold);
+        _skin.Window(prestige);
+        _skin.Glyph(UiGlyph.Coin, gold.X + 8, gold.Y + 6, 16);
+        _skin.HudText(state.Teachers[state.LocalSide].Gold.ToString(), gold.X + 28, gold.Y + 8, 1, UiSkin.Ink);
+        _skin.Glyph(UiGlyph.Star, prestige.X + 8, prestige.Y + 6, 16);
+        _skin.HudText(state.SchoolPrestige.ToString(), prestige.X + 28, prestige.Y + 8, 1, UiSkin.Ink);
     }
 
     private void DrawMeters(GameState state, int mouseX, int mouseY)
@@ -167,8 +165,8 @@ public sealed class PlayHud
         var stress = HudLayout.StressBar();
         _skin.Glyph(UiGlyph.Stress, HudLayout.StressIcon().X, HudLayout.StressIcon().Y, 20);
         _skin.Glyph(UiGlyph.Energy, HudLayout.EnergyIcon().X, HudLayout.EnergyIcon().Y, 20);
-        _skin.VerticalMeter(stress, stressAvg / 100f, new Color(196, 84, 64));
-        _skin.VerticalMeter(energy, energyAvg / 100f, new Color(72, 168, 86));
+        _skin.VerticalMeter(stress, stressAvg / 100f, UiBar.Stress);
+        _skin.VerticalMeter(energy, energyAvg / 100f, UiBar.Energy);
         if (stress.Contains(mouseX, mouseY) || HudLayout.StressIcon().Contains(mouseX, mouseY))
             DrawMeterTip(stress, "Stress " + stressAvg);
         if (energy.Contains(mouseX, mouseY) || HudLayout.EnergyIcon().Contains(mouseX, mouseY))
@@ -179,7 +177,7 @@ public sealed class PlayHud
     {
         var tip = HudLayout.MeterHoverLabel(bar);
         _skin.TooltipCard(tip, false);
-        _skin.HudText(label, tip.X + 6, tip.Y + 6, 1, UiSkin.Ink);
+        _skin.HudText(label, tip.X + 8, tip.Y + 8, 1, UiSkin.Ink);
     }
 
     private void DrawHotbar(GameState state, GameSettings settings, int? inventoryIndex, int mouseX, int mouseY)
@@ -189,7 +187,7 @@ public sealed class PlayHud
             var inv = state.Classrooms[state.LocalSide].Inventory;
             if (inv.Count == 0) return;
             var bar = HudLayout.Hotbar(inv.Count);
-            _skin.WoodFrame(bar);
+            _skin.Window(bar);
             for (var i = 0; i < inv.Count; i++)
             {
                 var slot = HudLayout.HotbarSlotAt(bar, i);
@@ -209,14 +207,14 @@ public sealed class PlayHud
 
         if (state.Phase != GamePhase.Period) return;
         var live = HudLayout.Hotbar(4);
-        _skin.WoodFrame(live);
+        _skin.Window(live);
         var teacher = state.Teachers[state.LocalSide];
         DrawLiveSlot(live, 0, "WASD", UiGlyph.Walk, "Walk", mouseX, mouseY);
         DrawLiveSlot(live, 1, ShortKey(settings.KeyName(GameAction.Dash)), UiGlyph.Dash, "Dash", mouseX, mouseY);
         DrawLiveSlot(live, 2, ShortKey(settings.KeyName(GameAction.Interact)), UiGlyph.Help, "Help", mouseX, mouseY);
         DrawLiveSlot(live, 3, ShortKey(settings.KeyName(GameAction.PopQuiz)), UiGlyph.Quiz, teacher.PopQuizCooldown > 0 ? "Wait" : "Quiz", mouseX, mouseY);
-        var dash = new UiRect(live.X + 8, live.Y - 8, live.W - 16, 5);
-        _skin.HorizontalMeter(dash, Math.Max(0, 1 - teacher.DashCooldown / 2.6f), UiSkin.Confirm);
+        var dash = new UiRect(live.X + 12, live.Y - 10, live.W - 24, 8);
+        _skin.HorizontalMeter(dash, Math.Max(0, 1 - teacher.DashCooldown / 2.6f), UiBar.Energy);
     }
 
     private void DrawLiveSlot(UiRect bar, int index, string key, UiGlyph glyph, string label, int mouseX, int mouseY)
@@ -237,7 +235,7 @@ public sealed class PlayHud
     {
         var inv = state.Classrooms[state.LocalSide].Inventory.Count;
         var bar = HudLayout.LayoutToolbar(inv);
-        _skin.WoodFrame(bar);
+        _skin.Window(bar);
         var rotate = HudLayout.RotateButton(inv);
         var bell = HudLayout.BellButton(inv);
         _skin.Button(rotate, "Rotate", false, rotate.Contains(mouseX, mouseY), selectedFurniture != null);
@@ -384,9 +382,9 @@ public sealed class PlayHud
             _skin.Glyph(UiSkin.TraitGlyph(s.Trait), body.X + 120, y + 6, 16);
             _skin.HudText(Constants.Traits[s.Trait].Label, body.X + 140, y + 8, 1, UiSkin.Ink);
             _skin.Glyph(UiGlyph.Energy, body.X + 280, y + 6, 14);
-            _skin.MiniBar(body.X + 298, y + 10, 72, 8, s.Energy / 100f, new Color(72, 168, 86));
+            _skin.MiniBar(body.X + 298, y + 10, 72, 8, s.Energy / 100f, UiBar.Energy);
             _skin.Glyph(UiGlyph.Stress, body.X + 380, y + 6, 14);
-            _skin.MiniBar(body.X + 398, y + 10, 72, 8, s.Stress / 100f, new Color(196, 84, 64));
+            _skin.MiniBar(body.X + 398, y + 10, 72, 8, s.Stress / 100f, UiBar.Stress);
             _skin.HudText(UiSkin.Trim(Constants.Traits[s.Trait].Tip, 78), body.X + 32, y + HudLayout.StudentTipOffset, 1, UiSkin.Ink);
         }
     }
@@ -451,10 +449,10 @@ public sealed class PlayHud
         var rival = state.LocalSide == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
         var origin = Constants.RoomOrigins[rival];
         var src = new Rectangle(origin.X * 16 - 8, 0, 8 * 16 + 16, 12 * 16);
-        _skin.WoodFrame(body.X, body.Y + 32, 280, 200);
+        _skin.WoodFrame(new UiRect(body.X, body.Y + 32, 280, 200));
         _skin.Blit(world, new Rectangle(body.X + 12, body.Y + 44, 256, 176), src);
         _skin.HudText("Rival room", body.X, body.Y + 240, 1, UiSkin.Ink);
-        _skin.WoodFrame(body.X + 300, body.Y + 32, 520, 280);
+        _skin.WoodFrame(new UiRect(body.X + 300, body.Y + 32, 520, 280));
         _skin.Blit(world, new Rectangle(body.X + 312, body.Y + 44, 496, 256), null);
         _skin.HudText("Full school", body.X + 300, body.Y + 320, 1, UiSkin.Ink);
     }

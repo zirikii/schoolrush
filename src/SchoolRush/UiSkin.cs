@@ -32,19 +32,53 @@ public enum UiGlyph
     TraitClown
 }
 
+public enum UiBar
+{
+    Energy,
+    Stress,
+    Gold,
+    Prestige
+}
+
 /// <summary>
-/// Draws framed HUD chrome from the current ui atlas plus procedural wood/parchment.
-/// Swap atlas rectangles and glyph blits here when new AI frame art lands.
+/// Draws HUD chrome from Content/ui-kit.png. Slice rectangles match ui-kit.README.md.
 /// </summary>
 public sealed class UiSkin
 {
     public static readonly Color Ink = new(42, 24, 16);
     public static readonly Color Cream = new(255, 246, 228);
-    public static readonly Color Parchment = new(246, 230, 196);
-    public static readonly Color WoodDark = new(92, 52, 26);
+    public static readonly Color Parchment = new(246, 209, 154);
+    public static readonly Color WoodDark = new(103, 42, 19);
     public static readonly Color WoodMid = new(168, 108, 54);
-    public static readonly Color WoodLite = new(212, 156, 78);
-    public static readonly Color Confirm = new(47, 138, 82);
+    public static readonly Color WoodLite = new(232, 184, 84);
+    public static readonly Color Confirm = new(55, 121, 24);
+
+    private static readonly Rectangle WindowFrame = new(0, 0, 64, 64);
+    private static readonly Rectangle TooltipFrame = new(64, 0, 48, 48);
+    private static readonly Rectangle DialogueFrame = new(112, 0, 80, 48);
+    private static readonly Rectangle BarEnergy = new(192, 0, 64, 12);
+    private static readonly Rectangle BarStress = new(192, 12, 64, 12);
+    private static readonly Rectangle BarGold = new(192, 24, 64, 12);
+    private static readonly Rectangle BarPrestige = new(192, 36, 64, 12);
+    private static readonly Rectangle IconEnergy = new(0, 64, 16, 16);
+    private static readonly Rectangle IconStress = new(16, 64, 16, 16);
+    private static readonly Rectangle IconGold = new(32, 64, 16, 16);
+    private static readonly Rectangle IconPrestige = new(48, 64, 16, 16);
+    private static readonly Rectangle TabMap = new(64, 64, 16, 16);
+    private static readonly Rectangle TabBag = new(80, 64, 16, 16);
+    private static readonly Rectangle TabPeople = new(96, 64, 16, 16);
+    private static readonly Rectangle TabGear = new(112, 64, 16, 16);
+    private static readonly Rectangle TabIdle = new(0, 80, 32, 16);
+    private static readonly Rectangle TabSelected = new(32, 80, 32, 16);
+    private static readonly Rectangle SlotIdle = new(64, 80, 24, 24);
+    private static readonly Rectangle SlotHot = new(88, 80, 24, 24);
+    private static readonly Rectangle ButtonGreen = new(112, 80, 48, 16);
+    private static readonly Rectangle ButtonRed = new(160, 80, 48, 16);
+    private static readonly Rectangle ButtonGold = new(208, 80, 48, 16);
+    private static readonly Rectangle CornerTl = new(0, 112, 16, 16);
+    private static readonly Rectangle CornerTr = new(16, 112, 16, 16);
+    private static readonly Rectangle CornerBl = new(32, 112, 16, 16);
+    private static readonly Rectangle CornerBr = new(48, 112, 16, 16);
 
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
@@ -75,105 +109,90 @@ public sealed class UiSkin
 
     public void WoodFrame(UiRect r) => WoodFrame(r.X, r.Y, r.W, r.H);
 
-    public void WoodFrame(int x, int y, int w, int h)
-    {
-        Fill(x, y, w, h, WoodDark);
-        Fill(x + 3, y + 3, w - 6, h - 6, WoodMid);
-        Fill(x + 6, y + 6, w - 12, h - 12, new Color(120, 72, 36));
-        Corner(x, y);
-        Corner(x + w - 10, y);
-        Corner(x, y + h - 10);
-        Corner(x + w - 10, y + h - 10);
-    }
+    public void WoodFrame(int x, int y, int w, int h) =>
+        NineSlice(WindowFrame, 12, new Rectangle(x, y, w, h), Color.White);
 
     public void ParchmentPanel(UiRect r) => ParchmentPanel(r.X, r.Y, r.W, r.H);
 
     public void ParchmentPanel(int x, int y, int w, int h)
     {
         Fill(x, y, w, h, Parchment);
-        Stroke(x, y, w, h, new Color(120, 72, 40));
+        Stroke(x, y, w, h, WoodDark);
         Fill(x + 3, y + 3, w - 6, 2, Cream);
     }
 
     public void Window(UiRect outer)
     {
-        WoodFrame(outer);
-        ParchmentPanel(outer.Inset(12));
+        NineSlice(WindowFrame, 12, new Rectangle(outer.X, outer.Y, outer.W, outer.H), Color.White);
+        DressCorners(outer);
     }
 
     public void TooltipCard(UiRect r, bool selected)
     {
-        Fill(r, selected ? new Color(232, 236, 196) : new Color(255, 246, 220));
-        Stroke(r, selected ? Confirm : new Color(90, 50, 24));
-        Fill(r.X + 3, r.Y + 3, r.W - 6, 2, new Color(255, 252, 236));
-        Corner(r.X, r.Y);
-        Corner(r.Right - 10, r.Y);
-        Corner(r.X, r.Bottom - 10);
-        Corner(r.Right - 10, r.Bottom - 10);
+        NineSlice(TooltipFrame, 10, new Rectangle(r.X, r.Y, r.W, r.H), selected ? new Color(255, 244, 196) : Color.White);
+        if (selected) Stroke(r.Inset(2), Confirm);
     }
 
     public void Button(UiRect r, string label, bool primary, bool hover, bool focused)
     {
-        Fill(r, primary ? Confirm : new Color(181, 106, 52));
-        Fill(r.X + 2, r.Y + 2, r.W - 4, 2, primary ? new Color(90, 180, 110) : new Color(214, 156, 86));
-        var edge = focused || hover ? Cream : Ink;
-        Stroke(r, edge);
+        var src = primary ? ButtonGreen : ButtonGold;
+        ThreeSliceH(src, 8, new Rectangle(r.X, r.Y, r.W, r.H), hover || focused ? Color.White : new Color(236, 220, 196));
         if (focused) Stroke(r.Inset(2), WoodLite);
-        Text(label, r.X + 10, r.Y + r.H / 2 - 10, 2, primary ? Color.White : Cream);
+        var text = primary ? Cream : Ink;
+        var tx = r.X + Math.Max(8, (r.W - TextWidth(label, 2)) / 2);
+        Text(label, tx, r.Y + r.H / 2 - 10, 2, text);
+    }
+
+    public void DangerButton(UiRect r, string label, bool hover)
+    {
+        ThreeSliceH(ButtonRed, 8, new Rectangle(r.X, r.Y, r.W, r.H), hover ? Color.White : new Color(236, 220, 196));
+        var tx = r.X + Math.Max(8, (r.W - TextWidth(label, 2)) / 2);
+        Text(label, tx, r.Y + r.H / 2 - 10, 2, Cream);
     }
 
     public void IconTab(UiRect r, UiGlyph glyph, bool selected, bool hover)
     {
-        Fill(r, selected ? Parchment : new Color(120, 72, 36));
-        Fill(r.Inset(3), selected ? new Color(255, 246, 220) : new Color(168, 108, 54));
-        Stroke(r, hover || selected ? Cream : Ink);
+        var src = selected ? TabSelected : TabIdle;
+        _batch.Draw(_art.UiKit, new Rectangle(r.X, r.Y, r.W, r.H), src, hover || selected ? Color.White : new Color(230, 210, 180));
         Glyph(glyph, r.X + 12, r.Y + 12, 24, selected ? Ink : Cream);
-        if (selected) Fill(r.X + 8, r.Bottom - 5, r.W - 16, 3, Confirm);
+        if (selected) Fill(r.X + 10, r.Bottom - 6, r.W - 20, 3, Confirm);
     }
 
     public void HotbarSlot(UiRect r, string keyHint, bool selected, bool hover)
     {
-        Fill(r, selected ? new Color(232, 236, 196) : new Color(92, 52, 26));
-        Fill(r.Inset(3), selected ? new Color(246, 230, 196) : new Color(168, 108, 54));
-        Stroke(r, hover || selected ? Cream : Ink);
+        var src = selected || hover ? SlotHot : SlotIdle;
+        _batch.Draw(_art.UiKit, new Rectangle(r.X, r.Y, r.W, r.H), src, Color.White);
         var hint = Trim(keyHint, 5);
         var hw = TextWidth(hint, 1) + 6;
         Fill(r.Right - hw - 3, r.Bottom - 14, hw, 11, Ink * 0.72f);
         Text(hint, r.Right - hw, r.Bottom - 13, 1, Cream);
     }
 
-    public void VerticalMeter(UiRect r, float ratio, Color fill)
+    public void VerticalMeter(UiRect r, float ratio, UiBar bar)
     {
-        WoodFrame(r.X - 3, r.Y - 3, r.W + 6, r.H + 6);
-        Fill(r, new Color(42, 24, 16));
-        var h = (int)MathF.Round(r.H * Math.Clamp(ratio, 0f, 1f));
-        Fill(r.X, r.Bottom - h, r.W, h, fill);
+        WoodFrame(r.X - 4, r.Y - 4, r.W + 8, r.H + 8);
+        Fill(r, WoodDark);
+        DrawVerticalBar(BarSrc(bar), r, ratio);
     }
 
-    public void HorizontalMeter(UiRect r, float ratio, Color fill)
+    public void HorizontalMeter(UiRect r, float ratio, UiBar bar)
     {
-        Fill(r, new Color(90, 50, 24));
-        Fill(r.X, r.Y, (int)MathF.Round(r.W * Math.Clamp(ratio, 0f, 1f)), r.H, fill);
+        Fill(r, WoodDark);
+        DrawHorizontalBar(BarSrc(bar), r, ratio);
         Stroke(r, Ink);
     }
 
-    public void MiniBar(int x, int y, int w, int h, float ratio, Color fill)
+    public void MiniBar(int x, int y, int w, int h, float ratio, UiBar bar)
     {
-        Fill(x, y, w, h, new Color(90, 50, 24));
-        Fill(x, y, (int)MathF.Round(w * Math.Clamp(ratio, 0f, 1f)), h, fill);
+        Fill(x, y, w, h, WoodDark);
+        DrawHorizontalBar(BarSrc(bar), new UiRect(x, y, w, h), ratio);
         Stroke(x, y, w, h, Ink);
     }
 
     public void DialogueBox(UiRect r, float opacity)
     {
         var fade = Math.Clamp(opacity, 0f, 1f);
-        Fill(r, Parchment * fade);
-        Stroke(r, Ink * fade);
-        Fill(r.X + 8, r.Y + 8, r.W - 16, 2, Cream * fade);
-        Corner(r.X, r.Y);
-        Corner(r.Right - 10, r.Y);
-        Corner(r.X, r.Bottom - 10);
-        Corner(r.Right - 10, r.Bottom - 10);
+        NineSlice(DialogueFrame, 10, new Rectangle(r.X, r.Y, r.W, r.H), Color.White * fade);
     }
 
     public void Arrow(int fromX, int fromY, int toX, int toY)
@@ -191,9 +210,6 @@ public sealed class UiSkin
 
     public void Blit(Texture2D tex, Rectangle dest, Rectangle? src) =>
         _batch.Draw(tex, dest, src, Color.White);
-
-    public void Icon(int icon, int x, int y, int size = 16) =>
-        _batch.Draw(_art.Ui, new Rectangle(x, y, size, size), new Rectangle(icon * 16, 40, 16, 16), Color.White);
 
     public void Portrait(int row, int x, int y, int w, int h) =>
         _batch.Draw(_art.Characters, new Rectangle(x, y, w, h), new Rectangle(2 * 7 * 16, row * 32, 16, 32), Color.White);
@@ -235,21 +251,21 @@ public sealed class UiSkin
         switch (glyph)
         {
             case UiGlyph.Clock:
-                Icon(0, x, y, size);
+                Stroke(x + 2, y + 2, size - 4, size - 4, mark);
+                Fill(x + size / 2 - 1, y + 5, 2, size / 2 - 4, mark);
+                Fill(x + size / 2 - 1, y + size / 2 - 1, size / 2 - 5, 2, mark);
                 return;
             case UiGlyph.Coin:
-                Icon(2, x, y, size);
+                KitIcon(IconGold, x, y, size);
                 return;
             case UiGlyph.Star:
-                Icon(3, x, y, size);
+                KitIcon(IconPrestige, x, y, size);
                 return;
             case UiGlyph.Energy:
-                Fill(x + size / 2 - 2, y + 2, 4, size - 4, new Color(72, 168, 86));
-                Fill(x + 4, y + size / 2 - 2, size - 8, 4, new Color(120, 210, 120));
+                KitIcon(IconEnergy, x, y, size);
                 return;
             case UiGlyph.Stress:
-                Fill(x + 3, y + 4, size - 6, size - 8, new Color(196, 84, 64));
-                Fill(x + size / 2 - 2, y + 2, 4, 4, new Color(232, 140, 90));
+                KitIcon(IconStress, x, y, size);
                 return;
             case UiGlyph.Walk:
                 Fill(x + size / 2 - 3, y + 2, 6, 6, mark);
@@ -276,46 +292,38 @@ public sealed class UiSkin
                 Fill(x + size - 8, y + 2, 5, 5, mark);
                 return;
             case UiGlyph.Bell:
-                Fill(x + 5, y + 4, size - 10, size - 10, new Color(240, 200, 80));
-                Fill(x + 4, y + size - 7, size - 8, 3, WoodLite);
+                Fill(x + 5, y + 4, size - 10, size - 10, WoodLite);
+                Fill(x + 4, y + size - 7, size - 8, 3, WoodMid);
                 return;
             case UiGlyph.Students:
-                Fill(x + size / 2 - 4, y + 3, 8, 8, mark);
-                Fill(x + 5, y + 13, size - 10, 8, mark);
+                KitIcon(TabPeople, x, y, size);
                 return;
             case UiGlyph.Forecast:
-                Fill(x + 6, y + 6, size - 12, size - 12, new Color(240, 200, 80));
-                Fill(x + size / 2 - 1, y + 2, 2, 4, new Color(240, 200, 80));
-                Fill(x + size / 2 - 1, y + size - 6, 2, 4, new Color(240, 200, 80));
+                Fill(x + 6, y + 6, size - 12, size - 12, WoodLite);
+                Fill(x + size / 2 - 1, y + 2, 2, 4, WoodLite);
+                Fill(x + size / 2 - 1, y + size - 6, 2, 4, WoodLite);
                 return;
             case UiGlyph.Layout:
-                Stroke(x + 4, y + 4, size - 8, size - 8, mark);
-                Fill(x + 8, y + 8, 5, 5, mark);
-                Fill(x + size - 13, y + size - 13, 5, 5, mark);
+                KitIcon(TabBag, x, y, size);
                 return;
             case UiGlyph.Upgrades:
-                Icon(1, x, y, size);
+                KitIcon(TabBag, x, y, size);
                 return;
             case UiGlyph.Map:
-                Fill(x + 4, y + 5, size - 8, size - 10, new Color(120, 168, 96));
-                Stroke(x + 4, y + 5, size - 8, size - 10, Ink);
-                Fill(x + 8, y + 9, 4, 4, new Color(70, 110, 60));
+                KitIcon(TabMap, x, y, size);
                 return;
             case UiGlyph.Rival:
                 Fill(x + size / 2 - 4, y + 3, 8, 8, new Color(232, 180, 140));
                 Fill(x + 5, y + 13, size - 10, 8, new Color(80, 90, 140));
                 return;
             case UiGlyph.Settings:
-                Stroke(x + 5, y + 5, size - 10, size - 10, mark);
-                Fill(x + size / 2 - 3, y + size / 2 - 3, 6, 6, mark);
-                Fill(x + size / 2 - 1, y + 2, 2, 4, mark);
-                Fill(x + size / 2 - 1, y + size - 6, 2, 4, mark);
+                KitIcon(TabGear, x, y, size);
                 return;
             case UiGlyph.HelpTab:
                 Text("?", x + size / 2 - 4, y + 4, 2, mark);
                 return;
             case UiGlyph.TraitStar:
-                Icon(1, x, y, size);
+                KitIcon(IconPrestige, x, y, size);
                 return;
             case UiGlyph.TraitHelp:
                 Fill(x + 2, y + 2, size - 4, size - 4, new Color(70, 120, 180));
@@ -333,7 +341,7 @@ public sealed class UiSkin
                 return;
             case UiGlyph.TraitClown:
                 Fill(x + 3, y + 6, size - 6, size - 9, new Color(200, 64, 64));
-                Fill(x + size / 2 - 2, y + 2, 5, 5, new Color(240, 200, 80));
+                Fill(x + size / 2 - 2, y + 2, 5, 5, WoodLite);
                 Fill(x + 5, y + 9, 2, 2, Cream);
                 Fill(x + size - 8, y + 9, 2, 2, Cream);
                 return;
@@ -406,11 +414,73 @@ public sealed class UiSkin
 
     public static int TextWidth(string text, int scale) => text.Length * 7 * scale;
 
-    private void Corner(int x, int y)
+    private void KitIcon(Rectangle src, int x, int y, int size) =>
+        _batch.Draw(_art.UiKit, new Rectangle(x, y, size, size), src, Color.White);
+
+    private static Rectangle BarSrc(UiBar bar) => bar switch
     {
-        Fill(x, y, 10, 10, WoodLite);
-        Fill(x + 2, y + 2, 6, 6, new Color(138, 82, 40));
-        Fill(x + 3, y + 3, 4, 4, new Color(240, 200, 120));
+        UiBar.Energy => BarEnergy,
+        UiBar.Stress => BarStress,
+        UiBar.Gold => BarGold,
+        UiBar.Prestige => BarPrestige,
+        _ => throw new ArgumentOutOfRangeException(nameof(bar), bar, null)
+    };
+
+    private void DrawHorizontalBar(Rectangle src, UiRect r, float ratio)
+    {
+        var fill = Math.Clamp(ratio, 0f, 1f);
+        if (fill <= 0f) return;
+        var w = Math.Max(1, (int)MathF.Round(r.W * fill));
+        var srcW = Math.Max(1, (int)MathF.Round(src.Width * fill));
+        _batch.Draw(_art.UiKit, new Rectangle(r.X, r.Y, w, r.H), new Rectangle(src.X, src.Y, srcW, src.Height), Color.White);
+    }
+
+    private void DrawVerticalBar(Rectangle src, UiRect r, float ratio)
+    {
+        var fill = Math.Clamp(ratio, 0f, 1f);
+        if (fill <= 0f) return;
+        var h = Math.Max(1, (int)MathF.Round(r.H * fill));
+        _batch.Draw(_art.UiKit, new Rectangle(r.X, r.Bottom - h, r.W, h), src, Color.White);
+    }
+
+    private void DressCorners(UiRect r)
+    {
+        if (r.W < 48 || r.H < 48) return;
+        const int s = 16;
+        _batch.Draw(_art.UiKit, new Rectangle(r.X, r.Y, s, s), CornerTl, Color.White);
+        _batch.Draw(_art.UiKit, new Rectangle(r.Right - s, r.Y, s, s), CornerTr, Color.White);
+        _batch.Draw(_art.UiKit, new Rectangle(r.X, r.Bottom - s, s, s), CornerBl, Color.White);
+        _batch.Draw(_art.UiKit, new Rectangle(r.Right - s, r.Bottom - s, s, s), CornerBr, Color.White);
+    }
+
+    private void NineSlice(Rectangle src, int inset, Rectangle dest, Color tint)
+    {
+        var corner = Math.Max(2, Math.Min(inset, Math.Min(dest.Width, dest.Height) / 3));
+        var srcInset = Math.Min(inset, Math.Min(src.Width, src.Height) / 3);
+        DrawSlice(src.X, src.Y, srcInset, srcInset, dest.X, dest.Y, corner, corner, tint);
+        DrawSlice(src.Right - srcInset, src.Y, srcInset, srcInset, dest.Right - corner, dest.Y, corner, corner, tint);
+        DrawSlice(src.X, src.Bottom - srcInset, srcInset, srcInset, dest.X, dest.Bottom - corner, corner, corner, tint);
+        DrawSlice(src.Right - srcInset, src.Bottom - srcInset, srcInset, srcInset, dest.Right - corner, dest.Bottom - corner, corner, corner, tint);
+        DrawSlice(src.X + srcInset, src.Y, src.Width - srcInset * 2, srcInset, dest.X + corner, dest.Y, dest.Width - corner * 2, corner, tint);
+        DrawSlice(src.X + srcInset, src.Bottom - srcInset, src.Width - srcInset * 2, srcInset, dest.X + corner, dest.Bottom - corner, dest.Width - corner * 2, corner, tint);
+        DrawSlice(src.X, src.Y + srcInset, srcInset, src.Height - srcInset * 2, dest.X, dest.Y + corner, corner, dest.Height - corner * 2, tint);
+        DrawSlice(src.Right - srcInset, src.Y + srcInset, srcInset, src.Height - srcInset * 2, dest.Right - corner, dest.Y + corner, corner, dest.Height - corner * 2, tint);
+        DrawSlice(src.X + srcInset, src.Y + srcInset, src.Width - srcInset * 2, src.Height - srcInset * 2, dest.X + corner, dest.Y + corner, dest.Width - corner * 2, dest.Height - corner * 2, tint);
+    }
+
+    private void ThreeSliceH(Rectangle src, int inset, Rectangle dest, Color tint)
+    {
+        var cap = Math.Max(2, Math.Min(inset, dest.Width / 3));
+        var srcCap = Math.Min(inset, src.Width / 3);
+        DrawSlice(src.X, src.Y, srcCap, src.Height, dest.X, dest.Y, cap, dest.Height, tint);
+        DrawSlice(src.Right - srcCap, src.Y, srcCap, src.Height, dest.Right - cap, dest.Y, cap, dest.Height, tint);
+        DrawSlice(src.X + srcCap, src.Y, src.Width - srcCap * 2, src.Height, dest.X + cap, dest.Y, dest.Width - cap * 2, dest.Height, tint);
+    }
+
+    private void DrawSlice(int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh, Color tint)
+    {
+        if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return;
+        _batch.Draw(_art.UiKit, new Rectangle(dx, dy, dw, dh), new Rectangle(sx, sy, sw, sh), tint);
     }
 
     private void Raw(string text, int x, int y, int scale, Color color)

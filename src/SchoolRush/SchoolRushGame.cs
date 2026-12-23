@@ -994,11 +994,7 @@ public sealed class SchoolRushGame : Game
         DrawText(logo, logoX, 16, logoScale, new Color(255, 246, 228), outline: true);
 
         // wooden menu sits below the school so the door and path stay visible
-        Fill(468, 548, 664, 384, new Color(90, 50, 24));
-        Fill(476, 556, 648, 368, new Color(181, 106, 52));
-        Fill(488, 568, 624, 344, new Color(246, 230, 196));
-        Stroke(468, 548, 664, 384, new Color(42, 24, 16));
-        Stroke(488, 568, 624, 344, new Color(120, 72, 40));
+        _skin.Window(new UiRect(468, 548, 664, 384));
 
         DrawText("Run your classroom and race your rival", 516, 584, 2, Ink);
         DrawText("for Teacher of the Term.", 516, 608, 2, Ink);
@@ -1007,13 +1003,13 @@ public sealed class SchoolRushGame : Game
         Stroke(516, 664, 280, 36, _focus == TitleField.Name ? new Color(47, 138, 82) : Ink);
         DrawText(_playerName + (_focus == TitleField.Name ? "_" : ""), 528, 672, 2, Ink);
         DrawText("Subject  " + Constants.Subjects.First(s => s.Id == _subject).Label, 816, 672, 2, Ink);
-        Button(516, 712, 240, 44, "Solo vs AI Rival", true);
-        Button(772, 712, 200, 44, "Create Room", false);
+        _skin.Button(new UiRect(516, 712, 240, 44), "Solo vs AI Rival", true, false, false);
+        _skin.Button(new UiRect(772, 712, 200, 44), "Create Room", false, false, false);
         DrawText("Join with 4-letter code", 516, 768, 2, Ink);
         Fill(516, 792, 220, 36, Color.White);
         Stroke(516, 792, 220, 36, _focus == TitleField.Join ? new Color(47, 138, 82) : Ink);
         DrawText(_joinCode + (_focus == TitleField.Join ? "_" : ""), 528, 800, 2, Ink);
-        Button(772, 788, 200, 44, "Join Room", false);
+        _skin.Button(new UiRect(772, 788, 200, 44), "Join Room", false, false, false);
         DrawText("LAN rooms: host shares a 4-letter code.", 516, 840, 2, Ink);
         const string help = "Esc menu   WASD   Shift   Space   Q quiz";
         DrawText(help, (WindowW - help.Length * 7 * 2) / 2, 864, 2, Ink);
@@ -1021,12 +1017,11 @@ public sealed class SchoolRushGame : Game
 
         if (_screen == Screen.Lobby)
         {
-            Fill(500, 500, 600, 220, new Color(246, 230, 196));
-            Stroke(500, 500, 600, 220, Ink);
+            _skin.Window(new UiRect(500, 500, 600, 220));
             DrawText(_role == MultiplayerRole.Host ? "Room ready" : "Joining room", 560, 520, 3, Ink);
             if (_roomCode != null) DrawText("Share this code: " + _roomCode, 560, 560, 2, Ink);
             DrawText(_lan?.Status ?? "", 560, 590, 2, Ink);
-            if (_role == MultiplayerRole.Host) Button(700, 630, 200, 44, "Enter School", _lan?.Connected == true);
+            if (_role == MultiplayerRole.Host) _skin.Button(new UiRect(700, 630, 200, 44), "Enter School", _lan?.Connected == true, false, false);
         }
     }
 
