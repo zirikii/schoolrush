@@ -33,21 +33,16 @@ On Linux, native SDL2/OpenAL libraries are copied next to the build. If the mach
 
 ## Windows build
 
-The intended player build is a self-contained single-file `win-x64` publish:
+Requires the .NET 8 SDK.
 
 ```bash
+dotnet test SchoolRush.sln -c Release
 dotnet publish src/SchoolRush/SchoolRush.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
-That publish needs the .NET 8 Windows runtime and host packs. This worker VM could not download those packs (`nuget.org` redirects to `www.nuget.org`, and `builds.dotnet.microsoft.com` does not resolve), so the zip in `builds/` is a Windows folder build: managed assemblies, `Content/`, and the Windows SDL2/OpenAL DLLs. On a Windows PC with the .NET 8 Desktop Runtime installed, run:
+The publish output is under `src/SchoolRush/bin/Release/net8.0/win-x64/publish/`. Launch `SchoolRush.exe` from that folder.
 
-```bat
-dotnet SchoolRush.dll
-```
-
-Or, on a machine that can restore NuGet packages, run the publish command above and launch `SchoolRush.exe`.
-
-The Windows executable has not been launched on a real Windows PC from this environment.
+Keep `SDL2.dll`, `openal.dll`, and `soft_oal.dll` beside `SchoolRush.exe`. MonoGame loads those native libraries from the executable directory, so do not move the exe out of the publish folder or drop the DLLs.
 
 ## LAN multiplayer
 

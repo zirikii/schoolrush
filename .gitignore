@@ -7,3 +7,7 @@ vendor/Artifacts/
 *.suo
 .vs/
 publish/
+**/publish/
+builds/
+*.exe
+*.zip
