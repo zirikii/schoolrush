@@ -739,6 +739,7 @@ public sealed class SchoolRushGame : Game
         _batch.Draw(_worldTarget, new Rectangle(ViewX, ViewY, ViewW, ViewH), src, tint);
         DrawViewportLighting(state, rainy);
         DrawSidebar(state);
+        if (state.Phase != GamePhase.Exam) DrawSidebarFooter(state);
         if (state.Phase == GamePhase.Period) DrawPeriodHud(state);
         if (state.Phase == GamePhase.Exam) DrawExamBar(state);
         if (state.Phase == GamePhase.Rotation) DrawRotation(state);
@@ -756,14 +757,11 @@ public sealed class SchoolRushGame : Game
             for (var x = 0; x < Constants.WorldCols; x++)
             {
                 var dest = new Rectangle(x * 16, y * 16, 16, 16);
-                var inHall = x >= Constants.Hallway.MinX && x <= Constants.Hallway.MaxX && y >= Constants.Hallway.MinY - 1 && y <= Constants.Hallway.MaxY;
-                var inLeft = InRoom(RoomSide.Left, x, y);
-                var inRight = InRoom(RoomSide.Right, x, y);
+                var inHall = x >= Constants.Hallway.MinX && x <= Constants.Hallway.MaxX && y >= Constants.Hallway.MinY && y <= Constants.Hallway.MaxY;
                 if (y <= 1) BlitTile(6, dest);
                 else if (y == 2) BlitTile(7, dest);
                 else if (inHall) BlitTile(4 + ((x + y) & 1), dest);
-                else if (inLeft || inRight) BlitTile(y % 5 == 0 ? 1 + (x % 3) : (x + y) % 4, dest);
-                else BlitTile(7, dest);
+                else BlitTile(y % 5 == 0 ? 1 + (x % 3) : (x + y) % 4, dest);
             }
         }
 
@@ -774,19 +772,28 @@ public sealed class SchoolRushGame : Game
             {
                 BlitTile(8, new Rectangle((origin.X + lx) * 16, 0, 16, 16));
                 BlitTile(8, new Rectangle((origin.X + lx) * 16, 16, 16, 16));
-                Fill((origin.X + lx) * 16 + 3, 48, 10, 78, new Color(255, 214, 120) * 0.16f);
-                Fill((origin.X + lx) * 16 + 5, 48, 4, 54, new Color(255, 236, 180) * 0.12f);
+                var light = state.Forecast.Id == ForecastId.RainyMorning ? new Color(170, 196, 214) : new Color(255, 220, 140);
+                Fill((origin.X + lx) * 16 + 1, 50, 14, 28, light * 0.16f);
+                Fill((origin.X + lx) * 16 + 3, 78, 12, 22, light * 0.10f);
+                Fill((origin.X + lx) * 16 + 5, 100, 10, 16, light * 0.07f);
             }
             BlitTile(9, new Rectangle((origin.X + 3) * 16, 32, 16, 16));
             BlitTile(side == RoomSide.Left ? 10 : 11, new Rectangle(origin.X * 16, 16, 16, 16));
             BlitTile(12, new Rectangle((origin.X + 7) * 16, 16, 16, 16));
             BlitTile(13, new Rectangle((origin.X + 4) * 16, 0, 16, 16));
-            Fill(origin.X * 16, 46, Constants.RoomCols * 16, 10, new Color(42, 24, 16) * 0.28f);
-            Fill(origin.X * 16, 56, Constants.RoomCols * 16, 6, new Color(42, 24, 16) * 0.12f);
-            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 2) * 16, (origin.Y + 11) * 16, 32, 16), Color.White);
+            // baseboard and wall shadow where the back wall meets the floor
+            Fill(origin.X * 16, 44, Constants.RoomCols * 16, 4, new Color(120, 72, 36));
+            Fill(origin.X * 16, 48, Constants.RoomCols * 16, 3, new Color(72, 40, 20));
+            Fill(origin.X * 16, 51, Constants.RoomCols * 16, 12, new Color(42, 24, 16) * 0.28f);
+            Fill(origin.X * 16, 63, Constants.RoomCols * 16, 6, new Color(42, 24, 16) * 0.12f);
+            DrawSideWall(side);
+            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 2) * 16, (origin.Y + 10) * 16, 32, 16), Color.White);
+            Blit(_art.Tiles, new Rectangle(14 * 16, 0, 32, 16), new Rectangle((origin.X + 5) * 16, (origin.Y + 12) * 16, 32, 16), Color.White);
             Blit(_art.Props, new Rectangle(64, 32, 32, 24), new Rectangle((origin.X + 3) * 16, 28, 32, 24), Color.White);
             Blit(_art.Props, new Rectangle(32, 32, 16, 24), new Rectangle((origin.X + 1) * 16, 36, 16, 24), Color.White);
             Blit(_art.Props, new Rectangle(48, 32, 16, 24), new Rectangle((origin.X + 6) * 16, 36, 16, 24), Color.White);
+            Blit(_art.Props, new Rectangle(0, 64, 32, 24), new Rectangle((origin.X + 5) * 16, 40, 32, 24), Color.White);
+            DrawCornerDressing(state, side);
         }
 
         for (var i = 0; i < 8; i++)
@@ -797,12 +804,19 @@ public sealed class SchoolRushGame : Game
         }
         Blit(_art.Props, new Rectangle(64, 0, 16, 32), new Rectangle(9 * 16, 6 * 16, 16, 32), Color.White);
         Blit(_art.Props, new Rectangle(64, 0, 16, 32), new Rectangle(14 * 16, 6 * 16, 16, 32), Color.White);
-        Blit(_art.Props, new Rectangle(96, 0, 16, 24), new Rectangle(11 * 16, 8, 16, 24), Color.White);
-        Blit(_art.Props, new Rectangle(0, 32, 32, 24), new Rectangle(10 * 16, 36, 32, 24), Color.White);
+        Fill(Constants.Hallway.MinX * 16, 44, 4 * 16, 4, new Color(120, 72, 36));
+        Fill(Constants.Hallway.MinX * 16, 48, 4 * 16, 3, new Color(72, 40, 20));
+        Fill(Constants.Hallway.MinX * 16, 51, 4 * 16, 10, new Color(42, 24, 16) * 0.22f);
         Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(10 * 16, 0, 16, 32), Color.White);
         Blit(_art.Props, new Rectangle(96, 32, 16, 32), new Rectangle(13 * 16, 0, 16, 32), Color.White);
+        Blit(_art.Props, new Rectangle(0, 32, 32, 24), new Rectangle(10 * 16, 20, 32, 24), Color.White);
+        Blit(_art.Props, new Rectangle(96, 0, 16, 24), new Rectangle(12 * 16, 20, 16, 24), Color.White);
+        Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(10 * 16, 4, 16, 16), Color.White);
+        Blit(_art.Props, new Rectangle(64, 64, 16, 16), new Rectangle(13 * 16, 4, 16, 16), Color.White);
         Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(10 * 16, 14 * 16, 16, 24), Color.White);
         Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(13 * 16, 14 * 16, 16, 24), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(10 * 16, 8 * 16, 16, 24), Color.White);
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(13 * 16, 8 * 16, 16, 24), Color.White);
         var swing = _bellTimer > 0 ? (int)MathF.Round(MathF.Sin(_time * 16)) : 0;
         Blit(_art.Props, new Rectangle(80, 0, 16, 16), new Rectangle((int)(Constants.Hallway.CenterX * 16) - 8 + swing, 32, 16, 16), Color.White);
 
@@ -859,14 +873,7 @@ public sealed class SchoolRushGame : Game
         draws.Sort((a, b) => a.Y.CompareTo(b.Y));
         foreach (var d in draws) d.Draw();
 
-        if (state.Phase == GamePhase.Layout)
-        {
-            foreach (var stu in state.Students)
-            {
-                var pose = StudentDrawPose(state, stu);
-                DrawStudentName(stu, pose.X, pose.Y);
-            }
-        }
+        DrawStudentNames(state);
 
         foreach (var plane in state.Airplanes)
         {
@@ -877,13 +884,7 @@ public sealed class SchoolRushGame : Game
             var a = 1f - puff.Age / puff.Duration;
             Fill((int)(puff.WorldX * 16) - 2, (int)(puff.WorldY * 16), 4, 3, new Color(210, 190, 150) * a);
         }
-        if (state.Phase != GamePhase.Exam)
-        {
-            foreach (var fx in state.Effects)
-            {
-                DrawText(fx.Text, (int)(fx.WorldX * 16) - 10, (int)((fx.WorldY - fx.Age * 0.4f) * 16), 1, ParseColor(fx.Color));
-            }
-        }
+        if (state.Phase != GamePhase.Exam) DrawFloaters(state);
 
         for (var i = 0; i < 36; i++)
         {
@@ -1078,14 +1079,131 @@ public sealed class SchoolRushGame : Game
         }
     }
 
+    private void DrawStudentNames(GameState state)
+    {
+        var mouse = Mouse.GetState();
+        var hover = Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH) ? ScreenToWorld(mouse.X, mouse.Y) : ((float X, float Y)?)null;
+        foreach (var stu in state.Students)
+        {
+            var pose = StudentDrawPose(state, stu);
+            var show = _selectedStudent == stu.Id;
+            if (!show && hover != null)
+            {
+                var dx = hover.Value.X - pose.X;
+                var dy = hover.Value.Y - pose.Y;
+                show = dx * dx + dy * dy < 0.7f;
+            }
+            if (show) DrawStudentName(stu, pose.X, pose.Y);
+        }
+    }
+
     private void DrawStudentName(StudentState stu, float worldX, float worldY)
     {
         var label = stu.Name;
         var width = label.Length * 7;
         var x = (int)(worldX * 16) - width / 2;
-        var y = (int)(worldY * 16) - 34;
-        DrawText(label, x + 1, y + 1, 1, new Color(42, 24, 16) * 0.7f);
-        DrawText(label, x, y, 1, _selectedStudent == stu.Id ? new Color(180, 255, 180) : Cream);
+        var y = (int)(worldY * 16) - 42;
+        Fill(x - 3, y - 2, width + 6, 13, new Color(246, 230, 196));
+        Stroke(x - 3, y - 2, width + 6, 13, new Color(90, 50, 24));
+        DrawText(label, x, y, 1, _selectedStudent == stu.Id ? new Color(47, 138, 82) : Ink);
+    }
+
+    private void DrawFloaters(GameState state)
+    {
+        var chosen = new List<FloatingEffect>();
+        foreach (var fx in state.Effects)
+        {
+            var owner = NearestStudent(state, fx.WorldX, fx.WorldY);
+            var key = owner?.Id ?? $"spot:{(int)fx.WorldX}:{(int)fx.WorldY}";
+            var existing = chosen.FindIndex(other =>
+            {
+                var otherOwner = NearestStudent(state, other.WorldX, other.WorldY);
+                var otherKey = otherOwner?.Id ?? $"spot:{(int)other.WorldX}:{(int)other.WorldY}";
+                return otherKey == key;
+            });
+            if (existing < 0) chosen.Add(fx);
+            else if (fx.Age < chosen[existing].Age) chosen[existing] = fx;
+        }
+
+        foreach (var fx in chosen)
+        {
+            var text = ShortFloater(fx.Text);
+            var fade = Math.Clamp(1f - fx.Age / Math.Max(0.2f, fx.Duration), 0f, 1f);
+            var x = (int)(fx.WorldX * 16) - text.Length * 3;
+            var y = (int)((fx.WorldY - 0.35f - fx.Age * 0.55f) * 16);
+            var color = ParseColor(fx.Color) * fade;
+            DrawText(text, x, y, 1, color, outline: true);
+        }
+    }
+
+    private static StudentState? NearestStudent(GameState state, float x, float y)
+    {
+        StudentState? best = null;
+        var bestDist = 1.3f;
+        foreach (var stu in state.Students)
+        {
+            var dx = stu.WorldX - x;
+            var dy = stu.WorldY - y;
+            var dist = MathF.Sqrt(dx * dx + dy * dy);
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = stu;
+            }
+        }
+        return best;
+    }
+
+    private static string ShortFloater(string text) => text switch
+    {
+        "+3.5 Encouraged" => "+3",
+        "+12 Mastery" => "+12",
+        "Wide Awake!" => "Awake",
+        "Shh! Focused" => "Focus",
+        "Bonk! +Stress" => "Bonk",
+        "+14 Quiz!" => "+14",
+        "Confiscated!" => "Got it",
+        "Board Lecture!" => "Lecture",
+        _ => text.Contains("Board", StringComparison.Ordinal) ? text.Split(' ')[0] : Trim(text, 8)
+    };
+
+    private void DrawSideWall(RoomSide side)
+    {
+        var origin = Constants.RoomOrigins[side];
+        var x = side == RoomSide.Left ? origin.X * 16 : (origin.X + Constants.RoomCols) * 16 - 4;
+        Fill(x, 48, 4, (Constants.RoomRows) * 16, new Color(168, 112, 64));
+        Fill(x + (side == RoomSide.Left ? 4 : -2), 48, 2, Constants.RoomRows * 16, new Color(42, 24, 16) * 0.25f);
+    }
+
+    private void DrawCornerDressing(GameState state, RoomSide side)
+    {
+        var origin = Constants.RoomOrigins[side];
+        TryDressPlant(state, side, origin.X, origin.Y + 1);
+        TryDressPlant(state, side, origin.X + Constants.RoomCols - 1, origin.Y + Constants.RoomRows - 1);
+        if (!TileOccupied(state, side, 1, Constants.RoomRows - 2))
+        {
+            Blit(_art.Props, new Rectangle(32, 64, 32, 24), new Rectangle((origin.X + 1) * 16, (origin.Y + Constants.RoomRows - 2) * 16 - 8, 32, 24), Color.White);
+        }
+    }
+
+    private void TryDressPlant(GameState state, RoomSide side, int worldX, int worldY)
+    {
+        var local = Constants.WorldToLocal(side, worldX + 0.5f, worldY + 0.5f);
+        if (local == null || TileOccupied(state, side, local.Value.X, local.Value.Y)) return;
+        Blit(_art.Furniture, new Rectangle(0, 3 * 24, 16, 24), new Rectangle(worldX * 16, worldY * 16 - 8, 16, 24), Color.White);
+    }
+
+    private static bool TileOccupied(GameState state, RoomSide side, int localX, int localY) =>
+        state.Classrooms[side].Furniture.Any(f => f.X == localX && f.Y == localY);
+
+    private void DrawSidebarFooter(GameState state)
+    {
+        var top = ViewY + ViewH + 8;
+        if (top >= WindowH - 8) return;
+        DrawWoodFrame(SidebarX, top, SidebarW, WindowH - top - 8);
+        DrawParchment(SidebarX + 12, top + 12, SidebarW - 24, WindowH - top - 32);
+        DrawHudText(state.Phase == GamePhase.Period ? "Walk the room. Help raised hands." : "Your classroom", SidebarX + 28, top + 28, 2, Ink);
+        DrawHudText("M mute    Esc title", SidebarX + 28, top + 56, 1, Ink);
     }
 
     private void DrawTeacher(TeacherState teacher)
