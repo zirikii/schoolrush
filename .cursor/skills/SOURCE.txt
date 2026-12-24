@@ -2,4 +2,5 @@ Source: https://github.com/gamedev-skills/awesome-gamedev-agent-skills
 Release: v3.1.0
 Commit: 2edd54a2af7234030770e862b155057df79988be
 Copied unchanged: create-game-assets, game-feel, game-ui-ux, camera-systems, audio-design
+Adapted: physics-tuning (rewritten for this game's C# MonoGame code; Godot and Unity material and references/ removed)
 License: Apache-2.0 (see LICENSE and NOTICE)

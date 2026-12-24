@@ -399,7 +399,8 @@ public sealed class ZoneRenderer
         {
             var x = ox + portal.TileX * T;
             var y = oy + portal.TileY * T;
-            var locked = portal.RequiredFlag != null && !state.WorldFlags.Contains(portal.RequiredFlag);
+            var locked = CombatSystem.ExitsClosed(state, zone.Id) ||
+                         portal.RequiredFlag != null && !state.WorldFlags.Contains(portal.RequiredFlag);
             if (zone.IsIndoor && portal.TileX is 1 or 14)
             {
                 _batch.Draw(_art.Props, new Rectangle(x, y - 8, 32, 64), PropDoor, Color.White);

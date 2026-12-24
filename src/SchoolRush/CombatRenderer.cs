@@ -45,7 +45,9 @@ public sealed class CombatRenderer
         foreach (var fx in combat.AreaEffects)
         {
             var cx = ox + (int)MathF.Round(fx.WorldX * T);
-            var cy = oy + (int)MathF.Round(fx.WorldY * T);
+            // A chalk bomb is a hazard to step out of, so it lies at foot level like its warning
+            var groundY = fx.Kind == AreaEffectKind.EnemyChalkBomb ? WorldGeometry.FootY(fx.WorldY) : fx.WorldY;
+            var cy = oy + (int)MathF.Round(groundY * T);
             var r = (int)MathF.Round(fx.Radius * T);
             var alpha = Math.Clamp(fx.Remaining / Math.Max(0.2f, fx.Duration), 0.18f, 1f);
 
@@ -128,34 +130,53 @@ public sealed class CombatRenderer
             }
         }
 
-        // 3. Enemy Telegraph Wind-Up Danger Zones
+        // 3. Enemy Telegraph Wind-Up Danger Zones, painted from the same shapes that decide the hits
+        var zone = WillowCreekWorld.GetZone(zoneId);
+        var colliders = ZoneCollision.GetColliders(zone, state);
         foreach (var enemy in combat.Enemies)
         {
-            if (!enemy.IsAlive || enemy.AiState != EnemyAiState.Windup) continue;
-            var prog = enemy.WindupProgress;
-            var ex = ox + (int)MathF.Round(enemy.WorldX * T);
-            var ey = oy + (int)MathF.Round(enemy.WorldY * T);
-            var radiusTiles = enemy.PendingMove switch
-            {
-                EnemyMoveKind.WillowSuplex => 2.55f,
-                EnemyMoveKind.CaneWhip => 2.35f,
-                EnemyMoveKind.ChalkBombToss => 2.1f,
-                EnemyMoveKind.ShieldBash => 2.0f,
-                _ => 1.75f
-            };
-            var rx = enemy.PendingMove == EnemyMoveKind.ChalkBombToss ? ox + (int)MathF.Round(enemy.TargetX * T) : ex;
-            var ry = enemy.PendingMove == EnemyMoveKind.ChalkBombToss ? oy + (int)MathF.Round(enemy.TargetY * T) : ey;
-            var rPx = (int)MathF.Round(radiusTiles * T);
+            if (!enemy.IsAlive || enemy.AiState is not (EnemyAiState.Windup or EnemyAiState.Dash)) continue;
+            var progress = enemy.AiState == EnemyAiState.Dash ? 1f : enemy.WindupProgress;
+            DrawStrikeWarning(CombatShapes.ForEnemy(enemy, zone, colliders), progress, ox, oy);
+        }
+    }
 
-            DrawDisk(rx, ry, (int)(rPx * prog), new Color(224, 62, 48) * (0.28f + 0.22f * prog));
-            DrawRing(rx, ry, rPx, new Color(255, 118, 86) * 0.9f);
+    /// <summary>
+    /// Fills the ground a strike will hit, at foot level: standing with your feet outside it is safe.
+    /// The darker part grows outward and reaches the edge as the hit lands.
+    /// </summary>
+    private void DrawStrikeWarning(StrikeShape shape, float progress, int ox, int oy)
+    {
+        const int cell = 2;
+        const float cellTiles = cell / (float)T;
+        var pale = new Color(224, 62, 48) * 0.20f;
+        var deep = new Color(224, 62, 48) * (0.34f + 0.18f * progress);
+        var edge = new Color(255, 118, 86) * 0.9f;
+        var left = (int)MathF.Floor((shape.X - shape.Extent) * T / cell) - 1;
+        var right = (int)MathF.Ceiling((shape.X + shape.Extent) * T / cell) + 1;
+        var top = (int)MathF.Floor((shape.Y - shape.Extent) * T / cell) - 1;
+        var bottom = (int)MathF.Ceiling((shape.Y + shape.Extent) * T / cell) + 1;
+        var footPx = (int)(WorldGeometry.FootBelow * T);
 
-            if (enemy.PendingMove is EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash)
+        for (var row = top; row <= bottom; row++)
+        {
+            var y = (row + 0.5f) * cellTiles;
+            var runStart = left;
+            Color? run = null;
+            for (var col = left; col <= right + 1; col++)
             {
-                var tx = ox + (int)MathF.Round(enemy.TargetX * T);
-                var ty = oy + (int)MathF.Round(enemy.TargetY * T);
-                Fill(Math.Min(ex, tx), Math.Min(ey, ty) - 4, Math.Max(8, Math.Abs(tx - ex)), Math.Max(8, Math.Abs(ty - ey)),
-                    new Color(238, 128, 54) * 0.32f);
+                var x = (col + 0.5f) * cellTiles;
+                Color? here = null;
+                if (col <= right && shape.Contains(x, y))
+                {
+                    var onEdge = !shape.Contains(x - cellTiles, y) || !shape.Contains(x + cellTiles, y) ||
+                                 !shape.Contains(x, y - cellTiles) || !shape.Contains(x, y + cellTiles);
+                    here = onEdge ? edge : shape.Depth(x, y) <= progress ? deep : pale;
+                }
+                if (here == run) continue;
+                if (run is { } color) Fill(ox + runStart * cell, oy + row * cell + footPx, (col - runStart) * cell, cell, color);
+                run = here;
+                runStart = col;
             }
         }
     }
@@ -281,7 +302,7 @@ public sealed class CombatRenderer
                     AttackKind.Light2 => 1,
                     _ => 0
                 };
-                var sz = Math.Max(32, (int)(r * 1.15f));
+                var sz = Math.Max(32, r * 2);
                 BlitVfx(vfxCol, 0, ax - sz / 2, ay - sz / 2, sz, sz, Color.White * alpha);
             }
             else
@@ -485,7 +506,7 @@ public sealed class CombatRenderer
             var kbCol = ((int)(time * 8f) & 1) == 0 ? 22 : 23;
             src = new Rectangle(kbCol * WorldGeometry.ActorWidth, (20 + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
         }
-        else if (hasAct1 && enemy.AiState == EnemyAiState.Windup)
+        else if (hasAct1 && enemy.AiState is EnemyAiState.Windup or EnemyAiState.Dash)
         {
             var atkCol = enemy.Facing == Direction.W ? 17 : 16;
             src = new Rectangle(atkCol * WorldGeometry.ActorWidth, (20 + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
