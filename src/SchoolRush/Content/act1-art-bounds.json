@@ -1,0 +1,719 @@
+{
+  "tileSize": 32,
+  "characterCell": {
+    "width": 32,
+    "height": 64,
+    "feetAnchorY": 62
+  },
+  "atlases": {
+    "act1-tiles.png": {
+      "width": 512,
+      "height": 256,
+      "cols": 16,
+      "rows": 8
+    },
+    "act1-props.png": {
+      "width": 512,
+      "height": 384
+    },
+    "act1-characters.png": {
+      "width": 896,
+      "height": 1920,
+      "cols": 28,
+      "rows": 30
+    },
+    "act1-vfx.png": {
+      "width": 256,
+      "height": 128,
+      "cols": 8,
+      "rows": 4
+    },
+    "act1-ui.png": {
+      "width": 256,
+      "height": 128
+    },
+    "title-act1.png": {
+      "width": 800,
+      "height": 480
+    }
+  },
+  "characters": [
+    {
+      "row": 0,
+      "slug": "sam",
+      "name": "Sam Reyes",
+      "targetHeight": 56,
+      "actualStandingHeight": 56,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 4,
+        "y": 7,
+        "w": 24,
+        "h": 56
+      }
+    },
+    {
+      "row": 1,
+      "slug": "jules",
+      "name": "Jules Park",
+      "targetHeight": 55,
+      "actualStandingHeight": 55,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 5,
+        "y": 8,
+        "w": 22,
+        "h": 55
+      }
+    },
+    {
+      "row": 2,
+      "slug": "lou",
+      "name": "Sgt. Lou Morales",
+      "targetHeight": 59,
+      "actualStandingHeight": 59,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 0,
+        "y": 4,
+        "w": 31,
+        "h": 59
+      }
+    },
+    {
+      "row": 3,
+      "slug": "mercer",
+      "name": "Ms. Evelyn Mercer",
+      "targetHeight": 58,
+      "actualStandingHeight": 58,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 4,
+        "y": 5,
+        "w": 23,
+        "h": 58
+      }
+    },
+    {
+      "row": 4,
+      "slug": "danny",
+      "name": "Danny Okafor",
+      "targetHeight": 54,
+      "actualStandingHeight": 54,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 4,
+        "y": 9,
+        "w": 24,
+        "h": 54
+      }
+    },
+    {
+      "row": 5,
+      "slug": "rocco",
+      "name": "Rocco Kowalski",
+      "targetHeight": 60,
+      "actualStandingHeight": 60,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 0,
+        "y": 3,
+        "w": 31,
+        "h": 60
+      }
+    },
+    {
+      "row": 6,
+      "slug": "pembrook",
+      "name": "Mr. Arthur Pembrook",
+      "targetHeight": 59,
+      "actualStandingHeight": 59,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 2,
+        "y": 4,
+        "w": 28,
+        "h": 59
+      }
+    },
+    {
+      "row": 7,
+      "slug": "tessa",
+      "name": "Tessa Nguyen",
+      "targetHeight": 54,
+      "actualStandingHeight": 54,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 3,
+        "y": 9,
+        "w": 25,
+        "h": 54
+      }
+    },
+    {
+      "row": 8,
+      "slug": "nadia",
+      "name": "Nadia Al-Mansoor",
+      "targetHeight": 55,
+      "actualStandingHeight": 55,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 2,
+        "y": 8,
+        "w": 27,
+        "h": 55
+      }
+    },
+    {
+      "row": 9,
+      "slug": "viper",
+      "name": "Victor Viper Crane",
+      "targetHeight": 58,
+      "actualStandingHeight": 58,
+      "feetY": 62,
+      "idleBounds": {
+        "x": 2,
+        "y": 5,
+        "w": 28,
+        "h": 58
+      }
+    }
+  ],
+  "characterCombatColumns": {
+    "expressions": {
+      "startCol": 0,
+      "count": 16,
+      "note": "direction*4 + expr (rows 20..29)"
+    },
+    "attack_east": 16,
+    "attack_west": 17,
+    "guard_south": 18,
+    "guard_alt": 19,
+    "dash_east": 20,
+    "dash_west": 21,
+    "knockback_a": 22,
+    "knockback_b": 23,
+    "emote_signature": 24,
+    "emote_friendly": 25,
+    "attack_recovery_east": 26,
+    "attack_recovery_west": 27
+  },
+  "props": [
+    {
+      "key": "dorm_bed",
+      "zone": "DormRoom",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "opaqueBounds": {
+        "x": 4,
+        "y": 0,
+        "w": 56,
+        "h": 64
+      }
+    },
+    {
+      "key": "study_desk",
+      "zone": "DormRoom",
+      "rect": {
+        "x": 64,
+        "y": 0,
+        "w": 64,
+        "h": 48
+      },
+      "opaqueBounds": {
+        "x": 9,
+        "y": 0,
+        "w": 45,
+        "h": 48
+      }
+    },
+    {
+      "key": "punching_bag",
+      "zone": "DormRoom, Rooftop",
+      "rect": {
+        "x": 128,
+        "y": 0,
+        "w": 32,
+        "h": 64
+      },
+      "opaqueBounds": {
+        "x": 0,
+        "y": 19,
+        "w": 32,
+        "h": 45
+      }
+    },
+    {
+      "key": "clue_corkboard",
+      "zone": "DormRoom",
+      "rect": {
+        "x": 160,
+        "y": 0,
+        "w": 64,
+        "h": 48
+      },
+      "opaqueBounds": {
+        "x": 7,
+        "y": 0,
+        "w": 50,
+        "h": 48
+      }
+    },
+    {
+      "key": "secret_stash_trunk",
+      "zone": "DormRoom",
+      "rect": {
+        "x": 224,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "opaqueBounds": {
+        "x": 5,
+        "y": 0,
+        "w": 38,
+        "h": 32
+      }
+    },
+    {
+      "key": "janitor_closet_door",
+      "zone": "ClassroomsHallway",
+      "rect": {
+        "x": 272,
+        "y": 0,
+        "w": 48,
+        "h": 64
+      },
+      "opaqueBounds": {
+        "x": 5,
+        "y": 0,
+        "w": 38,
+        "h": 64
+      }
+    },
+    {
+      "key": "mop_bucket",
+      "zone": "ClassroomsHallway",
+      "rect": {
+        "x": 320,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "opaqueBounds": {
+        "x": 5,
+        "y": 0,
+        "w": 21,
+        "h": 32
+      }
+    },
+    {
+      "key": "club_signboard",
+      "zone": "ClassroomsHallway",
+      "rect": {
+        "x": 352,
+        "y": 0,
+        "w": 64,
+        "h": 48
+      },
+      "opaqueBounds": {
+        "x": 3,
+        "y": 0,
+        "w": 58,
+        "h": 48
+      }
+    },
+    {
+      "key": "vending_machine",
+      "zone": "Courtyard",
+      "rect": {
+        "x": 416,
+        "y": 0,
+        "w": 48,
+        "h": 64
+      },
+      "opaqueBounds": {
+        "x": 1,
+        "y": 0,
+        "w": 46,
+        "h": 64
+      }
+    },
+    {
+      "key": "willow_tree",
+      "zone": "Courtyard",
+      "rect": {
+        "x": 0,
+        "y": 64,
+        "w": 96,
+        "h": 112
+      },
+      "opaqueBounds": {
+        "x": 0,
+        "y": 12,
+        "w": 96,
+        "h": 100
+      }
+    },
+    {
+      "key": "fairground_arch",
+      "zone": "Courtyard",
+      "rect": {
+        "x": 96,
+        "y": 64,
+        "w": 128,
+        "h": 80
+      },
+      "opaqueBounds": {
+        "x": 23,
+        "y": 0,
+        "w": 82,
+        "h": 80
+      }
+    },
+    {
+      "key": "bleachers_stash",
+      "zone": "Courtyard",
+      "rect": {
+        "x": 224,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "opaqueBounds": {
+        "x": 7,
+        "y": 0,
+        "w": 81,
+        "h": 64
+      }
+    },
+    {
+      "key": "water_tower_base",
+      "zone": "Rooftop",
+      "rect": {
+        "x": 320,
+        "y": 64,
+        "w": 96,
+        "h": 96
+      },
+      "opaqueBounds": {
+        "x": 6,
+        "y": 0,
+        "w": 83,
+        "h": 96
+      }
+    },
+    {
+      "key": "air_vent",
+      "zone": "Rooftop",
+      "rect": {
+        "x": 416,
+        "y": 64,
+        "w": 48,
+        "h": 48
+      },
+      "opaqueBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 47,
+        "h": 48
+      }
+    },
+    {
+      "key": "badge_lockbox",
+      "zone": "GangHangout",
+      "rect": {
+        "x": 0,
+        "y": 176,
+        "w": 48,
+        "h": 48
+      },
+      "opaqueBounds": {
+        "x": 3,
+        "y": 0,
+        "w": 41,
+        "h": 48
+      }
+    },
+    {
+      "key": "boiler_furnace",
+      "zone": "GangHangout",
+      "rect": {
+        "x": 48,
+        "y": 176,
+        "w": 64,
+        "h": 80
+      },
+      "opaqueBounds": {
+        "x": 3,
+        "y": 0,
+        "w": 57,
+        "h": 80
+      }
+    },
+    {
+      "key": "wooden_crates",
+      "zone": "GangHangout",
+      "rect": {
+        "x": 112,
+        "y": 176,
+        "w": 64,
+        "h": 48
+      },
+      "opaqueBounds": {
+        "x": 10,
+        "y": 0,
+        "w": 43,
+        "h": 48
+      }
+    },
+    {
+      "key": "red_chalk_banner",
+      "zone": "GangHangout",
+      "rect": {
+        "x": 176,
+        "y": 176,
+        "w": 64,
+        "h": 48
+      },
+      "opaqueBounds": {
+        "x": 13,
+        "y": 0,
+        "w": 37,
+        "h": 48
+      }
+    },
+    {
+      "key": "fair_booth_tent",
+      "zone": "Courtyard",
+      "rect": {
+        "x": 240,
+        "y": 176,
+        "w": 96,
+        "h": 80
+      },
+      "opaqueBounds": {
+        "x": 6,
+        "y": 0,
+        "w": 83,
+        "h": 80
+      }
+    }
+  ],
+  "uiRegions": [
+    {
+      "name": "skill_academics",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "skill_combat",
+      "x": 16,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "skill_stealth",
+      "x": 32,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "skill_investigation",
+      "x": 48,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "skill_charm",
+      "x": 64,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "suspicion_eye_calm",
+      "x": 80,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "suspicion_eye_alert",
+      "x": 96,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "mayors_star_badge",
+      "x": 112,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "pin_red",
+      "x": 128,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "pin_gold",
+      "x": 144,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "red_string_knot",
+      "x": 160,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "dorm_grid_valid",
+      "x": 176,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "dorm_rotate",
+      "x": 192,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "dorm_locked",
+      "x": 208,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "dorm_remove",
+      "x": 224,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "red_chalk_emblem",
+      "x": 240,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "name": "mayors_star_badge_lg",
+      "x": 0,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "magnifying_glass_lg",
+      "x": 32,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "pin_red_lg",
+      "x": 64,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "pin_gold_lg",
+      "x": 96,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "suspicion_eye_calm_lg",
+      "x": 128,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "suspicion_eye_alert_lg",
+      "x": 160,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "red_chalk_emblem_lg",
+      "x": 192,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "red_string_knot_lg",
+      "x": 224,
+      "y": 16,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "polaroid_frame",
+      "x": 0,
+      "y": 48,
+      "w": 48,
+      "h": 64
+    },
+    {
+      "name": "clue_card",
+      "x": 48,
+      "y": 48,
+      "w": 48,
+      "h": 64
+    },
+    {
+      "name": "corkboard_swatch",
+      "x": 96,
+      "y": 48,
+      "w": 48,
+      "h": 48
+    },
+    {
+      "name": "suspicion_meter_bar",
+      "x": 144,
+      "y": 48,
+      "w": 112,
+      "h": 24
+    },
+    {
+      "name": "friendship_meter_bar",
+      "x": 144,
+      "y": 72,
+      "w": 112,
+      "h": 24
+    },
+    {
+      "name": "zone_ribbon_banner",
+      "x": 144,
+      "y": 96,
+      "w": 112,
+      "h": 32
+    }
+  ]
+}
