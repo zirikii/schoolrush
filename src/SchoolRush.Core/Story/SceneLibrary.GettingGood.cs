@@ -272,7 +272,7 @@ public static partial class SceneLibrary
     {
         const string trophySpot = "spot_behind_case", exitSpot = "spot_courtyard_doors";
         ScenePoint dormDoor = new(2.8f, 12.6f), trophies = new(18.0f, 4.0f), exit = new(16.4f, 12.8f);
-        const string howTo = "[C] sneaks, and stay out of the light.";
+        const string howTo = "Hold [Ctrl] to sneak, and stay out of the light.";
 
         // Anyone who had tea with him on the first night gets one warning before it counts.
         bool LetsOff(SceneStage stage)
@@ -514,7 +514,7 @@ public static partial class SceneLibrary
                 s.State.Sidekick.Zone = ZoneId.ClassroomsHallway;
                 s.CutTo(ZoneId.Rooftop, new(11.0f, 3.4f), new(9.6f, 3.4f), Direction.N);
                 s.Scene.PlayersSeated = true;
-                s.Place(Rocco, 12.4f, 3.4f, Direction.N).Seated = true;
+                s.Place(Rocco, 12.9f, 3.4f, Direction.N).Seated = true;
                 s.Caption("What Rocco owes", "The roof, at sunset. Everybody else has gone down for dinner.");
             }),
             new Pause(1.6f),

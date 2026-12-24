@@ -176,7 +176,7 @@ public sealed class ZoneRenderer
         }
 
         DrawCallouts(state, zone.Id, ox, oy);
-        DrawTimeOfDayTint(state, zone);
+        DrawTimeOfDayTint(state, zone, ox, oy);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
@@ -848,17 +848,17 @@ public sealed class ZoneRenderer
         }
     }
 
-    private void DrawTimeOfDayTint(GameState state, ZoneDefinition zone)
+    private void DrawTimeOfDayTint(GameState state, ZoneDefinition zone, int ox, int oy)
     {
         if (state.Clock.Hour >= NightHour)
         {
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(24, 34, 72) * (zone.IsIndoor ? 0.3f : 0.36f));
+            Fill(ox, oy, zone.Width * T, zone.Height * T, new Color(24, 34, 72) * (zone.IsIndoor ? 0.3f : 0.36f));
         }
         else if (state.Clock.Hour >= 17)
         {
             // Nothing is in the way of the sunset up on the roof.
             var glow = zone.Id == ZoneId.Rooftop ? 0.3f : zone.IsIndoor ? 0.06f : 0.13f;
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(224, 128, 56) * glow);
+            Fill(ox, oy, zone.Width * T, zone.Height * T, new Color(224, 128, 56) * glow);
         }
     }
 
