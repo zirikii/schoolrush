@@ -188,18 +188,7 @@ public sealed class UiSkin
     }
 
     /// <summary>Draws a cast member facing the camera. Rows 0 and 1 are the two players, in whatever they wear.</summary>
-    public void Portrait(int row, int x, int y, int w, int h)
-    {
-        if (row is 0 or 1)
-        {
-            Player(_players.Sheet(row), Direction.S, 0, x, y, w, h);
-            return;
-        }
-        var sheet = _art.Act1Characters ?? _art.Characters;
-        var safeRow = Math.Clamp(row, 0, Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
-        var src = new Rectangle(2 * 7 * WorldGeometry.ActorWidth, safeRow * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
-        _batch.Draw(sheet, new Rectangle(x, y, w, h), src, Color.White);
-    }
+    public void Portrait(int row, int x, int y, int w, int h) => Portrait(new CastLook(CastSheet.Act1, row), x, y, w, h);
 
     /// <summary>Draws one frame of a player's walk row.</summary>
     public void Player(PlayerSheet sheet, Direction facing, int frame, int x, int y, int w, int h) =>
@@ -211,6 +200,10 @@ public sealed class UiSkin
         var src = sheet.WalkFrame(Direction.S, 0);
         _batch.Draw(sheet.Texture, new Rectangle(x, y, src.Width * scale, HudLayout.FaceRows * scale), new Rectangle(src.X, src.Y + 1, src.Width, HudLayout.FaceRows), Color.White);
     }
+
+    public void Face(CastLook look, int x, int y, int scale) => PlayerFace(_players.SheetOf(look), x, y, scale);
+
+    public void Portrait(CastLook look, int x, int y, int w, int h) => Player(_players.SheetOf(look), Direction.S, 0, x, y, w, h);
 
     public void Image(Texture2D texture, Rectangle src, int x, int y, int scale) =>
         _batch.Draw(texture, new Rectangle(x, y, src.Width * scale, src.Height * scale), src, Color.White);

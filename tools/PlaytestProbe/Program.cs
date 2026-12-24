@@ -12,7 +12,12 @@ switch (args)
         Directory.CreateDirectory(folder);
         using (var shots = new ShotProbe(folder)) shots.Run();
         return 0;
+    case ["story", var folder, .. var size]:
+        Directory.CreateDirectory(folder);
+        var (width, height) = size is [var w, var h] ? (int.Parse(w), int.Parse(h)) : (1600, 960);
+        using (var story = new StoryProbe(folder, width, height)) story.Run();
+        return 0;
     default:
-        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | shots <folder>");
+        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | shots <folder> | story <folder> [width height]");
         return 1;
 }

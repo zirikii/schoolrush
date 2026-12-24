@@ -20,6 +20,7 @@ public static class SceneDirector
     {
         state.ActiveDialogueByPlayer.Clear();
         state.SchoolLife.ActiveByPlayer.Clear();
+        (state.ToastMessage, state.ToastTimer) = (null, 0f);
         state.Scene = new SceneState { Id = id, LeaderId = leaderId };
     }
 
@@ -73,10 +74,14 @@ public static class SceneDirector
         if (state.SchoolLife.ActiveByPlayer.ContainsKey(1)) SchoolLifeSystems.CloseSession(state, 1);
     }
 
+    /// <summary>The person a scene is waiting for someone to talk to, if it is.</summary>
+    public static SceneActor? TalkTarget(GameState state) =>
+        state.Scene is { } scene && Current(scene) is TalkTo talk ? scene.Find(talk.Who) : null;
+
     /// <summary>The person a player can talk to right now, while a scene is waiting for that.</summary>
     public static InteractablePrompt? Prompt(GameState state, int playerId)
     {
-        if (state.Scene is not { } scene || Current(scene) is not TalkTo talk || scene.Find(talk.Who) is not { } actor) return null;
+        if (TalkTarget(state) is not { } actor) return null;
         if (SceneStage.Distance(state.GetPlayer(playerId), actor.X, actor.Y) > Constants.InteractRadius) return null;
         return new InteractablePrompt { Label = $"[Space] Talk to {actor.Name}", WorldX = actor.X, WorldY = actor.Y, IsNpc = true, NpcId = actor.Npc };
     }

@@ -38,7 +38,7 @@ public static class SceneLibrary
                 s.CutTo(ZoneId.CivicDay, new(3.5f, 7.6f), new(2.4f, 8.6f), Direction.E);
                 s.Scene.Costume = SceneCostume.Mascot;
                 s.Place(Stand, 9.5f, 6.2f);
-                s.Place(TubaPlayer, 13.2f, 5.0f);
+                s.Place(Thief, SceneCast.Get(TubaPlayer).Name, SceneCast.Get(Thief).Look, 13.2f, 5.0f);
                 s.Place(Kid, 14.5f, 10.4f, Direction.W);
                 s.Place(Drummer, 39.6f, 6.0f);
                 s.Place(Trumpeter, 41.2f, 6.2f, Direction.W);
@@ -68,7 +68,6 @@ public static class SceneLibrary
 
             new Act(s =>
             {
-                s.Remove(TubaPlayer);
                 s.Place(Thief, 12.4f, 6.7f, Direction.W);
                 s.Place(Stand, "", LookOf(SetPiece.EmptyStand), 9.5f, 6.2f);
                 for (var i = 0; i < 5; i++) s.Effect(SceneEffectKind.RedChalk, 8.7f + i * 0.45f, 5.4f + i % 2 * 0.6f, 0.9f + i * 0.15f);
@@ -94,7 +93,7 @@ public static class SceneLibrary
                 s.Place(Trumpeter, 41.6f, 6.0f, Direction.W);
                 s.Place(TubaPlayer, 42.0f, 8.6f, Direction.W);
                 for (var i = 0; i < 6; i++) s.Effect(SceneEffectKind.Confetti, bandAt - 0.4f + i * 0.8f, 5.8f + i % 3 * 0.8f, 1.6f);
-                s.Callout(bandAt + 1.4f, 7.2f, "OOMPAH!", "#F6D476");
+                s.Callout(bandAt + 1.4f, 9.9f, "OOMPAH!", "#F6D476");
                 s.Events.Add(SimSoundEvent.EnemyKo);
             }),
             new Walk(Thief, new ScenePoint(46.4f, 7.7f)) { Speed = 7f },
@@ -187,7 +186,7 @@ public static class SceneLibrary
             new Say(Nadia, "Welcome to Willow Creek! You're four minutes late, which is basically on time."),
             new Say(Nadia, "I'm Nadia. Welcome committee, fair committee, music club. On Sundays, all of those are me."),
             new Choose(Nadia, "And you are...? I have a list. I have several lists.",
-                new("\"{name}, reporting for... school.\"", stiff),
+                new("\"{first}, reporting for... school.\"", stiff),
                 new("\"{first}. That's a great clipboard.\"", charming),
                 new("\"Is there a list for lost people?\"", lost)),
             new Say(Nadia, "We mostly just say hi here. But I love the posture. Very organised spine.") { When = Chose(stiff) },

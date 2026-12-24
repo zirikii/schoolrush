@@ -250,7 +250,7 @@ public sealed class MinigameOverlay
                 DrawDormEditorHud(state, session, mouseX, mouseY);
                 break;
             case ActivityKind.Customizer:
-                if (session.Customizer is { } draft) _customizer.Draw(draft, mouseX, mouseY, time);
+                if (session.Customizer is { } draft) _customizer.Draw(draft, mouseX, mouseY, time, asForm: state.Scene != null);
                 break;
             case ActivityKind.None:
                 break;

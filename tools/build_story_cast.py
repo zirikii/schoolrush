@@ -215,9 +215,11 @@ def vance(i):
     top, cx = head_box(im)
 
     def chief(x, y, p):
+        lum = luminance(p)
+        if y >= 43 and lum > 60 and p[0] > p[2] and abs(x - cx) < 8:
+            return ramp(NAVY, lum, 32, 220)
         if is_skin(p):
             return None
-        lum = luminance(p)
         if lum < 32:
             return INK
         if y < top + 20 or (y < top + 30 and abs(x - cx) > 6 and lum < 110 and p[0] > p[2] + 20):
@@ -229,10 +231,11 @@ def vance(i):
     out = recolor(im, chief)
     d = ImageDraw.Draw(out)
     if side == "S":
+        d.polygon([(cx - 2, top + 20), (cx + 2, top + 20), (cx + 2, top + 29), (cx - 2, top + 29)], fill=WHITE)
         d.rectangle((cx + 3, top + 26, cx + 5, top + 28), fill=GOLD)
         d.rectangle((cx - 8, top + 22, cx - 5, top + 23), fill=GOLD)
         d.rectangle((cx + 5, top + 22, cx + 8, top + 23), fill=GOLD)
-        d.line((cx, top + 22, cx, top + 29), fill=(24, 28, 46, 255), width=2)
+        d.rectangle((cx - 1, top + 21, cx, top + 29), fill=(24, 28, 46, 255))
     cap = max(top - 4, 0)
     d.rounded_rectangle((cx - 9, cap, cx + 9, top + 4), 3, fill=NAVY[2] + (255,), outline=INK)
     d.rectangle((cx - 8, top + 3, cx + 8, top + 5), fill=NAVY[0] + (255,))
