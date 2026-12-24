@@ -7,7 +7,8 @@ namespace SchoolRush;
 /// <summary>
 /// HUD body text from Content/body-font.png: one pre-rasterized row per pixel
 /// size, so text is drawn at the window's real output resolution instead of
-/// being resampled with the 1600x960 canvas.
+/// being resampled with the 1600x960 canvas. Windows too large for the biggest
+/// row use a smaller one enlarged by a whole number.
 /// </summary>
 public sealed class BodyFont
 {
@@ -50,29 +51,30 @@ public sealed class BodyFont
     /// </summary>
     public void Draw(SpriteBatch batch, string text, int x, int y, Color color, float viewScale)
     {
-        var size = Pick(viewScale);
+        var (size, zoom) = Pick(viewScale);
         var inv = 1f / viewScale;
         var pitch = DesignAdvance * viewScale;
-        var top = MathF.Round((y + DesignBaseline) * viewScale) - size.Baseline;
-        var left = MathF.Round(x * viewScale) - size.Pad;
+        var top = MathF.Round((y + DesignBaseline) * viewScale) - size.Baseline * zoom;
+        var left = MathF.Round(x * viewScale) - size.Pad * zoom;
         for (var i = 0; i < text.Length; i++)
         {
             var code = text[i] - _first;
             if (code < 0 || code >= _count) code = '?' - _first;
             var src = new Rectangle(code * size.CellW, size.Y, size.CellW, size.CellH);
-            var ox = left + MathF.Round(i * pitch + (pitch - size.Advance) / 2);
-            batch.Draw(_atlas, new Vector2(ox * inv, top * inv), src, color, 0f, Vector2.Zero, inv, SpriteEffects.None, 0f);
+            var ox = left + MathF.Round(i * pitch + (pitch - size.Advance * zoom) / 2);
+            batch.Draw(_atlas, new Vector2(ox * inv, top * inv), src, color, 0f, Vector2.Zero, inv * zoom, SpriteEffects.None, 0f);
         }
     }
 
-    private Size Pick(float viewScale)
+    private (Size Size, int Zoom) Pick(float viewScale)
     {
-        var want = (int)MathF.Round(DesignPx * viewScale);
+        var zoom = Math.Max(1, (int)MathF.Ceiling(DesignPx * viewScale / _sizes.Keys.Last()));
+        var want = (int)MathF.Round(DesignPx * viewScale / zoom);
         var best = _sizes.First();
         foreach (var pair in _sizes)
         {
             if (Math.Abs(pair.Key - want) < Math.Abs(best.Key - want)) best = pair;
         }
-        return best.Value;
+        return (best.Value, zoom);
     }
 }

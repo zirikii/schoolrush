@@ -157,17 +157,18 @@ public sealed class CustomizerScreen : IDisposable
         return null;
     }
 
-    public void Draw(CustomizerState draft, int mx, int my, float time)
+    /// <summary>Draws the window. The opening scene shows it as the student ID form, which cannot be backed out of but can be left as it is.</summary>
+    public void Draw(CustomizerState draft, int mx, int my, float time, bool asForm = false)
     {
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.6f);
+        _skin.Dim(0.6f);
         var window = CustomizerLayout.Window;
         _skin.Window(window);
-        _skin.HudText("Student Wardrobe", window.X + 32, window.Y + 24, 2, UiSkin.Ink);
+        _skin.HudText(asForm ? "Willow Creek Boarding High: Student ID Form" : "Student Wardrobe", window.X + 32, window.Y + 24, 2, UiSkin.Ink);
 
         DrawPreview(draft, mx, my, time);
         DrawOptions(draft, mx, my);
         DrawPresets(draft, mx, my);
-        foreach (var button in Buttons) DrawButton(draft, button, mx, my);
+        foreach (var button in Buttons) DrawButton(draft, button, mx, my, asForm);
 
         const string help = "Arrows or WASD choose   Tab next page";
         _skin.HudText(help, 710, CustomizerLayout.Button(CustomizerButton.Undo).Y + 15, 1, UiSkin.WoodDark);
@@ -251,7 +252,7 @@ public sealed class CustomizerScreen : IDisposable
         }
     }
 
-    private void DrawButton(CustomizerState draft, CustomizerButton button, int mx, int my)
+    private void DrawButton(CustomizerState draft, CustomizerButton button, int mx, int my, bool asForm)
     {
         var r = CustomizerLayout.Button(button);
         var hover = r.Contains(mx, my);
@@ -263,7 +264,7 @@ public sealed class CustomizerScreen : IDisposable
             case CustomizerButton.Random: _skin.Button(r, "Random [R]", false, hover, false); return;
             case CustomizerButton.Reset: _skin.Button(r, "Reset [X]", false, hover, false); return;
             case CustomizerButton.Undo: _skin.Button(r, "Undo [Z]", false, hover && draft.CanUndo, false); return;
-            case CustomizerButton.Back: _skin.DangerButton(r, "Back [Esc]", hover); return;
+            case CustomizerButton.Back: _skin.DangerButton(r, asForm ? "Skip [Esc]" : "Back [Esc]", hover); return;
             case CustomizerButton.Done: _skin.Button(r, "Done", true, hover, false); return;
             default: throw new ArgumentOutOfRangeException(nameof(button), button, null);
         }

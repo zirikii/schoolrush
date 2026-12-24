@@ -26,13 +26,15 @@
         "prompt": "Gentle, cozy Japanese school anime background music for a quiet afternoon, instrumental at exactly 96 BPM in G major, 4/4. A sweet, simple, memorable melody on soft felt piano answered by celesta and warm clarinet, over light nylon-string guitar, soft pizzicato strings, mellow upright bass, brushed drums and finger snaps, with tender jazzy J-pop chord changes. Light-hearted, hopeful and focused, relaxed but never sleepy, uncluttered clean production. Starts straight away at full groove with no intro, keeps the same steady tempo and energy throughout, no breakdown, no fade-out, no final ending chord. No vocals."
       },
       "title": "School Life / Wandering / Class",
-      "use": "Title screen, wandering the school by day, dorm, exams, clubs, dorm decorating",
+      "use": "Title screen, wandering the school by day, dorm, exams, clubs, dorm decorating, story scenes",
       "zones": [
         "DormRoom",
         "ClassroomsHallway",
         "Courtyard",
         "Rooftop",
-        "SchoolFairMaze"
+        "SchoolFairMaze",
+        "CivicDay",
+        "SchoolGate"
       ]
     },
     {
@@ -53,7 +55,7 @@
         "prompt": "Playful, sneaky comedy-mystery anime background music, instrumental at exactly 112 BPM in A minor, 4/4 with a light swing. A mischievous tiptoeing melody on pizzicato strings and bassoon answered by muted trumpet, marimba and glockenspiel, over a walking upright bass, finger snaps, soft brushed drums, woodblock ticks and small cheeky vibraphone runs. Curious and suspenseful but cute and funny, never dark or scary, crisp and spacious production. Starts straight away at full groove with no intro, keeps the same steady tempo and energy throughout, no breakdown, no fade-out, no final ending chord. No vocals."
       },
       "title": "Sneaking",
-      "use": "Red Chalk Hangout, and anywhere outside the dorm after the 22:00 curfew",
+      "use": "Red Chalk Hangout, anywhere outside the dorm after the 22:00 curfew, and Uncle Lou's undercover briefing",
       "zones": [
         "GangHangout"
       ]

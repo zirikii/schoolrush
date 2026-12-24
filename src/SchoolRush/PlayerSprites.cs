@@ -52,6 +52,16 @@ public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDis
         return new PlayerSheet(texture, 0, 1);
     }
 
+    /// <summary>The walk frames of anyone in the cast. Act1 rows 0 and 1 are the two players, in whatever they wear.</summary>
+    public PlayerSheet SheetOf(CastLook look) => look.Sheet switch
+    {
+        CastSheet.Act1 when look.Row is 0 or 1 => Sheet(look.Row),
+        CastSheet.Act1 => new PlayerSheet(art.Act1Characters ?? art.Characters, look.Row, 20 + look.Row),
+        CastSheet.School => new PlayerSheet(art.Characters, look.Row, look.Row),
+        CastSheet.Story => new PlayerSheet(art.Act1Story, look.Row, look.Row),
+        _ => throw new ArgumentOutOfRangeException(nameof(look), look, null)
+    };
+
     public void Dispose()
     {
         foreach (var texture in _textures) texture?.Dispose();

@@ -36,7 +36,7 @@ public class HudLayoutTests
     }
 
     [Fact]
-    public void BodyFontCoversEveryWindowScaleStep()
+    public void BodyFontCoversEveryWindowSizeUpTo5K()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "SchoolRush.sln"))) dir = dir.Parent;
@@ -45,7 +45,9 @@ public class HudLayoutTests
         var sizes = doc.RootElement.GetProperty("sizes").EnumerateArray()
             .ToDictionary(s => s.GetProperty("px").GetInt32(), s => s.GetProperty("advance").GetInt32());
 
-        foreach (var step in GameSettings.ScaleSteps.Append(0.625f))
+        var smallest = ScreenView.Fit(WindowSizing.MinWidth, WindowSizing.MinHeight).Scale;
+        var largest = ScreenView.Fit(5120, 2880).Scale;
+        for (var step = smallest; step <= largest; step += 0.05f)
         {
             var px = (int)MathF.Round(BodyDesignPx * step);
             Assert.True(sizes.ContainsKey(px), $"no {px}px body font for window scale {step}");
@@ -54,16 +56,13 @@ public class HudLayoutTests
     }
 
     [Fact]
-    public void SettingsKeybindingAndScalePersistenceRoundTrip()
+    public void SettingsKeybindingPersistenceRoundTrip()
     {
         var s = new GameSettings();
-        s.CycleScale(-1);
-        Assert.Equal(0.75f, s.WindowScale);
         Assert.True(s.TryBind(GameAction.Interact, "F"));
         Assert.Equal("F", s.KeyName(GameAction.Interact));
 
         var loaded = GameSettings.FromJson(s.ToJson());
-        Assert.Equal(0.75f, loaded.WindowScale);
         Assert.Equal("F", loaded.KeyName(GameAction.Interact));
     }
 }

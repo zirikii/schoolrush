@@ -36,13 +36,19 @@ public sealed class GameSettings
         GameAction.Mute
     ];
 
-    public static readonly float[] ScaleSteps = [0.75f, 1f, 1.25f];
+    /// <summary>The full screen key. It cannot be bound to anything else.</summary>
+    public const string ReservedKey = "F11";
 
     public float Volume { get; set; } = 0.8f;
     public bool Muted { get; set; }
-    public float WindowScale { get; set; } = 1f;
+    /// <summary>Size of the window when it is neither maximized nor full screen.</summary>
+    public int WindowWidth { get; set; } = HudLayout.DesignWidth;
+    public int WindowHeight { get; set; } = HudLayout.DesignHeight;
+    public bool Maximized { get; set; }
     public bool Fullscreen { get; set; }
     public Dictionary<GameAction, string> Bindings { get; set; } = DefaultBindings();
+    /// <summary>Story scenes played to the end on this computer. Only these offer to be skipped.</summary>
+    public HashSet<SceneId> SeenScenes { get; set; } = [];
 
     public static Dictionary<GameAction, string> DefaultBindings() => new()
     {
@@ -63,10 +69,11 @@ public sealed class GameSettings
     public void Clamp()
     {
         Volume = Math.Clamp(Volume, 0f, 1f);
-        WindowScale = ScaleSteps.OrderBy(step => Math.Abs(step - WindowScale)).First();
+        WindowWidth = Math.Max(WindowSizing.MinWidth, WindowWidth);
+        WindowHeight = Math.Max(WindowSizing.MinHeight, WindowHeight);
         foreach (var action in DefaultBindings())
         {
-            if (!Bindings.ContainsKey(action.Key) || string.IsNullOrWhiteSpace(Bindings[action.Key]))
+            if (!Bindings.TryGetValue(action.Key, out var key) || string.IsNullOrWhiteSpace(key) || IsReserved(key))
             {
                 Bindings[action.Key] = action.Value;
             }
@@ -79,17 +86,9 @@ public sealed class GameSettings
         if (Volume > 0f) Muted = false;
     }
 
-    public void CycleScale(int direction)
-    {
-        var idx = Array.IndexOf(ScaleSteps, WindowScale);
-        if (idx < 0) idx = 1;
-        idx = Math.Clamp(idx + Math.Sign(direction), 0, ScaleSteps.Length - 1);
-        WindowScale = ScaleSteps[idx];
-    }
-
     public bool TryBind(GameAction action, string keyName)
     {
-        if (string.IsNullOrWhiteSpace(keyName)) return false;
+        if (string.IsNullOrWhiteSpace(keyName) || IsReserved(keyName)) return false;
         if (action == GameAction.Pause) return false;
         foreach (var pair in Bindings)
         {
@@ -102,6 +101,8 @@ public sealed class GameSettings
         Bindings[action] = keyName;
         return true;
     }
+
+    private static bool IsReserved(string keyName) => string.Equals(keyName, ReservedKey, StringComparison.OrdinalIgnoreCase);
 
     public string KeyName(GameAction action) =>
         Bindings.TryGetValue(action, out var name) ? name : DefaultBindings()[action];
@@ -116,6 +117,7 @@ public sealed class GameSettings
     {
         var loaded = JsonSerializer.Deserialize<GameSettings>(json, JsonOptions) ?? new GameSettings();
         loaded.Bindings ??= DefaultBindings();
+        loaded.SeenScenes ??= [];
         loaded.Clamp();
         return loaded;
     }

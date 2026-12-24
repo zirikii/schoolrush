@@ -14,7 +14,8 @@ public static class GuestInput
         LightAttackPressed = earlier.LightAttackPressed || later.LightAttackPressed,
         HeavyAttackPressed = earlier.HeavyAttackPressed || later.HeavyAttackPressed,
         GadgetPressed = earlier.GadgetPressed || later.GadgetPressed,
-        HotbarSelect = later.HotbarSelect >= 0 ? later.HotbarSelect : earlier.HotbarSelect
+        HotbarSelect = later.HotbarSelect >= 0 ? later.HotbarSelect : earlier.HotbarSelect,
+        SkipPressed = earlier.SkipPressed || later.SkipPressed
     };
 
     public static RpgInputState WithoutPresses(RpgInputState input) => input with
@@ -25,12 +26,13 @@ public static class GuestInput
         LightAttackPressed = false,
         HeavyAttackPressed = false,
         GadgetPressed = false,
-        HotbarSelect = -1
+        HotbarSelect = -1,
+        SkipPressed = false
     };
 
     public static bool HasPress(RpgInputState input) =>
         input.InteractPressed || input.ActionPressed || input.DodgePressed || input.LightAttackPressed ||
-        input.HeavyAttackPressed || input.GadgetPressed || input.HotbarSelect >= 0;
+        input.HeavyAttackPressed || input.GadgetPressed || input.HotbarSelect >= 0 || input.SkipPressed;
 }
 
 /// <summary>Decides when the guest sends input: every 0.05 seconds, or at once when a button is pressed.</summary>

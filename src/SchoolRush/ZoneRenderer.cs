@@ -38,6 +38,7 @@ public sealed class ZoneRenderer
         var ox = -(int)MathF.Round(camX);
         var oy = -(int)MathF.Round(camY);
 
+        if (zone.Id == ZoneId.SchoolGate) _batch.Draw(_art.Act1Title ?? _art.Title, new Rectangle(ox, oy, zone.Width * T, zone.Height * T), Color.White);
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy);
         DrawPortals(state, zone, ox, oy, time);
@@ -77,7 +78,7 @@ public sealed class ZoneRenderer
         var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
         foreach (var npc in state.Npcs)
         {
-            if (npc.Zone != zone.Id) continue;
+            if (npc.Zone != zone.Id || state.Scene?.Has(npc.Id) == true) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
                 continue;
             // Hide peaceful NPC duplicate when that boss is currently fighting in this zone
@@ -86,8 +87,21 @@ public sealed class ZoneRenderer
                 continue;
             var captured = npc;
             var hasQuest = HasActiveMilestoneFor(state, npc.Id);
+            var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
+        }
+
+        var scene = state.Scene;
+        var target = SceneDirector.TalkTarget(state);
+        foreach (var actor in scene?.Actors ?? [])
+        {
+            var captured = actor;
+            draws.Add((WorldGeometry.ActorSortY(actor.Y), draws.Count, () =>
+            {
+                if (captured.Look.Sheet == CastSheet.SetPiece) DrawSetPiece((SetPiece)captured.Look.Row, captured.X, captured.Y, ox, oy);
+                else DrawActor(captured.Look.Row, captured.Facing, captured.WalkPhase, captured.X, captured.Y, ox, oy, captured.Npc == null ? captured.Name : ShortNpcName(captured.Name), captured == target, isPlayer: false, combatPoseCol: null, time, sheet: _players.SheetOf(captured.Look));
+            }));
         }
 
         if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id)
@@ -103,9 +117,15 @@ public sealed class ZoneRenderer
         {
             if (!p.IsConnected || p.Zone != zone.Id) continue;
             var captured = p;
+            if (scene is { PlayersFallen: true })
+            {
+                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawSetPiece(SetPiece.FallenMascot, captured.WorldX, captured.WorldY, ox, oy)));
+                continue;
+            }
             var combatPose = ResolvePlayerCombatPose(state, captured);
+            var sheet = scene is { Costume: SceneCostume.Mascot } ? _players.SheetOf(SceneCast.Mascot) : _players.Sheet(p.PlayerId);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, false, isPlayer: true, combatPose, time, sheet: _players.Sheet(captured.PlayerId))));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, false, isPlayer: true, combatPose, time, sheet: sheet)));
         }
 
         draws.Sort((a, b) =>
@@ -119,7 +139,8 @@ public sealed class ZoneRenderer
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
 
-        if (prompt != null && (prompt.NpcId == null || !HasActiveMilestoneFor(state, prompt.NpcId.Value)))
+        if (scene != null) DrawSceneEffects(scene, ox, oy);
+        else if (prompt != null && (prompt.NpcId == null || !HasActiveMilestoneFor(state, prompt.NpcId.Value)))
         {
             var px = ox + (int)MathF.Round(prompt.WorldX * T);
             var py = oy + (int)MathF.Round(prompt.WorldY * T) - 44 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
@@ -342,6 +363,11 @@ public sealed class ZoneRenderer
                 Stroke(dest.X, dest.Y, T, T, new Color(164, 112, 48));
                 break;
 
+            case ZoneTileKind.PaintedGround:
+            case ZoneTileKind.PaintedWall:
+                // The picture behind the zone already shows these.
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }
@@ -388,6 +414,16 @@ public sealed class ZoneRenderer
                     for (var bx = 2; bx < zone.Width - 2; bx += 2)
                         BlitAct1Tile(6, 2, new Rectangle(ox + bx * T, oy + T, T, T));
                 }
+                break;
+            case ZoneId.CivicDay:
+                for (var wx = 3; wx < zone.Width - 3; wx += 5) DrawWarmWindow(ox + wx * T, oy - 14);
+                if (_art.Act1Tiles != null)
+                {
+                    for (var bx = 1; bx < zone.Width - 1; bx++)
+                        BlitAct1Tile(6, 2, new Rectangle(ox + bx * T, oy + T, T, T));
+                }
+                break;
+            case ZoneId.SchoolGate:
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(zone.Id), zone.Id, null);
@@ -437,7 +473,8 @@ public sealed class ZoneRenderer
     private static List<(float X, float Y)> PeopleIn(GameState state, ZoneId zone)
     {
         var people = state.Players.Where(p => p.IsConnected && p.Zone == zone).Select(p => (p.WorldX, p.WorldY)).ToList();
-        people.AddRange(state.Npcs.Where(n => n.Zone == zone).Select(n => (n.WorldX, n.WorldY)));
+        if (state.Scene is { } scene) people.AddRange(scene.Actors.Where(a => a.Look.Sheet != CastSheet.SetPiece).Select(a => (a.X, a.Y)));
+        people.AddRange(state.Npcs.Where(n => n.Zone == zone && state.Scene?.Has(n.Id) != true).Select(n => (n.WorldX, n.WorldY)));
         if (state.Sidekick is { Recruited: true, Following: true } sidekick && sidekick.Zone == zone) people.Add((sidekick.WorldX, sidekick.WorldY));
         if (state.Combat is { Active: true } combat && combat.Zone == zone) people.AddRange(combat.Enemies.Select(e => (e.WorldX, e.WorldY)));
         return people;
@@ -600,7 +637,38 @@ public sealed class ZoneRenderer
         }
 
         // Drawn after everyone and everything, so furniture never cuts a name in half.
-        _nameplates.Add((isPlayer ? name : ShortNpcName(name), dest.Center.X, dest.Bottom + 1, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210)));
+        if (name.Length > 0) _nameplates.Add((name, dest.Center.X, dest.Bottom + 1, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210)));
+    }
+
+    /// <summary>Draws one of the 64x64 pictures in the last row of the story sheet, standing on its point like a person.</summary>
+    private void DrawSetPiece(SetPiece piece, float worldX, float worldY, int ox, int oy)
+    {
+        const int size = 64;
+        const int pieceRow = 8;
+        var foot = WorldGeometry.ActorRect(worldX, worldY);
+        _batch.Draw(_art.Act1Story, new Rectangle(ox + foot.CenterX - size / 2, oy + foot.Bottom - size, size, size), new Rectangle((int)piece * size, pieceRow * WorldGeometry.ActorHeight, size, size), Color.White);
+    }
+
+    private void DrawSceneEffects(SceneState scene, int ox, int oy)
+    {
+        if (_art.Act1Vfx == null) return;
+        foreach (var effect in scene.Effects)
+        {
+            var life = Math.Clamp(effect.Age / effect.Duration, 0f, 1f);
+            var flicker = (int)(effect.Age * 5f) & 1;
+            var (cell, size, color, rise) = effect.Kind switch
+            {
+                SceneEffectKind.RedChalk => (Act1Atlas.VfxRect(life < 0.15f ? 0 : life < 0.6f ? 2 : 3, 1), 30 + (int)(life * 22f), new Color(228, 62, 58) * (1f - life), 6f),
+                SceneEffectKind.Confetti => (Act1Atlas.VfxRect(4 + (int)(effect.Age * 8f) % 4, 3), 40, Color.White * Math.Min(1f, (1f - life) * 3f), -14f),
+                SceneEffectKind.Alert => (Act1Atlas.VfxRect(flicker, 2), 24, Color.White, 4f),
+                SceneEffectKind.Heart => (Act1Atlas.VfxRect(6 + flicker, 2), 22, Color.White * Math.Min(1f, (1f - life) * 3f), 14f),
+                SceneEffectKind.Stars => (Act1Atlas.VfxRect(4 + flicker, 2), 24, Color.White * Math.Min(1f, (1f - life) * 3f), 14f),
+                _ => throw new ArgumentOutOfRangeException(nameof(scene), effect.Kind, null)
+            };
+            var x = ox + (int)MathF.Round(effect.X * T) - size / 2;
+            var y = oy + (int)MathF.Round(effect.Y * T - life * rise) - size / 2;
+            _batch.Draw(_art.Act1Vfx, new Rectangle(x, y, size, size), cell, color);
+        }
     }
 
     private void DrawNameplate(string label, int centerX, int y, Color color)

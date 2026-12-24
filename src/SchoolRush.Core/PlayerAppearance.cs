@@ -110,7 +110,7 @@ public sealed class PlayerAppearanceJsonConverter : JsonConverter<PlayerAppearan
     }
 }
 
-/// <summary>The name on the student ID and above the player's head. Story text never uses it.</summary>
+/// <summary>The name on the student ID and above the player's head. People in story scenes use it too.</summary>
 public static class PlayerAlias
 {
     public const int MaxLength = 16;

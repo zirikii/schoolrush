@@ -146,9 +146,10 @@ public sealed class AppearanceRequest
 
 public static class CharacterCustomization
 {
-    /// <summary>Whether a player can change clothes now. Not in the middle of a fight, a talk or an exam.</summary>
+    /// <summary>Whether a player can change clothes now. Not in the middle of a story scene, a fight, a talk or an exam.</summary>
     public static bool CanOpen(GameState state, int playerId) =>
-        !CombatSystem.IsInActiveCombat(state, playerId)
+        state.Scene == null
+        && !CombatSystem.IsInActiveCombat(state, playerId)
         && !RpgSimulation.HasActiveDialogue(state, playerId)
         && !SchoolLifeSystems.HasActiveSession(state, playerId);
 

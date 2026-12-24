@@ -1,12 +1,13 @@
 namespace SchoolRush.Core;
 
-/// <summary>Picks the track for what the local player is doing: fighting, then sneaking, then everyday school life.</summary>
+/// <summary>Picks the track for what the local player is doing: fighting, then a story scene, then sneaking, then everyday school life.</summary>
 public static class MusicSelector
 {
     public static MusicTrack Select(GameState? state)
     {
         if (state == null) return MusicTrack.ClassroomStudy;
         if (CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)) return MusicTrack.CombatBrawl;
+        if (state.Scene is { } scene) return SceneDirector.MusicFor(scene);
         return IsSneaking(state) ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy;
     }
 

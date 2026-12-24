@@ -13,9 +13,12 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 - Year: four terms, then a Year Finale. Enter starts the next year
 - First term shows a dismissible parchment hint near the object it talks about
 - Esc, E, or Tab opens the pause menu (Students, Forecast, Layout, Upgrades, Map, Rival, Settings, Help)
-- Settings covers volume, mute, window scale, fullscreen, and key bindings
+- F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too
+- The window can be resized or maximized, and its size and mode are remembered
+- Settings covers volume, mute, window size, full screen, and key bindings
 - M toggles audio
 - Customize on the title screen, the Dorm Room wardrobe, or the pause menu opens the character customizer: arrows or WASD choose, Tab changes page, Q and E turn the preview, Space walks, N edits the alias, R randomizes, X resets, Z undoes, Enter keeps the look, Esc goes back
+- Story scenes: Space turns the page, W/S and Space or 1 to 3 or a click answers, Backspace skips a scene you have already seen once. The scene still stops for its questions. In co-op both players watch, and whoever started the talk answers
 - Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs
 
 ## Run from source
@@ -54,6 +57,10 @@ Keep `SDL2.dll`, `openal.dll`, and `soft_oal.dll` beside `SchoolRush.exe`. MonoG
 
 Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 24766 as `SRUSH|CODE|PORT`. The guest looks for that beacon, then connects. If broadcast is blocked, join falls back to localhost so two copies on one PC still work. The host simulates the match and sends snapshots; the guest sends input.
 
+## Story
+
+A new campaign opens on Civic Day, then the Chief's video call with the student ID form, the school gate and Monday morning in the dorm. The scenes live in `src/SchoolRush.Core/Story`: `SceneLibrary` holds the scripts as lists of beats (lines, choices, walks, goals), `SceneDirector` runs them, and `SceneLayout` places their HUD. Every answer is kept as a world flag so later scenes can bring it up. Each script names its music track, so swapping a track is one word.
+
 ## Art
 
 World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Provenance is in `ASSET-PROVENANCE.md`.
@@ -68,4 +75,4 @@ To check the output on a machine with no speakers, point OpenAL Soft at a config
 
 Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates.
 
-`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots; `.cursor/skills/physics-tuning/SKILL.md` has the commands.
+`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots, and `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size; `.cursor/skills/physics-tuning/SKILL.md` has the commands.
