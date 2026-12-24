@@ -113,7 +113,7 @@ public sealed class ZoneRenderer
         {
             // Danny Okafor is row 4 on act1-characters.png
             draws.Add((WorldGeometry.ActorSortY(state.Sidekick.WorldY), draws.Count, () =>
-                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", scene == null && wanted == NpcId.Danny, isPlayer: false, combatPoseCol: null, time)));
+                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", scene == null && wanted == NpcId.Danny && StoryPlan.Next(state).Zone == zone.Id, isPlayer: false, combatPoseCol: null, time)));
         }
 
         combatRenderer?.AddWorldActorDraws(state, zone.Id, ox, oy, time, draws);

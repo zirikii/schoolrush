@@ -20,6 +20,9 @@ public sealed class FriendsAndARivalTests
 
         Assert.Equal((ZoneId.Courtyard, (NpcId?)NpcId.Danny), (StoryPlan.Next(state).Zone, StoryPlan.Next(state).Who));
         TalkTo(state, NpcId.Danny);
+        Assert.True(state.Scene == null, "he only points to the courtyard from the dorm");
+        (state.Sidekick.Zone, state.Sidekick.WorldX, state.Sidekick.WorldY) = (ZoneId.Courtyard, 9f, 12.8f);
+        TalkTo(state, NpcId.Danny);
         PlayOut(state, SceneId.BleachersLunch);
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "chalk_trail"));
         Assert.True(state.Clock.Hour >= 12);

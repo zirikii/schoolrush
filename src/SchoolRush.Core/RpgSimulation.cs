@@ -630,6 +630,11 @@ public static class RpgSimulation
                     events.Add(SimSoundEvent.Interact);
                     return;
                 }
+                else if (StoryPlan.LunchIsDue(state) && player.Zone != ZoneId.Courtyard)
+                {
+                    // He follows a solo player around, and stands next to them when they wake up.
+                    pages = ["Lunch! Bleachers! The ones in the courtyard. I've got photos to show you AND a sandwich."];
+                }
                 else if (StoryPlan.LunchIsDue(state))
                 {
                     SceneDirector.Start(state, SceneId.BleachersLunch, player.PlayerId);

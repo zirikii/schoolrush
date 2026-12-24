@@ -46,7 +46,7 @@ public static class StoryPlan
         if (FirstNightIsDue(state))
             return new("First Night", "The rest of the day is yours. When you're done, go to bed in Dorm Room 204.", ZoneId.DormRoom);
         if (LunchIsDue(state))
-            return new("Lunch on the Bleachers", "Danny has photos and most of a sandwich. Talk to him, or sit on the Courtyard bleachers.", ZoneId.Courtyard, NpcId.Danny);
+            return new("Lunch on the Bleachers", "Danny has photos and most of a sandwich. Meet him at the Courtyard bleachers.", ZoneId.Courtyard, NpcId.Danny);
         if (BandPracticeIsDue(state))
             return new("Band Practice", "Nadia needs a hand with the band. She's waiting outside Homeroom 2B.", ZoneId.ClassroomsHallway, NpcId.Nadia);
         if (WaitsForTomorrow(state, active.Id))
