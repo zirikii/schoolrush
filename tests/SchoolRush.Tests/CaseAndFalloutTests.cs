@@ -215,6 +215,16 @@ public sealed class CaseAndFalloutTests
     }
 
     [Fact]
+    public void DannyIsGoneOnceHeWalksOut()
+    {
+        var state = At(SceneId.DannyFindsTheBadge);
+        state.Sidekick.Following = true;
+        SceneDirector.Start(state, SceneId.DannyFindsTheBadge, 0);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => RpgSimulation.GetDialogue(s, 0)?.CurrentText.Contains("folded them", StringComparison.Ordinal) == true));
+        Assert.True(state.Scene!.Actors.All(a => a.Npc != NpcId.Danny) && state.Scene.Hides(NpcId.Danny));
+    }
+
+    [Fact]
     public void TheTrunkCanBeAnywhereInTheRoom()
     {
         var zone = WillowCreekWorld.GetZone(ZoneId.DormRoom);

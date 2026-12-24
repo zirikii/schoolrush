@@ -20,6 +20,7 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.SkipTo(21, 0);
+                s.Scene.JustTheCast = true;
                 s.CutTo(ZoneId.DormRoom, s.OpenFloor(ZoneId.DormRoom, 7.6f, 6.0f), s.OpenFloor(ZoneId.DormRoom, 8.4f, 6.9f), Direction.W);
                 var trunk = PropLayout.For(WillowCreekWorld.GetZone(ZoneId.DormRoom), s.State).First(p => p.Kind == PropKind.SecretStash);
                 var beside = s.OpenFloor(ZoneId.DormRoom, trunk.CenterX + 1.6f, trunk.CenterY + 0.6f);
