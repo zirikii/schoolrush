@@ -170,13 +170,14 @@ public sealed class RpgHud
         var pin = HudLayout.ObjectivePin();
         _skin.TooltipCard(pin, false);
         var active = CaseBoard.ActiveMilestone(state.CaseBoard);
+        var goal = StoryPlan.Next(state);
         var complete = state.WorldFlags.Contains("act1_complete");
         _skin.Act1Icon(complete ? Act1Atlas.UiMayorsStarBadge : Act1Atlas.UiPinRed, pin.X + 10, pin.Y + 8, 16, 16);
         var status = complete
             ? "ACT 1 COMPLETE!"
-            : $"[{active.Order}/9] {active.Title}";
+            : $"[{active.Order}/9] {goal.Title}";
         _skin.HudText(UiSkin.Trim(status, 34), pin.X + 30, pin.Y + 10, 1, UiSkin.WoodDark);
-        _skin.Wrapped(active.ObjectiveText, pin.X + 12, pin.Y + 28, 1, UiSkin.Ink, 38);
+        _skin.Wrapped(goal.Text, pin.X + 12, pin.Y + 28, 1, UiSkin.Ink, 38);
     }
 
     private void DrawClockAndChips(GameState state)
@@ -246,6 +247,7 @@ public sealed class RpgHud
         _skin.ParchmentPanel(left);
         _skin.HudText($"Story Milestones ({CaseBoard.CompletedCount(state.CaseBoard)}/9)", left.X + 12, left.Y + 10, 1, UiSkin.WoodDark);
         var active = CaseBoard.ActiveMilestone(state.CaseBoard);
+        var goal = StoryPlan.Next(state);
         var y = left.Y + 32;
         foreach (var node in state.CaseBoard.Milestones)
         {
@@ -255,7 +257,7 @@ public sealed class RpgHud
             var tag = node.TagTeamBonus ? " (2P Tag-Team!)" : "";
             var color = node.Completed ? UiSkin.Confirm : isCurrent ? UiSkin.WoodDark : UiSkin.Ink * 0.72f;
             _skin.HudText($"{mark} {node.Order}. {node.Title}{tag}", left.X + 12, y, 1, color);
-            _skin.HudText(UiSkin.Trim(node.ObjectiveText, 54), left.X + 36, y + 17, 1, UiSkin.Ink * 0.85f);
+            _skin.HudText(UiSkin.Trim(isCurrent ? goal.Text : node.ObjectiveText, 54), left.X + 36, y + 17, 1, UiSkin.Ink * 0.85f);
             y += 44;
         }
 
@@ -343,7 +345,7 @@ public sealed class RpgHud
     private void DrawMapTab(GameState state, UiRect body)
     {
         _skin.HudText("Willow Creek Boarding High - 5-Zone Campus Map", body.X, body.Y, 2, UiSkin.Ink);
-        var activeZone = CaseBoard.ActiveMilestone(state.CaseBoard).TargetZone;
+        var activeZone = StoryPlan.Next(state).Zone;
 
         var rects = new Dictionary<ZoneId, UiRect>
         {

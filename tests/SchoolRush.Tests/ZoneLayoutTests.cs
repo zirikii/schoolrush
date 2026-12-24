@@ -145,7 +145,7 @@ public class ZoneLayoutTests
     {
         var state = At(0, DayOfWeekId.Mon, 9);
         var classroom = WillowCreekWorld.GetZone(ZoneId.ClassroomsHallway);
-        var seated = WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, state.Clock);
+        var seated = WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, state);
         var danny = state.Npcs.First(n => n.Id == NpcId.Danny);
         Assert.True(danny.Seated);
 
@@ -162,15 +162,15 @@ public class ZoneLayoutTests
             Assert.True(WorldGeometry.ActorSortY(y) > desk.SortY(desk.View.Parts[0]), "a student should sit in front of the desk, not under it");
         }
 
-        Assert.Empty(WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Mon, 14).Clock));
-        Assert.Empty(WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Sat, 9).Clock));
+        Assert.Empty(WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Mon, 14)));
+        Assert.Empty(WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Sat, 9)));
     }
 
     [Fact]
     public void APlayerStandingOnASeatIsMovedAsideWhenClassStarts()
     {
         var state = At(0, DayOfWeekId.Mon, 14);
-        var seat = WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Mon, 9).Clock)[0];
+        var seat = WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Mon, 9))[0];
         var player = state.LocalPlayer;
         (player.Zone, player.WorldX, player.WorldY) = (ZoneId.ClassroomsHallway, seat.WorldX, seat.WorldY);
 

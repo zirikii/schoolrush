@@ -11,7 +11,7 @@ public static class ZoneCollision
         foreach (var prop in PropLayout.For(zone, state)) list.AddRange(prop.Colliders);
         if (state != null)
         {
-            foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state.Clock))
+            foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state))
                 list.Add(WorldGeometry.FootBox(student.WorldX, student.WorldY));
         }
         return list;
@@ -116,6 +116,27 @@ public static class ZoneCollision
             }
         }
         return (zone.DefaultSpawnX, zone.DefaultSpawnY);
+    }
+
+    /// <summary>The closest place to stand that isn't walled off from where people come in.</summary>
+    public static (float X, float Y) NearestReachable(ZoneDefinition zone, float x, float y, IReadOnlyList<WorldRect> colliders)
+    {
+        var reach = Distances(zone, NavGrid(zone, colliders), FootTile(zone, zone.DefaultSpawnX, zone.DefaultSpawnY));
+        var tile = FootTile(zone, x, y);
+        if (reach[tile.X, tile.Y] >= 0 && !FeetBlocked(zone, x, y, colliders)) return (x, y);
+        var best = (X: zone.DefaultSpawnX, Y: zone.DefaultSpawnY);
+        var bestDistance = float.MaxValue;
+        for (var ty = 0; ty < zone.Height; ty++)
+        {
+            for (var tx = 0; tx < zone.Width; tx++)
+            {
+                if (reach[tx, ty] < 0) continue;
+                var spot = (X: tx + 0.5f, Y: WorldGeometry.WorldYForFoot(ty + 0.5f));
+                var distance = CombatSystem.Hypot(spot.X - x, spot.Y - y);
+                if (distance < bestDistance) (best, bestDistance) = (spot, distance);
+            }
+        }
+        return best;
     }
 
     public static (int X, int Y) FootTile(ZoneDefinition zone, float worldX, float worldY) =>

@@ -136,9 +136,27 @@ public static class WillowCreekWorld
         return new SeatedStudent(spriteRow, seat.X, seat.Y, Direction.N);
     }
 
-    /// <summary>Homeroom students at their desks on weekday mornings. They leave at 13:00, when Danny does.</summary>
-    public static IReadOnlyList<SeatedStudent> SeatedClassmates(ZoneId zone, DayClock clock) =>
-        zone == ZoneId.ClassroomsHallway && !clock.IsWeekend && clock.Hour < 13 ? MorningClassmates : [];
+    /// <summary>
+    /// Homeroom students at their desks on weekday mornings. They leave at 13:00, when Danny does. In a class scene they
+    /// are there at any hour, except where a player has taken the seat.
+    /// </summary>
+    public static IReadOnlyList<SeatedStudent> SeatedClassmates(ZoneId zone, GameState state)
+    {
+        if (zone != ZoneId.ClassroomsHallway) return [];
+        if (state.Scene is { PlayersSeated: true })
+            return MorningClassmates.Where(c => !state.Players.Any(p => SceneStage.Distance(p, c.WorldX, c.WorldY) < 0.5f)).ToList();
+        return !state.Clock.IsWeekend && state.Clock.Hour < 13 ? MorningClassmates : [];
+    }
+
+    /// <summary>The two seats left of Danny, for the player leading a class scene and for their partner.</summary>
+    public static (ScenePoint Leader, ScenePoint Partner) PlayerSeats
+    {
+        get
+        {
+            var (leader, partner) = (ChairSeat(6, 8), ChairSeat(3, 8));
+            return (new(leader.X, leader.Y), new(partner.X, partner.Y));
+        }
+    }
 
     public static ZoneDefinition GetZone(ZoneId id) => Zones[id];
 
@@ -187,7 +205,8 @@ public static class WillowCreekWorld
     {
         var hour = state.Clock.Hour;
         var finaleReady = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead) &&
-                          !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale);
+                          !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale) &&
+                          !StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale);
         var rooftopReady = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp) &&
                            !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown);
 

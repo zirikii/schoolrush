@@ -1637,7 +1637,7 @@ public static class CombatSystem
                 RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Rooftop Ally", 11,
                 [
                     "You actually countered my Willow Suplex?! *Bows dramatically* Respect! Nobody's stood toe-to-toe with me since sophomore year!",
-                    "Take this rusty iron key - somebody called Viper and his Red Chalk Syndicate are hiding in the boiler shed behind the Courtyard east hedge.",
+                    "Take this rusty iron key and sleep on it - somebody called Viper and his Red Chalk Syndicate are hiding in the boiler shed behind the Courtyard east hedge.",
                     "From now on, Brick Kowalski has your back! (+20% Combat training XP & Courtyard Shed Gate unlocked!)"
                 ]);
                 break;
@@ -1654,7 +1654,7 @@ public static class CombatSystem
                 RpgSimulation.OpenDialogue(state, leadId, "Viper's Lockbox", "Breakthrough Lead", state.GetPlayer(leadId).SpriteRow,
                 [
                     "Red Chalk crew down! Inside Viper's lockbox sits an empty velvet badge case and a red-chalk map of the Autumn School Fair Maze!",
-                    "Head to the Courtyard Fairground Arch (or talk to Uncle Lou) whenever you're ready for the Act 1 Finale!"
+                    "The fair opens tomorrow. Sleep on it, then head for the Courtyard Fairground Arch (or talk to Uncle Lou) whenever you're ready!"
                 ]);
                 break;
 

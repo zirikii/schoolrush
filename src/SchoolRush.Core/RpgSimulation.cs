@@ -167,6 +167,17 @@ public static class RpgSimulation
             CaseBoard.CompleteMilestone(state, MilestoneId.TrainAndLevelUp, state.LocalPlayerId, events);
             RefreshNpcSchedules(state);
         }
+
+        StartFirstNightInTheEvening(state);
+    }
+
+    /// <summary>Someone who is home by the evening gets their tea without having to find the bed first.</summary>
+    private static void StartFirstNightInTheEvening(GameState state)
+    {
+        if (state.Clock.Hour < StoryPlan.EveningHour || state.Combat is { Active: true } || !StoryPlan.FirstNightIsDue(state)) return;
+        var connected = state.Players.Where(p => p.IsConnected).ToList();
+        if (connected.Any(p => HasActiveDialogue(state, p.PlayerId) || SchoolLifeSystems.HasActiveSession(state, p.PlayerId))) return;
+        if (connected.FirstOrDefault(p => p.Zone == ZoneId.DormRoom) is { } home) SceneDirector.Start(state, SceneId.FirstNight, home.PlayerId);
     }
 
     public static void DismissAct1Victory(GameState state)
@@ -573,10 +584,14 @@ public static class RpgSimulation
                     events.Add(SimSoundEvent.Interact);
                     return;
                 }
-                else if (CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale))
+                else if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
                     return;
+                }
+                else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
+                {
+                    pages.Add("The fair opens tomorrow, kid, and so do we. Get some sleep. I'll be the one with the mop.");
                 }
                 else if (!state.JanitorAlibiUsedToday && state.Suspicion > 5f)
                 {
@@ -596,15 +611,9 @@ public static class RpgSimulation
             case NpcId.MsMercer:
                 if (CaseBoard.CanComplete(state, MilestoneId.CaughtCheating))
                 {
-                    CaseBoard.AddClue(state, "mercer_probation", "Front-Row Probation",
-                        "Ms. Mercer caught your sloppy crib-sheet on quadratic equations. She's watching you, but hinted a gang is intimidating students.",
-                        player.Zone, player.PlayerId, events);
-                    SuspicionSystem.Add(state, 15f, "Caught peeking at crib notes in Homeroom 2B", events);
-                    SkillSystem.AwardXp(state, SkillId.Academics, 18, events);
-                    CaseBoard.CompleteMilestone(state, MilestoneId.CaughtCheating, player.PlayerId, events);
-                    pages.Add("Ah, our new transfer student! And... is that an algebra formula scribbled on your wrist in precinct marker?");
-                    pages.Add("Front-row probation starts today (+15 Suspicion). Still, you don't look like the Red Chalk troublemakers harassing my sophomores.");
-                    pages.Add("Speak with Danny Okafor over by the desks - he looks rattled about something.");
+                    SceneDirector.Start(state, SceneId.PopQuiz, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
                 else
                 {
@@ -617,23 +626,9 @@ public static class RpgSimulation
             case NpcId.Danny:
                 if (CaseBoard.CanComplete(state, MilestoneId.CoverForSidekick))
                 {
-                    var smooth = SkillSystem.PassesCheck(state, SkillId.Charm, 2);
-                    if (!smooth) SuspicionSystem.Add(state, 10f, "Took the blame for Danny's contraband zine", events);
-                    CaseBoard.AddClue(state, "locker_whisper", "Locker Drop-Off Tip",
-                        "Danny saw varsity bully Rocco Kowalski guarding locker notes in the Courtyard after lunch.",
-                        player.Zone, player.PlayerId, events);
-                    state.Sidekick.Recruited = true;
-                    if (state.Mode == MultiplayerMode.Solo)
-                    {
-                        state.Sidekick.Following = true;
-                        WarpSidekickNearPlayer(state, player);
-                    }
-                    CaseBoard.CompleteMilestone(state, MilestoneId.CoverForSidekick, player.PlayerId, events);
-                    pages.Add(smooth
-                        ? "Whoa, you charmed Ms. Mercer right off my trail without even raising suspicion! You're a legend!"
-                        : "You took the heat for my photo zine?! Nobody's ever stuck their neck out for me like that!");
-                    pages.Add("Count me in as your campus sidekick! Press [R] anytime in Solo to have me follow or wait.");
-                    pages.Add("Real tip: I saw Rocco Kowalski shaking down lockers and boasting in the Courtyard. Watch your chin!");
+                    SceneDirector.Start(state, SceneId.TakeTheHeat, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
                 else
                 {
@@ -645,15 +640,23 @@ public static class RpgSimulation
                 break;
 
             case NpcId.Rocco:
-                if (CaseBoard.CanComplete(state, MilestoneId.EarlyBullyBeatdown))
+                if (StoryPlan.IsReady(state, MilestoneId.EarlyBullyBeatdown))
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.EarlyBullyAmbush, player.PlayerId, events);
                     return;
                 }
-                else if (CaseBoard.CanComplete(state, MilestoneId.RooftopShowdown) && player.Zone == ZoneId.Rooftop)
+                else if (StoryPlan.IsReady(state, MilestoneId.RooftopShowdown) && player.Zone == ZoneId.Rooftop)
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, player.PlayerId, events);
                     return;
+                }
+                else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.EarlyBullyBeatdown))
+                {
+                    pages.Add("Not today, new kid. I've got practice, and I like to give people a full night to worry about it.");
+                }
+                else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.RooftopShowdown))
+                {
+                    pages.Add("Look at you, all trained up. Roof. Tomorrow. Eat something first - I'm not fighting anyone on an empty stomach.");
                 }
                 else if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown))
                 {
@@ -690,22 +693,26 @@ public static class RpgSimulation
                 SkillSystem.AwardXp(state, SkillId.Charm, 12, events);
                 AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+12 Charm", "#F5A3C7");
                 pages.Add("The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand.");
-                if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead))
+                if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead) && !StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
                 {
                     pages.Add("Wait - Viper Crane just ran straight into the Fairground Maze clutching a velvet box! Head to the Fairground Arch!");
                 }
                 break;
 
             case NpcId.ViperCrane:
-                if (CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale) && player.Zone == ZoneId.Courtyard)
+                if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale) && player.Zone == ZoneId.Courtyard)
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
                     return;
                 }
-                else if (CaseBoard.CanComplete(state, MilestoneId.GangLeaderLead) && player.Zone == ZoneId.GangHangout)
+                else if (StoryPlan.IsReady(state, MilestoneId.GangLeaderLead) && player.Zone == ZoneId.GangHangout)
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.GangHangoutRaid, player.PlayerId, events);
                     return;
+                }
+                else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
+                {
+                    pages.Add("Keep the lockbox. It's empty. The fair opens tomorrow, and I do so love an audience.");
                 }
                 else if (player.Zone == ZoneId.GangHangout)
                 {
@@ -731,7 +738,8 @@ public static class RpgSimulation
         switch (prop.Kind)
         {
             case PropKind.Bed:
-                Sleep(state, player.PlayerId, events);
+                if (StoryPlan.FirstNightIsDue(state)) SceneDirector.Start(state, SceneId.FirstNight, player.PlayerId);
+                else Sleep(state, player.PlayerId, events);
                 return;
 
             case PropKind.StudyDesk:
@@ -887,7 +895,7 @@ public static class RpgSimulation
                 return;
 
             case PropKind.SparringMat:
-                if (CaseBoard.CanComplete(state, MilestoneId.RooftopShowdown))
+                if (StoryPlan.IsReady(state, MilestoneId.RooftopShowdown))
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, player.PlayerId, events);
                 }
@@ -905,9 +913,15 @@ public static class RpgSimulation
                 return;
 
             case PropKind.BadgeLockbox:
-                if (CaseBoard.CanComplete(state, MilestoneId.GangLeaderLead))
+                if (StoryPlan.IsReady(state, MilestoneId.GangLeaderLead))
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.GangHangoutRaid, player.PlayerId, events);
+                }
+                else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.GangLeaderLead))
+                {
+                    OpenDialogue(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed", player.SpriteRow,
+                        ["Voices, right behind the wall. A lot of voices. Better to come back tomorrow, rested."]);
+                    events.Add(SimSoundEvent.Interact);
                 }
                 else
                 {
@@ -918,7 +932,7 @@ public static class RpgSimulation
                 return;
 
             case PropKind.FairgroundArch:
-                if (CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale))
+                if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
                 }
@@ -926,6 +940,12 @@ public static class RpgSimulation
                 {
                     OpenDialogue(state, player.PlayerId, "Autumn School Fair", "Case Closed!", player.SpriteRow,
                         ["The School Fair banners flutter peacefully! Chief Vance's Mayor's Star Badge is safe, and Harbourview International Academy awaits in Act 2."]);
+                    events.Add(SimSoundEvent.Interact);
+                }
+                else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
+                {
+                    OpenDialogue(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds", 0,
+                        ["The banner says \"OPENS TOMORROW!\" in very organised handwriting. Get some sleep. Tomorrow is going to be busy."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else

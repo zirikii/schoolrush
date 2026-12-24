@@ -212,6 +212,8 @@ public class FirstRoccoFightTests
         while (SkillSystem.GetLevel(state, SkillId.Investigation) < 2) SkillSystem.AwardXp(state, SkillId.Investigation, 10);
         Step(state, new());
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp));
+        RpgSimulation.Sleep(state, 0, []);
+        CloseDialogue(state);
 
         (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (ZoneId.Rooftop, 11f, 6.2f);
         RpgSimulation.Interact(state, 0, []);
@@ -234,6 +236,7 @@ public class FirstRoccoFightTests
         CaseBoard.CompleteMilestone(state, MilestoneId.CaughtCheating, 0);
         CaseBoard.AddClue(state, "locker_whisper", "Locker", "Danny tip", ZoneId.ClassroomsHallway, 0);
         CaseBoard.CompleteMilestone(state, MilestoneId.CoverForSidekick, 0);
+        state.SceneDays[SceneId.FirstNight] = 1;
         state.Sidekick.Recruited = true;
         state.Sidekick.Following = mode == MultiplayerMode.Solo;
         RpgSimulation.RefreshNpcSchedules(state);

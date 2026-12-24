@@ -144,7 +144,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
     {
         var walk = string.Concat(new[] { GameAction.MoveUp, GameAction.MoveLeft, GameAction.MoveDown, GameAction.MoveRight }
             .Select(a => Short(settings.KeyName(a))));
-        return goal.Replace("{walk}", walk).Replace("{run}", Short(settings.KeyName(GameAction.Dash))).Replace("{talk}", Short(settings.KeyName(GameAction.Interact)));
+        return goal.Replace("{walk}", walk).Replace("{run}", Short(settings.KeyName(GameAction.Dash))).Replace("{down}", Short(settings.KeyName(GameAction.MoveDown))).Replace("{talk}", Short(settings.KeyName(GameAction.Interact)));
     }
 
     private static string Short(string key) => key is "LeftShift" or "RightShift" ? "Shift" : key;

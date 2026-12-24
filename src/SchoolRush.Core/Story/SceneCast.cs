@@ -10,6 +10,8 @@ public static class SceneCast
     public const string Lou = "lou";
     public const string LouRadio = "lou_radio";
     public const string Mercer = "mercer";
+    public const string Danny = "danny";
+    public const string DannyWhisper = "danny_whisper";
     public const string Pembrook = "pembrook";
     public const string Nadia = "nadia";
     public const string Victor = "victor";
@@ -34,6 +36,8 @@ public static class SceneCast
         Lou => new("Uncle Lou", "Handler / Janitor", new(CastSheet.Act1, 2), NpcId.UncleLou),
         LouRadio => new("Uncle Lou", "On the radio", new(CastSheet.Act1, 2)),
         Mercer => new("Ms. Mercer", "Homeroom Teacher", new(CastSheet.Act1, 3), NpcId.MsMercer),
+        Danny => new("Danny Okafor", "Photo Club", new(CastSheet.Act1, 4), NpcId.Danny),
+        DannyWhisper => new("Danny Okafor", "Whispering", new(CastSheet.Act1, 4)),
         Pembrook => new("Mr. Pembrook", "Dorm Warden", new(CastSheet.Act1, 6), NpcId.MrPembrook),
         Nadia => new("Nadia Al-Mansoor", "Welcome Committee (all of it)", new(CastSheet.Act1, 8), NpcId.Nadia),
         Victor => new("Victor Crane", "Senior", VictorLook, NpcId.ViperCrane),

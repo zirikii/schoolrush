@@ -323,7 +323,7 @@ public sealed class StorySceneTests
             AssertFits(choose.Text);
             foreach (var option in choose.Options) Assert.True(Named(option.Text).Length <= SceneLayout.ChoiceChars, option.Text);
         }
-        foreach (var goal in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).Select(b => b switch { Explore e => e.Goal, TalkTo t => t.Goal, HoldStill h => h.Goal, _ => "" }))
+        foreach (var goal in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).Select(b => b switch { Explore e => e.Goal, TalkTo t => t.Goal, HoldStill h => h.Goal, Peek p => p.Goal, _ => "" }))
             Assert.True(goal.Length * 8 <= SceneLayout.Goal.W - 40, goal);
 
         static void AssertFits(string text) => Assert.True(LinesOf(Named(text)) <= SceneLayout.TalkLines, text);

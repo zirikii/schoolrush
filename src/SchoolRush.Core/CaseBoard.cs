@@ -73,7 +73,7 @@ public static class CaseBoard
                 Id = MilestoneId.CaughtCheating,
                 Order = 3,
                 Title = "Red Pen Radar",
-                ObjectiveText = "Report to Homeroom 2B and talk to Ms. Evelyn Mercer (try not to blow cover).",
+                ObjectiveText = "Report to Homeroom 2B and talk to Ms. Evelyn Mercer. Bring a pencil.",
                 TargetZone = ZoneId.ClassroomsHallway,
                 RequiredPrevious = MilestoneId.HandlerBriefing,
                 RequiredClues = ["badge_stolen"]
@@ -83,7 +83,7 @@ public static class CaseBoard
                 Id = MilestoneId.CoverForSidekick,
                 Order = 4,
                 Title = "Take the Heat",
-                ObjectiveText = "Talk to classmate Danny Okafor and cover for him to earn a loyal sidekick.",
+                ObjectiveText = "Ask Danny Okafor, at his desk in Homeroom 2B, about that crib sheet.",
                 TargetZone = ZoneId.ClassroomsHallway,
                 RequiredPrevious = MilestoneId.CaughtCheating,
                 RequiredClues = ["mercer_probation"]

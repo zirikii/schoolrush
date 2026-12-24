@@ -323,6 +323,8 @@ public sealed class GameState
     public int Money { get; set; } = Constants.StartingMoney;
     public CaseBoardState CaseBoard { get; set; } = new();
     public HashSet<string> WorldFlags { get; set; } = [];
+    /// <summary>The story scenes that have been played, with the day each one began on.</summary>
+    public Dictionary<SceneId, int> SceneDays { get; set; } = [];
     public List<InventoryStack> Inventory { get; set; } = [];
     public List<DormPlacement> DormDecor { get; set; } = [];
     public DormState Dorm { get; set; } = new();

@@ -32,7 +32,27 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
     public SceneActor TakeOver(string key)
     {
         var npc = state.Npcs.First(n => n.Id == SceneCast.Get(key).Npc);
-        return Place(key, npc.WorldX, npc.WorldY, npc.Facing);
+        var actor = Place(key, npc.WorldX, npc.WorldY, npc.Facing);
+        actor.Seated = npc.Seated;
+        return actor;
+    }
+
+    /// <summary>Marks a prop as somewhere to go, wherever the player has moved it to.</summary>
+    public void MarkProp(string key, string propId)
+    {
+        var prop = PropLayout.For(WillowCreekWorld.GetZone(Leader.Zone), state).First(p => p.Id == propId);
+        MarkSpot(key, prop.CenterX, prop.CenterY);
+    }
+
+    public void MarkSpot(string key, float x, float y) =>
+        Place(key, "", new CastLook(CastSheet.Unseen, 0), x, y).InTheWay = false;
+
+    /// <summary>The closest clear floor to a point, given how the players have arranged the room.</summary>
+    public ScenePoint OpenFloor(ZoneId id, float x, float y)
+    {
+        var zone = WillowCreekWorld.GetZone(id);
+        var (openX, openY) = ZoneCollision.NearestReachable(zone, x, y, ZoneCollision.GetColliders(zone, state));
+        return new ScenePoint(openX, openY);
     }
 
     public void Remove(string key) => scene.Actors.RemoveAll(a => a.Key == key);
@@ -66,6 +86,10 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
             state.ZoneTransitionCounter++;
         }
     }
+
+    /// <summary>Moves the day on to a time, unless it is later than that already.</summary>
+    public void SkipTo(int hour, int minute) =>
+        state.Clock.MinuteOfDay = Math.Max(state.Clock.MinuteOfDay, hour * 60 + minute);
 
     public void Caption(string title, string detail) =>
         (scene.Caption, scene.CaptionDetail, scene.CaptionTime) = (title, detail, SceneDirector.CaptionSeconds);

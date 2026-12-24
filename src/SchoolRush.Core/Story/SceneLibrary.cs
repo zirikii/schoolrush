@@ -8,13 +8,26 @@ public static class SceneLibrary
     private const string DancedFlag = "mascot_dance";
     private const string SalutedFlag = "mascot_salute";
     private const string WoofedFlag = "mascot_woof";
+    private const string QuizHonestFlag = "quiz_honest";
+    private const string QuizPeekedFlag = "quiz_peeked";
+    private const string QuizNudgedFlag = "quiz_nudged";
+    private const string QuizCaughtFlag = "quiz_peek_caught";
+    private const string HeatOwnedFlag = "heat_owned_up";
+    private const string HeatQuietFlag = "heat_kept_quiet";
+    private const string HeatDistractedFlag = "heat_distracted";
+    private const string TeaDrunkFlag = "tea_drunk";
+    private const string TeaSniffedFlag = "tea_sniffed";
+    private const string TeaRefusedFlag = "tea_refused";
 
     private static readonly IReadOnlyDictionary<SceneId, SceneScript> Scenes = new Dictionary<SceneId, SceneScript>
     {
         [SceneId.CivicDay] = CivicDay(),
         [SceneId.StudentId] = StudentId(),
         [SceneId.TheGate] = TheGate(),
-        [SceneId.PelicanBriefing] = PelicanBriefing()
+        [SceneId.PelicanBriefing] = PelicanBriefing(),
+        [SceneId.PopQuiz] = PopQuiz(),
+        [SceneId.TakeTheHeat] = TakeTheHeat(),
+        [SceneId.FirstNight] = FirstNight()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];
@@ -304,6 +317,251 @@ public static class SceneLibrary
             new Say(You, "The pelican sweeps at noon."),
             new Say(Lou, "That's MY line."),
             new Act(s => CaseBoard.CompleteMilestone(s.State, MilestoneId.HandlerBriefing, s.Leader.PlayerId, s.Events))
+        ]);
+    }
+
+    /// <summary>1.2: sit Ms. Mercer's quiz beside Danny. Uncle Lou has slipped a crib sheet into the leader's pocket.</summary>
+    private static SceneScript PopQuiz()
+    {
+        const string five = "quiz_x_five", ninety = "quiz_train_ninety", falseName = "quiz_alias_name";
+        string[] right = [five, ninety, falseName];
+        Func<GameState, bool> Scored(int from, int to) => state => right.Count(state.WorldFlags.Contains) is var score && score >= from && score <= to;
+        Func<GameState, bool> Peeked(bool caught) => state => state.WorldFlags.Contains(QuizPeekedFlag) && state.WorldFlags.Contains(QuizCaughtFlag) == caught;
+
+        return new SceneScript(MusicTrack.ClassroomStudy, SceneId.TakeTheHeat,
+        [
+            new Act(s =>
+            {
+                s.State.WorldFlags.Remove(QuizCaughtFlag);
+                s.SkipTo(8, 30);
+                s.TakeOver(Mercer);
+                s.TakeOver(Danny);
+                s.FetchPartner(new(7.4f, 4.6f));
+                s.Meet(Mercer);
+                s.Caption("Homeroom 2B", "Please clear your desks.");
+            }),
+            new Say(Mercer, "Our transfer student. Second row, beside Mr. Okafor. He talks.") { When = Alone },
+            new Say(Mercer, "Our transfer students. Second row, beside Mr. Okafor. He talks.") { When = InCoop },
+            new Say(Danny, "I narrate, Miss."),
+            new Act(s =>
+            {
+                var (leader, partner) = WillowCreekWorld.PlayerSeats;
+                s.CutTo(ZoneId.ClassroomsHallway, leader, partner, Direction.N);
+                s.Scene.PlayersSeated = true;
+                s.Actor(Mercer).Facing = Direction.S;
+                s.Place(Lou, 13.4f, 5.9f, Direction.W);
+            }),
+            new Walk(Lou, new ScenePoint(11.2f, 5.9f)) { Wait = true, Speed = 3.6f },
+            new Say(Lou, "Psst. Kid. I put a little something in your pocket this morning. For luck."),
+            new Say(Mercer, "Janitor. This floor is clean."),
+            new Say(Lou, "It is NOW, ma'am."),
+            new Walk(Lou, new ScenePoint(13.6f, 5.9f)) { Speed = 4.4f },
+            new Say(You, "(It's a crib sheet. It's in Lou's handwriting. Half of it is about mops.)"),
+            new Act(s => s.Remove(Lou)),
+            new Say(Mercer, "Pop quiz. Eyes on your own paper."),
+            new Say(DannyWhisper, "It's always C. Except when it isn't."),
+            new Choose(Mercer, "Three questions. You may begin.",
+                new("Work it out. How hard can it be?", QuizHonestFlag),
+                new("Peek at Lou's crib sheet.", QuizPeekedFlag),
+                new("Nudge the boy beside you.", QuizNudgedFlag)),
+
+            new Say(You, "(Okay. I once worked out who stole a police horse. I can do algebra.)") { When = Chose(QuizHonestFlag) },
+
+            new Act(s => s.Scene.ShowsSuspicion = true) { When = Chose(QuizPeekedFlag) },
+            new Peek("Hold [{down}] to read. Let go when she turns round!", Mercer, 5f, QuizCaughtFlag) { When = Chose(QuizPeekedFlag) },
+            new Say(You, "(\"X is five. The train goes ninety. An alias is a fake name, kid, you HAVE one. If caught, eat this.\")") { When = Chose(QuizPeekedFlag) },
+
+            new Say(DannyWhisper, "First one's five. The train's ninety. For the last one I drew a duck.") { When = Chose(QuizNudgedFlag) },
+            new Say(Mercer, "Mr. Okafor. Is there something under the desk?") { When = Chose(QuizNudgedFlag) },
+            new Say(Danny, "Only my confidence, Miss.") { When = Chose(QuizNudgedFlag) },
+
+            new Choose(Mercer, "Question one. Three x plus seven is twenty-two. What is x?",
+                new("A: Three", "quiz_x_three"),
+                new("B: Five", five),
+                new("C: Seven", "quiz_x_seven")),
+            new Choose(Mercer, "Question two. A train leaves at 8:30, at 60 km an hour. How far has it gone by ten?",
+                new("A: 60 km", "quiz_train_sixty"),
+                new("B: 120 km", "quiz_train_onetwenty"),
+                new("C: 90 km", ninety)),
+            new Choose(Mercer, "Question three is vocabulary. What is an \"alias\"?",
+                new("A: A false name", falseName),
+                new("B: A kind of lizard", "quiz_alias_lizard"),
+                new("C: Being somewhere else at the time", "quiz_alias_alibi")),
+            new Say(You, "(I feel personally attacked by question three.)"),
+            new Say(Mercer, "Pencils down."),
+
+            new Act(s => MarkQuiz(s, right.Count(s.State.WorldFlags.Contains))),
+            new Say(Mercer, "Three out of three. I shall be watching you with interest.") { When = Scored(3, 3) },
+            new Say(Mercer, "Not three out of three. But the train and I have both seen worse.") { When = Scored(1, 2) },
+            new Say(Mercer, "None out of three. Guessing usually gets one. That took effort.") { When = Scored(0, 0) },
+            new Say(Mercer, "And all your own work. I can tell by the crossings-out. Thank you.") { When = Chose(QuizHonestFlag) },
+            new Say(Mercer, "And you read your own lap very closely. Is it a good lap?") { When = Peeked(caught: true) },
+            new Say(Mercer, "And so calm. Nobody is calm in my quizzes. I find it very interesting.") { When = Peeked(caught: false) },
+            new Say(Mercer, "And how curious. You and Mr. Okafor both sat next to the same duck.") { When = Chose(QuizNudgedFlag) },
+            new Say(Mercer, "Class dismissed. ...One moment. What is this on my floor?"),
+            new Say(You, "(My pocket. My pocket is empty. Why is my pocket empty?)")
+        ]);
+    }
+
+    /// <summary>Hands the paper back, and with it the milestone. Honest work teaches more.</summary>
+    private static void MarkQuiz(SceneStage stage, int right)
+    {
+        var life = stage.State.SchoolLife;
+        (life.LastGrade, life.ClassAttendedToday) = (SchoolLifeSystems.GradeFor(right), true);
+        if (stage.State.WorldFlags.Contains(QuizHonestFlag)) life.Knowledge = Math.Min(100, life.Knowledge + 4 * right);
+        else SkillSystem.AwardXp(stage.State, SkillId.Stealth, 10, stage.Events);
+        SkillSystem.AwardXp(stage.State, SkillId.Academics, 9 + 3 * right, stage.Events);
+        CaseBoard.AddClue(stage.State, "mercer_probation", "Front-Row Probation",
+            "Ms. Mercer found a crib sheet on her floor after the pop quiz. She doesn't miss much, so she's worth watching. She thinks the same about you.",
+            stage.Leader.Zone, stage.Leader.PlayerId, stage.Events);
+        CaseBoard.CompleteMilestone(stage.State, MilestoneId.CaughtCheating, stage.Leader.PlayerId, stage.Events);
+    }
+
+    /// <summary>1.3: Danny says the crib sheet is his. What the leader does about it decides how the friendship starts.</summary>
+    private static SceneScript TakeTheHeat() => new(MusicTrack.ClassroomStudy, null,
+    [
+        new Act(s =>
+        {
+            s.SkipTo(11, 30);
+            s.CutTo(ZoneId.ClassroomsHallway, new(21.3f, 7.3f), new(20.4f, 8.5f), Direction.E);
+            s.Place(Danny, 22.7f, 7.2f, Direction.W);
+            s.Place(Mercer, 14.6f, 6.6f, Direction.E);
+            s.Caption("After class", "By the lockers");
+        }),
+        new Say(Danny, "You hold a pencil like it owes you money. I respect that."),
+        new Say(Danny, "Danny Okafor. Photo club. I take pictures of everything. Mostly my own thumb."),
+        new Walk(Mercer, new ScenePoint(19.4f, 6.8f)) { Wait = true, Speed = 4.6f },
+        new Act(s =>
+        {
+            s.Meet(Mercer);
+            s.Actor(Danny).Facing = Direction.W;
+            s.Effect(SceneEffectKind.Alert, s.Leader.WorldX, s.Leader.WorldY - 1.8f);
+            s.Events.Add(SimSoundEvent.SuspicionUp);
+        }),
+        new Say(Mercer, "One of you dropped this in my classroom. \"Algebra made easy. Also, how to wring out a mop.\""),
+        new Say(You, "(Lou. You SIGNED it.)"),
+        new Say(Danny, "The crib sheet? That was me, Miss."),
+        new Say(Mercer, "Mr. Okafor. Again?"),
+        new Choose(Mercer, "That is a detention. Unless anyone has something to add?",
+            new("\"It's mine, Miss. He's covering for me.\"", HeatOwnedFlag),
+            new("Say nothing. Let him take it.", HeatQuietFlag),
+            new("\"Does anyone else smell smoke?\"", HeatDistractedFlag)),
+
+        new Say(Mercer, "...Honesty. In my hallway. I'm not sure I have a form for that.") { When = Chose(HeatOwnedFlag) },
+        new Say(Mercer, "A warning, then. For both of you. It's cheaper when you share.") { When = Chose(HeatOwnedFlag) },
+        new Say(Mercer, "Detention, Mr. Okafor. Thursday. You know which chair is yours.") { When = Chose(HeatQuietFlag) },
+        new Say(Mercer, "That will be Mr. Pembrook's toast. It is always Mr. Pembrook's toast.") { When = Chose(HeatDistractedFlag) },
+        new Say(Mercer, "...Stay exactly here.") { When = Chose(HeatDistractedFlag) },
+        new Walk(Mercer, new(14.6f, 6.4f), new(12.4f, 6.0f), new(9.6f, 4.2f)) { Speed = 3.8f, When = s => !s.WorldFlags.Contains(HeatDistractedFlag) },
+        new Walk(Mercer, new(14.6f, 9.6f), new(10.6f, 12.4f), new(3.4f, 12.8f)) { Speed = 6.4f, When = Chose(HeatDistractedFlag) },
+        new Pause(1.2f),
+        new Act(s => s.Meet(Danny)),
+
+        new Act(s => s.Effect(SceneEffectKind.Heart, s.Actor(Danny).X, s.Actor(Danny).Y - 1.7f, 1.6f)) { When = Chose(HeatOwnedFlag) },
+        new Say(Danny, "You just... said it. Out loud. To her face. Nobody has ever done that for me.") { When = Chose(HeatOwnedFlag) },
+        new Say(You, "You did it first.") { When = Chose(HeatOwnedFlag) },
+        new Say(You, "You didn't have to do that.") { When = Chose(HeatQuietFlag) },
+        new Say(Danny, "It's fine. I like Thursdays. It's quiet, and she lets me do the crossword.") { When = Chose(HeatQuietFlag) },
+        new Act(s => s.Effect(SceneEffectKind.Stars, s.Actor(Danny).X, s.Actor(Danny).Y - 1.7f, 1.6f)) { When = Chose(HeatDistractedFlag) },
+        new Say(Danny, "There WAS no smoke. You looked her in the eye and there was no smoke. Teach me everything.") { When = Chose(HeatDistractedFlag) },
+
+        new Say(You, "Why did you cover for me? You don't even know me."),
+        new Say(Danny, "You looked like someone who'd be in real trouble. I'm only ever in the normal amount."),
+        new Act(s => CaseBoard.AddClue(s.State, "locker_whisper", "Locker Drop-Off Tip",
+            "Danny saw varsity bully Rocco Kowalski guarding locker notes in the Courtyard after lunch.",
+            s.Leader.Zone, s.Leader.PlayerId, s.Events)),
+        new Say(Danny, "Here's a free tip for a new kid. Rocco Kowalski is guarding something down in the courtyard. Don't ask him what."),
+        new Say(You, "Did you ask him what?"),
+        new Say(Danny, "I asked him what. ...Anyway! I'm walking your way. I've decided."),
+        new Say(You, "(He took the blame for a note written by a janitor. I should really try not to like him.)"),
+        new Act(s =>
+        {
+            var danny = s.Actor(Danny);
+            var warmth = s.State.WorldFlags.Contains(HeatOwnedFlag) ? 30 : s.State.WorldFlags.Contains(HeatDistractedFlag) ? 20 : 10;
+            SchoolLifeSystems.AddFriendship(s.State, NpcId.Danny, warmth, s.Events);
+            var sidekick = s.State.Sidekick;
+            (sidekick.Recruited, sidekick.Following) = (true, s.State.Mode == MultiplayerMode.Solo);
+            (sidekick.Zone, sidekick.WorldX, sidekick.WorldY, sidekick.Facing) = (s.Leader.Zone, danny.X, danny.Y, danny.Facing);
+            CaseBoard.CompleteMilestone(s.State, MilestoneId.CoverForSidekick, s.Leader.PlayerId, s.Events);
+        })
+    ]);
+
+    /// <summary>1.4: tea with Mr. Pembrook, the first clue on the corkboard, a look out of the window, and bed.</summary>
+    private static SceneScript FirstNight()
+    {
+        const string board = "spot_board", window = "spot_window", bed = "spot_bed";
+
+        return new SceneScript(MusicTrack.ClassroomStudy, null,
+        [
+            new Act(s =>
+            {
+                s.SkipTo(21, 30);
+                // Danny has a room of his own. He catches up again in the morning.
+                s.State.Sidekick.Zone = ZoneId.ClassroomsHallway;
+                s.CutTo(ZoneId.DormRoom, s.OpenFloor(ZoneId.DormRoom, 8.2f, 6.1f), s.OpenFloor(ZoneId.DormRoom, 7.0f, 7.0f), Direction.E);
+                s.Place(Pembrook, 13.7f, 5.9f, Direction.W);
+                s.Caption("First night", "Dorm Room 204. There is a knock. It sounds ironed.");
+            }),
+            new Walk(Pembrook, new ScenePoint(10.0f, 6.0f)) { Wait = true, Speed = 2.6f },
+            new Act(s => s.Meet(Pembrook)),
+            new Say(Pembrook, "Lights out at ten. Tea before that. House rules."),
+            new Say(You, "What if I don't like tea?"),
+            new Say(Pembrook, "Then we'll both be disappointed."),
+            new Choose(Pembrook, "It's chamomile. I grow it on the roof. Nobody is to know about the roof.",
+                new("Drink it. All of it.", TeaDrunkFlag),
+                new("Sniff it like evidence.", TeaSniffedFlag),
+                new("\"No, thank you, sir.\"", TeaRefusedFlag)),
+            new Act(s =>
+            {
+                s.Effect(SceneEffectKind.Heart, s.Actor(Pembrook).X, s.Actor(Pembrook).Y - 1.7f, 1.6f);
+                SchoolLifeSystems.AddFriendship(s.State, NpcId.MrPembrook, 25, s.Events);
+            }) { When = Chose(TeaDrunkFlag) },
+            new Say(Pembrook, "...You finished it. People generally give it to the plant.") { When = Chose(TeaDrunkFlag) },
+            new Say(Pembrook, "It is tea. I am a warden, not a wizard.") { When = Chose(TeaSniffedFlag) },
+            new Say(Pembrook, "I see. Then I shall leave it here, where it can look at you.") { When = Chose(TeaRefusedFlag) },
+            new Say(Pembrook, "If you hear footsteps after ten, they are mine. If I hear footsteps after ten, they had better be mine. Good night."),
+            new Walk(Pembrook, new ScenePoint(13.7f, 5.9f)) { Wait = true, Speed = 3f },
+            new Act(s => s.Remove(Pembrook)),
+
+            new Say(You, "(Right. One clue, one corkboard. Let's do this properly.)"),
+            new Act(s => s.MarkProp(board, "dorm_corkboard")),
+            new TalkTo("Pin your first clue to the corkboard  [{talk}]", board),
+            new Act(s =>
+            {
+                var at = s.Actor(board);
+                s.Leader.Facing = Direction.N;
+                s.Effect(SceneEffectKind.Stars, at.X, at.Y - 0.6f, 1.4f);
+                s.Callout(at.X, at.Y - 0.4f, "Pinned!", "#F6D476");
+                s.Events.Add(SimSoundEvent.ClueFound);
+                s.Remove(board);
+            }),
+            new Say(You, "(One stolen badge. One band uniform. A lot of red chalk. It looks very lonely up there.)"),
+            new Say(You, "(And if anyone comes in, the whole board flips over into a band poster. Lou's idea. He mentions it often.)"),
+
+            new Act(s =>
+            {
+                var sill = s.OpenFloor(ZoneId.DormRoom, 7f, 2f);
+                s.MarkSpot(window, sill.X, sill.Y);
+            }),
+            new TalkTo("Look out of the window  [{talk}]", window),
+            new Act(s =>
+            {
+                s.Leader.Facing = Direction.N;
+                s.Remove(window);
+            }),
+            new Say(You, "(Someone's still down at the fairground, hammering. With a clipboard. Does she ever sleep?)"),
+            new Say(You, "(And there's a light on in the old boiler shed. It's probably nothing. It's always probably nothing.)"),
+
+            new Act(s => s.MarkProp(bed, "dorm_bed")),
+            new TalkTo("Get into bed  [{talk}]", bed),
+            new Say(LouRadio, "Kid? You awake? ...The pelican is going to bed."),
+            new Say(You, "Good night, Lou."),
+            new Say(You, "(Day one. I've got a desk, a room, and someone who'd lie to a teacher for me. The station never gave me a desk.)"),
+            new Act(s =>
+            {
+                RpgSimulation.Sleep(s.State, s.Leader.PlayerId, s.Events);
+                s.State.ZoneTransitionCounter++;
+            })
         ]);
     }
 }
