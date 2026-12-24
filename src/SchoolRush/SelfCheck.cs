@@ -20,6 +20,8 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
     /// <summary>The guest looks for a beacon for 12 seconds before it tries this computer.</summary>
     private const float LanTimeout = 20f;
     private const string LanCode = "TEST";
+    /// <summary>The title screen has over 450 colours at any size. A blank or broken picture has a handful.</summary>
+    private const int EnoughColours = 250;
 
     private enum Step { Windowed, FullScreen, WindowedAgain, Resized, Lan, Done }
 
@@ -86,8 +88,8 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
         if (!_shotDue) return;
         _shotDue = false;
         var file = $"{(int)_step + 1}-{_step.ToString().ToLowerInvariant()}.png";
-        var colours = Screenshot.Save(device, Path.Combine(folder, file)).Distinct().Take(500).Count();
-        Add($"Draws ({_step})", colours >= 500, $"{file}, {Describe()}, {(colours >= 500 ? "500+" : colours)} colours, {SdlNative.GlString(SdlNative.GlRenderer)}, OpenGL {SdlNative.GlString(SdlNative.GlVersion)}");
+        var colours = Screenshot.Save(device, Path.Combine(folder, file)).Distinct().Take(EnoughColours).Count();
+        Add($"Draws ({_step})", colours >= EnoughColours, $"{file}, {Describe()}, {(colours >= EnoughColours ? $"{EnoughColours}+" : colours)} colours, {SdlNative.GlString(SdlNative.GlRenderer)}, OpenGL {SdlNative.GlString(SdlNative.GlVersion)}");
     }
 
     private (int W, int H) Size => (window.ClientBounds.Width, window.ClientBounds.Height);
@@ -109,6 +111,11 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
 
     private void CheckMouse()
     {
+        if (SdlNative.VideoDriver == "wayland")
+        {
+            Add("Mouse lines up with the picture", true, "not checked, because Wayland does not let a program move the pointer");
+            return;
+        }
         var mouse = Mouse.GetState();
         var (x, y) = display.View.ToCanvas(mouse.X, mouse.Y);
         var ok = Math.Abs(x - HudLayout.DesignWidth / 2) <= 3 && Math.Abs(y - HudLayout.DesignHeight / 2) <= 3;

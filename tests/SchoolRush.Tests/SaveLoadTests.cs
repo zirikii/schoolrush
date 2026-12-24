@@ -6,6 +6,30 @@ namespace SchoolRush.Tests;
 public class SaveLoadTests
 {
     [Fact]
+    public void SavesAndSettingsStayInTheUsersOwnFolder()
+    {
+        Assert.True(Path.IsPathFullyQualified(UserData.Folder), $"{UserData.Folder} depends on where the game was started from");
+        Assert.True(SaveSystem.DefaultSavePath.StartsWith(UserData.Folder), SaveSystem.DefaultSavePath);
+        Assert.True(GameSettings.DefaultPath.StartsWith(UserData.Folder), GameSettings.DefaultPath);
+    }
+
+    [Fact]
+    public void SavingSomewhereImpossibleFailsWithoutCrashing()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            var insideAFile = Path.Combine(file, "save.json");
+            Assert.False(SaveSystem.Save(RpgSimulation.CreateNewCampaign(), insideAFile));
+            Assert.True(SaveSystem.Load(insideAFile) == null, "Expected nothing to load");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void SaveAndLoadRoundTripsFullCampaignStateAcrossSplitZones()
     {
         var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, "Sam Reyes", "Jules Park");

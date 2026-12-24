@@ -1,8 +1,27 @@
 # School Rush
 
-Native C# / MonoGame DesktopGL rewrite of School Rush for Windows (.NET 8).
+Native C# / MonoGame DesktopGL rewrite of School Rush for Windows, Ubuntu and Mac (.NET 8).
 
 Run a classroom, arrange furniture around the daily forecast, teach a 60–75 second period, survive the hallway bell, then sit Exam Day and pick upgrades. Solo play pits you against a quirky AI rival teacher. Two players can host or join a LAN room with a 4-letter code.
+
+## Download and play
+
+Every change to `main` puts new builds on the [latest release](https://github.com/zirikii/schoolrush/releases/tag/latest). Each one is the whole game, with nothing else to install.
+
+| Computer | Download | First start |
+| --- | --- | --- |
+| Windows 10 or 11 | `SchoolRush-win-x64-selfcontained.zip` | Extract everything, then open `SchoolRush.exe`. If SmartScreen appears, choose More info, then Run anyway |
+| Ubuntu 22.04 or newer | `SchoolRush-linux-x64.tar.gz` | `tar -xzf SchoolRush-linux-x64.tar.gz`, then `./SchoolRush/SchoolRush` |
+| Mac with Apple silicon, macOS 12 or newer | `SchoolRush-mac-apple-silicon.zip` | Open the zip, move `SchoolRush.app` to Applications, and see below |
+| Mac with Intel, macOS 12 or newer | `SchoolRush-mac-intel.zip` | Same as above |
+
+macOS blocks the first start because the game is not notarized by Apple. Open it once, then choose System Settings > Privacy & Security > Open Anyway. Running `xattr -dr com.apple.quarantine /Applications/SchoolRush.app` in Terminal does the same. The first time you host or join a LAN room, macOS asks to use the local network; choose Allow.
+
+Saves and settings are kept apart from the game, so a new download carries on where you left off:
+
+- Windows: `%LOCALAPPDATA%\SchoolRush`
+- Ubuntu: `~/.local/share/SchoolRush`
+- Mac: `~/Library/Application Support/SchoolRush`
 
 ## Controls
 
@@ -13,7 +32,8 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 - Year: four terms, then a Year Finale. Enter starts the next year
 - First term shows a dismissible parchment hint near the object it talks about
 - Esc, E, or Tab opens the pause menu (Students, Forecast, Layout, Upgrades, Map, Rival, Settings, Help)
-- F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too
+- F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too. On a Mac, where F11 shows the desktop, use Ctrl+Cmd+F or Option+Enter
+- Ctrl sneaks. On a Mac, Option does too, because Ctrl with an arrow key switches spaces
 - The window can be resized or maximized, and its size and mode are remembered
 - Settings covers volume, mute, window size, full screen, and key bindings
 - M toggles audio
@@ -23,35 +43,38 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 
 ## Run from source
 
-Requires the .NET 8 SDK.
+Requires the .NET SDK named in `global.json` (8.0.428, or a newer 8.0 patch). The commands are the same on every system, and need no internet.
 
 ```bash
 dotnet build SchoolRush.sln -c Release
 dotnet test SchoolRush.sln -c Release
-dotnet run --project src/SchoolRush/SchoolRush.csproj -c Release
+dotnet run --project src/SchoolRush -c Release
 ```
 
 Optional flags:
 
-- `--period-seconds 65` (clamped 3–180)
 - `--mute`
-- `--capture <folder>` writes screenshots and frames, then exits
-- `--hud-capture` with `--capture` tours each menu tab before the first bell
+- `--capture-final <folder>` saves a picture of the main places in the game, then exits
+- `--self-check <folder>` tries drawing, window modes, the mouse, sound, saving and a LAN room on this computer, writes pictures and `self-check.json`, then exits. The exit code is 1 if anything failed
 
-On Linux, native SDL2/OpenAL libraries are copied next to the build. If the machine has no sound device, the game continues silently.
+If the machine has no sound device, the game says so in the terminal and continues silently.
 
-## Windows build
+## Publish
 
-Requires the .NET 8 SDK.
+Name the platform to get a complete game that needs no .NET installed. The first time, this downloads the .NET runtime for that platform from nuget.org.
 
 ```bash
-dotnet test SchoolRush.sln -c Release
-dotnet publish src/SchoolRush/SchoolRush.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet publish src/SchoolRush -c Release -r win-x64
+dotnet publish src/SchoolRush -c Release -r linux-x64
+dotnet publish src/SchoolRush -c Release -r osx-arm64
+dotnet publish src/SchoolRush -c Release -r osx-x64
 ```
 
-The publish output is under `src/SchoolRush/bin/Release/net8.0/win-x64/publish/`. Launch `SchoolRush.exe` from that folder.
+The result is in `src/SchoolRush/bin/Release/net8.0/<platform>/publish/`. Add `-o <folder>` to put it elsewhere. Keep the SDL2 and OpenAL libraries beside the program, because MonoGame loads them from there; `native/README.md` says where they come from.
 
-Keep `SDL2.dll`, `openal.dll`, and `soft_oal.dll` beside `SchoolRush.exe`. MonoGame loads those native libraries from the executable directory, so do not move the exe out of the publish folder or drop the DLLs.
+Any system can publish for any other, with one exception: `SchoolRush.app` has to be signed on a Mac before Apple silicon will start it. Publishing on a Mac does that. Otherwise run `codesign --force --deep --sign - SchoolRush.app` there.
+
+`.github/workflows/release.yml` builds, tests, packages and starts the game on all four platforms for every pull request, and replaces the latest release after every push to `main`. If one platform fails, the release stays as it was. The pictures each run took are attached to it.
 
 ## LAN multiplayer
 
