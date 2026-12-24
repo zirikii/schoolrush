@@ -38,7 +38,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
         else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
         if (scene.Photo != ScenePhoto.None) DrawPhoto(scene.Photo, SceneLayout.Photo);
-        if (scene.CaptionTime > 0f && scene.Photo == ScenePhoto.None && scene.Caption is { } caption) DrawCaption(scene, caption);
+        if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
         if (state.ToastMessage is { } toast) DrawCard(SceneLayout.Toast(scene.Backdrop), UiSkin.Trim(toast, SceneLayout.ToastChars));
         if (CanSkip(state, settings)) DrawCard(SceneLayout.SkipHint, SceneLayout.SkipText);

@@ -65,7 +65,7 @@ public static class SceneDirector
             return;
         }
         var stage = new SceneStage(state, scene, events);
-        scene.CaptionTime = Math.Max(0f, scene.CaptionTime - dt);
+        scene.CaptionTime = scene.Photo == ScenePhoto.None ? Math.Max(0f, scene.CaptionTime - dt) : 0f;
         foreach (var effect in scene.Effects) effect.Age += dt;
         scene.Effects.RemoveAll(e => e.Age >= e.Duration);
         foreach (var actor in scene.Actors) StepActor(actor, dt);

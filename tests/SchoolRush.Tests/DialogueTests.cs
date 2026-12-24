@@ -241,6 +241,23 @@ public sealed class DialogueTests
     }
 
     [Fact]
+    public void APhotoEndsTheCaptionForGood()
+    {
+        var state = RpgSimulation.CreateNewCampaign();
+        SceneDirector.Start(state, SceneId.BleachersLunch, 0);
+        var player = new ScenePlayer(state);
+        var photos = 0;
+        player.PlayUntil(s =>
+        {
+            if (s.Scene?.Id != SceneId.BleachersLunch) return true;
+            if (photos > 1) Assert.Equal(0f, s.Scene.CaptionTime);
+            if (s.Scene.Photo != ScenePhoto.None) photos++;
+            return false;
+        });
+        Assert.True(photos > 1);
+    }
+
+    [Fact]
     public void EverythingPeopleAndThingsSayOutsideScenesFits()
     {
         var heard = 0;
