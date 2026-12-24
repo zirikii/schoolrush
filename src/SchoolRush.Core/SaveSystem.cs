@@ -31,6 +31,11 @@ public static class SaveSystem
             loaded.ActiveDialogueByPlayer = [];
             SkillSystem.SyncDerivedPlayerStats(loaded);
             if (loaded.SaveVersion < 2) UpgradeToTurnableProps(loaded);
+            if (loaded.SaveVersion < 3)
+            {
+                // Saves from before the customizer always showed the two drawn characters.
+                foreach (var player in loaded.Players) player.Appearance = PlayerAppearance.DefaultFor(player.PlayerId);
+            }
             loaded.SaveVersion = Math.Max(loaded.SaveVersion, Constants.SaveSchemaVersion);
             return loaded;
         }

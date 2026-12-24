@@ -293,7 +293,7 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "dorm_bed", Kind = PropKind.Bed, Label = "Dorm Bed", Hint = "Sleep to 07:00 (+HP/Stamina, -Suspicion)", TileX = 2, TileY = 2 },
                 new ZoneProp { Id = "dorm_desk", Kind = PropKind.StudyDesk, Label = "Study Desk", Hint = "Study algebra & prep cover (+Academics)", TileX = 5, TileY = 2 },
                 new ZoneProp { Id = "dorm_corkboard", Kind = PropKind.ClueCorkboard, Label = "Clue Corkboard", Hint = "Review Act 1 Case Board & leads", TileX = 8, TileY = 1 },
-                new ZoneProp { Id = "dorm_wardrobe", Kind = PropKind.Wardrobe, Label = "Uniform Wardrobe", Hint = "Tidy uniform (-Suspicion)", TileX = 11, TileY = 2 },
+                new ZoneProp { Id = "dorm_wardrobe", Kind = PropKind.Wardrobe, Label = "Wardrobe (Customize)", Hint = "Change your look and tidy up (-Suspicion)", TileX = 11, TileY = 2 },
                 new ZoneProp { Id = "dorm_bag", Kind = PropKind.PunchingBag, Label = "Punching Bag", Hint = "Train slapstick combos (+Combat)", TileX = 2, TileY = 8 },
                 new ZoneProp { Id = "dorm_stash", Kind = PropKind.SecretStash, Label = "Secret Stash Trunk", Hint = "Inspect undercover gear & contraband", TileX = 2, TileY = 4 },
                 new ZoneProp { Id = "dorm_poster", Kind = PropKind.DormPoster, Label = "Poster Slot", Hint = "Swap band posters & decor in Dorm Editor [B]", TileX = 13, TileY = 1 },

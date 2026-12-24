@@ -62,6 +62,20 @@ public class AudioMixTests
     }
 
     [Fact]
+    public void EveryActivityHasMusicAndTheWardrobeKeepsTheRooms()
+    {
+        var state = Campaign();
+        foreach (var kind in Enum.GetValues<ActivityKind>())
+        {
+            state.SchoolLife.ActiveByPlayer[0] = new PlayerActivitySession { Kind = kind };
+            MusicSelector.Select(state);
+        }
+
+        CharacterCustomization.Open(state, 0);
+        Assert.Equal(MusicTrack.CampusDay, MusicSelector.Select(state));
+    }
+
+    [Fact]
     public void APartnersFightInAnotherZoneLeavesTheMusicAlone()
     {
         var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, "Sam", "Jules");

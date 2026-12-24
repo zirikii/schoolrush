@@ -15,7 +15,7 @@ public static class MusicSelector
     private static bool IsStudying(ActivityKind kind) => kind switch
     {
         ActivityKind.Exam or ActivityKind.ClubHub or ActivityKind.ClubDrill or ActivityKind.DormEditor => true,
-        ActivityKind.None or ActivityKind.BlackMarket => false,
+        ActivityKind.None or ActivityKind.BlackMarket or ActivityKind.Customizer => false,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 

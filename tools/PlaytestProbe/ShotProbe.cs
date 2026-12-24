@@ -18,6 +18,7 @@ internal sealed class ShotProbe : Game
     private readonly string _folder;
     private SpriteBatch _batch = null!;
     private ContentBank _art = null!;
+    private PlayerSprites _players = null!;
     private ZoneRenderer _zones = null!;
     private CombatRenderer _combat = null!;
     private MinigameOverlay _overlay = null!;
@@ -32,10 +33,11 @@ internal sealed class ShotProbe : Game
     {
         _batch = new SpriteBatch(GraphicsDevice);
         _art = new ContentBank(GraphicsDevice);
-        var skin = new UiSkin(_batch, _art);
-        _zones = new ZoneRenderer(_batch, _art);
+        _players = new PlayerSprites(GraphicsDevice, _art);
+        var skin = new UiSkin(_batch, _art, _players);
+        _zones = new ZoneRenderer(_batch, _art, _players);
         _combat = new CombatRenderer(_batch, _art, skin);
-        _overlay = new MinigameOverlay(_batch, _art, skin);
+        _overlay = new MinigameOverlay(_batch, _art, skin, new CustomizerScreen(GraphicsDevice, _art, skin, _players));
     }
 
     protected override void Update(GameTime gameTime)
@@ -55,6 +57,7 @@ internal sealed class ShotProbe : Game
         ExitDuringFight();
         FinaleOpening();
         RoccoFinisherMoves();
+        PresetsInAFight();
         Exit();
     }
 
@@ -160,6 +163,21 @@ internal sealed class ShotProbe : Game
         }
     }
 
+    private void PresetsInAFight()
+    {
+        foreach (var preset in AppearanceCatalog.Presets)
+        {
+            var state = Fight(CombatEncounterId.EarlyBullyAmbush);
+            var p = state.LocalPlayer;
+            p.Appearance = preset.Look;
+            var rocco = state.Combat!.Enemies[0];
+            (rocco.WorldX, rocco.WorldY, rocco.StunTimer) = (p.WorldX + 1.9f, p.WorldY, 2f);
+            Step(state, new RpgInputState(Right: true, HeavyAttackPressed: true));
+            for (var i = 0; i < 4; i++) Step(state, new RpgInputState());
+            SaveAround($"look-{preset.Name.Replace(' ', '-').ToLowerInvariant()}", state, p.WorldX + 0.6f, p.WorldY);
+        }
+    }
+
     private static CombatEnemy WindUp(GameState state, EnemyMoveKind move, float offsetX, float offsetY, float secondsLeft)
     {
         var p = state.LocalPlayer;
@@ -199,6 +217,7 @@ internal sealed class ShotProbe : Game
 
     private void Save(string name, GameState state, ZoneId zoneId, float x, float y, float w, float h, bool solids = false, bool hud = false)
     {
+        foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
         var zone = WillowCreekWorld.GetZone(zoneId);
         using var target = new RenderTarget2D(GraphicsDevice, (int)(w * T * Zoom), (int)(h * T * Zoom));
         GraphicsDevice.SetRenderTarget(target);

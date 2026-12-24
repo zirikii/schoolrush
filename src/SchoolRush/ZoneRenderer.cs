@@ -15,12 +15,14 @@ public sealed class ZoneRenderer
 
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
+    private readonly PlayerSprites _players;
     private readonly List<(string Text, int CenterX, int Y, Color Color)> _nameplates = [];
 
-    public ZoneRenderer(SpriteBatch batch, ContentBank art)
+    public ZoneRenderer(SpriteBatch batch, ContentBank art, PlayerSprites players)
     {
         _batch = batch;
         _art = art;
+        _players = players;
     }
 
     public void DrawZone(
@@ -103,7 +105,7 @@ public sealed class ZoneRenderer
             var captured = p;
             var combatPose = ResolvePlayerCombatPose(state, captured);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, false, isPlayer: true, combatPose, time)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, false, isPlayer: true, combatPose, time, sheet: _players.Sheet(captured.PlayerId))));
         }
 
         draws.Sort((a, b) =>
@@ -529,7 +531,8 @@ public sealed class ZoneRenderer
         bool isPlayer,
         int? combatPoseCol,
         float time,
-        bool seated = false)
+        bool seated = false,
+        PlayerSheet? sheet = null)
     {
         var rect = WorldGeometry.ActorRect(worldX, worldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
@@ -537,16 +540,17 @@ public sealed class ZoneRenderer
         // Ground shadow under feet
         Fill(dest.X + 7, dest.Bottom - 6, 18, 5, new Color(30, 18, 12) * 0.30f);
 
-        var sheet = _art.Act1Characters ?? _art.Characters;
+        var cast = _art.Act1Characters ?? _art.Characters;
         var hasAct1Chars = _art.Act1Characters != null;
-        var safeRow = Math.Clamp(row, 0, hasAct1Chars ? 9 : Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
+        var safeRow = Math.Clamp(row, 0, hasAct1Chars ? 9 : Math.Max(0, cast.Height / WorldGeometry.ActorHeight - 1));
+        var (texture, walkRow, combatRow) = sheet ?? new PlayerSheet(cast, safeRow, 20 + safeRow);
 
         Rectangle src;
         if (hasAct1Chars && combatPoseCol.HasValue)
         {
             src = new Rectangle(
                 combatPoseCol.Value * WorldGeometry.ActorWidth,
-                (20 + safeRow) * WorldGeometry.ActorHeight,
+                combatRow * WorldGeometry.ActorHeight,
                 WorldGeometry.ActorWidth,
                 WorldGeometry.ActorHeight);
         }
@@ -572,12 +576,12 @@ public sealed class ZoneRenderer
             var frame = moving ? 2 + ((int)walkPhase % 4) : (((int)(time * 1.5f) + safeRow) % 2);
             src = new Rectangle(
                 (dir * 7 + frame) * WorldGeometry.ActorWidth,
-                safeRow * WorldGeometry.ActorHeight,
+                walkRow * WorldGeometry.ActorHeight,
                 WorldGeometry.ActorWidth,
                 WorldGeometry.ActorHeight);
         }
 
-        _batch.Draw(sheet, dest, src, Color.White);
+        _batch.Draw(texture, dest, src, Color.White);
 
         if (hasQuest)
         {

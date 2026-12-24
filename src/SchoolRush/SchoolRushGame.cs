@@ -24,13 +24,18 @@ public sealed class SchoolRushGame : Game
     private CombatRenderer _combatRenderer = null!;
     private RpgHud _hud = null!;
     private MinigameOverlay _overlay = null!;
+    private PlayerSprites _players = null!;
+    private CustomizerScreen _customizer = null!;
     private RenderTarget2D? _worldTarget;
 
     private readonly GameSettings _settings;
     private readonly GameMenuState _menu = new();
     private Screen _screen = Screen.Title;
     private TitleField _focus = TitleField.None;
-    private string _playerName = "Sam Reyes";
+    private string _playerName = PlayerAlias.DefaultFor(0);
+    /// <summary>The look picked on the title screen for the next new game, or null for the usual one.</summary>
+    private PlayerAppearance? _playerLook;
+    private CustomizerState? _titleCustomizer;
     private string _joinCode = "";
     private string? _roomCode;
     private MultiplayerMode _lobbyMode = MultiplayerMode.Solo;
@@ -100,11 +105,13 @@ public sealed class SchoolRushGame : Game
         _art = new ContentBank(GraphicsDevice);
         _audio = new AudioBank(_options.Mute || _settings.Muted);
         _audio.SetVolume(_settings.Volume);
-        _skin = new UiSkin(_batch, _art) { ViewScale = _viewScale };
-        _zoneRenderer = new ZoneRenderer(_batch, _art);
+        _players = new PlayerSprites(GraphicsDevice, _art);
+        _skin = new UiSkin(_batch, _art, _players) { ViewScale = _viewScale };
+        _zoneRenderer = new ZoneRenderer(_batch, _art, _players);
         _combatRenderer = new CombatRenderer(_batch, _art, _skin);
-        _hud = new RpgHud(_skin);
-        _overlay = new MinigameOverlay(_batch, _art, _skin);
+        _hud = new RpgHud(_skin, _players);
+        _customizer = new CustomizerScreen(GraphicsDevice, _art, _skin, _players);
+        _overlay = new MinigameOverlay(_batch, _art, _skin, _customizer);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
     }
 
@@ -179,17 +186,24 @@ public sealed class SchoolRushGame : Game
         _lan?.Dispose();
         _worldTarget?.Dispose();
         _audio.Dispose();
+        _customizer.Dispose();
+        _players.Dispose();
         _art.Dispose();
         base.UnloadContent();
     }
 
     private void UpdateTitle(KeyboardState keys, MouseState mouse)
     {
+        if (_titleCustomizer is { } draft)
+        {
+            UpdateTitleCustomizer(draft, keys, mouse);
+            return;
+        }
         if (Pressed(keys, Keys.Escape)) Exit();
-        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Mute)) ToggleMute();
+        if (_focus == TitleField.None && InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Mute)) ToggleMute();
 
-        if (_focus == TitleField.Name) _playerName = EditText(_playerName, keys, 16, allowSpace: true);
-        if (_focus == TitleField.Join) _joinCode = Protocol.NormalizeRoomCode(EditText(_joinCode, keys, 4, allowSpace: false));
+        if (_focus == TitleField.Name) _playerName = EditText(_playerName, keys, PlayerAlias.Append);
+        if (_focus == TitleField.Join) _joinCode = EditText(_joinCode, keys, (code, c) => Protocol.NormalizeRoomCode(code + c));
 
         if (!Clicked(mouse)) return;
         var p = mouse.Position;
@@ -198,10 +212,26 @@ public sealed class SchoolRushGame : Game
         if (Hit(p, 520, 770, 170, 36)) { _focus = TitleField.Join; return; }
         _focus = TitleField.None;
 
+        if (TitleCustomizeButton.Contains(p.X, p.Y))
+        {
+            _titleCustomizer = new CustomizerState(_playerLook ?? PlayerAppearance.Sam, PlayerAlias.Clean(_playerName));
+            _audio.Play(SfxClip.UiClick);
+            return;
+        }
         if (Hit(p, 520, 680, 260, 44)) { StartSolo(); return; }
         if (Hit(p, 796, 680, 260, 44) && SaveSystem.HasSave()) { ContinueSolo(); return; }
         if (Hit(p, 520, 732, 260, 32)) { StartHost(); return; }
         if (Hit(p, 706, 770, 160, 36) && Protocol.IsValidRoomCode(_joinCode)) { StartJoin(); return; }
+    }
+
+    private void UpdateTitleCustomizer(CustomizerState draft, KeyboardState keys, MouseState mouse)
+    {
+        var events = new List<SimSoundEvent>();
+        var action = _customizer.Update(draft, keys, _prevKeys, Clicked(mouse), mouse.Position, events);
+        _audio.PlayEvents(events);
+        if (action == null) return;
+        if (action == AppearanceAction.Confirm) (_playerLook, _playerName) = (draft.Look, draft.Alias);
+        _titleCustomizer = null;
     }
 
     private void UpdateLobby(KeyboardState keys, MouseState mouse)
@@ -219,7 +249,7 @@ public sealed class SchoolRushGame : Game
         {
             if (_lobbyMode == MultiplayerMode.Host && msg.Type == "hello")
             {
-                _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, _playerName, msg.Name ?? "Jules Park");
+                _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, _playerName, msg.Name, _playerLook, msg.Look?.Look);
                 _audio.BeginCampaign(_state, isNew: true);
                 _lan.Send(new NetMessage
                 {
@@ -232,7 +262,7 @@ public sealed class SchoolRushGame : Game
             }
             else if (_lobbyMode == MultiplayerMode.Guest && msg.Type == "welcome" && msg.Snapshot != null)
             {
-                _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, msg.HostName ?? "Sam Reyes", _playerName);
+                _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, msg.HostName, GuestName, null, _playerLook);
                 msg.Snapshot.ApplyToGuest(_state);
                 _audio.BeginCampaign(_state, isNew: true);
                 _screen = Screen.Play;
@@ -242,16 +272,19 @@ public sealed class SchoolRushGame : Game
 
         if (_lobbyMode == MultiplayerMode.Guest && _lan.Connected && _state == null)
         {
-            _lan.Send(new NetMessage { Type = "hello", Name = _playerName });
+            _lan.Send(new NetMessage { Type = "hello", Name = GuestName, Look = new AppearanceRequest { Look = _playerLook } });
         }
     }
+
+    /// <summary>A guest who left the alias alone joins as the second character instead of as another Sam.</summary>
+    private string? GuestName => _playerName == PlayerAlias.DefaultFor(0) ? null : _playerName;
 
     private void UpdatePlay(float dt, KeyboardState keys, MouseState mouse, GamePadState pad)
     {
         var state = _state;
         if (state == null) return;
 
-        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Mute)) ToggleMute();
+        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Mute) && (_menu.Open || !_overlay.Claims(state, keys))) ToggleMute();
         if (Pressed(keys, Keys.F5)) QuickSave(state);
 
         var openMenu = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Menu) ||
@@ -271,6 +304,14 @@ public sealed class SchoolRushGame : Game
             return;
         }
 
+        var link = state.Mode == MultiplayerMode.Guest && _lan is { Connected: true } ? _lan : null;
+        _overlay.SendDormRequest = link == null
+            ? null
+            : request => link.Send(new NetMessage { Type = "dorm_request", PlayerId = state.LocalPlayerId, Dorm = request });
+        _overlay.SendAppearanceRequest = link == null
+            ? null
+            : request => link.Send(new NetMessage { Type = "appearance_request", PlayerId = state.LocalPlayerId, Look = request });
+
         if (_menu.Open)
         {
             UpdateMenu(state, keys, mouse);
@@ -278,9 +319,6 @@ public sealed class SchoolRushGame : Game
         }
 
         var events = new List<SimSoundEvent>();
-        _overlay.SendDormRequest = state.Mode == MultiplayerMode.Guest && _lan is { Connected: true } link
-            ? request => link.Send(new NetMessage { Type = "dorm_request", PlayerId = state.LocalPlayerId, Dorm = request })
-            : null;
         if (_overlay.UpdateOverlay(state, keys, _prevKeys, mouse, _prevMouse, events))
         {
             SchoolLifeSystems.StepActiveSessions(state, dt);
@@ -402,6 +440,14 @@ public sealed class SchoolRushGame : Game
         }
 
         if (HudLayout.MenuSave().Contains(p.X, p.Y)) { QuickSave(state); return; }
+        if (HudLayout.MenuCustomize().Contains(p.X, p.Y))
+        {
+            if (!CharacterCustomization.CanOpen(state, state.LocalPlayerId)) return;
+            _menu.Close();
+            _overlay.RequestAppearance(state, state.LocalPlayerId, new AppearanceRequest { Action = AppearanceAction.Open }, []);
+            _audio.Play(SfxClip.UiClick);
+            return;
+        }
         if (HudLayout.MenuClose().Contains(p.X, p.Y)) { _menu.Close(); _audio.Play(SfxClip.UiClick); return; }
         if (HudLayout.MenuTitle().Contains(p.X, p.Y))
         {
@@ -430,6 +476,8 @@ public sealed class SchoolRushGame : Game
             }
         }
     }
+
+    private static UiRect TitleCustomizeButton => new(890, 630, 166, 36);
 
     private void DrawTitle()
     {
@@ -460,6 +508,13 @@ public sealed class SchoolRushGame : Game
             return;
         }
 
+        if (_titleCustomizer is { } draft)
+        {
+            var pointer = MapMouse(Mouse.GetState());
+            _customizer.Draw(draft, pointer.X, pointer.Y, _time);
+            return;
+        }
+
         var card = new UiRect(496, 540, 588, 344);
         _skin.Window(card);
         _skin.Wrapped("Go undercover as a transfer student, balance classes and suspicion, make allies, and recover Chief Vance's stolen badge - solo with Danny or in 2P LAN co-op!", 520, 560, 1, UiSkin.Ink, 68);
@@ -476,6 +531,12 @@ public sealed class SchoolRushGame : Game
         var hostBtn = new UiRect(520, 732, 260, 32);
         var joinBox = new UiRect(520, 770, 170, 36);
         var joinBtn = new UiRect(706, 770, 160, 36);
+
+        var photo = new UiRect(836, 598, 44, 68);
+        _skin.ParchmentPanel(photo);
+        _players.Wear(PlayerSprites.DraftSlot, _playerLook ?? PlayerAppearance.Sam);
+        _skin.Player(_players.Sheet(PlayerSprites.DraftSlot), Direction.S, 0, photo.X + 6, photo.Y + 2, 32, 64);
+        _skin.Button(TitleCustomizeButton, "Customize", false, TitleCustomizeButton.Contains(mouse.X, mouse.Y), false);
 
         _skin.Button(soloBtn, "New Solo", true, soloBtn.Contains(mouse.X, mouse.Y), false);
         var hasSave = SaveSystem.HasSave();
@@ -495,6 +556,7 @@ public sealed class SchoolRushGame : Game
         var state = _state;
         if (state == null || _worldTarget == null) return;
 
+        foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
         var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
         var hasOverlay = SchoolLifeSystems.HasActiveSession(state, state.LocalPlayerId);
         var prompt = _menu.Open || hasOverlay || RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) || CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)
@@ -535,7 +597,7 @@ public sealed class SchoolRushGame : Game
 
     private void StartSolo()
     {
-        _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo, _playerName);
+        _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo, _playerName, p1Look: _playerLook);
         _lastTransitionCounter = _state.ZoneTransitionCounter;
         _screen = Screen.Play;
         SnapCameraToLocalPlayer();
@@ -624,6 +686,12 @@ public sealed class SchoolRushGame : Game
             {
                 var sounds = new List<SimSoundEvent>();
                 DormCustomization.Apply(_state, 1, msg.Dorm, sounds);
+                _guestSounds.UnionWith(sounds);
+            }
+            else if (msg.Type == "appearance_request" && msg.Look != null && _state != null)
+            {
+                var sounds = new List<SimSoundEvent>();
+                CharacterCustomization.Apply(_state, 1, msg.Look, sounds);
                 _guestSounds.UnionWith(sounds);
             }
         }
@@ -1007,24 +1075,10 @@ public sealed class SchoolRushGame : Game
     private bool Clicked(MouseState mouse) => mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released;
     private static bool Hit(Point p, int x, int y, int w, int h) => p.X >= x && p.Y >= y && p.X < x + w && p.Y < y + h;
 
-    private string EditText(string current, KeyboardState keys, int maxLen, bool allowSpace)
+    private string EditText(string current, KeyboardState keys, Func<string, char, string> append)
     {
         if (Pressed(keys, Keys.Back) && current.Length > 0) return current[..^1];
-        foreach (var k in keys.GetPressedKeys())
-        {
-            if (_prevKeys.IsKeyDown(k) || current.Length >= maxLen) continue;
-            if (k >= Keys.A && k <= Keys.Z)
-            {
-                var shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
-                var c = (char)('a' + (k - Keys.A));
-                current += shift || current.Length == 0 || current[^1] == ' ' ? char.ToUpperInvariant(c) : c;
-            }
-            else if (allowSpace && k == Keys.Space && current.Length > 0 && current[^1] != ' ')
-            {
-                current += ' ';
-            }
-        }
-        return current;
+        return InputMap.TypedChars(keys, _prevKeys).Aggregate(current, append);
     }
 
     /// <summary>Scripted Slice 2 showcase capture: dorm editor + disguised corkboard, curfew flashlight stealth, Study-vs-Cheat exam, clubs UI, and Tessa's black market.</summary>
