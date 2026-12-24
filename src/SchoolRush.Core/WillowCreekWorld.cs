@@ -226,6 +226,7 @@ public static class WillowCreekWorld
 
         return id switch
         {
+            NpcId.UncleLou or NpcId.Danny or NpcId.Nadia or NpcId.Rocco when StoryPlan.FairIsHoldingOut(state) => OutOfSight,
             NpcId.UncleLou => hour is >= 13 and < 19 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.HandlerBriefing)
                 ? new(ZoneId.Courtyard, 10.2f, 4.2f, Direction.S)
                 : new(ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),

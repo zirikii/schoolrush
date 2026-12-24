@@ -156,6 +156,7 @@ public static partial class SceneLibrary
             new Pause(1.8f),
             new Say(Tessa, "That was forty dollars. You are all wearing forty dollars."),
             new Say(Lou, "It works!"),
+            new Walk(Lou, new(16.4f, 11.0f), new(16.6f, 8.6f), new(15.8f, 7.6f)),
 
             new Say(Nadia, "Now, posts. He only wins if everybody's on their own. So nobody's on their own. {first}, you know us best. Put people where they shine."),
             new Say(Lou, "I shine near the cannon."),
@@ -632,8 +633,8 @@ public static partial class SceneLibrary
                 s.Place(Rocco, 13.8f, 12.7f);
                 s.Place(Tessa, 15.2f, 12.9f);
                 s.Place(Lou, 12.5f, 11.9f);
-                s.Place(Mercer, 10.6f, 11.7f);
-                s.Place(Pembrook, 14.4f, 11.7f);
+                s.Place(Mercer, 10.8f, 11.9f);
+                s.Place(Pembrook, 14.2f, 11.9f);
                 s.Place(Trunk, 8.4f, 13.7f);
                 s.MarkPicture("badge_case", SetPiece.FullCase, 16.7f, 13.6f);
                 s.Caption("That evening", "The front gate. One badge, slightly chalky.");

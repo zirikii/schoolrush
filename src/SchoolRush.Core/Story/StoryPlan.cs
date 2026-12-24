@@ -120,6 +120,10 @@ public static class StoryPlan
         : IsReady(state, MilestoneId.SchoolFairFinale) && !Played(state, SceneId.VipersShow) ? SceneId.FairOpens
         : null;
 
+    /// <summary>Viper has shown himself and is still at it. Between tries, everyone stays at their post except Tessa, who has a shop to run.</summary>
+    public static bool FairIsHoldingOut(GameState state) =>
+        Played(state, SceneId.VipersShow) && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale);
+
     /// <summary>Danny knows, and nobody has talked to him about it yet. He follows nobody, and helps nobody.</summary>
     public static bool DannyIsAway(GameState state) =>
         Played(state, SceneId.DannyFindsTheBadge) && !Played(state, SceneId.FullBench);

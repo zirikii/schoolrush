@@ -422,7 +422,8 @@ public static class CombatSystem
             var pc = combat.GetOrCreatePlayerCombat(p.PlayerId);
             pc.Downed = false;
             pc.InvulnTimer = 0.35f;
-            if (p.Hp < p.MaxHp * 0.6f) p.Hp = p.MaxHp;
+            // Another go at a fight that was lost starts from full health, not from what was left over.
+            if (p.Hp < p.MaxHp * 0.6f || prevStats is { Active: false, LastOutcomeVictory: false } && prevStats.EncounterId == encounterId) p.Hp = p.MaxHp;
             p.Stamina = p.MaxStamina;
         }
 

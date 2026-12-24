@@ -91,5 +91,6 @@ public static class SceneCast
     public static string WhereIs(GameState state, NpcState npc) =>
         npc.Zone != WillowCreekWorld.OutOfSight.Zone ? WillowCreekWorld.GetZone(npc.Zone).DisplayName
         : npc.Id == NpcId.ViperCrane && !IsViperUnmasked(state) ? "Around campus"
+        : StoryPlan.FairIsHoldingOut(state) && npc.Id != NpcId.ViperCrane ? "At the fair"
         : "Nobody has seen them";
 }

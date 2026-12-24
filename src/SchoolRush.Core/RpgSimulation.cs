@@ -506,7 +506,7 @@ public static class RpgSimulation
     {
         if (state.Mode != MultiplayerMode.Solo || !state.Sidekick.Recruited || !state.Sidekick.Following) return;
         // During the fight at the fair he is at his post. He comes back when it is over.
-        if (state.Combat is { Active: true, Fair: not null })
+        if (state.Combat is { Active: true, Fair: not null } || StoryPlan.FairIsHoldingOut(state))
         {
             state.Sidekick.Zone = WillowCreekWorld.OutOfSight.Zone;
             return;
