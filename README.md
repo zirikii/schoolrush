@@ -78,7 +78,7 @@ Any system can publish for any other, with one exception: `SchoolRush.app` has t
 
 ## LAN multiplayer
 
-Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 24766 as `SRUSH|CODE|PORT`. The guest looks for that beacon, then connects. If broadcast is blocked, join falls back to localhost so two copies on one PC still work. The host simulates the match and sends snapshots; the guest sends input.
+Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 24766 as `SRUSH|CODE|PORT`, on every network the computer is connected to. The guest looks for that beacon, then connects. The beacon also goes to the computer itself, so two copies on one machine work without a network. Windows, Ubuntu and Mac players can join each other. If a firewall asks, allow School Rush on private networks. The host simulates the match and sends snapshots; the guest sends input.
 
 ## Story
 

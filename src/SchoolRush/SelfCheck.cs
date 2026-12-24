@@ -31,6 +31,7 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
     private float _held;
     private bool _shotDue;
     private (int W, int H) _startSize;
+    private (int W, int H) _chosenSize;
     private LanLink? _host;
     private LanLink? _guest;
     private bool _greeted;
@@ -59,11 +60,15 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
             case Step.WindowedAgain:
                 if (_held < Settle || _shotDue) break;
                 Add("Back to a window", Size == _startSize, $"{Describe()}, started at {_startSize.W}x{_startSize.H}");
-                Next(() => display.StepSize(-1));
+                Next(() =>
+                {
+                    display.StepSize(-1);
+                    _chosenSize = (settings.WindowWidth, settings.WindowHeight);
+                });
                 break;
             case Step.Resized:
                 if (_held < Settle || _shotDue) break;
-                Add("Change window size", Size != _startSize, Describe());
+                Add("Change window size", Size == _chosenSize, _chosenSize == _startSize ? $"{Describe()}, the only size that fits this screen" : Describe());
                 Next(StartLan);
                 break;
             case Step.Lan:
@@ -140,7 +145,7 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
         }
         var heard = _greeted && host.Drain().Any(m => m is { Type: "hello", Name: "Sam" });
         if (!heard && _held < LanTimeout) return false;
-        Add("LAN room", heard, heard ? $"joined after {_held:0.0}s" : $"host: {host.Status}, guest: {guest.Status}");
+        Add("LAN room", heard && guest.BeaconFrom != null, heard ? $"joined after {_held:0.0}s, beacon from {guest.BeaconFrom?.ToString() ?? "nowhere"}" : $"host: {host.Status}, guest: {guest.Status}");
         guest.Dispose();
         host.Dispose();
         return true;

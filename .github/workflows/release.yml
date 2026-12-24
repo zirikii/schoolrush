@@ -77,7 +77,13 @@ jobs:
           curl -sSfL --retry 3 -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/26.3.2/mesa3d-26.3.2-release-msvc.7z
           echo "c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08  mesa.7z" | sha256sum -c
           7z e -bso0 -ounpacked mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll
-          ls -l unpacked
+          # Its first choice, Direct3D 12, stops the program on these runners.
+          echo "GALLIUM_DRIVER=llvmpipe" >> "$GITHUB_ENV"
+
+      - name: Use a normal screen size
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       - name: Start the game and check it
         env:

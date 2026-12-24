@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -26,6 +27,10 @@ public static class Protocol
         }
         return new string(chars);
     }
+
+    /// <summary>The address that reaches everyone on the network this IPv4 address belongs to.</summary>
+    public static IPAddress BroadcastAddress(IPAddress address, IPAddress mask) =>
+        new(address.GetAddressBytes().Zip(mask.GetAddressBytes(), (a, m) => (byte)(a | ~m)).ToArray());
 
     public static string NormalizeRoomCode(string raw)
     {
