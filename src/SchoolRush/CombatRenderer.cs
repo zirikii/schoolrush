@@ -378,6 +378,21 @@ public sealed class CombatRenderer
             }
         }
 
+        if (combat.Rounds is { } rounds)
+        {
+            var card = new UiRect(410, 136, 780, 52);
+            var (title, text) = RooftopRounds.Prompt(rounds);
+            _skin.TooltipCard(card, true);
+            _skin.HudText(title, card.X + 20, card.Y + 15, 2, UiSkin.WoodDark);
+            _skin.HudText(text, card.X + 236, card.Y + 18, 1, UiSkin.Ink);
+            for (var i = 0; i < RooftopRounds.Count; i++)
+            {
+                var pip = new UiRect(card.Right - 24 - (RooftopRounds.Count - i) * 30, card.Y + 15, 22, 22);
+                _skin.Fill(pip, UiSkin.WoodDark);
+                _skin.Fill(pip.Inset(3), i < rounds.Round || i == rounds.Round && rounds.BreakTimer > 0f ? UiSkin.Confirm : UiSkin.Parchment);
+            }
+        }
+
         // Bottom Combat Gadget Hotbar + Control Legend
         var player = state.LocalPlayer;
         var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);

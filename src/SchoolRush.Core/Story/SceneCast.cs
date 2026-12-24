@@ -14,6 +14,7 @@ public static class SceneCast
     public const string DannyWhisper = "danny_whisper";
     public const string Pembrook = "pembrook";
     public const string Nadia = "nadia";
+    public const string Tessa = "tessa";
     public const string Victor = "victor";
     public const string Vance = "vance";
     public const string Kid = "kid";
@@ -42,6 +43,7 @@ public static class SceneCast
         DannyWhisper => new("Danny Okafor", "Whispering", new(CastSheet.Act1, 4)),
         Pembrook => new("Mr. Pembrook", "Dorm Warden", new(CastSheet.Act1, 6), NpcId.MrPembrook),
         Nadia => new("Nadia Al-Mansoor", "Welcome Committee (all of it)", new(CastSheet.Act1, 8), NpcId.Nadia),
+        Tessa => new("Tessa Nguyen", "Supply Exchange", new(CastSheet.Act1, 7), NpcId.Tessa),
         Rocco => new("Rocco Kowalski", "Varsity Bully", new(CastSheet.Act1, 5), NpcId.Rocco),
         FirstYear => new("Pip", "First-year", new(CastSheet.Story, 8)),
         Victor => new("Victor Crane", "Senior", VictorLook, NpcId.ViperCrane),

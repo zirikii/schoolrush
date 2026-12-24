@@ -231,7 +231,7 @@ public sealed class FriendsAndARivalTests
         state.SceneDays.Clear();
         Assert.False(StoryPlan.LunchIsDue(state) || StoryPlan.BandPracticeIsDue(state));
         TalkTo(state, NpcId.Danny);
-        Assert.True(state.Scene == null);
+        Assert.Equal(SceneId.TrainWithDanny, state.Scene?.Id);
     }
 
     [Fact]

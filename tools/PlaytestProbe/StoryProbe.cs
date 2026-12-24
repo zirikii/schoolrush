@@ -48,7 +48,7 @@ internal sealed class StoryProbe : Game
         Exit();
     }
 
-    /// <summary>Every scene from Civic Day to the ice pack on the roof. Walking between them is left to the playthrough test.</summary>
+    /// <summary>Every scene from Civic Day to the sunset on the roof. Walking between them is left to the playthrough test.</summary>
     private void PlayTheScenes(string name, MultiplayerMode mode, int pick, bool careless = false)
     {
         var state = RpgSimulation.CreateNewCampaign(mode, "Sam", "Jules");
@@ -72,6 +72,35 @@ internal sealed class StoryProbe : Game
         PlayLesson($"{name}-9-lesson", state);
         SceneDirector.Start(state, SceneId.NineSeconds, 0);
         Play($"{name}-9-roof", state, pick);
+
+        foreach (var (training, friend) in StoryPlan.Training)
+        {
+            SceneDirector.Start(state, training, 0);
+            Play($"{name}-a-{friend}", state, pick, careless);
+            if (StoryPlan.Played(state, training)) continue;
+            SchoolLifeSystems.CloseSession(state, 0);
+            SceneDirector.Start(state, training, 0);
+            Play($"{name}-a-{friend}-another-day", state, 0);
+        }
+        SceneDirector.Start(state, SceneId.AfterCurfew, 0);
+        Play($"{name}-b-night", state, pick, careless);
+        Save($"{name}-b-roof-day", state);
+        SceneDirector.Start(state, SceneId.OnTheRoof, 0);
+        Play($"{name}-c-crowd", state, pick);
+        PlayRounds($"{name}-d-rounds", state);
+        Play($"{name}-e-owes", state, pick);
+    }
+
+    /// <summary>Shows each round and each break between them, with Rocco worn down at the end of every round.</summary>
+    private void PlayRounds(string name, GameState state)
+    {
+        for (var i = 0; state.Combat is { Active: true, Rounds: { } rounds } combat; i++)
+        {
+            var rocco = combat.Enemies[0];
+            if (i % 400 == 399) rocco.Hp = MathF.Max(0f, RooftopRounds.MinimumHealth(combat, rocco));
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Left: i % 90 is > 20 and < 30, DodgePressed: i % 90 == 25, LightAttackPressed: i % 14 == 0, HotbarSelect: -1) }, ScenePlayer.TickSeconds, []);
+            if (i % 60 == 40) Save($"{name}-{i / 60:000}-round{rounds.Round + 1}", state);
+        }
     }
 
     /// <summary>Lets the lessons run, with a picture every two seconds, then leaves the fight.</summary>

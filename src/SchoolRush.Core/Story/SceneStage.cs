@@ -92,6 +92,20 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
         state.ZoneTransitionCounter++;
     }
 
+    /// <summary>Puts everyone back at the start of a stretch they have to try again.</summary>
+    public void SendBack(ScenePoint to)
+    {
+        var zone = Leader.Zone;
+        CutTo(zone, OpenFloor(zone, to.X, to.Y), OpenFloor(zone, to.X, to.Y + 0.9f), Leader.Facing);
+    }
+
+    /// <summary>Ends the scene here, as if it had never started, so it can be offered again.</summary>
+    public void CallOff()
+    {
+        state.ActiveDialogueByPlayer.Clear();
+        state.Scene = null;
+    }
+
     /// <summary>Brings a co-op partner over when they are somewhere else.</summary>
     public void FetchPartner(ScenePoint near)
     {

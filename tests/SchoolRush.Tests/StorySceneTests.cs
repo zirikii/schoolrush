@@ -54,7 +54,7 @@ public sealed class StorySceneTests
                     Assert.True((s.ToastMessage?.Length ?? 0) <= SceneLayout.ToastChars, $"{s.ToastMessage}");
                     return false;
                 }), $"{id}, answer {pick}: stuck at beat {state.Scene?.Beat}");
-                foreach (var question in SceneLibrary.Get(id).Beats.OfType<Choose>())
+                foreach (var question in SceneLibrary.Get(id).Beats.OfType<Choose>().Where(q => player.Lines.Any(l => l.Choices.Count > 0 && l.Choices[0] == q.Options[0].Text)))
                     Assert.Equal([question.Options[Math.Min(pick, question.Options.Length - 1)].Flag], question.Options.Select(o => o.Flag).Where(state.WorldFlags.Contains));
                 return string.Join("\n", player.Lines.Select(l => l.CurrentText));
             }).Distinct().Count();
@@ -194,14 +194,14 @@ public sealed class StorySceneTests
     }
 
     [Fact]
-    public void OnlyTheUndercoverBriefingPlaysTheSneakingTrack()
+    public void OnlyTheSneakyScenesPlayTheSneakingTrack()
     {
         foreach (var id in Enum.GetValues<SceneId>())
         {
             var state = ReadyFor(id);
             Step(state, Idle);
             Assert.Equal(id, state.Scene!.Id);
-            Assert.Equal(id == SceneId.PelicanBriefing ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
+            Assert.Equal(id is SceneId.PelicanBriefing or SceneId.AfterCurfew ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
         }
     }
 
@@ -337,7 +337,7 @@ public sealed class StorySceneTests
             AssertFits(choose.Text);
             foreach (var option in choose.Options) Assert.True(Named(option.Text).Length <= SceneLayout.ChoiceChars, option.Text);
         }
-        foreach (var goal in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).Select(b => b switch { Explore e => e.Goal, TalkTo t => t.Goal, HoldStill h => h.Goal, Peek p => p.Goal, KeepTime k => k.Goal, _ => "" }))
+        foreach (var goal in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).Select(b => b switch { Explore e => e.Goal, TalkTo t => t.Goal, HoldStill h => h.Goal, Peek p => p.Goal, KeepTime k => k.Goal, Dodge d => d.Goal, Creep c => c.Goal, SlipPast s => s.Goal, _ => "" }))
             Assert.True(goal.Length * 8 <= SceneLayout.Goal(low: false).W - 40, goal);
 
         static void AssertFits(string text) => Assert.True(LinesOf(Named(text)) <= SceneLayout.TalkLines, text);

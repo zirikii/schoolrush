@@ -15,7 +15,15 @@ public enum SceneId
     BandPractice,
     RoccoShakedown,
     NineSeconds,
-    IcePack
+    IcePack,
+    TrainWithLou,
+    TrainWithNadia,
+    TrainWithTessa,
+    TrainWithDanny,
+    AfterCurfew,
+    TheHaiku,
+    OnTheRoof,
+    WhatRoccoOwes
 }
 
 /// <summary>What fills the screen behind a scene: the zone the players stand in, or the Chief's video call.</summary>
@@ -24,7 +32,7 @@ public enum SceneBackdrop { World, VideoCall }
 /// <summary>What every player wears for a scene instead of their own clothes.</summary>
 public enum SceneCostume { None, Mascot }
 
-public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note }
+public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge }
 
 /// <summary>The photo someone is holding up for the players to see. Danny takes most of them.</summary>
 public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve }
@@ -105,10 +113,18 @@ public sealed class SceneState
     [JsonIgnore]
     public int TappedSweep { get; set; }
 
+    /// <summary>Where the wet sponge in the air will land, or null between throws.</summary>
+    [JsonIgnore]
+    public ScenePoint? Sponge { get; set; }
+
+    /// <summary>When in this beat the sponge lands, or the next one is thrown.</summary>
+    [JsonIgnore]
+    public float SpongeTime { get; set; }
+
     [JsonIgnore]
     public int HeldVertical { get; set; }
 
-    /// <summary>Whether this look at the crib sheet has already been noticed, so one slip costs one scare.</summary>
+    /// <summary>Whether this look at the crib sheet, or this step, has already been noticed, so one slip costs one scare.</summary>
     [JsonIgnore]
     public bool PeekNoticed { get; set; }
 
@@ -181,6 +197,34 @@ public sealed record Peek(string Goal, string Watcher, float Seconds, string Cau
 /// one try, and a miss costs nothing but the sweep.
 /// </summary>
 public sealed record KeepTime(string Goal, int Hits, float SweepsPerSecond, Action<SceneStage, int> OnHit) : SceneBeat;
+
+/// <summary>
+/// Wet sponges fly at the players one at a time, each at the ring on the ground where it will land. Stepping out of the
+/// ring counts. Getting wet costs nothing and is remembered as a flag.
+/// </summary>
+public sealed record Dodge(string Goal, int Needed, string WetFlag) : SceneBeat;
+
+/// <summary>
+/// The players creep to a spot while someone is turned away, and freeze while they look. Moving then sends everyone back
+/// to the start. It is practice, so it costs nothing else.
+/// </summary>
+public sealed record Creep(string Goal, string Watcher, string Spot, ScenePoint From) : SceneBeat
+{
+    public float Pace { get; init; } = 0.4f;
+}
+
+/// <summary>Where Mr. Pembrook's round begins, and which of his waypoints he walks to first.</summary>
+public readonly record struct PatrolStart(float X, float Y, int Next);
+
+/// <summary>
+/// The players cross the hallway while Mr. Pembrook walks his real curfew round. Being caught sends everyone back to the
+/// start of the stretch for a little Suspicion, unless <see cref="LetsOff"/> says he looks away this time. His torch
+/// gets dimmer with every catch and then goes out, so nobody can be stuck here.
+/// </summary>
+public sealed record SlipPast(string Goal, string Spot, ScenePoint From, PatrolStart Patrol, Func<SceneStage, bool> LetsOff) : SceneBeat
+{
+    public Action<SceneStage, float>? EachTick { get; init; }
+}
 
 /// <summary>Opens the student ID form for every player and waits until all of them have filled it in.</summary>
 public sealed record FillInStudentId : SceneBeat;

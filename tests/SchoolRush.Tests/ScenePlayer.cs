@@ -67,6 +67,9 @@ public sealed class ScenePlayer(GameState state)
     {
         if (SceneDirector.RhythmMarker(state) is { } marker)
             return new RpgInputState(InteractPressed: scene.BeatTime > FormSeconds && marker is > 0.4f and < 0.6f);
+        if (scene.Sponge != null) return StepOutOf(scene.Sponge.Value);
+        if (SceneLibrary.Get(scene.Id).Beats[scene.Beat] is Creep creep && !Careless && scene.Find(creep.Watcher)!.Facing != Direction.N) return default;
+        if (SceneLibrary.Get(scene.Id).Beats[scene.Beat] is SlipPast slip) return Sneak(scene.Find(slip.Spot)!);
         if (scene.GoalProgress != null)
             return new RpgInputState(Down: scene.Id == SceneId.PopQuiz && (Careless || scene.Find(SceneCast.Mercer)!.Facing == Direction.N));
         var player = state.GetPlayer(scene.LeaderId);
@@ -86,6 +89,27 @@ public sealed class ScenePlayer(GameState state)
             Right: player.WorldX < x - near,
             Sprint: scene.Id == SceneId.CivicDay,
             InteractPressed: SceneDirector.Prompt(state, player.PlayerId) != null && _ticks % 12 == 0);
+    }
+
+    private RpgInputState StepOutOf(ScenePoint ring)
+    {
+        if (Careless) return default;
+        var player = state.GetPlayer(state.Scene!.LeaderId);
+        if (SceneStage.Distance(player, ring.X, ring.Y) > SceneDirector.SplashRadius + 0.3f) return default;
+        return ring.X > 9.5f ? new RpgInputState(Left: true) : new RpgInputState(Right: true);
+    }
+
+    /// <summary>Creeps along behind Mr. Pembrook and stands still whenever he looks this way.</summary>
+    private RpgInputState Sneak(SceneActor spot)
+    {
+        var (player, patrol) = (state.GetPlayer(state.Scene!.LeaderId), state.CurfewPatrol);
+        var (dx, dy) = (player.WorldX - patrol.WorldX, player.WorldY - patrol.WorldY);
+        var away = CombatSystem.Hypot(dx, dy);
+        var facingHere = (MathF.Cos(patrol.FacingAngleRad) * dx + MathF.Sin(patrol.FacingAngleRad) * dy) / Math.Max(0.1f, away) > 0.4f;
+        if (!Careless && (away < 2f || facingHere && away < 6f)) return new RpgInputState(Sneak: true);
+        var (x, y) = NextStepTo(player, spot);
+        const float near = 0.05f;
+        return new RpgInputState(Up: player.WorldY > y + near, Down: player.WorldY < y - near, Left: player.WorldX > x + near, Right: player.WorldX < x - near, Sneak: !Careless);
     }
 
     private (float X, float Y) NextStepTo(PlayerState player, SceneActor target)

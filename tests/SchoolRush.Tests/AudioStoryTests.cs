@@ -233,7 +233,7 @@ public class AudioStoryTests
         DormCustomization.TryMovePlacement(state, item.Id, item.TileX, item.TileY, item.Facing, out _, events);
         heard.UnionWith(events);
 
-        // Fighting: hold still beside Rocco and use every move over a bounded minute
+        // Fighting: hold still beside Rocco and use every move over a bounded time
         heard.UnionWith(Brawl(state));
 
         var missing = Enum.GetValues<SimSoundEvent>().Except(heard).ToList();
@@ -258,13 +258,14 @@ public class AudioStoryTests
         var events = new List<SimSoundEvent>();
         var combat = CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, 0, events);
         var player = state.LocalPlayer;
-        for (var i = 0; i < 60 * 60 && combat.Active; i++)
+        for (var i = 0; i < 60 * 150 && combat.Active; i++)
         {
             var rocco = combat.Enemies[0];
             player.Stamina = player.MaxStamina;
             player.Hp = player.MaxHp;
             if (i < 60 * 45) rocco.Hp = rocco.MaxHp;
             var beat = i % 240;
+            var guarding = i is > 60 * 15 and < 60 * 30;
             var closing = player.WorldX < rocco.WorldX - 0.9f;
             heard.UnionWith(Step(state, new RpgInputState(
                 Right: closing || beat == 130,
@@ -273,9 +274,9 @@ public class AudioStoryTests
                 Down: player.WorldY < rocco.WorldY - 0.4f,
                 LightAttackPressed: i > 60 * 45 ? i % 12 == 0 : beat == 10,
                 HeavyAttackPressed: beat == 60,
-                DodgePressed: beat == 130,
-                GadgetPressed: beat == 200,
-                BlockHeld: i is > 60 * 15 and < 60 * 30)));
+                DodgePressed: beat == 130 && !guarding,
+                GadgetPressed: beat == 200 && !guarding,
+                BlockHeld: guarding)));
         }
         Assert.False(combat.Active, "the fight should finish");
         heard.UnionWith(events);

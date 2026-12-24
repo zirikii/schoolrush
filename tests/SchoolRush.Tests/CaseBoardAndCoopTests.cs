@@ -77,20 +77,22 @@ public class CaseBoardAndCoopTests
         Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown));
 
-        // 6. TrainAndLevelUp: train Combat >= 2 and Investigation >= 2
-        SkillSystem.AwardXp(state, SkillId.Combat, 60, events);
-        SkillSystem.AwardXp(state, SkillId.Investigation, 60, events);
-        RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), 0.05f, events);
+        // 6. TrainAndLevelUp: three afternoons with friends, then the night Rocco sneaks out, which ends in bed
+        foreach (var id in new[] { SceneId.TrainWithLou, SceneId.TrainWithNadia, SceneId.TrainWithDanny, SceneId.AfterCurfew })
+        {
+            SceneDirector.Start(state, id, 0);
+            Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+        }
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp));
-
-        RpgSimulation.Sleep(state, 0, events);
 
         // 7. RooftopShowdown: rematch Rocco on Rooftop (launches real-time boss duel!)
         p.Zone = ZoneId.Rooftop;
         p.WorldX = 11.0f;
         p.WorldY = 6.2f;
         RpgSimulation.Interact(state, 0, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.OnTheRoof));
         ResolveActiveCombat(state, win: true, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.WhatRoccoOwes));
         ClearDialogue(state, 0);
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown));
         Assert.Contains("shed_gate_unlocked", state.WorldFlags);

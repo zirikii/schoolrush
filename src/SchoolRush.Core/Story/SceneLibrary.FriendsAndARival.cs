@@ -376,8 +376,8 @@ public static partial class SceneLibrary
             new Say(Lou, "There it is. Eat your peas.") { When = Chose(rematch) },
             new Say(Lou, "Also a plan! But he's guarding something, and we need to know what. So you'll want to be ready.") { When = Chose(avoid) },
             new Say(Lou, "Did he, now. Bad guys don't give cookies back. Hang on to that one.") { When = Chose(kind) },
-            new Say(Lou, "That heavy bag's right over there, and Martial Arts Club takes anybody with a pulse. Get your Combat up to Level 2."),
-            new Say(Lou, "And don't only hit things. Snoop a little. Spend time with your friends. Nobody ever got good on their own."),
+            new Say(Lou, "Here's the plan. Your friends all know something you don't. Nadia's got rhythm. Tessa's got gadgets. Danny's got a way of not being looked at. And I've got a bucket."),
+            new Say(Lou, "Three afternoons, one friend each. Pick who you like. Nobody ever got good on their own."),
             new Say(You, "Thanks, Lou."),
             new Say(Lou, "The pelican is proud of you, kid. But if anybody asks, I was up here for the gutters."),
             new Act(s =>

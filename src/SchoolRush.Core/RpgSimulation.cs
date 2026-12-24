@@ -161,23 +161,16 @@ public static class RpgSimulation
         var anyOutCurfew = state.Clock.IsCurfew && activePlayers.Any(p => !WillowCreekWorld.GetZone(p.Zone).IsSafeZone);
         SuspicionSystem.Tick(state, dt, allSafe, anyOutCurfew, events);
 
-        // Auto-unlock Milestone 6 once player finishes training at their own pace.
-        if (CaseBoard.CanComplete(state, MilestoneId.TrainAndLevelUp))
-        {
-            CaseBoard.CompleteMilestone(state, MilestoneId.TrainAndLevelUp, state.LocalPlayerId, events);
-            RefreshNpcSchedules(state);
-        }
-
-        StartFirstNightInTheEvening(state);
+        StartTheEveningAtHome(state);
     }
 
-    /// <summary>Someone who is home by the evening gets their tea without having to find the bed first.</summary>
-    private static void StartFirstNightInTheEvening(GameState state)
+    /// <summary>Someone who is home by the evening gets their tea, or their night walk, without having to find the bed first.</summary>
+    private static void StartTheEveningAtHome(GameState state)
     {
-        if (state.Clock.Hour < StoryPlan.EveningHour || state.Combat is { Active: true } || !StoryPlan.FirstNightIsDue(state)) return;
+        if (state.Clock.Hour < StoryPlan.EveningHour || state.Combat is { Active: true } || StoryPlan.EveningScene(state) is not { } evening) return;
         var connected = state.Players.Where(p => p.IsConnected).ToList();
         if (connected.Any(p => HasActiveDialogue(state, p.PlayerId) || SchoolLifeSystems.HasActiveSession(state, p.PlayerId))) return;
-        if (connected.FirstOrDefault(p => p.Zone == ZoneId.DormRoom) is { } home) SceneDirector.Start(state, SceneId.FirstNight, home.PlayerId);
+        if (connected.FirstOrDefault(p => p.Zone == ZoneId.DormRoom) is { } home) SceneDirector.Start(state, evening, home.PlayerId);
     }
 
     public static void DismissAct1Victory(GameState state)
@@ -564,6 +557,13 @@ public static class RpgSimulation
         state.Sidekick.Facing = player.Facing;
     }
 
+    /// <summary>Everybody comes to watch the first time. A rematch goes straight to the fight.</summary>
+    private static void ChallengeRocco(GameState state, PlayerState player, List<SimSoundEvent> events)
+    {
+        if (StoryPlan.Played(state, SceneId.OnTheRoof)) CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, player.PlayerId, events);
+        else SceneDirector.Start(state, SceneId.OnTheRoof, player.PlayerId);
+    }
+
     private static void InteractWithNpc(GameState state, PlayerState player, NpcId id, List<SimSoundEvent> events)
     {
         var npc = state.Npcs.First(n => n.Id == id);
@@ -572,6 +572,14 @@ public static class RpgSimulation
             npc.TalkedToday = true;
             SchoolLifeSystems.AddFriendship(state, id, 10, events);
             SkillSystem.AwardXp(state, SkillId.Charm, 8, events);
+        }
+
+        var alibiFirst = id == NpcId.UncleLou && !state.JanitorAlibiUsedToday && state.Suspicion > 5f;
+        if (!alibiFirst && StoryPlan.TrainingWith(state, id) is { } training)
+        {
+            SceneDirector.Start(state, training, player.PlayerId);
+            events.Add(SimSoundEvent.Interact);
+            return;
         }
 
         var pages = new List<string>();
@@ -659,7 +667,7 @@ public static class RpgSimulation
                 }
                 else if (StoryPlan.IsReady(state, MilestoneId.RooftopShowdown) && player.Zone == ZoneId.Rooftop)
                 {
-                    CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, player.PlayerId, events);
+                    ChallengeRocco(state, player, events);
                     return;
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.EarlyBullyBeatdown))
@@ -678,7 +686,7 @@ public static class RpgSimulation
                 }
                 else
                 {
-                    pages.Add("Not ready for a Rooftop rematch yet, transfer! Punch that heavy bag until Combat hits Lv 2 and sharpen your detective skills!");
+                    pages.Add("I heard you're training for a rematch. Good. I don't want it to be boring. Take your time. Stretch.");
                 }
                 break;
 
@@ -756,7 +764,7 @@ public static class RpgSimulation
         switch (prop.Kind)
         {
             case PropKind.Bed:
-                if (StoryPlan.FirstNightIsDue(state)) SceneDirector.Start(state, SceneId.FirstNight, player.PlayerId);
+                if (StoryPlan.EveningScene(state) is { } evening) SceneDirector.Start(state, evening, player.PlayerId);
                 else Sleep(state, player.PlayerId, events);
                 return;
 
@@ -921,7 +929,7 @@ public static class RpgSimulation
             case PropKind.SparringMat:
                 if (StoryPlan.IsReady(state, MilestoneId.RooftopShowdown))
                 {
-                    CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, player.PlayerId, events);
+                    ChallengeRocco(state, player, events);
                 }
                 else
                 {
