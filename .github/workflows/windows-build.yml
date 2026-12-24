@@ -20,7 +20,9 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Test
-        run: dotnet test SchoolRush.sln -c Release
+        run: >
+          dotnet test SchoolRush.sln -c Release
+          -p:RestoreSources=https://api.nuget.org/v3/index.json
 
       - name: Publish self-contained win-x64
         run: >
@@ -29,6 +31,7 @@ jobs:
           -r win-x64
           --self-contained true
           -p:PublishSingleFile=true
+          -p:RestoreSources=https://api.nuget.org/v3/index.json
           -o publish/SchoolRush-win-x64
 
       - name: Verify playtest layout
