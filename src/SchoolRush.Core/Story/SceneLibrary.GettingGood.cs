@@ -41,7 +41,7 @@ public static partial class SceneLibrary
     /// <summary>3.2 with Lou: get out of the way first, then hit back.</summary>
     private static SceneScript TrainWithLou()
     {
-        const string wet = "lou_soaked";
+        const string wet = "lou_soaked", empty = "lou_bucket_empty";
 
         return new SceneScript(MusicTrack.ClassroomStudy, null,
         [
@@ -62,9 +62,10 @@ public static partial class SceneLibrary
             new Say(Lou, "Lesson one. When something's coming at you, be somewhere else. It worked on burglars. It worked on my in-laws."),
             new Say(You, "What's in the bucket, Lou?"),
             new Say(Lou, "Education."),
-            new Dodge("Watch the ring on the ground, and be out of it before the sponge lands", 5, wet),
-            new Say(Lou, "Look at that. Dry as a biscuit. I'm almost disappointed.") { When = state => !Chose(wet)(state) },
-            new Say(Lou, "You're mostly water now. But the last few missed, and the last few are the ones that count.") { When = Chose(wet) },
+            new Dodge("Watch the ring on the ground, and be out of it before the sponge lands", 5, wet, empty),
+            new Say(Lou, "Look at that. Dry as a biscuit. I'm almost disappointed.") { When = state => !Chose(wet)(state) && !Chose(empty)(state) },
+            new Say(Lou, "You're mostly water now. But the last few missed, and the last few are the ones that count.") { When = state => Chose(wet)(state) && !Chose(empty)(state) },
+            new Say(Lou, "Well, the bucket's empty, and you're not. We'll call it a draw.") { When = Chose(empty) },
             new Say(Danny, "I got one in the lens! From over HERE!"),
             new Say(Lou, "Lesson two. A big guy swings and misses, he's wobbling. That's your turn. One good one while he wobbles, then get out."),
             new Act(s => s.CutTo(ZoneId.Rooftop, new(15.2f, 5.2f), new(14.0f, 6.4f), Direction.E)),

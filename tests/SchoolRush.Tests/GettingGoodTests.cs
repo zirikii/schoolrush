@@ -100,7 +100,7 @@ public sealed class GettingGoodTests
     }
 
     [Fact]
-    public void SpongesNeverStopComingUntilFiveMissAndGettingWetIsRemembered()
+    public void FiveSpongesHaveToMissAndGettingWetIsRemembered()
     {
         foreach (var careless in new[] { false, true })
         {
@@ -117,6 +117,22 @@ public sealed class GettingGoodTests
             var after = new ScenePlayer(state);
             Assert.True(after.PlayScene(SceneId.TrainWithLou));
             Assert.Equal(careless, after.Lines.Any(l => l.CurrentText.Contains("mostly water", StringComparison.Ordinal)));
+        }
+    }
+
+    [Fact]
+    public void NobodyIsStuckInALessonTheyNeverGetTheHangOf()
+    {
+        foreach (var lesson in new[] { SceneId.TrainWithLou, SceneId.TrainWithDanny })
+        foreach (var mode in new[] { MultiplayerMode.Solo, MultiplayerMode.Host })
+        {
+            var state = TrainingMorning(mode);
+            SceneDirector.Start(state, lesson, 0);
+            var player = new ScenePlayer(state) { Careless = true };
+            Assert.True(player.PlayScene(lesson), $"{lesson}, {mode}");
+            Assert.True(StoryPlan.Played(state, lesson));
+            Assert.Equal(lesson == SceneId.TrainWithLou, player.Lines.Any(l => l.CurrentText.Contains("the bucket's empty", StringComparison.Ordinal)));
+            Assert.False(player.Lines.Any(l => l.CurrentText.Contains("mostly water", StringComparison.Ordinal)));
         }
     }
 

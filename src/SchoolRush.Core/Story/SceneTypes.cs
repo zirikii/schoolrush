@@ -203,13 +203,14 @@ public sealed record KeepTime(string Goal, int Hits, float SweepsPerSecond, Acti
 
 /// <summary>
 /// Wet sponges fly at the players one at a time, each at the ring on the ground where it will land. Stepping out of the
-/// ring counts. Getting wet costs nothing and is remembered as a flag.
+/// ring counts. Getting wet costs nothing and is remembered as a flag. After half a minute the bucket is empty, which is
+/// remembered too, so nobody can be stuck here.
 /// </summary>
-public sealed record Dodge(string Goal, int Needed, string WetFlag) : SceneBeat;
+public sealed record Dodge(string Goal, int Needed, string WetFlag, string EmptyFlag) : SceneBeat;
 
 /// <summary>
 /// The players creep to a spot while someone is turned away, and freeze while they look. Moving then sends everyone back
-/// to the start. It is practice, so it costs nothing else.
+/// to the start. It is practice, so it costs nothing else, and after half a minute it stops costing even that.
 /// </summary>
 public sealed record Creep(string Goal, string Watcher, string Spot, ScenePoint From) : SceneBeat
 {

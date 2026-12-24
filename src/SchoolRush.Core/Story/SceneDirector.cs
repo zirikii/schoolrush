@@ -23,6 +23,9 @@ public static class SceneDirector
     private const float LastFlightSeconds = 0.75f;
     private const float BetweenSpongesSeconds = 0.5f;
 
+    /// <summary>How long a training game goes on before it lets a player through who never gets the hang of it.</summary>
+    private const float PatienceSeconds = 30f;
+
     private const float CaughtSuspicion = 4f;
     private const float DimmerEachCatch = 0.75f;
     /// <summary>A torch dimmer than this goes out, so after a few catches anybody can walk past him.</summary>
@@ -406,6 +409,11 @@ public static class SceneDirector
         var done = scene.GoalProgress ?? 0f;
         if (scene.Sponge is not { } mark)
         {
+            if (scene.BeatTime > PatienceSeconds)
+            {
+                stage.State.WorldFlags.Add(dodge.EmptyFlag);
+                return true;
+            }
             var players = stage.Players.ToList();
             var target = players[(int)scene.BeatTime % players.Count];
             var flight = FirstFlightSeconds + (LastFlightSeconds - FirstFlightSeconds) * done;
@@ -442,6 +450,11 @@ public static class SceneDirector
         foreach (var player in stage.Players) player.WalkPhase = 0f;
         if (scene.PeekNoticed || !AnyoneMoving(stage, inputs)) return false;
         scene.PeekNoticed = true;
+        if (scene.BeatTime > PatienceSeconds)
+        {
+            stage.Callout(stage.Leader.WorldX, stage.Leader.WorldY - 1f, "He thinks you're a fern!", "#7FD87E");
+            return false;
+        }
         stage.SendBack(creep.From);
         stage.Callout(stage.Leader.WorldX, stage.Leader.WorldY - 1f, "Seen! Back you go.", "#F6D476");
         stage.Events.Add(SimSoundEvent.Error);
