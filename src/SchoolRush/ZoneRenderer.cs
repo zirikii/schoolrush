@@ -762,7 +762,7 @@ public sealed class ZoneRenderer
     {
         if (state.Clock.Hour >= NightHour)
         {
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(24, 34, 72) * (zone.IsIndoor ? 0.16f : 0.28f));
+            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(24, 34, 72) * (zone.IsIndoor ? 0.3f : 0.36f));
         }
         else if (state.Clock.Hour >= 17)
         {

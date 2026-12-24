@@ -10,7 +10,7 @@ public static class SceneLayout
     public const int TalkLines = 3;
     public const int ChoiceTextX = 38;
     public const int ChoiceChars = 50;
-    public const int ToastChars = 64;
+    public const int ToastChars = 53;
     public const int ChiefScale = 12;
     public const int SelfScale = 4;
     public const string SkipText = "[Backspace] Skip scene";
@@ -42,14 +42,17 @@ public static class SceneLayout
         return new(talk.Right - w, first + index * ChoiceStep, w, ChoiceH);
     }
 
-    public static UiRect Goal => new(Width / 2 - 400, Inset, 800, 44);
+    /// <summary>The goal moves to the bottom when what it asks for is high in the picture, so it does not cover it.</summary>
+    public static bool GoalSitsLow(GameState state) => SceneDirector.TalkTarget(state) is { Y: < 3.2f };
+
+    public static UiRect Goal(bool low) => new(Width / 2 - 400, low ? HudLayout.DesignHeight - Inset - 44 : Inset, 800, 44);
     public static UiRect Suspicion => new(Inset, Inset, 340, 44);
     public static UiRect SkipHint => new(Width - Inset - 210, Inset, 210, 36);
     public static UiRect Caption(bool onTop) => new(Width / 2 - 330, onTop ? Talk(true).Bottom + 16 : 92, 660, 66);
 
-    /// <summary>On a call the toast lies on the Chief's desk, so it does not cover her face.</summary>
-    public static UiRect Toast(SceneBackdrop backdrop) =>
-        new(Width / 2 - 270, backdrop == SceneBackdrop.VideoCall ? CallScreen.Bottom - 39 : 264, 540, 38);
+    /// <summary>In the corner the talk leaves free. On a call the toast lies on the Chief's desk, so it does not cover her face.</summary>
+    public static UiRect Toast(SceneBackdrop backdrop, bool onTop = false) =>
+        backdrop == SceneBackdrop.VideoCall ? new(Width / 2 - 270, CallScreen.Bottom - 39, 540, 38) : new(Width - Inset - 446, onTop ? HudLayout.DesignHeight - Inset - 88 : 60, 446, 38);
 
     public static UiRect CallScreen => new(290, 60, 1020, 680);
 

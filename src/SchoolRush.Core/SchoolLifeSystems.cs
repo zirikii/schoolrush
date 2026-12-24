@@ -674,7 +674,7 @@ public static class SchoolLifeSystems
         var gained = npc.FriendshipHearts - oldHearts;
         if (gained > 0)
         {
-            state.ToastMessage = $"{SceneCast.KnownAs(state, npc).Name} reached {npc.FriendshipHearts}/5 Friendship Hearts! ({GetPerkLabel(state, id)})";
+            state.ToastMessage = $"{SceneCast.KnownAs(state, npc).Name} reached {npc.FriendshipHearts}/5 Friendship Hearts!";
             state.ToastTimer = 4f;
             events?.Add(SimSoundEvent.SkillUp);
         }

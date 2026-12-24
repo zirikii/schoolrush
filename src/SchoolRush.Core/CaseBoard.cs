@@ -269,7 +269,7 @@ public static class CaseBoard
         var next = state.CaseBoard.Milestones.FirstOrDefault(m => !m.Completed);
         if (next != null) state.CaseBoard.PinnedMilestoneId = next.Id;
         state.ToastMessage = tagTeam
-            ? $"Milestone complete (Co-op Tag-Team +$20): {node.Title}"
+            ? $"Done together (+$20): {node.Title}"
             : $"Milestone complete: {node.Title}";
         state.ToastTimer = 4.5f;
         events?.Add(SimSoundEvent.MilestoneComplete);
