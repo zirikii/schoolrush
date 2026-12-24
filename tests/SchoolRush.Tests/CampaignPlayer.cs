@@ -3,8 +3,8 @@ using SchoolRush.Core;
 namespace SchoolRush.Tests;
 
 /// <summary>
-/// Plays a solo campaign with key presses alone: it walks through doors, talks to people and uses props. Fights are
-/// won by emptying the other side's health, because the fight tests cover how hard they are.
+/// Plays a solo campaign with key presses alone: it walks through doors, talks to people, uses props and really fights.
+/// A lost fight is fought again, the way the story offers it.
 /// </summary>
 public sealed class CampaignPlayer(GameState state)
 {
@@ -13,6 +13,9 @@ public sealed class CampaignPlayer(GameState state)
     public Func<DialogueState, int> Pick { get; init; } = _ => 0;
 
     public float Seconds { get; private set; }
+
+    /// <summary>Every fight so far, defeats included.</summary>
+    public List<FightResult> Fights { get; } = [];
 
     /// <summary>Words shown so far, in scenes and in ordinary talk.</summary>
     public int Words { get; private set; }
@@ -47,15 +50,27 @@ public sealed class CampaignPlayer(GameState state)
         Press();
     }
 
+    /// <summary>Fights with a bot at the controls until it is won, or once when the story means it to be lost.</summary>
     public void Fight(CombatEncounterId id, bool win = true)
     {
-        Assert.True(state.Combat is { Active: true } && state.Combat.EncounterId == id, $"{id} did not start");
-        for (var i = 0; i < 6000 && state.Combat!.Active; i++)
+        const float longestFightSeconds = 240f;
+        const int mostTries = 12;
+        for (var tries = 1; ; tries++)
         {
-            if (win) foreach (var enemy in state.Combat.Enemies) enemy.Hp = 0f;
-            Step(default);
+            Assert.True(state.Combat is { Active: true } && state.Combat.EncounterId == id, $"{id} did not start");
+            var health = state.Combat!.Enemies.Sum(e => e.Hp);
+            var fighter = new AutoPlayer(state, BotSkill.Average, seed: tries);
+            Assert.True(fighter.PlayUntil(s => !s.Combat!.Active, longestFightSeconds), $"{id} never ended");
+            fighter.NextInputs();
+            var fight = fighter.Fights.Single();
+            Fights.Add(fight);
+            Seconds += fighter.Seconds;
+            Assert.True(fight.Seconds > 2f, $"{id} was over in {fight.Seconds:0.0} seconds, with {health} health to get through");
+            if (fight.Won == win) break;
+            Assert.True(win, $"{id} is meant to be lost");
+            Assert.True(tries < mostTries, $"{id} was lost {tries} times in a row");
+            Assert.True(new AutoPlayer(state).PlayUntil(s => s.Combat is { Active: true }, longestFightSeconds), $"{id} is not offered again after losing it");
         }
-        Assert.False(state.Combat!.Active);
         Listen();
     }
 

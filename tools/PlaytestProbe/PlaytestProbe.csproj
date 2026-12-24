@@ -7,6 +7,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SchoolRush\SchoolRush.csproj" />
-    <Compile Include="..\..\tests\SchoolRush.Tests\ScenePlayer.cs" />
   </ItemGroup>
 </Project>

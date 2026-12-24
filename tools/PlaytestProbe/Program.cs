@@ -8,6 +8,8 @@ switch (args)
     case ["fights", var rounds] when int.TryParse(rounds, out var count) && count > 0:
         FightProbe.Run(count);
         return 0;
+    case ["campaign", .. var many] when many.Length <= 1:
+        return FightProbe.RunCampaign(many is [var n] ? int.Parse(n) : 3);
     case ["shots", var folder]:
         Directory.CreateDirectory(folder);
         using (var shots = new ShotProbe(folder)) shots.Run();
@@ -18,6 +20,6 @@ switch (args)
         using (var story = new StoryProbe(folder, width, height)) story.Run();
         return 0;
     default:
-        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | shots <folder> | story <folder> [width height]");
+        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | campaign [runs] | shots <folder> | story <folder> [width height]");
         return 1;
 }

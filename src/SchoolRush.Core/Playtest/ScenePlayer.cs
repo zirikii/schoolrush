@@ -1,13 +1,15 @@
-using SchoolRush.Core;
+namespace SchoolRush.Core;
 
-namespace SchoolRush.Tests;
-
-/// <summary>Plays story scenes with ordinary key presses, one tick at a time, like a person who reads quickly.</summary>
+/// <summary>
+/// Plays story scenes with ordinary key presses, one tick at a time, like a person who reads quickly. The tests, the
+/// probes and the auto-play in developer mode all use it.
+/// </summary>
 public sealed class ScenePlayer(GameState state)
 {
     public const float TickSeconds = 1f / 60f;
 
     private const float FormSeconds = 0.2f;
+    private const float SecondsPerLetter = 0.03f;
 
     private int _ticks;
 
@@ -19,6 +21,9 @@ public sealed class ScenePlayer(GameState state)
 
     /// <summary>What everyone who is not leading holds down.</summary>
     public RpgInputState Follower { get; init; }
+
+    /// <summary>How long every line stays up before it is answered or closed, on top of the time it takes to read. Zero is as fast as the game allows.</summary>
+    public float LineSeconds { get; init; }
 
     public List<SimSoundEvent> Events { get; } = [];
 
@@ -40,12 +45,15 @@ public sealed class ScenePlayer(GameState state)
 
     public bool PlayScene(SceneId id) => PlayUntil(s => s.Scene?.Id != id);
 
-    public void Tick()
+    public void Tick() => RpgSimulation.Step(state, NextInputs(), TickSeconds, Events);
+
+    /// <summary>What everyone presses for the next tick.</summary>
+    public Dictionary<int, RpgInputState> NextInputs()
     {
         if (state.Scene is not { } scene) throw new InvalidOperationException("No scene is on.");
         foreach (var player in state.Players)
         {
-            if (scene.BeatTime > FormSeconds && SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
+            if (scene.BeatTime > FormSeconds + LineSeconds && SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
                 CharacterCustomization.Apply(state, player.PlayerId, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = player.Appearance, Alias = player.Name });
         }
         var line = RpgSimulation.GetDialogue(state, scene.LeaderId);
@@ -53,13 +61,17 @@ public sealed class ScenePlayer(GameState state)
 
         var inputs = state.Players.Where(p => p.IsConnected).ToDictionary(p => p.PlayerId, _ => Follower);
         inputs[scene.LeaderId] = line != null ? Answer(line) : scene.Goal != null ? Walk(scene) : default;
-        RpgSimulation.Step(state, inputs, TickSeconds, Events);
         _ticks++;
+        return inputs;
     }
+
+    /// <summary>How long a bot leaves some words on screen: a moment, and then as long as they take to read.</summary>
+    public static float ReadingSeconds(string text, float lineSeconds) =>
+        lineSeconds <= 0f ? 0f : lineSeconds + text.Length * SecondsPerLetter;
 
     private RpgInputState Answer(DialogueState line)
     {
-        var press = _ticks % 12 == 0;
+        var press = _ticks % 12 == 0 && state.Scene!.BeatTime >= ReadingSeconds(line.CurrentText, LineSeconds);
         return line.Choices.Count > 0 ? new RpgInputState(HotbarSelect: press ? Math.Min(Pick(line), line.Choices.Count - 1) : -1) : new RpgInputState(InteractPressed: press);
     }
 

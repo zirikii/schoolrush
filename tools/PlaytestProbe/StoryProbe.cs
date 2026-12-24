@@ -1,7 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using SchoolRush.Core;
-using SchoolRush.Tests;
 
 namespace SchoolRush.PlaytestProbe;
 
