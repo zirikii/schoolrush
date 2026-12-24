@@ -134,7 +134,7 @@ public sealed class GettingGoodTests
     [Fact]
     public void NobodyIsStuckInALessonTheyNeverGetTheHangOf()
     {
-        foreach (var lesson in new[] { SceneId.TrainWithLou, SceneId.TrainWithDanny })
+        foreach (var lesson in StoryPlan.Training.Select(t => t.Scene).Append(SceneId.BandPractice))
         foreach (var mode in new[] { MultiplayerMode.Solo, MultiplayerMode.Host })
         {
             var state = TrainingMorning(mode);

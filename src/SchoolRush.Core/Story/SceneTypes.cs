@@ -197,7 +197,7 @@ public sealed record Peek(string Goal, string Watcher, float Seconds, string Cau
 
 /// <summary>
 /// A marker sweeps along a bar, and anyone tapping the talk key while it is in the middle counts as a hit. Every sweep gets
-/// one try, and a miss costs nothing but the sweep.
+/// one try, and a miss costs nothing but the sweep. The middle grows for anyone who takes a while.
 /// </summary>
 public sealed record KeepTime(string Goal, int Hits, float SweepsPerSecond, Action<SceneStage, int> OnHit) : SceneBeat;
 

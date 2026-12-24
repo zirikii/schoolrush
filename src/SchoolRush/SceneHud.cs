@@ -85,15 +85,15 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
 
     private void DrawRhythm(SceneState scene, GameSettings settings, float marker)
     {
-        const float zone = SceneDirector.RhythmTo - SceneDirector.RhythmFrom;
+        var (from, to) = SceneDirector.RhythmWindow(scene);
         const int progressH = 7;
         DrawCard(SceneLayout.Goal(low: false), WithKeys(scene.Goal!, settings));
         var bar = SceneLayout.Rhythm with { H = SceneLayout.Rhythm.H - progressH };
         var inner = bar.Inset(3);
-        var onBeat = marker is >= SceneDirector.RhythmFrom and <= SceneDirector.RhythmTo;
+        var onBeat = marker >= from && marker <= to;
         skin.Fill(bar, UiSkin.Ink);
         skin.Fill(inner, UiSkin.Parchment);
-        skin.Fill(inner.X + (int)(inner.W * SceneDirector.RhythmFrom), inner.Y, (int)(inner.W * zone), inner.H, onBeat ? new Color(150, 222, 128) : new Color(112, 178, 98));
+        skin.Fill(inner.X + (int)(inner.W * from), inner.Y, (int)(inner.W * (to - from)), inner.H, onBeat ? new Color(150, 222, 128) : new Color(112, 178, 98));
         skin.ColorBar(bar.X, bar.Bottom + 1, bar.W, progressH - 1, scene.GoalProgress ?? 0f, UiSkin.Confirm);
         skin.Fill(inner.X + (int)((inner.W - 12) * marker), bar.Y - 2, 12, bar.H + 4, UiSkin.AlertRed);
     }

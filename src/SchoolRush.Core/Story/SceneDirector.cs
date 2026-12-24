@@ -32,9 +32,11 @@ public static class SceneDirector
     private const float ShortestBeam = 1.6f;
     private const float LookAwaySeconds = 3.5f;
 
-    /// <summary>The part of the rhythm bar that counts, as in a club session.</summary>
-    public const float RhythmFrom = 0.34f;
-    public const float RhythmTo = 0.66f;
+    /// <summary>The part of the rhythm bar that counts, as in a club session, and when it starts and stops growing to fill the bar.</summary>
+    private const float RhythmFrom = 0.34f;
+    private const float RhythmTo = 0.66f;
+    private const float RhythmEasesAfterSeconds = 12f;
+    private const float RhythmFillsAfterSeconds = 24f;
 
     /// <summary>Opens a new campaign on Civic Day. The scenes end in the dorm on Monday morning, where the campaign starts without them.</summary>
     public static void StartOpening(GameState state) => Start(state, SceneId.CivicDay, leaderId: 0);
@@ -120,6 +122,16 @@ public static class SceneDirector
         if (state.Scene is not { } scene || Current(scene) is not KeepTime keep) return null;
         var sweeps = scene.BeatTime * keep.SweepsPerSecond;
         return (int)sweeps % 2 == 0 ? sweeps % 1f : 1f - sweeps % 1f;
+    }
+
+    /// <summary>
+    /// The part of the rhythm bar that counts right now. A sweep gets one try, so someone hammering the key spends every try at
+    /// the edge. The part grows until even that counts, so nobody is stuck here.
+    /// </summary>
+    public static (float From, float To) RhythmWindow(SceneState scene)
+    {
+        var eased = Math.Clamp((scene.BeatTime - RhythmEasesAfterSeconds) / (RhythmFillsAfterSeconds - RhythmEasesAfterSeconds), 0f, 1f);
+        return (RhythmFrom * (1f - eased), RhythmTo + (1f - RhythmTo) * eased);
     }
 
     /// <summary>The person a player can talk to right now, while a scene is waiting for that.</summary>
@@ -495,7 +507,8 @@ public static class SceneDirector
         if (scene.BeatTime < MinimumLineSeconds || scene.TappedSweep == sweep) return false;
         if (!stage.Players.Any(p => inputs.GetValueOrDefault(p.PlayerId).InteractPressed)) return false;
         scene.TappedSweep = sweep;
-        if (RhythmMarker(stage.State) is not (>= RhythmFrom and <= RhythmTo))
+        var (from, to) = RhythmWindow(scene);
+        if (RhythmMarker(stage.State) is not { } marker || marker < from || marker > to)
         {
             stage.Callout(stage.Leader.WorldX, stage.Leader.WorldY - 1f, "Nearly!", "#F6D476");
             stage.Events.Add(SimSoundEvent.Error);

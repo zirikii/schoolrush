@@ -96,13 +96,12 @@ public sealed class FriendsAndARivalTests
         SceneDirector.Start(state, SceneId.BandPractice, 0);
         Assert.True(new ScenePlayer(state).PlayUntil(s => SceneDirector.RhythmMarker(s) != null));
         var beat = state.Scene!.Beat;
-        for (var i = 0; i < 60 * 30; i++) Step(state, Idle);
-        Assert.Equal((beat, 0f), (state.Scene.Beat, state.Scene.GoalProgress));
 
-        // Tapping on every tick uses up each sweep at its edge, where it does not count
-        for (var i = 0; i < 60 * 30; i++) Step(state, Idle with { InteractPressed = true });
-        Assert.True(state.Scene.GoalProgress < 1f);
-        Assert.Equal(beat, state.Scene.Beat);
+        // Tapping on every tick uses up each sweep at its edge, where it does not count until the middle has grown to fill the bar
+        for (var i = 0; i < 60 * 12; i++) Step(state, Idle with { InteractPressed = true });
+        Assert.Equal((beat, 0f), (state.Scene.Beat, state.Scene.GoalProgress));
+        for (var i = 0; i < 60 * 20 && state.Scene.Beat == beat; i++) Step(state, Idle with { InteractPressed = true });
+        Assert.NotEqual(beat, state.Scene.Beat);
         Assert.True(new ScenePlayer(state).PlayScene(SceneId.BandPractice));
     }
 

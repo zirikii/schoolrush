@@ -66,7 +66,7 @@ public sealed class ScenePlayer(GameState state)
     private RpgInputState Walk(SceneState scene)
     {
         if (SceneDirector.RhythmMarker(state) is { } marker)
-            return new RpgInputState(InteractPressed: scene.BeatTime > FormSeconds && marker is > 0.4f and < 0.6f);
+            return new RpgInputState(InteractPressed: scene.BeatTime > FormSeconds && (Careless || marker is > 0.4f and < 0.6f));
         if (scene.Sponge != null) return StepOutOf(scene.Sponge.Value);
         if (SceneLibrary.Get(scene.Id).Beats[scene.Beat] is Creep creep && !Careless && scene.Find(creep.Watcher)!.Facing != Direction.N) return default;
         if (SceneLibrary.Get(scene.Id).Beats[scene.Beat] is SlipPast slip) return Sneak(scene.Find(slip.Spot)!);
