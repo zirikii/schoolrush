@@ -121,7 +121,7 @@ judge how hard a fight feels.
 xvfb-run -a dotnet run --project tools/PlaytestProbe -c Release -- shots /tmp/shots
 ```
 
-Leave out `xvfb-run -a` on a machine with a display. Screenshots only, no video. Open and check:
+Leave out `xvfb-run -a` on a machine with a display. Open and check:
 
 - `zone-*.png`: red solids sit under the art, with no red over open floor; green exits are
   reachable; cyan and yellow foot boxes are clear of red.
@@ -134,7 +134,17 @@ Leave out `xvfb-run -a` on a machine with a display. Screenshots only, no video.
 - `rocco-finisher-*.png`: Rocco glows gold, is in the air, then Sam is flat. No red warning, because it
   cannot be dodged.
 
-**4. By hand**: walk into each person from all four sides, fight with your back in a corner, and
+**4. Video**
+
+```bash
+tools/record-playtest.sh tools/playtests/toolkit-tour.txt tour.mp4
+```
+
+Write a short script that jumps to the place you changed and turns on the physics view (F10), which
+draws the simulation's own boxes and attack shapes. `SchoolRush --help` lists the script words. The
+README's Playtesting section has the rest of the tools.
+
+**5. By hand**: start with `--dev`, walk into each person from all four sides, fight with your back in a corner, and
 press attack or dodge during the freeze after a hit. For LAN, repeat as the guest.
 
 ## Common traps

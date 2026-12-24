@@ -9,6 +9,8 @@ public sealed class ScriptPlayer
     private const float GlideSeconds = 0.5f;
     private const float RestSeconds = 0.15f;
     private const float ClickSeconds = 0.12f;
+    /// <summary>Keys come up in between, or pressing the same one twice would look like holding it.</summary>
+    private const float ReleaseSeconds = 0.05f;
     private const float LabelSeconds = 1.2f;
 
     private readonly IReadOnlyList<ScriptStep> _steps;
@@ -78,7 +80,7 @@ public sealed class ScriptPlayer
                 Note = say.Text;
                 return true;
             case ScriptStep.Hold hold:
-                if (_time >= hold.Seconds) return true;
+                if (_time >= hold.Seconds) return _time >= hold.Seconds + ReleaseSeconds;
                 Keys = new KeyboardState([.. hold.Keys.Select(k => InputMap.TryParse(k, out var key) ? key : throw new ArgumentOutOfRangeException(nameof(step), k, null))]);
                 (KeyLabel, _labelLeft) = (string.Join(" + ", hold.Keys), LabelSeconds);
                 return false;

@@ -255,7 +255,8 @@ public sealed partial class SchoolRushGame
 
     private IEnumerable<string> StatusWords()
     {
-        yield return OpenGame is { } state && Act1Sequences.Current(state) is { } here ? $"{here.Code} {here.Title}" : _screen == Screen.Play ? "Co-op" : "Title";
+        yield return OpenGame is { } state ? Act1Sequences.Current(state) is { } here ? $"{here.Code} {here.Title}" : "Between parts"
+            : _screen == Screen.Play ? "Co-op" : "Title";
         if (_assists.GodMode) yield return "God mode";
         if (AutoPlaying) yield return "Auto-play";
         if (_assists.Speed != 1f) yield return $"Speed {SpeedText}";
