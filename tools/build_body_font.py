@@ -1,5 +1,5 @@
 """Rasterize the HUD body font (JetBrains Mono Bold, SIL OFL 1.1) at every
-pixel size the window scales can ask for, with antialiasing off so each size
+pixel size a window up to 5K can ask for, with antialiasing off so each size
 is native-resolution pixel text rather than a resampled bitmap.
 
 Writes src/SchoolRush/Content/body-font.png and body-font.json.
@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "src", "SchoolRush", "Content")
 TTF = "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf"
-SIZES = range(8, 25)
+SIZES = range(8, 41)
 GLYPHS = [chr(c) for c in range(32, 128)]
 PAD = 1
 

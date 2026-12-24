@@ -415,7 +415,7 @@ public sealed class CombatRenderer
         var v = state.Act1Victory;
         if (v == null || !v.Showing) return;
 
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.62f);
+        _skin.Dim(0.62f);
         var win = new UiRect(240, 110, 1120, 740);
         _skin.Window(win);
 

@@ -76,7 +76,7 @@ public sealed class RpgHud
 
     public void DrawMenu(GameState state, GameMenuState menu, GameSettings settings, int mouseX, int mouseY, bool muted)
     {
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.52f);
+        _skin.Dim(0.52f);
         var window = HudLayout.MenuWindow();
         _skin.Window(window);
 
@@ -425,8 +425,8 @@ public sealed class RpgHud
         _skin.HudText("Settings & Controls", body.X, body.Y, 2, UiSkin.Ink);
         DrawSettingRow(body, 0, menu, $"Volume  {(int)MathF.Round(settings.Volume * 100)}%", mouseX, mouseY);
         DrawSettingRow(body, 1, menu, $"Mute    {(muted ? "On" : "Off")}", mouseX, mouseY);
-        DrawSettingRow(body, 2, menu, $"Window scale  {settings.WindowScale:0.00}x", mouseX, mouseY);
-        DrawSettingRow(body, 3, menu, $"Fullscreen    {(settings.Fullscreen ? "On" : "Off")}", mouseX, mouseY);
+        DrawSettingRow(body, 2, menu, $"Window size   {settings.WindowWidth} x {settings.WindowHeight}{(settings.Maximized ? " (maximized)" : "")}", mouseX, mouseY);
+        DrawSettingRow(body, 3, menu, $"Full screen   {(settings.Fullscreen ? "On" : "Off")}   [F11 or Alt+Enter]", mouseX, mouseY);
 
         for (var i = 0; i < GameSettings.BindableActions.Length; i++)
         {
