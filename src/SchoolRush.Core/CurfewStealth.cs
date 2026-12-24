@@ -9,7 +9,7 @@ public sealed class WardenPatrolState
     public float FacingAngleRad { get; set; }
     public int WaypointIndex { get; set; }
     public float PauseTimer { get; set; }
-    public float ConeRange { get; set; } = 4.8f;
+    public float ConeRange { get; set; } = CurfewStealth.FullConeRange;
     public float ConeHalfAngleRad { get; set; } = 0.48f;
     public float AlertLevel { get; set; }
     public int CaughtCount { get; set; }
@@ -29,6 +29,7 @@ public sealed class WardenPatrolState
 /// </summary>
 public static class CurfewStealth
 {
+    public const float FullConeRange = 4.8f;
     private const float PatrolSpeed = 2.15f;
     public const float HallPassExcuseSeconds = 6f;
 
@@ -47,6 +48,7 @@ public static class CurfewStealth
         var p = state.CurfewPatrol;
         p.Active = false;
         p.AlertLevel = 0f;
+        p.ConeRange = FullConeRange;
         p.WaypointIndex = 0;
         p.PauseTimer = 0f;
         p.WorldX = PatrolWaypoints[0].X;
@@ -77,11 +79,7 @@ public static class CurfewStealth
             patrol.PauseTimer = 0.4f;
         }
 
-        foreach (var id in patrol.ExcusedSeconds.Keys.ToList())
-        {
-            patrol.ExcusedSeconds[id] -= dt;
-            if (patrol.ExcusedSeconds[id] <= 0f) patrol.ExcusedSeconds.Remove(id);
-        }
+        StepExcuses(patrol, dt);
 
         var (fromX, fromY) = (patrol.WorldX, patrol.WorldY);
         AdvancePatrol(patrol, dt);
@@ -89,10 +87,7 @@ public static class CurfewStealth
 
         var zone = WillowCreekWorld.GetZone(patrol.Zone);
         var colliders = ZoneCollision.GetColliders(zone, state);
-        var pembrook = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
-        var leniencyMult = pembrook != null && pembrook.FriendshipHearts >= 2 ? 0.75f : 1.0f;
 
-        var anySeen = false;
         PlayerState? spottedPlayer = null;
         foreach (var player in state.Players)
         {
@@ -107,7 +102,6 @@ public static class CurfewStealth
             if (patrol.IsExcused(player.PlayerId)) continue;
             if (IsPlayerInsideCone(state, zone, patrol, player, colliders))
             {
-                anySeen = true;
                 spottedPlayer = player;
             }
             else if (player.IsSneaking && !patrol.SlippedPlayerIdsTonight.Contains(player.PlayerId))
@@ -121,19 +115,81 @@ public static class CurfewStealth
             }
         }
 
-        if (anySeen && spottedPlayer != null)
-        {
-            var rate = (spottedPlayer.IsSneaking ? 115f : 185f) * leniencyMult;
-            patrol.AlertLevel = Math.Min(100f, patrol.AlertLevel + rate * dt);
-            if (patrol.AlertLevel >= 100f)
-            {
-                CatchPlayer(state, spottedPlayer, events);
-            }
-        }
-        else
+        if (IsCertain(state, spottedPlayer, dt)) CatchPlayer(state, spottedPlayer!, events);
+    }
+
+    /// <summary>How sure Mr. Pembrook is that he sees someone. Returns whether he is certain now.</summary>
+    private static bool IsCertain(GameState state, PlayerState? spotted, float dt)
+    {
+        var patrol = state.CurfewPatrol;
+        if (spotted == null)
         {
             patrol.AlertLevel = Math.Max(0f, patrol.AlertLevel - 55f * dt);
+            return false;
         }
+        var pembrook = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
+        var leniencyMult = pembrook != null && pembrook.FriendshipHearts >= 2 ? 0.75f : 1.0f;
+        var rate = (spotted.IsSneaking ? 115f : 185f) * leniencyMult;
+        patrol.AlertLevel = Math.Min(100f, patrol.AlertLevel + rate * dt);
+        return patrol.AlertLevel >= 100f;
+    }
+
+    private static void StepExcuses(WardenPatrolState patrol, float dt)
+    {
+        foreach (var id in patrol.ExcusedSeconds.Keys.ToList())
+        {
+            patrol.ExcusedSeconds[id] -= dt;
+            if (patrol.ExcusedSeconds[id] <= 0f) patrol.ExcusedSeconds.Remove(id);
+        }
+    }
+
+    /// <summary>Puts Mr. Pembrook at the start of a round that a scene has written for him.</summary>
+    public static void StartRound(WardenPatrolState patrol, PatrolStart start)
+    {
+        (patrol.Active, patrol.Zone, patrol.AlertLevel, patrol.PauseTimer) = (true, ZoneId.ClassroomsHallway, 0f, 0f);
+        (patrol.WorldX, patrol.WorldY, patrol.WaypointIndex) = (start.X, start.Y, start.Next);
+        var to = PatrolWaypoints[start.Next];
+        patrol.FacingAngleRad = MathF.Atan2(to.Y - start.Y, to.X - start.X);
+        patrol.ExcusedSeconds.Clear();
+    }
+
+    /// <summary>
+    /// Walks the same round with the same eyes inside a scene, and returns whoever he is certain about. The scene
+    /// decides what that costs.
+    /// </summary>
+    public static PlayerState? StepRound(GameState state, float dt)
+    {
+        var patrol = state.CurfewPatrol;
+        StepExcuses(patrol, dt);
+        AdvancePatrol(patrol, dt);
+        var zone = WillowCreekWorld.GetZone(patrol.Zone);
+        var colliders = ZoneCollision.GetColliders(zone, state);
+        PlayerState? spotted = null;
+        foreach (var player in state.Players.Where(p => p.IsConnected))
+        {
+            player.IsHidden = IsBehindCover(zone, player, patrol, colliders);
+            if (!patrol.IsExcused(player.PlayerId) && IsPlayerInsideCone(state, zone, patrol, player, colliders)) spotted = player;
+        }
+        if (!IsCertain(state, spotted, dt)) return null;
+        patrol.AlertLevel = 0f;
+        return spotted;
+    }
+
+    /// <summary>Has the person on stage walk where the round has got to.</summary>
+    public static void WalkWithLight(WardenPatrolState patrol, SceneActor warden)
+    {
+        var (fromX, fromY) = (warden.X, warden.Y);
+        (warden.X, warden.Y) = (patrol.WorldX, patrol.WorldY);
+        warden.WalkPhase = ActorMotion.AdvanceWalk(warden.WalkPhase, fromX, fromY, warden.X, warden.Y);
+        warden.Facing = FacingOf(patrol);
+    }
+
+    /// <summary>The other way round: while a scene walks him somewhere, the light goes with him.</summary>
+    public static void CarryLight(WardenPatrolState patrol, SceneActor warden)
+    {
+        if (!patrol.Active) return;
+        var (dx, dy) = CombatSystem.DirectionVector(warden.Facing);
+        (patrol.WorldX, patrol.WorldY, patrol.FacingAngleRad) = (warden.X, warden.Y, MathF.Atan2(dy, dx));
     }
 
     public static void OnPlayerExitedHallwayAtCurfew(GameState state, PlayerState player, ZoneId destination, List<SimSoundEvent> events)
@@ -252,11 +308,11 @@ public static class CurfewStealth
         npc.WorldX = patrol.WorldX;
         npc.WorldY = patrol.WorldY;
         npc.WalkPhase = ActorMotion.AdvanceWalk(npc.WalkPhase, fromX, fromY, patrol.WorldX, patrol.WorldY);
-        var a = patrol.FacingAngleRad;
-        npc.Facing = MathF.Abs(MathF.Cos(a)) >= MathF.Abs(MathF.Sin(a))
-            ? (MathF.Cos(a) >= 0f ? Direction.E : Direction.W)
-            : (MathF.Sin(a) >= 0f ? Direction.S : Direction.N);
+        npc.Facing = FacingOf(patrol);
     }
+
+    private static Direction FacingOf(WardenPatrolState patrol) =>
+        ActorMotion.FacingFor(MathF.Cos(patrol.FacingAngleRad), MathF.Sin(patrol.FacingAngleRad));
 
     private static void RewardCleanSlip(GameState state, PlayerState player, List<SimSoundEvent> events)
     {

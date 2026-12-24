@@ -15,9 +15,28 @@ public static class SceneDirector
     private const float TurningSeconds = 0.7f;
     private const float WatchingSeconds = 1.5f;
 
-    /// <summary>The part of the rhythm bar that counts, as in a club session.</summary>
-    public const float RhythmFrom = 0.34f;
-    public const float RhythmTo = 0.66f;
+    private const float SpotReach = 1.2f;
+
+    /// <summary>How wide a wet sponge lands, and how long it is in the air. Each dodge makes the next one quicker.</summary>
+    public const float SplashRadius = 0.85f;
+    private const float FirstFlightSeconds = 1.15f;
+    private const float LastFlightSeconds = 0.75f;
+    private const float BetweenSpongesSeconds = 0.5f;
+
+    /// <summary>How long a training game goes on before it lets a player through who never gets the hang of it.</summary>
+    private const float PatienceSeconds = 30f;
+
+    private const float CaughtSuspicion = 4f;
+    private const float DimmerEachCatch = 0.75f;
+    /// <summary>A torch dimmer than this goes out, so after a few catches anybody can walk past him.</summary>
+    private const float ShortestBeam = 1.6f;
+    private const float LookAwaySeconds = 3.5f;
+
+    /// <summary>The part of the rhythm bar that counts, as in a club session, and when it starts and stops growing to fill the bar.</summary>
+    private const float RhythmFrom = 0.34f;
+    private const float RhythmTo = 0.66f;
+    private const float RhythmEasesAfterSeconds = 12f;
+    private const float RhythmFillsAfterSeconds = 24f;
 
     /// <summary>Opens a new campaign on Civic Day. The scenes end in the dorm on Monday morning, where the campaign starts without them.</summary>
     public static void StartOpening(GameState state) => Start(state, SceneId.CivicDay, leaderId: 0);
@@ -49,6 +68,7 @@ public static class SceneDirector
         foreach (var effect in scene.Effects) effect.Age += dt;
         scene.Effects.RemoveAll(e => e.Age >= e.Duration);
         foreach (var actor in scene.Actors) StepActor(actor, dt);
+        if (Current(scene) is not SlipPast && scene.Find(SceneCast.Pembrook) is { } warden) CurfewStealth.CarryLight(state.CurfewPatrol, warden);
 
         scene.BeatTime += dt;
         while (state.Scene == scene && RunBeat(stage, inputs, dt)) Advance(stage);
@@ -86,7 +106,15 @@ public static class SceneDirector
 
     /// <summary>Everyone, or every spot, a scene is waiting for a player to go up to.</summary>
     public static IReadOnlyList<SceneActor> TalkTargets(GameState state) =>
-        state.Scene is { } scene && Current(scene) is TalkTo talk ? talk.Who.Select(scene.Find).OfType<SceneActor>().ToList() : [];
+        state.Scene is { } scene ? SpotsOf(Current(scene)).Select(scene.Find).OfType<SceneActor>().ToList() : [];
+
+    private static string[] SpotsOf(SceneBeat beat) => beat switch
+    {
+        TalkTo talk => talk.Who,
+        Creep creep => [creep.Spot],
+        SlipPast slip => [slip.Spot],
+        _ => []
+    };
 
     /// <summary>Where the marker on the rhythm bar is, from 0 to 1, or null when nobody is keeping time.</summary>
     public static float? RhythmMarker(GameState state)
@@ -96,11 +124,22 @@ public static class SceneDirector
         return (int)sweeps % 2 == 0 ? sweeps % 1f : 1f - sweeps % 1f;
     }
 
+    /// <summary>
+    /// The part of the rhythm bar that counts right now. A sweep gets one try, so someone hammering the key spends every try at
+    /// the edge. The part grows until even that counts, so nobody is stuck here.
+    /// </summary>
+    public static (float From, float To) RhythmWindow(SceneState scene)
+    {
+        var eased = Math.Clamp((scene.BeatTime - RhythmEasesAfterSeconds) / (RhythmFillsAfterSeconds - RhythmEasesAfterSeconds), 0f, 1f);
+        return (RhythmFrom * (1f - eased), RhythmTo + (1f - RhythmTo) * eased);
+    }
+
     /// <summary>The person a player can talk to right now, while a scene is waiting for that.</summary>
     public static InteractablePrompt? Prompt(GameState state, int playerId)
     {
         const float spotAllowance = 0.35f;
         var player = state.GetPlayer(playerId);
+        if (state.Scene is not { } scene || Current(scene) is not TalkTo) return null;
         if (TalkTargets(state).MinBy(a => SceneStage.Distance(player, a.X, a.Y)) is not { } actor) return null;
         var reach = Constants.InteractRadius + (actor.Look.Sheet is CastSheet.Unseen or CastSheet.SetPiece ? spotAllowance : 0f);
         if (SceneStage.Distance(player, actor.X, actor.Y) > reach) return null;
@@ -168,6 +207,15 @@ public static class SceneDirector
             case KeepTime keep:
                 return StepRhythm(stage, keep, inputs);
 
+            case Dodge dodge:
+                return StepDodge(stage, dodge, inputs, dt);
+
+            case Creep creep:
+                return StepCreep(stage, creep, inputs, dt);
+
+            case SlipPast slip:
+                return StepSlipPast(stage, slip, inputs, dt);
+
             case FillInStudentId:
                 return stage.Players.All(p => !SchoolLifeSystems.HasActiveSession(state, p.PlayerId));
 
@@ -211,6 +259,17 @@ public static class SceneDirector
             case KeepTime keep:
                 (scene.Goal, scene.GoalProgress, scene.TappedSweep) = (keep.Goal, 0f, -1);
                 return;
+            case Dodge dodge:
+                (scene.Goal, scene.GoalProgress, scene.Sponge, scene.SpongeTime) = (dodge.Goal, 0f, null, BetweenSpongesSeconds);
+                return;
+            case Creep creep:
+                (scene.Goal, scene.PeekNoticed) = (creep.Goal, false);
+                return;
+            case SlipPast slip:
+                scene.Goal = slip.Goal;
+                state.CurfewPatrol.ConeRange = CurfewStealth.FullConeRange;
+                CurfewStealth.StartRound(state.CurfewPatrol, slip.Patrol);
+                return;
             case FillInStudentId:
                 foreach (var player in stage.Players) CharacterCustomization.Open(state, player.PlayerId);
                 return;
@@ -224,6 +283,7 @@ public static class SceneDirector
     private static void Advance(SceneStage stage)
     {
         var (state, scene) = (stage.State, stage.Scene);
+        if (state.Scene != scene) return;
         state.ActiveDialogueByPlayer.Clear();
         foreach (var player in state.Players) player.WalkPhase = 0f;
         (scene.BeatEntered, scene.BeatTime, scene.Goal, scene.GoalProgress) = (false, 0f, null, null);
@@ -303,7 +363,7 @@ public static class SceneDirector
         var scene = stage.Scene;
         // Whoever was still walking when the teacher looked over gets a moment to stop.
         if (scene.BeatTime < LetGoSeconds) return false;
-        if (stage.Players.Any(p => inputs.GetValueOrDefault(p.PlayerId) is { Up: true } or { Down: true } or { Left: true } or { Right: true }))
+        if (AnyoneMoving(stage, inputs))
         {
             if (scene.GoalProgress > 0f)
             {
@@ -321,10 +381,7 @@ public static class SceneDirector
     {
         var scene = stage.Scene;
         var watcher = stage.Actor(peek.Watcher);
-        var moment = scene.BeatTime % (AwaySeconds + TurningSeconds + WatchingSeconds);
-        var facing = moment < AwaySeconds ? Direction.N : moment < AwaySeconds + TurningSeconds ? Direction.E : Direction.S;
-        if (facing == Direction.E && watcher.Facing != facing) stage.Effect(SceneEffectKind.Alert, watcher.X, watcher.Y - 1.8f, TurningSeconds);
-        watcher.Facing = facing;
+        var facing = LookAround(stage, watcher);
 
         if (!looking || facing != Direction.S) scene.PeekNoticed = false;
         if (!looking) return false;
@@ -344,6 +401,105 @@ public static class SceneDirector
         return false;
     }
 
+    /// <summary>Turns someone away, half round with a warning, and then towards the players, over and over.</summary>
+    private static Direction LookAround(SceneStage stage, SceneActor watcher)
+    {
+        var moment = stage.Scene.BeatTime % (AwaySeconds + TurningSeconds + WatchingSeconds);
+        var facing = moment < AwaySeconds ? Direction.N : moment < AwaySeconds + TurningSeconds ? Direction.E : Direction.S;
+        if (facing == Direction.E && watcher.Facing != facing) stage.Effect(SceneEffectKind.Alert, watcher.X, watcher.Y - 1.8f, TurningSeconds);
+        return watcher.Facing = facing;
+    }
+
+    private static bool AnyoneMoving(SceneStage stage, IReadOnlyDictionary<int, RpgInputState> inputs) =>
+        stage.Players.Any(p => inputs.GetValueOrDefault(p.PlayerId) is { Up: true } or { Down: true } or { Left: true } or { Right: true });
+
+    private static bool StepDodge(SceneStage stage, Dodge dodge, IReadOnlyDictionary<int, RpgInputState> inputs, float dt)
+    {
+        var scene = stage.Scene;
+        MovePlayers(stage, inputs, 1f, dt);
+        if (scene.BeatTime < scene.SpongeTime) return false;
+        var done = scene.GoalProgress ?? 0f;
+        if (scene.Sponge is not { } mark)
+        {
+            if (scene.BeatTime > PatienceSeconds)
+            {
+                stage.State.WorldFlags.Add(dodge.EmptyFlag);
+                return true;
+            }
+            var players = stage.Players.ToList();
+            var target = players[(int)scene.BeatTime % players.Count];
+            var flight = FirstFlightSeconds + (LastFlightSeconds - FirstFlightSeconds) * done;
+            (scene.Sponge, scene.SpongeTime) = (new ScenePoint(target.WorldX, target.WorldY), scene.BeatTime + flight);
+            stage.Effect(SceneEffectKind.Sponge, target.WorldX, target.WorldY, flight);
+            stage.Events.Add(SimSoundEvent.GadgetThrow);
+            return false;
+        }
+
+        (scene.Sponge, scene.SpongeTime) = (null, scene.BeatTime + BetweenSpongesSeconds);
+        if (stage.Players.FirstOrDefault(p => SceneStage.Distance(p, mark.X, mark.Y) < SplashRadius) is { } wet)
+        {
+            stage.State.WorldFlags.Add(dodge.WetFlag);
+            stage.Callout(wet.WorldX, wet.WorldY - 1f, "SPLAT!", "#7EC8E3");
+            stage.Events.Add(SimSoundEvent.EnemyHit);
+            return false;
+        }
+        var count = (int)MathF.Round(done * dodge.Needed) + 1;
+        scene.GoalProgress = (float)count / dodge.Needed;
+        stage.Callout(mark.X, mark.Y - 0.6f, count >= dodge.Needed ? "Dry!" : "Missed!", "#7FD87E");
+        stage.Events.Add(SimSoundEvent.QuizCorrect);
+        return count >= dodge.Needed;
+    }
+
+    private static bool StepCreep(SceneStage stage, Creep creep, IReadOnlyDictionary<int, RpgInputState> inputs, float dt)
+    {
+        var scene = stage.Scene;
+        if (LookAround(stage, stage.Actor(creep.Watcher)) != Direction.S)
+        {
+            scene.PeekNoticed = false;
+            MovePlayers(stage, inputs, creep.Pace, dt);
+            return stage.AnyoneNear(creep.Spot, SpotReach);
+        }
+        foreach (var player in stage.Players) player.WalkPhase = 0f;
+        if (scene.PeekNoticed || !AnyoneMoving(stage, inputs)) return false;
+        scene.PeekNoticed = true;
+        if (scene.BeatTime > PatienceSeconds)
+        {
+            stage.Callout(stage.Leader.WorldX, stage.Leader.WorldY - 1f, "He thinks you're a fern!", "#7FD87E");
+            return false;
+        }
+        stage.SendBack(creep.From);
+        stage.Callout(stage.Leader.WorldX, stage.Leader.WorldY - 1f, "Seen! Back you go.", "#F6D476");
+        stage.Events.Add(SimSoundEvent.Error);
+        return false;
+    }
+
+    private static bool StepSlipPast(SceneStage stage, SlipPast slip, IReadOnlyDictionary<int, RpgInputState> inputs, float dt)
+    {
+        var patrol = stage.State.CurfewPatrol;
+        MovePlayers(stage, inputs, 1f, dt);
+        slip.EachTick?.Invoke(stage, dt);
+        var caught = CurfewStealth.StepRound(stage.State, dt);
+        CurfewStealth.WalkWithLight(patrol, stage.Actor(SceneCast.Pembrook));
+        if (caught == null) return stage.AnyoneNear(slip.Spot, SpotReach);
+
+        stage.Effect(SceneEffectKind.Alert, caught.WorldX, caught.WorldY - 1.7f, 0.9f);
+        if (slip.LetsOff(stage))
+        {
+            foreach (var player in stage.Players) patrol.ExcusedSeconds[player.PlayerId] = LookAwaySeconds;
+            return false;
+        }
+        stage.RaiseSuspicion(CaughtSuspicion);
+        patrol.ConeRange *= DimmerEachCatch;
+        CurfewStealth.StartRound(patrol, slip.Patrol);
+        if (patrol.ConeRange < ShortestBeam)
+        {
+            patrol.ConeRange = 0f;
+            stage.Callout(patrol.WorldX, patrol.WorldY - 1f, "*click* ...Batteries.", "#F6D476");
+        }
+        stage.SendBack(slip.From);
+        return false;
+    }
+
     private static bool StepRhythm(SceneStage stage, KeepTime keep, IReadOnlyDictionary<int, RpgInputState> inputs)
     {
         var scene = stage.Scene;
@@ -351,7 +507,8 @@ public static class SceneDirector
         if (scene.BeatTime < MinimumLineSeconds || scene.TappedSweep == sweep) return false;
         if (!stage.Players.Any(p => inputs.GetValueOrDefault(p.PlayerId).InteractPressed)) return false;
         scene.TappedSweep = sweep;
-        if (RhythmMarker(stage.State) is not (>= RhythmFrom and <= RhythmTo))
+        var (from, to) = RhythmWindow(scene);
+        if (RhythmMarker(stage.State) is not { } marker || marker < from || marker > to)
         {
             stage.Callout(stage.Leader.WorldX, stage.Leader.WorldY - 1f, "Nearly!", "#F6D476");
             stage.Events.Add(SimSoundEvent.Error);

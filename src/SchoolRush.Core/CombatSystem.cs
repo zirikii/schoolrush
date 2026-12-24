@@ -196,6 +196,8 @@ public sealed class CombatState
     public RoccoFinisherState? Finisher { get; set; }
     /// <summary>What Rocco is teaching before the first fight begins, or null once it is a fight. See FightLesson.</summary>
     public FightLessonState? Lesson { get; set; }
+    /// <summary>The three rounds of the rooftop fight, or null in every other fight. See RooftopRounds.</summary>
+    public RooftopRoundsState? Rounds { get; set; }
     public float HitStopTimer { get; set; }
     public float Trauma { get; set; }
     public float ElapsedSeconds { get; set; }
@@ -375,9 +377,8 @@ public static class CombatSystem
             case CombatEncounterId.RooftopShowdown:
                 combat.Zone = ZoneId.Rooftop;
                 combat.EncounterTitle = "Rooftop Showdown: Rocco Kowalski";
-                combat.BossBannerText = "ROOFTOP SHOWDOWN - Counter Rocco's Willow Suplex!";
-                combat.BossBannerTimer = 3.5f;
                 combat.Enemies.Add(CreateEnemy("rocco_roof", "Rocco 'Brick' Kowalski", EnemyArchetype.RooftopRocco, 5, true, 11.4f, 6.8f));
+                RooftopRounds.Begin(state, combat, prevStats);
                 PositionForEncounter(state, ZoneId.Rooftop, 8.4f, 6.8f, initiatorPlayerId, bringPartner: false);
                 break;
 
@@ -424,6 +425,7 @@ public static class CombatSystem
         state.ActiveEncounterId = encounterId.ToString();
         state.ToastMessage = combat.EncounterTitle;
         state.ToastTimer = 3.5f;
+        if (combat.Rounds != null) RpgSimulation.RefreshNpcSchedules(state);
         events.Add(SimSoundEvent.SuspicionUp);
         return combat;
     }
@@ -486,7 +488,8 @@ public static class CombatSystem
         }
 
         // Step Solo Danny sidekick camera-flash support
-        if (combat.Finisher == null && combat.Lesson == null && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
+        var dannyIsCoaching = combat.Rounds is { } rounds && (RooftopRounds.HoldsBack(combat) || RooftopRounds.Coach(rounds) == NpcId.Danny);
+        if (combat.Finisher == null && combat.Lesson == null && !dannyIsCoaching && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
         {
             StepSoloSidekickAssist(state, combat, clampedDt, events);
         }
@@ -518,6 +521,7 @@ public static class CombatSystem
 
         ActorBodies.SeparateFighters(combat, activePlayers, zone, colliders);
         FightLesson.Step(state, combat, activePlayers, clampedDt, events);
+        RooftopRounds.Step(state, combat, activePlayers, clampedDt, events);
         RoccoFinisher.BeginIfDue(state, combat, activePlayers, events);
 
         // Check Victory or Defeat
@@ -588,7 +592,7 @@ public static class CombatSystem
 
         var cdMult = stocked ? 0.7f : 1.0f;
         var powerMult = stocked ? 1.35f : 1.0f;
-        pc.GadgetCooldowns[kind] = GadgetCooldownFor(kind) * cdMult;
+        pc.GadgetCooldowns[kind] = GadgetCooldownFor(kind) * cdMult * RooftopRounds.CooldownScale(combat);
         combat.TotalGadgetsUsed++;
         var (fx, fy) = DirectionVector(player.Facing);
         var throwX = player.WorldX + fx * 1.6f;
@@ -962,8 +966,9 @@ public static class CombatSystem
                 damage *= 0.65f;
             }
 
-            var finalDmg = MathF.Round(damage);
-            DamageEnemy(enemy, finalDmg);
+            var (gotThrough, open) = RooftopRounds.Weigh(combat, enemy, player, kind);
+            var finalDmg = MathF.Round(damage * gotThrough);
+            DamageEnemy(combat, enemy, finalDmg);
             enemy.HurtFlashTimer = 0.18f;
             enemy.LastHitByPlayerId = player.PlayerId;
             enemy.LastHitTimer = 2.2f;
@@ -982,7 +987,9 @@ public static class CombatSystem
             }
 
             SpawnParticles(combat, enemy.WorldX, enemy.WorldY - 0.2f, kind == AttackKind.Heavy ? 12 : 6, "#F5C95B");
-            var label = enemy.VulnerableTimer > 0f ? $"-{finalDmg} CRIT!" : $"-{finalDmg}";
+            var label = open || combat.Rounds == null && enemy.VulnerableTimer > 0f ? $"-{finalDmg} CRIT!"
+                : combat.Rounds != null ? $"-{finalDmg} guarded"
+                : $"-{finalDmg}";
             RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, label,
                 kind == AttackKind.Heavy ? "#F28C52" : "#FFF6E4");
 
@@ -1035,6 +1042,12 @@ public static class CombatSystem
         {
             enemy.StunTimer = Math.Max(0f, enemy.StunTimer - dt);
             enemy.AiState = enemy.StunTimer > 0f ? EnemyAiState.Stunned : EnemyAiState.Chase;
+            enemy.WalkPhase = 0f;
+            return;
+        }
+
+        if (RooftopRounds.HoldsBack(combat))
+        {
             enemy.WalkPhase = 0f;
             return;
         }
@@ -1359,6 +1372,7 @@ public static class CombatSystem
         if (pc.IsBlocking)
         {
             FightLesson.NoteBlocked(combat);
+            RooftopRounds.NoteStruck(combat);
             if (pc.BlockHeldTime <= ParryWindowSeconds)
             {
                 pc.ParryFlashTimer = 0.35f;
@@ -1371,6 +1385,7 @@ public static class CombatSystem
                     source.AiState = EnemyAiState.Stunned;
                     source.KnockbackVx -= dirX * 5.5f;
                     source.KnockbackVy -= dirY * 5.5f;
+                    RooftopRounds.NoteParried(state, combat, source);
                 }
                 TriggerHitStop(combat, 0.09f);
                 AddTrauma(combat, 0.55f);
@@ -1393,6 +1408,7 @@ public static class CombatSystem
         else
         {
             FightLesson.NoteHurt(combat);
+            RooftopRounds.NoteStruck(combat);
             var finalDmg = MathF.Round(rawDamage);
             player.Hp = Math.Max(0f, player.Hp - finalDmg);
             pc.HurtFlashTimer = 0.25f;
@@ -1440,7 +1456,7 @@ public static class CombatSystem
                         if (Hypot(enemy.WorldX - fx.WorldX, enemy.WorldY - fx.WorldY) <= fx.Radius)
                         {
                             enemy.SlowTimer = Math.Max(enemy.SlowTimer, 1.2f);
-                            DamageEnemy(enemy, 7f);
+                            DamageEnemy(combat, enemy, 7f);
                             RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.6f, "-7 STINK", "#7FD87E");
                             if (!enemy.IsAlive)
                             {
@@ -1537,9 +1553,9 @@ public static class CombatSystem
         return true;
     }
 
-    private static void DamageEnemy(CombatEnemy enemy, float amount)
+    private static void DamageEnemy(CombatState combat, CombatEnemy enemy, float amount)
     {
-        var floor = Math.Min(enemy.Hp, RoccoFinisher.MinimumHealth(enemy));
+        var floor = Math.Min(enemy.Hp, Math.Max(RoccoFinisher.MinimumHealth(enemy), RooftopRounds.MinimumHealth(combat, enemy)));
         enemy.Hp = Math.Max(floor, enemy.Hp - amount);
     }
 
@@ -1643,12 +1659,7 @@ public static class CombatSystem
                 var roccoNpc = state.Npcs.FirstOrDefault(n => n.Id == NpcId.Rocco);
                 if (roccoNpc != null) roccoNpc.FriendshipHearts = Math.Max(roccoNpc.FriendshipHearts, 3);
                 RpgSimulation.RefreshNpcSchedules(state);
-                RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Rooftop Ally", 11,
-                [
-                    "You actually countered my Willow Suplex?! *Bows dramatically* Respect! Nobody's stood toe-to-toe with me since sophomore year!",
-                    "Take this rusty iron key and sleep on it - somebody called Viper and his Red Chalk Syndicate are hiding in the boiler shed behind the Courtyard east hedge.",
-                    "From now on, Brick Kowalski has your back! (+20% Combat training XP & Courtyard Shed Gate unlocked!)"
-                ]);
+                SceneDirector.Start(state, SceneId.WhatRoccoOwes, leadId);
                 break;
 
             case CombatEncounterId.GangHangoutRaid:
@@ -1749,6 +1760,7 @@ public static class CombatSystem
         state.ToastMessage = "Knocked out! Catch your breath, train up, and retry whenever you're ready.";
         state.ToastTimer = 4.5f;
         events.Add(SimSoundEvent.Sleep);
+        if (combat.Rounds != null) RpgSimulation.RefreshNpcSchedules(state);
     }
 
     private static CombatEnemy CreateEnemy(
@@ -1763,7 +1775,7 @@ public static class CombatSystem
         var (hp, speed, dmg, range) = archetype switch
         {
             EnemyArchetype.EarlyRocco => (255f, 4.1f, 28f, 1.7f),
-            EnemyArchetype.RooftopRocco => (265f, 3.25f, 18f, 1.65f),
+            EnemyArchetype.RooftopRocco => (780f, 3.25f, 18f, 1.65f),
             EnemyArchetype.RedChalkGoon => (72f, 2.9f, 11f, 1.45f),
             EnemyArchetype.RedChalkLieutenant => (135f, 2.65f, 16f, 1.6f),
             EnemyArchetype.ViperCraneBoss => (410f, 3.4f, 19f, 1.85f),

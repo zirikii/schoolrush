@@ -4,6 +4,14 @@ namespace SchoolRush.Tests;
 
 public sealed class CampaignPlaythroughTests
 {
+    /// <summary>Who each of the three players spends their afternoons with. Everybody leaves a different friend out.</summary>
+    private static readonly NpcId[][] Afternoons =
+    [
+        [NpcId.UncleLou, NpcId.Nadia, NpcId.Tessa],
+        [NpcId.Danny, NpcId.Tessa, NpcId.Nadia],
+        [NpcId.Tessa, NpcId.UncleLou, NpcId.Danny]
+    ];
+
     [Fact]
     public void TheWholeStoryCanBePlayedFromCivicDayToTheEndOfAct1()
     {
@@ -36,8 +44,24 @@ public sealed class CampaignPlaythroughTests
             player.Fight(CombatEncounterId.EarlyBullyAmbush, win: false);
             Assert.Equal(ZoneId.Rooftop, state.LocalPlayer.Zone);
 
-            for (var i = 0; i < 20 && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp); i++) player.Use("roof_bag");
-            SleepOnIt(player, state, MilestoneId.RooftopShowdown);
+            foreach (var friend in Afternoons[pick])
+            {
+                GoToBed(player, state);
+                var offer = StoryPlan.TrainingWith(state, friend) ?? throw new InvalidOperationException($"{friend} has nothing to teach");
+                // The last answer to an offer is "not today"
+                var trainee = new CampaignPlayer(state) { Pick = line => line.Choices[^1].Contains("oday", StringComparison.Ordinal) || line.Choices[^1].Contains("omorrow", StringComparison.Ordinal) || line.Choices[^1].Contains("another day", StringComparison.Ordinal) ? Math.Min(pick, 1) : pick };
+                if (friend is NpcId.Tessa) trainee.Go(ZoneId.Courtyard);
+                if (friend is NpcId.Danny) trainee.TalkToFollower();
+                else trainee.Talk(friend);
+                Assert.True(StoryPlan.Played(state, offer), $"{offer}");
+                if (state.LocalPlayer.Zone is ZoneId.Courtyard or ZoneId.Rooftop) player.Go(ZoneId.ClassroomsHallway);
+            }
+            Assert.Equal(SceneId.AfterCurfew, StoryPlan.EveningScene(state));
+            player.Go(ZoneId.DormRoom);
+            player.Use("dorm_bed");
+            Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp));
+            Assert.True(StoryPlan.IsReady(state, MilestoneId.RooftopShowdown));
+            player.Go(ZoneId.ClassroomsHallway);
             player.Go(ZoneId.Rooftop);
             player.Talk(NpcId.Rocco);
             player.Fight(CombatEncounterId.RooftopShowdown);
@@ -62,10 +86,15 @@ public sealed class CampaignPlaythroughTests
     private static void SleepOnIt(CampaignPlayer player, GameState state, MilestoneId next)
     {
         Assert.True(StoryPlan.WaitsForTomorrow(state, next), $"{next} did not wait");
+        GoToBed(player, state);
+        Assert.True(StoryPlan.IsReady(state, next), $"{next} is still not ready in the morning");
+    }
+
+    private static void GoToBed(CampaignPlayer player, GameState state)
+    {
         if (state.LocalPlayer.Zone != ZoneId.ClassroomsHallway) player.Go(ZoneId.ClassroomsHallway);
         player.Go(ZoneId.DormRoom);
         player.Use("dorm_bed");
-        Assert.True(StoryPlan.IsReady(state, next), $"{next} is still not ready in the morning");
         player.Go(ZoneId.ClassroomsHallway);
     }
 }

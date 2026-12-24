@@ -655,7 +655,8 @@ public sealed class SchoolRushGame : Game
         if (state.Scene?.Id == _sceneOn) return;
         if (_sceneOn is { } finished)
         {
-            if (_settings.SeenScenes.Add(finished)) _settings.Save();
+            // Saying "not today" to a friend is not the same as having seen the scene.
+            if (StoryPlan.Played(state, finished) && _settings.SeenScenes.Add(finished)) _settings.Save();
             if (finished == SceneId.TheGate) _audio.Play(SfxClip.SchoolBell);
         }
         _sceneOn = state.Scene?.Id;
@@ -869,7 +870,7 @@ public sealed class SchoolRushGame : Game
             ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz),
             DodgePressed: (inCombat && (Pressed(keys, Keys.Space) || (pad.Buttons.B == ButtonState.Pressed && _prevPad.Buttons.B == ButtonState.Released)))
                 || Pressed(keys, Keys.LeftShift),
-            Sneak: !inCombat && (keys.IsKeyDown(Keys.C) || keys.IsKeyDown(Keys.LeftControl) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
+            Sneak: !inCombat && (keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
             LightAttackPressed: inCombat && (Pressed(keys, Keys.J) || leftClick || (pad.Buttons.X == ButtonState.Pressed && _prevPad.Buttons.X == ButtonState.Released)),
             HeavyAttackPressed: inCombat && (Pressed(keys, Keys.K) || rightClick || (pad.Buttons.Y == ButtonState.Pressed && _prevPad.Buttons.Y == ButtonState.Released)),
             BlockHeld: inCombat && (keys.IsKeyDown(Keys.L) || keys.IsKeyDown(Keys.Q) || pad.Buttons.LeftShoulder == ButtonState.Pressed),

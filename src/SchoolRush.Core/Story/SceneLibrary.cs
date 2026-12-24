@@ -32,7 +32,15 @@ public static partial class SceneLibrary
         [SceneId.BandPractice] = BandPractice(),
         [SceneId.RoccoShakedown] = RoccoShakedown(),
         [SceneId.NineSeconds] = NineSeconds(),
-        [SceneId.IcePack] = IcePack()
+        [SceneId.IcePack] = IcePack(),
+        [SceneId.TrainWithLou] = TrainWithLou(),
+        [SceneId.TrainWithNadia] = TrainWithNadia(),
+        [SceneId.TrainWithTessa] = TrainWithTessa(),
+        [SceneId.TrainWithDanny] = TrainWithDanny(),
+        [SceneId.AfterCurfew] = AfterCurfew(),
+        [SceneId.TheHaiku] = TheHaiku(),
+        [SceneId.OnTheRoof] = OnTheRoof(),
+        [SceneId.WhatRoccoOwes] = WhatRoccoOwes()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];

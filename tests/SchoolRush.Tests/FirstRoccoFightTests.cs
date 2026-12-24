@@ -213,15 +213,17 @@ public class FirstRoccoFightTests
     {
         if (state.Scene != null) Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
         CloseDialogue(state);
-        while (SkillSystem.GetLevel(state, SkillId.Combat) < 2) SkillSystem.AwardXp(state, SkillId.Combat, 10);
-        while (SkillSystem.GetLevel(state, SkillId.Investigation) < 2) SkillSystem.AwardXp(state, SkillId.Investigation, 10);
-        Step(state, new());
+        foreach (var id in new[] { SceneId.TrainWithLou, SceneId.TrainWithNadia, SceneId.TrainWithTessa, SceneId.AfterCurfew })
+        {
+            SceneDirector.Start(state, id, 0);
+            Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+        }
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp));
-        RpgSimulation.Sleep(state, 0, []);
         CloseDialogue(state);
 
         (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (ZoneId.Rooftop, 11f, 6.2f);
         RpgSimulation.Interact(state, 0, []);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.OnTheRoof));
         Assert.Equal(CombatEncounterId.RooftopShowdown, state.Combat!.EncounterId);
         Assert.True(state.Combat.Active);
         PlayUntilOver(state, s => new() { [0] = Skilled(s, 0) });

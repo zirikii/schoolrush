@@ -32,6 +32,14 @@ public sealed class CampaignPlayer(GameState state)
         Press();
     }
 
+    /// <summary>Talks to Danny while he is following, which is wherever he has stopped.</summary>
+    public void TalkToFollower()
+    {
+        for (var i = 0; i < 60; i++) Step(default);
+        WalkTo(state.Sidekick.WorldX, state.Sidekick.WorldY, () => RpgSimulation.FindNearbyInteractable(state, 0)?.NpcId == NpcId.Danny);
+        Press();
+    }
+
     public void Use(string prop)
     {
         var at = PropLayout.For(Here, state).First(p => p.Id == prop);

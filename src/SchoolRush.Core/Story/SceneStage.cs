@@ -81,7 +81,7 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
         Leader.Facing = ActorMotion.FacingFor(actor.X - Leader.WorldX, actor.Y - Leader.WorldY);
     }
 
-    /// <summary>Moves both players to a zone, with a cut.</summary>
+    /// <summary>Moves both players to a zone, with a cut. Nothing still in the air comes along.</summary>
     public void CutTo(ZoneId zone, ScenePoint leader, ScenePoint partner, Direction facing)
     {
         foreach (var player in state.Players)
@@ -89,7 +89,22 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
             var at = player.PlayerId == scene.LeaderId ? leader : partner;
             (player.Zone, player.WorldX, player.WorldY, player.Facing) = (zone, at.X, at.Y, facing);
         }
+        scene.Effects.Clear();
         state.ZoneTransitionCounter++;
+    }
+
+    /// <summary>Puts everyone back at the start of a stretch they have to try again.</summary>
+    public void SendBack(ScenePoint to)
+    {
+        var zone = Leader.Zone;
+        CutTo(zone, OpenFloor(zone, to.X, to.Y), OpenFloor(zone, to.X, to.Y + 0.9f), Leader.Facing);
+    }
+
+    /// <summary>Ends the scene here, as if it had never started, so it can be offered again.</summary>
+    public void CallOff()
+    {
+        state.ActiveDialogueByPlayer.Clear();
+        state.Scene = null;
     }
 
     /// <summary>Brings a co-op partner over when they are somewhere else.</summary>

@@ -77,11 +77,10 @@ public sealed class ZoneRenderer
             draws.Add((WorldGeometry.ActorSortY(student.WorldY), draws.Count, () => DrawClassmate(student, ox, oy, time)));
         }
 
-        var wanted = StoryPlan.Next(state).Who;
         var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
         foreach (var npc in state.Npcs)
         {
-            if (npc.Zone != zone.Id || state.Scene?.Has(npc.Id) == true) continue;
+            if (npc.Zone != zone.Id || state.Scene?.Hides(npc.Id) == true) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
                 continue;
             // Hide peaceful NPC duplicate when that boss is currently fighting in this zone
@@ -89,7 +88,7 @@ public sealed class ZoneRenderer
                 || npc.Id == NpcId.ViperCrane))
                 continue;
             var captured = npc;
-            var hasQuest = npc.Id == wanted;
+            var hasQuest = StoryPlan.IsWaitingToTalk(state, npc.Id);
             var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
                 DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
@@ -109,11 +108,11 @@ public sealed class ZoneRenderer
             }));
         }
 
-        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id && scene?.Has(NpcId.Danny) != true)
+        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id && scene?.Hides(NpcId.Danny) != true)
         {
             // Danny Okafor is row 4 on act1-characters.png
             draws.Add((WorldGeometry.ActorSortY(state.Sidekick.WorldY), draws.Count, () =>
-                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", scene == null && wanted == NpcId.Danny && StoryPlan.Next(state).Zone == zone.Id, isPlayer: false, combatPoseCol: null, time)));
+                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", scene == null && IsDannyWaiting(state, zone.Id), isPlayer: false, combatPoseCol: null, time)));
         }
 
         combatRenderer?.AddWorldActorDraws(state, zone.Id, ox, oy, time, draws);
@@ -159,7 +158,7 @@ public sealed class ZoneRenderer
                 DrawQuestMark(ox + (int)MathF.Round(target.X * T), oy + (int)MathF.Round(target.Y * T) - 26, time);
             DrawSceneEffects(scene, ox, oy);
         }
-        else if (prompt != null && (prompt.NpcId == null || prompt.NpcId != wanted))
+        else if (prompt != null && (prompt.NpcId is not { } nearby || !StoryPlan.IsWaitingToTalk(state, nearby)))
         {
             var px = ox + (int)MathF.Round(prompt.WorldX * T);
             var py = oy + (int)MathF.Round(prompt.WorldY * T) - 44 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
@@ -177,7 +176,7 @@ public sealed class ZoneRenderer
         }
 
         DrawCallouts(state, zone.Id, ox, oy);
-        DrawTimeOfDayTint(state, zone);
+        DrawTimeOfDayTint(state, zone, ox, oy);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
@@ -502,7 +501,7 @@ public sealed class ZoneRenderer
     {
         var people = state.Players.Where(p => p.IsConnected && p.Zone == zone).Select(p => (p.WorldX, p.WorldY)).ToList();
         if (state.Scene is { } scene) people.AddRange(scene.Actors.Where(a => a.Look.Sheet is not (CastSheet.SetPiece or CastSheet.Unseen)).Select(a => (a.X, a.Y)));
-        people.AddRange(state.Npcs.Where(n => n.Zone == zone && state.Scene?.Has(n.Id) != true).Select(n => (n.WorldX, n.WorldY)));
+        people.AddRange(state.Npcs.Where(n => n.Zone == zone && state.Scene?.Hides(n.Id) != true).Select(n => (n.WorldX, n.WorldY)));
         if (state.Sidekick is { Recruited: true, Following: true } sidekick && sidekick.Zone == zone) people.Add((sidekick.WorldX, sidekick.WorldY));
         if (state.Combat is { Active: true } combat && combat.Zone == zone) people.AddRange(combat.Enemies.Select(e => (e.WorldX, e.WorldY)));
         return people;
@@ -724,6 +723,14 @@ public sealed class ZoneRenderer
         _batch.Draw(_art.Act1Story, new Rectangle(ox + foot.CenterX - size / 2, oy + foot.Bottom - size, size, size), new Rectangle((int)piece * size, SetPieceRow * WorldGeometry.ActorHeight, size, size), Color.White);
     }
 
+    /// <summary>Danny follows the player around, so he only has the mark where his next scene can start.</summary>
+    private static bool IsDannyWaiting(GameState state, ZoneId here)
+    {
+        if (StoryPlan.TrainingWith(state, NpcId.Danny) != null) return true;
+        var next = StoryPlan.Next(state);
+        return next.Who == NpcId.Danny && next.Zone == here;
+    }
+
     private void DrawSceneEffects(SceneState scene, int ox, int oy)
     {
         if (_art.Act1Vfx == null) return;
@@ -733,6 +740,11 @@ public sealed class ZoneRenderer
             if (effect.Kind == SceneEffectKind.Note)
             {
                 DrawNote(effect, life, ox, oy);
+                continue;
+            }
+            if (effect.Kind == SceneEffectKind.Sponge)
+            {
+                DrawSponge(effect, life, ox, oy);
                 continue;
             }
             var flicker = (int)(effect.Age * 5f) & 1;
@@ -749,6 +761,28 @@ public sealed class ZoneRenderer
             var y = oy + (int)MathF.Round(effect.Y * T - life * rise) - size / 2;
             _batch.Draw(_art.Act1Vfx, new Rectangle(x, y, size, size), cell, color);
         }
+    }
+
+    /// <summary>A wet ring that closes on the spot where the sponge will land, and the sponge coming down on it.</summary>
+    private void DrawSponge(SceneEffect effect, float life, int ox, int oy)
+    {
+        const int dots = 28;
+        const float squash = 0.62f;
+        var (x, y) = (ox + effect.X * T, oy + effect.Y * T);
+        foreach (var (radius, color) in new[] { (SceneDirector.SplashRadius, new Color(30, 74, 120)), (SceneDirector.SplashRadius * (2.2f - 1.2f * life), new Color(126, 200, 227)) })
+        {
+            for (var i = 0; i < dots; i++)
+            {
+                var angle = MathF.Tau * i / dots;
+                Fill((int)(x + MathF.Cos(angle) * radius * T) - 1, (int)(y + MathF.Sin(angle) * radius * T * squash) - 1, 3, 3, color);
+            }
+        }
+        var top = (int)(y - (1f - life) * T * 4.5f) - 12;
+        Fill((int)x - 8, top - 1, 16, 13, new Color(42, 24, 16));
+        Fill((int)x - 7, top, 14, 11, new Color(246, 206, 92));
+        Fill((int)x - 4, top + 2, 3, 3, new Color(206, 158, 52));
+        Fill((int)x + 2, top + 6, 3, 3, new Color(206, 158, 52));
+        Fill((int)x - 1, top - 6, 2, 4, new Color(126, 200, 227));
     }
 
     private void DrawNote(SceneEffect effect, float life, int ox, int oy)
@@ -814,15 +848,17 @@ public sealed class ZoneRenderer
         }
     }
 
-    private void DrawTimeOfDayTint(GameState state, ZoneDefinition zone)
+    private void DrawTimeOfDayTint(GameState state, ZoneDefinition zone, int ox, int oy)
     {
         if (state.Clock.Hour >= NightHour)
         {
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(24, 34, 72) * (zone.IsIndoor ? 0.3f : 0.36f));
+            Fill(ox, oy, zone.Width * T, zone.Height * T, new Color(24, 34, 72) * (zone.IsIndoor ? 0.3f : 0.36f));
         }
         else if (state.Clock.Hour >= 17)
         {
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(224, 128, 56) * (zone.IsIndoor ? 0.06f : 0.13f));
+            // Nothing is in the way of the sunset up on the roof.
+            var glow = zone.Id == ZoneId.Rooftop ? 0.3f : zone.IsIndoor ? 0.06f : 0.13f;
+            Fill(ox, oy, zone.Width * T, zone.Height * T, new Color(224, 128, 56) * glow);
         }
     }
 
