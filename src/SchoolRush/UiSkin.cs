@@ -75,7 +75,7 @@ public sealed class UiSkin
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
 
-    public float ViewScale { get; set; } = 1f;
+    public ScreenView View { get; set; } = ScreenView.Fit(HudLayout.DesignWidth, HudLayout.DesignHeight);
 
     private readonly PlayerSprites _players;
 
@@ -101,8 +101,8 @@ public sealed class UiSkin
 
     public void Stroke(UiRect r, Color color) => Stroke(r.X, r.Y, r.W, r.H, color);
 
-    public void Dim(int width, int height, float alpha = 0.55f) =>
-        Fill(0, 0, width, height, Color.Black * alpha);
+    /// <summary>Darkens the whole window, including any bars beside the canvas.</summary>
+    public void Dim(float alpha) => Fill(View.Covered, Color.Black * alpha);
 
     public void WoodFrame(UiRect r) =>
         NineSlice(WindowFrame, 12, new Rectangle(r.X, r.Y, r.W, r.H), Color.White);
@@ -430,7 +430,7 @@ public sealed class UiSkin
     {
         if (scale == 1)
         {
-            _art.Body.Draw(_batch, text, x, y, color, ViewScale);
+            _art.Body.Draw(_batch, text, x, y, color, View.Scale);
             return;
         }
         var cx = x;

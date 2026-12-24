@@ -159,7 +159,7 @@ public sealed class CustomizerScreen : IDisposable
 
     public void Draw(CustomizerState draft, int mx, int my, float time)
     {
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.6f);
+        _skin.Dim(0.6f);
         var window = CustomizerLayout.Window;
         _skin.Window(window);
         _skin.HudText("Student Wardrobe", window.X + 32, window.Y + 24, 2, UiSkin.Ink);
