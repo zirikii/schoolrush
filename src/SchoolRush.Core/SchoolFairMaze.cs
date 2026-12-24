@@ -122,8 +122,8 @@ public static class SchoolFairMaze
                     TileW = 2,
                     TileH = 1,
                     TargetZone = ZoneId.Courtyard,
-                    TargetX = 16.5f,
-                    TargetY = 12.2f,
+                    TargetX = WillowCreekWorld.FairArchFront.X,
+                    TargetY = WillowCreekWorld.FairArchFront.Y,
                     TargetFacing = Direction.N,
                     RequiredFlag = "act1_complete",
                     LockedMessage = "Viper Crane is still inside the Fair Maze! Corner him and recover Chief Vance's badge!"
@@ -139,8 +139,6 @@ public static class SchoolFairMaze
                     Hint = "Sweet sticky cover",
                     TileX = 2,
                     TileY = 3,
-                    TileW = 2,
-                    TileH = 2,
                     Interactive = false
                 },
                 new ZoneProp
@@ -151,8 +149,6 @@ public static class SchoolFairMaze
                     Hint = "Fairground snack stand",
                     TileX = 22,
                     TileY = 3,
-                    TileW = 2,
-                    TileH = 2,
                     Interactive = false
                 },
                 new ZoneProp
@@ -163,8 +159,6 @@ public static class SchoolFairMaze
                     Hint = "Watch out for Viper's decoys",
                     TileX = 3,
                     TileY = 11,
-                    TileW = 2,
-                    TileH = 1,
                     Interactive = false
                 },
                 new ZoneProp
@@ -175,8 +169,6 @@ public static class SchoolFairMaze
                     Hint = "Distorts reflections",
                     TileX = 21,
                     TileY = 11,
-                    TileW = 2,
-                    TileH = 1,
                     Interactive = false
                 },
                 new ZoneProp
@@ -187,9 +179,6 @@ public static class SchoolFairMaze
                     Hint = "Splash nearby enemies!",
                     TileX = 12,
                     TileY = 4,
-                    TileW = 2,
-                    TileH = 1,
-                    Solid = false,
                     Interactive = true
                 },
                 new ZoneProp
@@ -200,9 +189,7 @@ public static class SchoolFairMaze
                     Hint = "Blast confetti to stun Viper!",
                     TileX = 12,
                     TileY = 11,
-                    TileW = 2,
-                    TileH = 1,
-                    Solid = false,
+                    Facing = Direction.N,
                     Interactive = true
                 }
             ]

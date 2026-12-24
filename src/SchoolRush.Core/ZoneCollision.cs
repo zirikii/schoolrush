@@ -8,16 +8,11 @@ public static class ZoneCollision
     public static List<WorldRect> GetColliders(ZoneDefinition zone, GameState? state = null)
     {
         var list = new List<WorldRect>();
-        foreach (var prop in zone.Props)
+        foreach (var prop in PropLayout.For(zone, state)) list.AddRange(prop.Colliders);
+        if (state != null)
         {
-            if (!prop.Solid) continue;
-            if (prop.UnlocksOnFlag != null && state != null && state.WorldFlags.Contains(prop.UnlocksOnFlag))
-                continue;
-            list.Add(prop.Collider);
-        }
-        if (zone.Id == ZoneId.DormRoom && state != null)
-        {
-            list.AddRange(DormCustomization.GetCustomDormColliders(state));
+            foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state.Clock))
+                list.Add(WorldGeometry.FootBox(student.WorldX, student.WorldY));
         }
         return list;
     }
@@ -199,7 +194,8 @@ public static class ZoneCollision
         return (step.X + 0.5f, WorldGeometry.WorldYForFoot(step.Y + 0.5f));
     }
 
-    private static int[,] Distances(ZoneDefinition zone, bool[,] grid, (int X, int Y) start)
+    /// <summary>Steps from a tile to every other tile, or -1 where feet can't get to.</summary>
+    public static int[,] Distances(ZoneDefinition zone, bool[,] grid, (int X, int Y) start)
     {
         var dist = new int[zone.Width, zone.Height];
         for (var y = 0; y < zone.Height; y++)

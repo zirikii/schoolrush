@@ -1,0 +1,184 @@
+using SchoolRush.Core;
+using Xunit;
+
+namespace SchoolRush.Tests;
+
+public class ZoneLayoutTests
+{
+    private static readonly MilestoneId[] Story = Enum.GetValues<MilestoneId>();
+
+    /// <summary>A fresh campaign with the first few story steps done, at a given day and hour.</summary>
+    private static GameState At(int stepsDone, DayOfWeekId day, int hour)
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo);
+        for (var i = 0; i < stepsDone; i++) CaseBoard.CompleteMilestone(state, Story[i], 0);
+        state.Clock.DayOfWeek = day;
+        state.Clock.MinuteOfDay = hour * 60;
+        RpgSimulation.RefreshNpcSchedules(state);
+        return state;
+    }
+
+    private static IEnumerable<GameState> EveryStoryStepAndHour()
+    {
+        foreach (var day in new[] { DayOfWeekId.Mon, DayOfWeekId.Sat })
+        {
+            for (var steps = 0; steps <= Story.Length; steps++)
+            {
+                for (var hour = 0; hour < 24; hour++) yield return At(steps, day, hour);
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryUsablePropDoorwayAndPersonIsReachableInEveryZone()
+    {
+        foreach (var state in EveryStoryStepAndHour())
+        {
+            foreach (var zoneId in Enum.GetValues<ZoneId>())
+            {
+                var zone = WillowCreekWorld.GetZone(zoneId);
+                var colliders = ZoneCollision.GetColliders(zone, state);
+                var where = $"{zoneId} at {state.Clock.Hour}:00";
+                Assert.False(ZoneCollision.FeetBlocked(zone, zone.DefaultSpawnX, zone.DefaultSpawnY, colliders), $"{where}: arrival spot is blocked");
+                var reach = ZoneCollision.Distances(zone, ZoneCollision.NavGrid(zone, colliders), ZoneCollision.FootTile(zone, zone.DefaultSpawnX, zone.DefaultSpawnY));
+
+                foreach (var prop in PropLayout.For(zone, state).Where(p => p.Interactive))
+                    Assert.True(DormCustomization.CanBeUsed(prop, reach), $"{where}: can't get to {prop.Id}");
+
+                foreach (var portal in zone.Portals)
+                {
+                    var open = false;
+                    for (var y = portal.TileY; y < portal.TileY + portal.TileH; y++)
+                    {
+                        for (var x = portal.TileX; x < portal.TileX + portal.TileW; x++) open |= reach[x, y] >= 0;
+                    }
+                    var gateShut = PropLayout.For(zone, state).Any(p => p.Kind == PropKind.ShedGate) && portal.TargetZone == ZoneId.GangHangout;
+                    Assert.True(open != gateShut, $"{where}: doorway to {portal.TargetZone} should be {(gateShut ? "shut" : "reachable")}");
+
+                    var target = WillowCreekWorld.GetZone(portal.TargetZone);
+                    Assert.False(ZoneCollision.FeetBlocked(target, portal.TargetX, portal.TargetY, ZoneCollision.GetColliders(target, state)),
+                        $"{where}: arriving in {portal.TargetZone} puts the player inside something");
+                }
+
+                foreach (var npc in state.Npcs.Where(n => n.Zone == zoneId))
+                {
+                    Assert.False(ZoneCollision.FeetBlocked(zone, npc.WorldX, npc.WorldY, colliders), $"{where}: {npc.Name} stands inside something");
+                    Assert.True(CanTalkTo(reach, npc), $"{where}: can't get to {npc.Name}");
+                }
+            }
+        }
+    }
+
+    private static bool CanTalkTo(int[,] reach, NpcState npc)
+    {
+        for (var y = 0; y < reach.GetLength(1); y++)
+        {
+            for (var x = 0; x < reach.GetLength(0); x++)
+            {
+                if (reach[x, y] < 0) continue;
+                var dx = x + 0.5f - npc.WorldX;
+                var dy = WorldGeometry.WorldYForFoot(y + 0.5f) - npc.WorldY;
+                if (dx * dx + dy * dy <= 1.2f * 1.2f) return true;
+            }
+        }
+        return false;
+    }
+
+    [Fact]
+    public void PropsInAZoneDoNotOverlap()
+    {
+        foreach (var zoneId in Enum.GetValues<ZoneId>())
+        {
+            var zone = WillowCreekWorld.GetZone(zoneId);
+            for (var i = 0; i < zone.Props.Count; i++)
+            {
+                for (var j = i + 1; j < zone.Props.Count; j++)
+                    Assert.False(zone.Props[i].Footprint.Intersects(zone.Props[j].Footprint), $"{zone.Props[i].Id} overlaps {zone.Props[j].Id}");
+            }
+        }
+    }
+
+    [Fact]
+    public void WallPropsHangOnWallsAndFloorPropsStandOnTheFloor()
+    {
+        foreach (var zoneId in Enum.GetValues<ZoneId>())
+        {
+            var zone = WillowCreekWorld.GetZone(zoneId);
+            foreach (var prop in zone.Props)
+            {
+                var onWall = prop.Definition.Mount == PropMount.Wall;
+                for (var y = prop.TileY; y < prop.TileY + prop.TileH; y++)
+                {
+                    for (var x = prop.TileX; x < prop.TileX + prop.TileW; x++)
+                    {
+                        Assert.True(WillowCreekWorld.IsWallTile(zone.TileAt(x, y)) == onWall, $"{prop.Id} at ({x},{y}) should be on {(onWall ? "a wall" : "the floor")}");
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void WalkingAtRandomNeverEntersAnythingSolid()
+    {
+        var random = new Random(204);
+        var state = At(0, DayOfWeekId.Mon, 10);
+        foreach (var zoneId in Enum.GetValues<ZoneId>())
+        {
+            var zone = WillowCreekWorld.GetZone(zoneId);
+            var colliders = ZoneCollision.GetColliders(zone, state);
+            var (x, y) = (zone.DefaultSpawnX, zone.DefaultSpawnY);
+            for (var leg = 0; leg < 400; leg++)
+            {
+                var angle = random.NextSingle() * MathF.Tau;
+                for (var step = 0; step < 25; step++)
+                {
+                    (x, y) = ZoneCollision.Move(zone, x, y, MathF.Cos(angle) * 0.12f, MathF.Sin(angle) * 0.12f, colliders);
+                    Assert.False(ZoneCollision.FeetBlocked(zone, x, y, colliders), $"{zoneId}: walked into something at ({x:0.00}, {y:0.00})");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void StudentsSitBehindTheirDesksFacingTheTeacherOnSchoolMornings()
+    {
+        var state = At(0, DayOfWeekId.Mon, 9);
+        var classroom = WillowCreekWorld.GetZone(ZoneId.ClassroomsHallway);
+        var seated = WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, state.Clock);
+        var danny = state.Npcs.First(n => n.Id == NpcId.Danny);
+        Assert.True(danny.Seated);
+
+        var teacher = state.Npcs.First(n => n.Id == NpcId.MsMercer);
+        var seats = seated.Select(s => (s.WorldX, s.WorldY, s.Facing)).Append((danny.WorldX, danny.WorldY, danny.Facing)).ToList();
+        var desks = classroom.Props.Where(p => p.Kind == PropKind.HomeroomDesk).ToList();
+        Assert.Equal(desks.Count, seats.Count);
+        foreach (var desk in desks)
+        {
+            Assert.Equal(Direction.N, desk.Facing);
+            var (x, y, facing) = seats.Single(s => MathF.Abs(s.WorldX - desk.CenterX) < 0.1f && s.WorldY > desk.TileY && s.WorldY < desk.TileY + 2);
+            Assert.Equal(Direction.N, facing);
+            Assert.True(teacher.WorldY < y, "the teacher should be in front of the class");
+            Assert.True(WorldGeometry.ActorSortY(y) > desk.SortY(desk.View.Parts[0]), "a student should sit in front of the desk, not under it");
+        }
+
+        Assert.Empty(WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Mon, 14).Clock));
+        Assert.Empty(WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Sat, 9).Clock));
+    }
+
+    [Fact]
+    public void APlayerStandingOnASeatIsMovedAsideWhenClassStarts()
+    {
+        var state = At(0, DayOfWeekId.Mon, 14);
+        var seat = WillowCreekWorld.SeatedClassmates(ZoneId.ClassroomsHallway, At(0, DayOfWeekId.Mon, 9).Clock)[0];
+        var player = state.LocalPlayer;
+        (player.Zone, player.WorldX, player.WorldY) = (ZoneId.ClassroomsHallway, seat.WorldX, seat.WorldY);
+
+        state.Clock.DayOfWeek = DayOfWeekId.Tue;
+        state.Clock.MinuteOfDay = 8 * 60;
+        RpgSimulation.RefreshNpcSchedules(state);
+
+        var zone = WillowCreekWorld.GetZone(player.Zone);
+        Assert.False(ZoneCollision.FeetBlocked(zone, player.WorldX, player.WorldY, ZoneCollision.GetColliders(zone, state)));
+    }
+}

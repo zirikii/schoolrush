@@ -9,6 +9,7 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | --- | --- | --- |
 | `act1-tiles.png` | `512 x 256` | `16 x 8` grid of `32 x 32` tiles (Section 4.3 A) |
 | `act1-props.png` | `512 x 384` | 19 props packed on 16px grid (Section 4.3 B) |
+| `act1-prop-facings.png` | `512 x 384` | 56 straight front, back and side views; west views are the east views flipped |
 | `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |
 | `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |
 | `act1-ui.png` | `256 x 128` | Case Board pushpins, polaroid, clue card, 5 skill icons, suspicion eye, dorm grid icons |
@@ -67,3 +68,66 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | `suspicion_meter_bar` | 144 | 48 | 112 | 24 |
 | `friendship_meter_bar` | 144 | 72 | 112 | 24 |
 | `zone_ribbon_banner` | 144 | 96 | 112 | 32 |
+
+## Prop Facings (`act1-prop-facings.png`)
+
+Used by `PropCatalog` in `SchoolRush.Core`. `_s` is the front, `_n` the back, `_e` the side facing east.
+
+| View | x | y | w | h |
+| --- | ---: | ---: | ---: | ---: |
+| `air_vent_e` | 352 | 198 | 30 | 56 |
+| `air_vent_s` | 0 | 318 | 46 | 44 |
+| `banner_e` | 42 | 262 | 10 | 52 |
+| `bed_e` | 384 | 198 | 64 | 56 |
+| `bed_n` | 257 | 0 | 58 | 82 |
+| `bed_s` | 381 | 0 | 58 | 78 |
+| `bleachers_e` | 0 | 0 | 36 | 122 |
+| `bleachers_n` | 136 | 198 | 82 | 60 |
+| `confetti_cannon_e` | 48 | 318 | 62 | 44 |
+| `confetti_cannon_n` | 356 | 124 | 38 | 62 |
+| `confetti_cannon_s` | 450 | 198 | 46 | 56 |
+| `corkboard_disguised_s` | 360 | 262 | 58 | 48 |
+| `corkboard_e` | 204 | 124 | 14 | 66 |
+| `corkboard_s` | 420 | 262 | 58 | 48 |
+| `door_e` | 241 | 0 | 14 | 86 |
+| `door_s` | 396 | 124 | 36 | 62 |
+| `dunk_tank_s` | 290 | 124 | 64 | 63 |
+| `fair_arch_e` | 53 | 0 | 38 | 112 |
+| `fair_arch_s` | 93 | 0 | 126 | 112 |
+| `fence_e` | 38 | 0 | 13 | 118 |
+| `fence_s` | 399 | 318 | 96 | 33 |
+| `funhouse_mirror_e` | 0 | 124 | 26 | 72 |
+| `funhouse_mirror_s` | 76 | 124 | 46 | 70 |
+| `lamp` | 480 | 262 | 24 | 46 |
+| `lockbox_e` | 220 | 198 | 28 | 60 |
+| `lockbox_s` | 0 | 262 | 40 | 54 |
+| `locker_e` | 264 | 124 | 24 | 64 |
+| `locker_s` | 220 | 124 | 30 | 66 |
+| `notice_board_e` | 252 | 124 | 10 | 66 |
+| `poster_e` | 112 | 318 | 7 | 44 |
+| `poster_s` | 121 | 318 | 30 | 42 |
+| `punching_bag_e` | 250 | 198 | 34 | 58 |
+| `rug_e` | 434 | 124 | 62 | 62 |
+| `rug_s` | 0 | 198 | 62 | 62 |
+| `school_desk_e` | 153 | 318 | 24 | 40 |
+| `school_desk_n` | 243 | 318 | 30 | 36 |
+| `school_desk_s` | 275 | 318 | 30 | 36 |
+| `shed_gate_e` | 221 | 0 | 18 | 96 |
+| `shed_gate_s` | 286 | 198 | 64 | 57 |
+| `sparring_mat_e` | 64 | 198 | 38 | 62 |
+| `sparring_mat_s` | 179 | 318 | 62 | 38 |
+| `study_desk_e` | 317 | 0 | 30 | 80 |
+| `study_desk_n` | 54 | 262 | 60 | 52 |
+| `study_desk_s` | 116 | 262 | 60 | 52 |
+| `teacher_desk_e` | 349 | 0 | 30 | 80 |
+| `teacher_desk_n` | 234 | 262 | 60 | 50 |
+| `teacher_desk_s` | 296 | 262 | 62 | 49 |
+| `trophy_case_e` | 104 | 198 | 30 | 62 |
+| `trophy_case_s` | 178 | 262 | 54 | 52 |
+| `trunk_e` | 176 | 124 | 26 | 68 |
+| `trunk_n` | 307 | 318 | 44 | 34 |
+| `trunk_s` | 353 | 318 | 44 | 34 |
+| `vending_e` | 473 | 0 | 28 | 74 |
+| `vending_s` | 28 | 124 | 46 | 72 |
+| `wardrobe_e` | 441 | 0 | 30 | 76 |
+| `wardrobe_s` | 124 | 124 | 50 | 70 |

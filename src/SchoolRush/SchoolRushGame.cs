@@ -273,22 +273,26 @@ public sealed class SchoolRushGame : Game
         }
 
         var events = new List<SimSoundEvent>();
+        _overlay.SendDormRequest = state.Mode == MultiplayerMode.Guest && _lan is { Connected: true } link
+            ? request => link.Send(new NetMessage { Type = "dorm_request", PlayerId = state.LocalPlayerId, Dorm = request })
+            : null;
         if (_overlay.UpdateOverlay(state, keys, _prevKeys, mouse, _prevMouse, events))
         {
             SchoolLifeSystems.StepActiveSessions(state, dt);
+            PumpNetworkWhileInOverlay(state, dt);
             _audio.PlayEvents(events);
             return;
         }
 
         if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.B))
         {
-            SchoolLifeSystems.OpenDormEditor(state, state.LocalPlayerId);
+            _overlay.RequestDorm(state, state.LocalPlayerId, new DormRequest { Action = DormAction.OpenEditor }, events);
             _audio.Play("click", 0.4f);
             return;
         }
         if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.G))
         {
-            DormCustomization.ToggleCorkboardDisguise(state, state.LocalPlayerId, events);
+            _overlay.RequestDorm(state, state.LocalPlayerId, new DormRequest { Action = DormAction.FlipCorkboard }, events);
             _audio.PlayEvents(events);
             return;
         }
@@ -588,6 +592,22 @@ public sealed class SchoolRushGame : Game
         _audio.Play(ok ? "success" : "dash", 0.5f);
     }
 
+    /// <summary>Keeps the two rooms in step while a player has a full-screen activity such as the dorm editor open.</summary>
+    private void PumpNetworkWhileInOverlay(GameState state, float dt)
+    {
+        if (state.Mode == MultiplayerMode.Guest)
+        {
+            DrainGuestMessages(state);
+            return;
+        }
+        if (state.Mode != MultiplayerMode.Host) return;
+        DrainHostMessages();
+        _netTick += dt;
+        if (_lan?.Connected != true || _netTick < 0.05f) return;
+        _netTick = 0f;
+        _lan.Send(new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(state) });
+    }
+
     private void DrainHostMessages()
     {
         if (_lan == null) return;
@@ -596,6 +616,10 @@ public sealed class SchoolRushGame : Game
             if (msg.Type == "player_input" && msg.PlayerId == 1)
             {
                 _guestInput = msg.ToInput();
+            }
+            else if (msg.Type == "dorm_request" && msg.Dorm != null && _state != null)
+            {
+                DormCustomization.Apply(_state, 1, msg.Dorm);
             }
         }
     }
@@ -1014,7 +1038,7 @@ public sealed class SchoolRushGame : Game
                 DormCustomization.UpgradeStudyDesk(_state);
                 DormCustomization.TryPlaceItem(_state, PropKind.DormLamp, 4, 3, out _);
                 DormCustomization.TryPlaceItem(_state, PropKind.DormRug, 9, 6, out _);
-                DormCustomization.TryPlaceItem(_state, PropKind.DormPoster, 11, 2, out _);
+                DormCustomization.TryPlaceItem(_state, PropKind.DormPoster, 4, 1, out _);
                 DormCustomization.ToggleCorkboardDisguise(_state, 0);
                 SchoolLifeSystems.OpenDormEditor(_state, 0);
                 var s = SchoolLifeSystems.GetSession(_state, 0);

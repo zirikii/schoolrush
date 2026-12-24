@@ -54,7 +54,7 @@ public class WillowCreekWorldTests
         // Try walking into the Dorm Bed footprint at (2..4, 2..4).
         var bed = dorm.Props.First(p => p.Id == "dorm_bed");
         var (bx, by) = ZoneCollision.Move(dorm, 4.5f, 3.0f, -3f, 0f, colliders);
-        Assert.False(WorldGeometry.FootBox(bx, by).Intersects(bed.Collider), "Player clipped into Dorm Bed collider");
+        Assert.False(bed.Colliders.Any(c => WorldGeometry.FootBox(bx, by).Intersects(c)), "Player clipped into Dorm Bed collider");
     }
 
     [Fact]
@@ -105,7 +105,8 @@ public class WillowCreekWorldTests
     [Fact]
     public void ActorsAndPropsSortByFootAndBaseLineAndHitTestingMatchesBody()
     {
-        var propSort = WorldGeometry.PropSortY(5, 1);
+        var desk = new ZoneProp { Id = "desk", Kind = PropKind.StudyDesk, TileX = 5, TileY = 5 };
+        var propSort = desk.SortY(desk.View.Parts[0]);
         Assert.True(WorldGeometry.ActorSortY(4.2f) < propSort, "Actor behind prop should sort before it");
         Assert.True(WorldGeometry.ActorSortY(5.8f) > propSort, "Actor in front of prop should sort after it");
 

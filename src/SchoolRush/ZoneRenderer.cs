@@ -6,26 +6,16 @@ namespace SchoolRush;
 
 /// <summary>
 /// Renders all Willow Creek Act 1 zones at 32px logical tile scale using the bespoke
-/// act1-tiles.png, act1-props.png, act1-characters.png, and act1-vfx.png atlases,
-/// with foot-line Y-sorting and warm golden-hour / curfew time-of-day tinting.
+/// act1-tiles.png, act1-characters.png, and act1-vfx.png atlases, with props drawn from the shared
+/// <see cref="PropCatalog"/>, foot-line Y-sorting, and warm golden-hour / curfew time-of-day tinting.
 /// </summary>
 public sealed class ZoneRenderer
 {
     private const int T = Constants.TileSize;
 
-    // Classic indoor props from Content/props.png for homeroom desks, lockers, trophy case, etc.
-    private static readonly Rectangle PropDoor = new(0, 0, 32, 64);
-    private static readonly Rectangle PropTeacherDesk = new(64, 0, 64, 48);
-    private static readonly Rectangle PropCubby = new(0, 64, 64, 48);
-    private static readonly Rectangle PropTrophy = new(64, 64, 64, 48);
-    private static readonly Rectangle PropEasel = new(128, 64, 64, 48);
-    private static readonly Rectangle PropNotice = new(192, 64, 64, 48);
-    private static readonly Rectangle PropLamp = new(96, 112, 32, 48);
-    private static readonly Rectangle PropGlobe = new(128, 112, 32, 48);
-    private static Rectangle PropLocker(int idx) => new((idx & 1) * 32, 112, 32, 48);
-
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
+    private readonly List<(string Text, int CenterX, int Y, Color Color)> _nameplates = [];
 
     public ZoneRenderer(SpriteBatch batch, ContentBank art)
     {
@@ -49,17 +39,37 @@ public sealed class ZoneRenderer
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy);
         DrawPortals(state, zone, ox, oy, time);
-        overlay?.DrawDormWorldExtras(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
+        _nameplates.Clear();
         var draws = new List<(float Y, int Order, Action Draw)>();
+        var props = PropLayout.For(zone, state);
+        var heldId = zone.Id == ZoneId.DormRoom ? SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.DormHeldId : null;
 
-        foreach (var prop in zone.Props)
+        foreach (var prop in props.OrderBy(p => p.Definition.Mount == PropMount.Flat ? 0 : 1))
         {
-            if (prop.UnlocksOnFlag != null && state.WorldFlags.Contains(prop.UnlocksOnFlag)) continue;
+            if (prop.Definition.Mount == PropMount.Floor) continue;
+            foreach (var part in prop.View.Parts) DrawPropPart(state, prop, part, ox, oy, time, AlphaFor(prop, heldId, []));
+        }
+        foreach (var prop in props)
+        {
+            foreach (var solid in prop.Colliders)
+                Fill(ox + (int)(solid.X * T), oy + (int)(solid.Bottom * T) - 6, (int)(solid.W * T), 7, new Color(30, 18, 12) * 0.25f);
+        }
+
+        var people = PeopleIn(state, zone.Id);
+        foreach (var prop in props)
+        {
+            if (prop.Definition.Mount != PropMount.Floor) continue;
             var captured = prop;
-            var sortY = prop.Solid ? WorldGeometry.PropSortY(prop.TileY, prop.TileH) : prop.TileY + 0.05f;
-            draws.Add((sortY, draws.Count, () => DrawProp(state, captured, ox, oy, time)));
+            var alpha = AlphaFor(prop, heldId, people);
+            foreach (var part in prop.View.Parts)
+                draws.Add((prop.SortY(part), draws.Count, () => DrawPropPart(state, captured, part, ox, oy, time, alpha)));
+        }
+
+        foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state.Clock))
+        {
+            draws.Add((WorldGeometry.ActorSortY(student.WorldY), draws.Count, () => DrawClassmate(student, ox, oy, time)));
         }
 
         var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
@@ -75,7 +85,7 @@ public sealed class ZoneRenderer
             var captured = npc;
             var hasQuest = HasActiveMilestoneFor(state, npc.Id);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, hasQuest, isPlayer: false, combatPoseCol: null, time)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated)));
         }
 
         if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id)
@@ -102,7 +112,9 @@ public sealed class ZoneRenderer
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
         foreach (var entry in draws) entry.Draw();
+        foreach (var plate in _nameplates) DrawNameplate(plate.Text, plate.CenterX, plate.Y, plate.Color);
 
+        overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
 
         if (prompt != null && (prompt.NpcId == null || !HasActiveMilestoneFor(state, prompt.NpcId.Value)))
@@ -360,7 +372,8 @@ public sealed class ZoneRenderer
             case ZoneId.Courtyard:
                 for (var wx = 2; wx <= 20; wx += 4)
                 {
-                    if (wx == 10) continue;
+                    // The stair door and the notice board take these stretches of wall.
+                    if (wx is 6 or 10) continue;
                     DrawWarmWindow(ox + wx * T, oy + 6);
                 }
                 break;
@@ -400,10 +413,6 @@ public sealed class ZoneRenderer
             var x = ox + portal.TileX * T;
             var y = oy + portal.TileY * T;
             var locked = portal.RequiredFlag != null && !state.WorldFlags.Contains(portal.RequiredFlag);
-            if (zone.IsIndoor && portal.TileX is 1 or 14)
-            {
-                _batch.Draw(_art.Props, new Rectangle(x, y - 8, 32, 64), PropDoor, Color.White);
-            }
             var tagColor = locked ? new Color(255, 130, 118) : new Color(255, 244, 196);
             var bounce = (int)MathF.Round(MathF.Sin(time * 3.5f) * 1.5f);
             Fill(x + 4, y + 6 + bounce, portal.TileW * T - 8, 12, new Color(42, 24, 16) * 0.78f);
@@ -411,270 +420,96 @@ public sealed class ZoneRenderer
         }
     }
 
-    private void DrawProp(GameState state, ZoneProp prop, int ox, int oy, float time)
+    /// <summary>A carried item stays faint where it came from, and tall props thin out over anyone behind them.</summary>
+    private static float AlphaFor(ZoneProp prop, string? heldId, List<(float X, float Y)> people)
     {
-        var x = ox + prop.TileX * T;
-        var y = oy + prop.TileY * T;
-        var w = prop.TileW * T;
-        var h = prop.TileH * T;
-        var act1Props = _art.Act1Props;
-
-        // Soft floor shadow
-        Fill(x + 4, y + h - 6, w - 8, 6, new Color(30, 18, 12) * 0.25f);
-
-        switch (prop.Kind)
-        {
-            case PropKind.Bed:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x, y + h - 64, 64, 64), Act1Atlas.PropDormBed, Color.White);
-                else
-                    Fill(x + 2, y + 4, w - 4, h - 6, new Color(103, 42, 19));
-                break;
-
-            case PropKind.StudyDesk:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x, y + h - 48, 64, 48), Act1Atlas.PropStudyDesk, Color.White);
-                else
-                    _batch.Draw(_art.Props, new Rectangle(x + 8, y - 6, 48, 36), PropTeacherDesk, Color.White);
-                break;
-
-            case PropKind.PunchingBag:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 32) / 2, y + h - 60, 32, 64), Act1Atlas.PropPunchingBag, Color.White);
-                else
-                    Fill(x + 8, y, 16, 26, new Color(176, 52, 46));
-                break;
-
-            case PropKind.ClueCorkboard:
-                if (state.Dorm.CorkboardDisguised)
-                {
-                    // Disguised as indie rock band poster! Clearly distinct from detective clue board.
-                    if (act1Props != null)
-                        _batch.Draw(act1Props, new Rectangle(x, y - 16, 64, 48), Act1Atlas.PropClubSignboard, new Color(214, 232, 255));
-                    Fill(x + 8, y - 10, w - 16, 12, new Color(46, 84, 134) * 0.92f);
-                    DrawPixelText("BAND!", x + 15, y - 9, new Color(255, 236, 138));
-                }
-                else if (act1Props != null)
-                {
-                    _batch.Draw(act1Props, new Rectangle(x, y - 16, 64, 48), Act1Atlas.PropClueCorkboard, Color.White);
-                }
-                else
-                {
-                    Fill(x + 2, y - 14, w - 4, 40, new Color(198, 152, 98));
-                }
-                break;
-
-            case PropKind.SecretStash:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 32, 48, 32), Act1Atlas.PropSecretStash, Color.White);
-                else
-                    Fill(x + 6, y + 4, w - 12, 24, new Color(118, 64, 34));
-                break;
-
-            case PropKind.DormPoster:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x - 8, y - 16, 48, 36), Act1Atlas.PropClubSignboard, Color.White);
-                else
-                    _batch.Draw(_art.Props, new Rectangle(x, y - 10, 32, 40), PropNotice, Color.White);
-                break;
-
-            case PropKind.Wardrobe:
-                _batch.Draw(_art.Props, new Rectangle(x + 8, y - 8, 48, 36), PropCubby, Color.White);
-                break;
-
-            case PropKind.HomeroomDesk:
-                _batch.Draw(_art.Furniture, new Rectangle(x, y - 16, 32, 48), new Rectangle(0, 0, 32, 48), Color.White);
-                break;
-
-            case PropKind.TeacherPodium:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x, y + h - 48, 64, 48), Act1Atlas.PropStudyDesk, Color.White);
-                else
-                    _batch.Draw(_art.Props, new Rectangle(x + 8, y - 6, 48, 36), PropTeacherDesk, Color.White);
-                _batch.Draw(_art.Props, new Rectangle(x + 38, y - 18, 22, 30), PropGlobe, Color.White);
-                break;
-
-            case PropKind.StudentLockers:
-                for (var ly = 0; ly < prop.TileH; ly++)
-                    _batch.Draw(_art.Props, new Rectangle(x, y + ly * T - 16, 32, 48), PropLocker(prop.TileY + ly), Color.White);
-                break;
-
-            case PropKind.JanitorCloset:
-                if (act1Props != null)
-                {
-                    _batch.Draw(act1Props, new Rectangle(x, y + h - 62, 48, 64), Act1Atlas.PropJanitorDoor, Color.White);
-                    _batch.Draw(act1Props, new Rectangle(x + 38, y + h - 30, 32, 32), Act1Atlas.PropMopBucket, Color.White);
-                }
-                else
-                {
-                    _batch.Draw(_art.Props, new Rectangle(x + 4, y - 24, 32, 56), PropDoor, Color.White);
-                }
-                break;
-
-            case PropKind.ClubSignboard:
-            case PropKind.NoticeBoard:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y + h - 46, 64, 48), Act1Atlas.PropClubSignboard, Color.White);
-                else
-                    _batch.Draw(_art.Props, new Rectangle(x + 12, y - 12, 40, 44), PropNotice, Color.White);
-                break;
-
-            case PropKind.TrophyCase:
-                _batch.Draw(_art.Props, new Rectangle(x + 8, y - 8, 48, 36), PropTrophy, Color.White);
-                if (!CaseBoard.HasClue(state.CaseBoard, "chalk_dust_case") && _art.Act1Vfx != null)
-                {
-                    var spCol = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
-                    _batch.Draw(_art.Act1Vfx, new Rectangle(x + 22, y - 12, 20, 20), Act1Atlas.VfxRect(spCol, 2), Color.White);
-                }
-                break;
-
-            case PropKind.VendingStash:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 62, 48, 64), Act1Atlas.PropVendingMachine, Color.White);
-                else
-                    _batch.Draw(_art.Furniture, new Rectangle(x + 4, y - 16, 32, 48), new Rectangle(2 * 32, 4 * 48, 32, 48), Color.White);
-                break;
-
-            case PropKind.FairgroundArch:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 128) / 2, y + h - 76, 128, 80), Act1Atlas.PropFairgroundArch, Color.White);
-                else
-                    Fill(x + 2, y - 28, w - 4, 16, new Color(206, 64, 56));
-                break;
-
-            case PropKind.TrainingBench:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 60, 96, 64), Act1Atlas.PropBleachersStash, Color.White);
-                else
-                    _batch.Draw(_art.Furniture, new Rectangle(x, y - 16, 32, 48), new Rectangle(2 * 32, 7 * 48, 32, 48), Color.White);
-                break;
-
-            case PropKind.WillowTree:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 106, 96, 112), Act1Atlas.PropWillowTree, Color.White);
-                else
-                    Fill(x - 6, y - 38, w + 12, 40, new Color(196, 134, 48));
-                break;
-
-            case PropKind.ShedGate:
-                if (_art.Act1Tiles != null)
-                {
-                    for (var gy = 0; gy < prop.TileH; gy++)
-                        BlitAct1Tile(15, 1, new Rectangle(x, y + gy * T, T, T));
-                }
-                else
-                {
-                    Fill(x + 8, y - 6, 16, h + 4, new Color(76, 82, 92));
-                }
-                break;
-
-            case PropKind.FlowerPlanter:
-                _batch.Draw(_art.Furniture, new Rectangle(x, y - 16, 32, 48), new Rectangle(2 * 32, 3 * 48, 32, 48), Color.White);
-                break;
-
-            case PropKind.SparringMat:
-                Fill(x + 2, y + 2, w - 4, h - 4, new Color(196, 74, 58) * 0.85f);
-                Stroke(x + 2, y + 2, w - 4, h - 4, new Color(255, 246, 228));
-                DrawPixelText("SPAR", x + w / 2 - 14, y + h / 2 - 5, new Color(255, 246, 228));
-                break;
-
-            case PropKind.LookoutRail:
-                if (_art.Act1Tiles != null)
-                {
-                    for (var rx = 0; rx < prop.TileW; rx++)
-                        BlitAct1Tile(9, 1, new Rectangle(x + rx * T, y, T, T));
-                }
-                else
-                {
-                    Fill(x, y + 8, w, 12, new Color(118, 128, 142));
-                }
-                break;
-
-            case PropKind.AirVent:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 46, 48, 48), Act1Atlas.PropAirVent, Color.White);
-                else
-                    Fill(x + 6, y - 4, w - 12, 32, new Color(128, 138, 150));
-                break;
-
-            case PropKind.WaterTower:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 92, 96, 96), Act1Atlas.PropWaterTower, Color.White);
-                else
-                    Fill(x + 8, y - 24, w - 16, h + 20, new Color(138, 92, 56));
-                break;
-
-            case PropKind.BadgeLockbox:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 44, 48, 48), Act1Atlas.PropBadgeLockbox, Color.White);
-                else
-                    Fill(x + 8, y, w - 16, 28, new Color(56, 62, 74));
-                if (_art.Act1Vfx != null)
-                {
-                    var starCol = ((int)(time * 5f)) % 4;
-                    _batch.Draw(_art.Act1Vfx, new Rectangle(x + w / 2 - 10, y - 24, 20, 20), Act1Atlas.VfxRect(starCol, 3), Color.White);
-                }
-                break;
-
-            case PropKind.RedChalkGraffiti:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y - 14, 64, 48), Act1Atlas.PropRedChalkBanner, Color.White);
-                else
-                    Fill(x + 4, y - 10, w - 8, 34, new Color(56, 44, 42));
-                break;
-
-            case PropKind.CrateBarricade:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y + h - 46, 64, 48), Act1Atlas.PropWoodenCrates, Color.White);
-                else
-                    Fill(x + 4, y - 4, w - 8, 32, new Color(148, 96, 52));
-                break;
-
-            case PropKind.BoilerConsole:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y + h - 76, 64, 80), Act1Atlas.PropBoilerFurnace, Color.White);
-                else
-                    Fill(x + 4, y - 16, w - 8, h + 12, new Color(82, 88, 96));
-                break;
-
-            case PropKind.CottonCandyStall:
-                if (act1Props != null)
-                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 74, 96, 80), Act1Atlas.PropFairBoothTent, Color.White);
-                else
-                    Fill(x + 2, y - 14, w - 4, 22, new Color(232, 92, 118));
-                break;
-
-            case PropKind.FunhouseMirror:
-                Fill(x + 2, y - 18, w - 4, h + 16, new Color(176, 126, 52));
-                Fill(x + 6, y - 14, w - 12, h + 8, new Color(184, 228, 248));
-                Fill(x + 10, y - 10, 10, h, new Color(245, 252, 255) * 0.85f);
-                Stroke(x + 2, y - 18, w - 4, h + 16, new Color(42, 24, 16));
-                break;
-
-            case PropKind.DunkTank:
-                Fill(x + 4, y - 4, w - 8, h + 4, new Color(76, 168, 212));
-                Fill(x + 8, y, w - 16, h - 4, new Color(138, 216, 242));
-                Fill(x + w - 16, y - 6, 12, 12, new Color(224, 58, 52));
-                Stroke(x + 4, y - 4, w - 8, h + 4, new Color(42, 24, 16));
-                DrawPixelText("DUNK", x + 10, y + 8, new Color(42, 24, 16));
-                break;
-
-            case PropKind.ConfettiCannon:
-                Fill(x + 8, y + 4, w - 16, 22, new Color(196, 54, 48));
-                Fill(x + 12, y + 8, w - 24, 14, new Color(246, 206, 86));
-                Stroke(x + 8, y + 4, w - 16, 22, new Color(42, 24, 16));
-                if (_art.Act1Vfx != null)
-                {
-                    var sp = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
-                    _batch.Draw(_art.Act1Vfx, new Rectangle(x + w / 2 - 10, y - 16, 20, 20), Act1Atlas.VfxRect(sp, 2), Color.White);
-                }
-                break;
-
-            default:
-                _batch.Draw(_art.Props, new Rectangle(x, y - 12, 48, 40), PropEasel, Color.White);
-                break;
-        }
+        if (heldId != null && DormCustomization.PlacementIdOf(prop) == heldId) return 0.3f;
+        return people.Any(p => PropLayout.Hides(prop, p.X, p.Y)) ? 0.45f : 1f;
     }
+
+    private static List<(float X, float Y)> PeopleIn(GameState state, ZoneId zone)
+    {
+        var people = state.Players.Where(p => p.IsConnected && p.Zone == zone).Select(p => (p.WorldX, p.WorldY)).ToList();
+        people.AddRange(state.Npcs.Where(n => n.Zone == zone).Select(n => (n.WorldX, n.WorldY)));
+        if (state.Sidekick is { Recruited: true, Following: true } sidekick && sidekick.Zone == zone) people.Add((sidekick.WorldX, sidekick.WorldY));
+        if (state.Combat is { Active: true } combat && combat.Zone == zone) people.AddRange(combat.Enemies.Select(e => (e.WorldX, e.WorldY)));
+        return people;
+    }
+
+    /// <summary>Draws one sprite of a prop exactly where its shared definition puts it.</summary>
+    public void DrawPropPart(GameState state, ZoneProp prop, PropPart part, int ox, int oy, float time, float alpha)
+    {
+        var rect = prop.PartRect(part);
+        var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
+        var sprite = prop.Kind == PropKind.ClueCorkboard && prop.Facing == Direction.S && state.Dorm.CorkboardDisguised
+            ? PropSprites.Facings["corkboard_disguised_s"]
+            : part.Sprite;
+
+        if (prop.Kind == PropKind.DormLamp)
+        {
+            var glow = 0.10f + 0.02f * MathF.Sin(time * 3f);
+            for (var ring = 6; ring <= 18; ring += 6)
+                Fill(dest.X - ring, dest.Y - ring / 2, dest.Width + ring * 2, dest.Height / 2 + ring, new Color(255, 224, 128) * (glow * alpha));
+        }
+
+        if (SheetFor(sprite.Sheet) is { } sheet)
+        {
+            var effects = sprite.Mirrored ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+            _batch.Draw(sheet, dest, new Rectangle(sprite.X, sprite.Y, sprite.W, sprite.H), Color.White * alpha, 0f, Vector2.Zero, effects, 0f);
+        }
+
+        var tier = prop.Id switch
+        {
+            "dorm_desk" => state.Dorm.StudyDeskTier,
+            "dorm_bag" => state.Dorm.PunchingBagTier,
+            _ => 1
+        };
+        if (tier > 1)
+        {
+            Fill(dest.Right - 17, dest.Bottom - 15, 17, 12, new Color(42, 24, 16));
+            Fill(dest.Right - 16, dest.Bottom - 14, 15, 10, new Color(246, 212, 118));
+            DrawPixelText($"T{tier}", dest.Right - 16, dest.Bottom - 14, new Color(42, 24, 16));
+        }
+
+        if (_art.Act1Vfx == null) return;
+        var sparkle = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
+        if (prop.Kind == PropKind.TrophyCase && !CaseBoard.HasClue(state.CaseBoard, "chalk_dust_case"))
+            _batch.Draw(_art.Act1Vfx, new Rectangle(dest.Center.X - 10, dest.Y - 6, 20, 20), Act1Atlas.VfxRect(sparkle, 2), Color.White);
+        else if (prop.Kind == PropKind.ConfettiCannon)
+            _batch.Draw(_art.Act1Vfx, new Rectangle(dest.Center.X - 10, dest.Y - 14, 20, 20), Act1Atlas.VfxRect(sparkle, 2), Color.White);
+        else if (prop.Kind == PropKind.BadgeLockbox)
+            _batch.Draw(_art.Act1Vfx, new Rectangle(dest.Center.X - 10, dest.Y - 16, 20, 20), Act1Atlas.VfxRect((int)(time * 5f) % 4, 3), Color.White);
+    }
+
+    private Texture2D? SheetFor(PropSheet sheet) => sheet switch
+    {
+        PropSheet.Furniture => _art.Furniture,
+        PropSheet.Act1Props => _art.Act1Props,
+        PropSheet.Act1Facings => _art.Act1Facings,
+        _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
+    };
+
+    private void DrawClassmate(SeatedStudent student, int ox, int oy, float time)
+    {
+        const int seatedRows = 14;
+        var rect = WorldGeometry.ActorRect(student.WorldX, student.WorldY);
+        var frame = SeatedColumn(student.Facing) + (int)(time * 1.2f + student.SpriteRow) % 2;
+        _batch.Draw(
+            _art.Characters,
+            new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H),
+            new Rectangle(frame * rect.W, (student.SpriteRow + seatedRows) * rect.H, rect.W, rect.H),
+            Color.White);
+    }
+
+    /// <summary>First column of each facing in a seated row, on both character sheets.</summary>
+    private static int SeatedColumn(Direction facing) => facing switch
+    {
+        Direction.N => 0,
+        Direction.S => 10,
+        Direction.E => 20,
+        Direction.W => 24,
+        _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, null)
+    };
 
     private void DrawActor(
         int row,
@@ -688,7 +523,8 @@ public sealed class ZoneRenderer
         bool hasQuest,
         bool isPlayer,
         int? combatPoseCol,
-        float time)
+        float time,
+        bool seated = false)
     {
         var rect = WorldGeometry.ActorRect(worldX, worldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
@@ -706,6 +542,14 @@ public sealed class ZoneRenderer
             src = new Rectangle(
                 combatPoseCol.Value * WorldGeometry.ActorWidth,
                 (20 + safeRow) * WorldGeometry.ActorHeight,
+                WorldGeometry.ActorWidth,
+                WorldGeometry.ActorHeight);
+        }
+        else if (hasAct1Chars && seated)
+        {
+            src = new Rectangle(
+                (SeatedColumn(facing) + (int)(time * 1.2f + safeRow) % 2) * WorldGeometry.ActorWidth,
+                (10 + safeRow) * WorldGeometry.ActorHeight,
                 WorldGeometry.ActorWidth,
                 WorldGeometry.ActorHeight);
         }
@@ -746,13 +590,16 @@ public sealed class ZoneRenderer
             }
         }
 
-        // Crisp miniature nameplate under character
-        var label = isPlayer ? name : ShortNpcName(name);
-        var lw = label.Length * 7;
-        var lx = dest.X + dest.Width / 2 - lw / 2;
-        var ly = dest.Bottom + 1;
-        Fill(lx - 3, ly - 1, lw + 6, 11, new Color(42, 24, 16) * 0.68f);
-        DrawPixelText(label, lx, ly, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210));
+        // Drawn after everyone and everything, so furniture never cuts a name in half.
+        _nameplates.Add((isPlayer ? name : ShortNpcName(name), dest.Center.X, dest.Bottom + 1, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210)));
+    }
+
+    private void DrawNameplate(string label, int centerX, int y, Color color)
+    {
+        var width = label.Length * 7;
+        var x = centerX - width / 2;
+        Fill(x - 3, y - 1, width + 6, 11, new Color(42, 24, 16) * 0.68f);
+        DrawPixelText(label, x, y, color);
     }
 
     private static string ShortNpcName(string fullName)
