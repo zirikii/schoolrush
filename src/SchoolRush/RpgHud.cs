@@ -277,13 +277,15 @@ public sealed class RpgHud
             _skin.Portrait(npc.SpriteRow, card.X + 10, card.Y + 14, 34, 68);
             _skin.HudText(npc.Name, card.X + 54, card.Y + 10, 2, UiSkin.Ink);
             _skin.HudText($"{npc.Role} | {WillowCreekWorld.GetZone(npc.Zone).DisplayName}", card.X + 54, card.Y + 36, 1, UiSkin.WoodDark);
-            for (var h = 0; h < 10; h++)
+            for (var h = 0; h < SchoolLifeSystems.MaxFriendshipHearts; h++)
             {
-                _skin.Heart(card.X + 54 + h * 15, card.Y + 60, h < npc.FriendshipHearts);
+                _skin.Heart(card.X + 54 + h * 16, card.Y + 56, h < npc.FriendshipHearts);
             }
+            var perkUnlocked = SchoolLifeSystems.HasFriendshipPerk(state, npc.Id);
+            _skin.HudText(UiSkin.Trim(SchoolLifeSystems.GetPerkLabel(npc.Id), 42), card.X + 54, card.Y + 76, 1, perkUnlocked ? UiSkin.Confirm : UiSkin.WoodDark);
             if (npc.Id == NpcId.Danny && state.Sidekick.Recruited)
             {
-                _skin.HudText(state.Sidekick.Following ? "Following" : "Recruited", card.Right - 88, card.Y + 60, 1, UiSkin.Confirm);
+                _skin.HudText(state.Sidekick.Following ? "Following" : "Recruited", card.Right - 88, card.Y + 56, 1, UiSkin.Confirm);
             }
         }
     }
@@ -348,14 +350,20 @@ public sealed class RpgHud
         }
 
         _skin.ParchmentPanel(right);
-        _skin.HudText($"Dorm Placements ({state.DormDecor.Count}) & Precinct Incidents", right.X + 12, right.Y + 10, 1, UiSkin.WoodDark);
-        var ry = right.Y + 36;
-        foreach (var d in state.DormDecor)
+        _skin.HudText($"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | Desk T{state.Dorm.StudyDeskTier} | Bag T{state.Dorm.PunchingBagTier}", right.X + 12, right.Y + 10, 1, UiSkin.WoodDark);
+        var ry = right.Y + 34;
+        var corkText = state.Dorm.CorkboardDisguised ? "Disguised (Band Poster)" : "EXPOSED (Case Clues)";
+        var stashText = DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED CONTRABAND" : "Hidden / Clean";
+        _skin.HudText($"Corkboard: {corkText} | Stash: {stashText}", right.X + 14, ry, 1, UiSkin.Ink);
+        ry += 20;
+        _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | Last Grade: {state.SchoolLife.LastGrade} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
+        ry += 24;
+        foreach (var d in state.DormDecor.Take(6))
         {
             _skin.HudText($"- {d.Kind} at tile ({d.TileX}, {d.TileY})", right.X + 14, ry, 1, UiSkin.Ink);
-            ry += 22;
+            ry += 20;
         }
-        ry += 16;
+        ry += 10;
         _skin.HudText($"Incident Log (Cover blows: {state.CoverBlownCount} | Pass-outs: {state.PassOutCount})", right.X + 12, ry, 1, UiSkin.WoodDark);
         ry += 24;
         if (state.CaseBoard.IncidentLog.Count == 0)

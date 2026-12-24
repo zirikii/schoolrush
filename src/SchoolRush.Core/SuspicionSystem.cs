@@ -9,7 +9,8 @@ public static class SuspicionSystem
     public static bool Add(GameState state, float rawAmount, string reason, List<SimSoundEvent>? events = null)
     {
         if (rawAmount <= 0f) return false;
-        var scaled = rawAmount * SkillSystem.SuspicionGainMultiplier(SkillSystem.GetLevel(state, SkillId.Stealth));
+        var blazerMult = SchoolLifeSystems.HasItem(state, "disguise_blazer") ? 0.80f : 1.0f;
+        var scaled = rawAmount * SkillSystem.SuspicionGainMultiplier(SkillSystem.GetLevel(state, SkillId.Stealth)) * blazerMult;
         state.Suspicion = Math.Clamp(state.Suspicion + scaled, 0f, Constants.MaxSuspicion);
         events?.Add(SimSoundEvent.SuspicionUp);
         if (state.Suspicion >= Constants.MaxSuspicion)
@@ -80,6 +81,9 @@ public static class SuspicionSystem
         }
         foreach (var npc in state.Npcs) npc.TalkedToday = false;
         state.ActiveDialogueByPlayer.Clear();
+        state.SchoolLife.ActiveByPlayer.Clear();
+        CurfewStealth.ResetForNewDay(state);
+        SchoolLifeSystems.ResetForNewDay(state);
         state.ZoneTransitionCounter++;
         state.CaseBoard.IncidentLog.Add(
             $"Day {state.Clock.DayNumber - 1}: Cover nearly blown ({reason}). Uncle Lou spun a detention cover story (-${Constants.CoverBlownFine}).");

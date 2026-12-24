@@ -15,6 +15,10 @@ public static class ZoneCollision
                 continue;
             list.Add(prop.Collider);
         }
+        if (zone.Id == ZoneId.DormRoom && state != null)
+        {
+            list.AddRange(DormCustomization.GetCustomDormColliders(state));
+        }
         return list;
     }
 

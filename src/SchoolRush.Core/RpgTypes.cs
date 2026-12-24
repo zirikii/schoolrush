@@ -72,6 +72,8 @@ public enum PropKind
     ClueCorkboard,
     SecretStash,
     DormPoster,
+    DormRug,
+    DormLamp,
     Wardrobe,
     HomeroomDesk,
     TeacherPodium,
@@ -149,7 +151,8 @@ public readonly record struct RpgInputState(
     bool Sprint = false,
     bool InteractPressed = false,
     bool ActionPressed = false,
-    bool DodgePressed = false);
+    bool DodgePressed = false,
+    bool Sneak = false);
 
 public sealed class PlayerState
 {
@@ -169,6 +172,8 @@ public sealed class PlayerState
     public string? EquippedGadget { get; set; }
     public bool IsConnected { get; set; } = true;
     public float PortalCooldown { get; set; }
+    public bool IsSneaking { get; set; }
+    public bool IsHidden { get; set; }
 }
 
 public sealed class SidekickState
@@ -272,6 +277,9 @@ public sealed class GameState
     public HashSet<string> WorldFlags { get; set; } = [];
     public List<InventoryStack> Inventory { get; set; } = [];
     public List<DormPlacement> DormDecor { get; set; } = [];
+    public DormState Dorm { get; set; } = new();
+    public WardenPatrolState CurfewPatrol { get; set; } = new();
+    public SchoolLifeState SchoolLife { get; set; } = new();
     public HashSet<string> ClubsJoined { get; set; } = [];
     public int ExamsPassed { get; set; }
     public string? ActiveEncounterId { get; set; }

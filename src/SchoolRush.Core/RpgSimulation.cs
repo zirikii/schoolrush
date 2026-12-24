@@ -131,6 +131,8 @@ public static class RpgSimulation
         }
 
         StepSidekick(state, dt);
+        CurfewStealth.Step(state, dt, events);
+        SchoolLifeSystems.StepActiveSessions(state, dt);
 
         var activePlayers = state.Players.Where(p => p.IsConnected).ToList();
         var allSafe = activePlayers.All(p => WillowCreekWorld.GetZone(p.Zone).IsSafeZone);
@@ -180,6 +182,9 @@ public static class RpgSimulation
             p.Stamina = p.MaxStamina;
         }
         foreach (var npc in state.Npcs) npc.TalkedToday = false;
+        CurfewStealth.ResetForNewDay(state);
+        SchoolLifeSystems.ResetForNewDay(state);
+        DormCustomization.ApplyMorningBonuses(state);
         RefreshNpcSchedules(state);
         var actor = state.GetPlayer(playerId);
         AddCallout(state, actor.Zone, actor.WorldX, actor.WorldY - 0.5f, "Rested! Morning 07:00", "#7FD87E");
@@ -192,11 +197,14 @@ public static class RpgSimulation
     {
         if (portal.RequiredFlag != null && !state.WorldFlags.Contains(portal.RequiredFlag))
         {
-            if (portal.RequiredFlag == "shed_gate_unlocked" && SkillSystem.PassesCheck(state, SkillId.Stealth, 3))
+            var hasLockpick = SchoolLifeSystems.HasItem(state, "lockpick_set");
+            if (portal.RequiredFlag == "shed_gate_unlocked" && (SkillSystem.PassesCheck(state, SkillId.Stealth, 3) || hasLockpick))
             {
                 state.WorldFlags.Add("shed_gate_unlocked");
-                AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.4f, "Stealth Lockpick!", "#E8B854");
-                state.ToastMessage = "Picked the shed padlock with Stealth Lv 3! Gang Hangout unlocked.";
+                AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.4f, hasLockpick ? "Lockpick Used!" : "Stealth Lockpick!", "#E8B854");
+                state.ToastMessage = hasLockpick
+                    ? "Popped the shed padlock with Tessa's Brass Lockpick Set! Gang Hangout unlocked."
+                    : "Picked the shed padlock with Stealth Lv 3! Gang Hangout unlocked.";
                 state.ToastTimer = 4f;
             }
             else
@@ -209,6 +217,7 @@ public static class RpgSimulation
             }
         }
 
+        var prevZone = player.Zone;
         var destZone = WillowCreekWorld.GetZone(portal.TargetZone);
         var colliders = ZoneCollision.GetColliders(destZone, state);
         var (nx, ny) = ZoneCollision.NearestFree(destZone, portal.TargetX, portal.TargetY, colliders);
@@ -219,6 +228,16 @@ public static class RpgSimulation
         player.PortalCooldown = Constants.PortalCooldownSeconds;
         state.ZoneTransitionCounter++;
         events.Add(SimSoundEvent.DoorTransition);
+
+        if (prevZone == ZoneId.ClassroomsHallway)
+        {
+            CurfewStealth.OnPlayerExitedHallwayAtCurfew(state, player, portal.TargetZone, events);
+        }
+
+        if (portal.TargetZone == ZoneId.DormRoom && DormCustomization.ShouldTriggerSurpriseInspection(state))
+        {
+            DormCustomization.RunSurpriseInspection(state, player.PlayerId, attemptCharmTalk: true, events);
+        }
 
         if (player.PlayerId == 0 && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
         {
@@ -346,6 +365,8 @@ public static class RpgSimulation
 
     private static void StepPlayer(GameState state, PlayerState player, RpgInputState input, float dt, List<SimSoundEvent> events)
     {
+        if (SchoolLifeSystems.HasActiveSession(state, player.PlayerId)) return;
+
         if (input.InteractPressed)
         {
             Interact(state, player.PlayerId, events);
@@ -354,6 +375,7 @@ public static class RpgSimulation
 
         if (HasActiveDialogue(state, player.PlayerId)) return;
 
+        player.IsSneaking = input.Sneak;
         var dx = (input.Right ? 1f : 0f) - (input.Left ? 1f : 0f);
         var dy = (input.Down ? 1f : 0f) - (input.Up ? 1f : 0f);
         var moving = dx != 0f || dy != 0f;
@@ -363,8 +385,10 @@ public static class RpgSimulation
             var len = MathF.Sqrt(dx * dx + dy * dy);
             dx /= len;
             dy /= len;
-            var sprinting = input.Sprint && player.Stamina > 2f;
-            var speed = sprinting ? Constants.PlayerSprintSpeed : Constants.PlayerWalkSpeed;
+            var sprinting = !player.IsSneaking && input.Sprint && player.Stamina > 2f;
+            var speed = player.IsSneaking
+                ? Constants.PlayerWalkSpeed * 0.62f
+                : (sprinting ? Constants.PlayerSprintSpeed : Constants.PlayerWalkSpeed);
             if (sprinting) player.Stamina = Math.Max(0f, player.Stamina - Constants.SprintStaminaPerSec * dt);
             else player.Stamina = Math.Min(player.MaxStamina, player.Stamina + Constants.StaminaRegenPerSec * 0.45f * dt);
 
@@ -441,9 +465,7 @@ public static class RpgSimulation
         if (!npc.TalkedToday)
         {
             npc.TalkedToday = true;
-            npc.FriendshipPoints += 15;
-            if (npc.FriendshipPoints >= (npc.FriendshipHearts + 1) * 30 && npc.FriendshipHearts < 10)
-                npc.FriendshipHearts++;
+            SchoolLifeSystems.AddFriendship(state, id, 10, events);
             SkillSystem.AwardXp(state, SkillId.Charm, 8, events);
         }
 
@@ -464,9 +486,10 @@ public static class RpgSimulation
                 else if (!state.JanitorAlibiUsedToday && state.Suspicion > 5f)
                 {
                     state.JanitorAlibiUsedToday = true;
-                    SuspicionSystem.Reduce(state, 18f);
-                    AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "-18 Suspicion", "#7FD87E");
-                    pages.Add("Relax, I told the front office you were helping me wax the gym floor. That cooled Suspicion down by 18.");
+                    var alibiDrop = SchoolLifeSystems.HasFriendshipPerk(state, NpcId.UncleLou) ? 20f : 15f;
+                    SuspicionSystem.Reduce(state, alibiDrop);
+                    AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, $"-{(int)alibiDrop} Suspicion", "#7FD87E");
+                    pages.Add($"Relax, I told the front office you were helping me wax the gym floor. That cooled Suspicion down by {(int)alibiDrop}.");
                     pages.Add("Remember: no rush on the case. Take as many days as you need to train up and make friends.");
                 }
                 else
@@ -571,9 +594,9 @@ public static class RpgSimulation
             case NpcId.Tessa:
                 SkillSystem.AwardXp(state, SkillId.Charm, 10, events);
                 AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+10 Charm", "#F5A3C7");
-                pages.Add($"Welcome to the Supply Exchange! With your Charm Lv {SkillSystem.GetLevel(state, SkillId.Charm)}, you've earned {SkillSystem.ShopDiscountPercent(SkillSystem.GetLevel(state, SkillId.Charm))}% off once my full black-market stalls roll out.");
-                pages.Add("Word behind the bleachers: Viper Crane has been bragging about selling a 'shiny brass trophy' at the School Fair.");
-                break;
+                SchoolLifeSystems.OpenBlackMarket(state, player.PlayerId);
+                events.Add(SimSoundEvent.Interact);
+                return;
 
             case NpcId.Nadia:
                 SkillSystem.AwardXp(state, SkillId.Charm, 12, events);
@@ -618,21 +641,22 @@ public static class RpgSimulation
                 return;
 
             case PropKind.StudyDesk:
+                if (!SpendStamina(state, player, 12f, events)) return;
+                var studyXp = SchoolLifeSystems.StudyLegitimately(state, player.PlayerId, prop.Label, events);
+                AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, $"+{studyXp} Academics", "#7EC8E3");
+                return;
+
             case PropKind.TeacherPodium:
             case PropKind.HomeroomDesk:
-                if (!SpendStamina(state, player, 12f, events)) return;
-                SkillSystem.AwardXp(state, SkillId.Academics, 22, events);
-                SuspicionSystem.Reduce(state, 3f);
-                AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, "+22 Academics", "#7EC8E3");
-                state.ToastMessage = "Studied algebra & campus notes (+22 Academics, -3 Suspicion).";
-                state.ToastTimer = 3f;
+                SchoolLifeSystems.StartExam(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
 
             case PropKind.PunchingBag:
                 if (!SpendStamina(state, player, 14f, events)) return;
-                var roccoBoost = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown) ? 6 : 0;
-                var xp = 24 + roccoBoost;
+                var roccoBoost = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown) || SchoolLifeSystems.HasFriendshipPerk(state, NpcId.Rocco) ? 6 : 0;
+                var bagMult = player.Zone == ZoneId.DormRoom ? DormCustomization.CombatXpMultiplier(state) : 1f;
+                var xp = (int)MathF.Round((24 + roccoBoost) * bagMult);
                 SkillSystem.AwardXp(state, SkillId.Combat, xp, events);
                 AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, $"+{xp} Combat", "#F28C52");
                 state.ToastMessage = $"Worked the heavy bag (+{xp} Combat XP).";
@@ -644,14 +668,16 @@ public static class RpgSimulation
                 if (CaseBoard.CanComplete(state, MilestoneId.TransferArrival))
                 {
                     CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, player.PlayerId, events);
+                    var active = CaseBoard.ActiveMilestone(state.CaseBoard);
+                    OpenDialogue(state, player.PlayerId, "Disguised Clue Corkboard", "Act 1 Case Board", player.SpriteRow,
+                        [
+                            $"Active Lead ({active.Order}/9): {active.Title} - {active.ObjectiveText}",
+                            "Tip: Interact again (or press [G] in Dorm) to flip your Corkboard into a Band Poster before Mr. Pembrook's surprise inspections!"
+                        ]);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
-                var active = CaseBoard.ActiveMilestone(state.CaseBoard);
-                OpenDialogue(state, player.PlayerId, "Disguised Clue Corkboard", "Act 1 Case Board", player.SpriteRow,
-                    [
-                        $"Active Lead ({active.Order}/9): {active.Title} - {active.ObjectiveText}",
-                        $"Clues pinned: {state.CaseBoard.Clues.Count} | Milestones complete: {CaseBoard.CompletedCount(state.CaseBoard)}/9. Press [E] or [Tab] anytime for the full Case Board!"
-                    ]);
-                events.Add(SimSoundEvent.Interact);
+                DormCustomization.ToggleCorkboardDisguise(state, player.PlayerId, events);
                 return;
 
             case PropKind.Wardrobe:
@@ -663,14 +689,13 @@ public static class RpgSimulation
                 return;
 
             case PropKind.SecretStash:
-                OpenDialogue(state, player.PlayerId, "Secret Stash Trunk", "Dorm Storage", player.SpriteRow,
-                    ["Your undercover trunk holds your disguised notebook, spare sneakers, and space for future black-market gadgets and contraband (Slice 2)."]);
-                events.Add(SimSoundEvent.Interact);
+                DormCustomization.ToggleSecretStash(state, player.PlayerId, events);
                 return;
 
             case PropKind.DormPoster:
-                OpenDialogue(state, player.PlayerId, "Dorm Wall Slot", "Customization Ready", player.SpriteRow,
-                    ["Reserved for custom posters, disguised corkboard covers, and cozy dorm decor in Slice 2!"]);
+            case PropKind.DormRug:
+            case PropKind.DormLamp:
+                SchoolLifeSystems.OpenDormEditor(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
 
@@ -725,10 +750,7 @@ public static class RpgSimulation
 
             case PropKind.ClubSignboard:
             case PropKind.NoticeBoard:
-                SkillSystem.AwardXp(state, SkillId.Charm, 14, events);
-                AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, "+14 Charm", "#F5A3C7");
-                OpenDialogue(state, player.PlayerId, prop.Label, "Campus Life", player.SpriteRow,
-                    ["Clubs recruiting: Music, Martial Arts, Photography, and Cooking/Arcade! Autumn School Fair opens whenever you're ready (+14 Charm)."]);
+                SchoolLifeSystems.OpenClubHub(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
 
@@ -739,19 +761,7 @@ public static class RpgSimulation
                 return;
 
             case PropKind.VendingStash:
-                if (state.Money >= 15)
-                {
-                    state.Money -= 15;
-                    player.Stamina = Math.Min(player.MaxStamina, player.Stamina + 40f);
-                    player.Hp = Math.Min(player.MaxHp, player.Hp + 25f);
-                    AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, "+40 Stamina (-$15)", "#7FD87E");
-                    state.ToastMessage = "Bought a Ginger Fizz from Tessa's vending stash (-$15, +40 Stamina, +25 HP).";
-                }
-                else
-                {
-                    state.ToastMessage = "Not enough cash ($15 for a Ginger Fizz).";
-                }
-                state.ToastTimer = 3f;
+                SchoolLifeSystems.OpenBlackMarket(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
 
@@ -912,6 +922,9 @@ public static class RpgSimulation
         }
         if (state.Sidekick.Recruited && state.Sidekick.Following) WarpSidekickNearPlayer(state, state.GetPlayer(0));
         foreach (var npc in state.Npcs) npc.TalkedToday = false;
+        CurfewStealth.ResetForNewDay(state);
+        SchoolLifeSystems.ResetForNewDay(state);
+        DormCustomization.ApplyMorningBonuses(state);
         RefreshNpcSchedules(state);
         state.ActiveDialogueByPlayer.Clear();
         state.ZoneTransitionCounter++;

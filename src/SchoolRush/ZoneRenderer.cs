@@ -32,7 +32,7 @@ public sealed class ZoneRenderer
         _art = art;
     }
 
-    public void DrawZone(GameState state, ZoneDefinition zone, float camX, float camY, float time, InteractablePrompt? prompt)
+    public void DrawZone(GameState state, ZoneDefinition zone, float camX, float camY, float time, InteractablePrompt? prompt, MinigameOverlay? overlay = null)
     {
         var ox = -(int)MathF.Round(camX);
         var oy = -(int)MathF.Round(camY);
@@ -40,6 +40,7 @@ public sealed class ZoneRenderer
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy);
         DrawPortals(state, zone, ox, oy, time);
+        overlay?.DrawDormWorldExtras(state, zone, ox, oy, time);
 
         var draws = new List<(float Y, int Order, Action Draw)>();
 
@@ -94,6 +95,7 @@ public sealed class ZoneRenderer
 
         DrawCallouts(state, zone.Id, ox, oy);
         DrawTimeOfDayTint(state, zone);
+        overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
     private void DrawTiles(ZoneDefinition zone, int ox, int oy, float time)
@@ -291,13 +293,24 @@ public sealed class ZoneRenderer
 
             case PropKind.ClueCorkboard:
                 Fill(x + 2, y - 14, w - 4, 40, new Color(103, 42, 19));
-                Fill(x + 6, y - 10, w - 12, 32, new Color(198, 152, 98));
-                // Polaroids & red detective string
-                Fill(x + 10, y - 6, 12, 10, new Color(255, 246, 228));
-                Fill(x + 38, y - 4, 14, 11, new Color(255, 246, 228));
-                Fill(x + 22, y + 6, 14, 10, new Color(255, 246, 228));
-                Fill(x + 15, y - 2, 24, 2, new Color(204, 48, 44));
-                Fill(x + 24, y - 2, 2, 12, new Color(204, 48, 44));
+                if (state.Dorm.CorkboardDisguised)
+                {
+                    // Disguised as colorful indie rock band poster!
+                    Fill(x + 6, y - 10, w - 12, 32, new Color(46, 84, 134));
+                    Fill(x + 8, y - 8, w - 16, 12, new Color(242, 184, 68));
+                    DrawPixelText("BAND", x + 16, y - 6, new Color(42, 24, 16));
+                    DrawPixelText("LIVE!", x + 12, y + 8, new Color(255, 246, 228));
+                }
+                else
+                {
+                    Fill(x + 6, y - 10, w - 12, 32, new Color(198, 152, 98));
+                    // Polaroids & red detective string
+                    Fill(x + 10, y - 6, 12, 10, new Color(255, 246, 228));
+                    Fill(x + 38, y - 4, 14, 11, new Color(255, 246, 228));
+                    Fill(x + 22, y + 6, 14, 10, new Color(255, 246, 228));
+                    Fill(x + 15, y - 2, 24, 2, new Color(204, 48, 44));
+                    Fill(x + 24, y - 2, 2, 12, new Color(204, 48, 44));
+                }
                 Stroke(x + 2, y - 14, w - 4, 40, new Color(42, 24, 16));
                 break;
 

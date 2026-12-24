@@ -65,6 +65,7 @@ public sealed class NetMessage
     public bool? Interact { get; set; }
     public bool? Action { get; set; }
     public bool? Dodge { get; set; }
+    public bool? Sneak { get; set; }
     public RpgSnapshot? Snapshot { get; set; }
 
     public RpgInputState ToInput() => new(
@@ -75,7 +76,8 @@ public sealed class NetMessage
         Sprint == true,
         Interact == true,
         Action == true,
-        Dodge == true);
+        Dodge == true,
+        Sneak == true);
 
     public static NetMessage FromInput(int playerId, RpgInputState input) => new()
     {
@@ -88,7 +90,8 @@ public sealed class NetMessage
         Sprint = input.Sprint,
         Interact = input.InteractPressed,
         Action = input.ActionPressed,
-        Dodge = input.DodgePressed
+        Dodge = input.DodgePressed,
+        Sneak = input.Sneak
     };
 }
 
@@ -109,6 +112,10 @@ public sealed class RpgSnapshot
     public CaseBoardState CaseBoard { get; set; } = new();
     public HashSet<string> WorldFlags { get; set; } = [];
     public List<InventoryStack> Inventory { get; set; } = [];
+    public List<DormPlacement> DormDecor { get; set; } = [];
+    public DormState Dorm { get; set; } = new();
+    public WardenPatrolState CurfewPatrol { get; set; } = new();
+    public SchoolLifeState SchoolLife { get; set; } = new();
     public string? ToastMessage { get; set; }
     public float ToastTimer { get; set; }
     public int ZoneTransitionCounter { get; set; }
@@ -128,6 +135,10 @@ public sealed class RpgSnapshot
         CaseBoard = state.CaseBoard,
         WorldFlags = state.WorldFlags,
         Inventory = state.Inventory,
+        DormDecor = state.DormDecor,
+        Dorm = state.Dorm,
+        CurfewPatrol = state.CurfewPatrol,
+        SchoolLife = state.SchoolLife,
         ToastMessage = state.ToastMessage,
         ToastTimer = state.ToastTimer,
         ZoneTransitionCounter = state.ZoneTransitionCounter,
@@ -148,6 +159,10 @@ public sealed class RpgSnapshot
         state.CaseBoard = CaseBoard;
         state.WorldFlags = WorldFlags;
         state.Inventory = Inventory;
+        state.DormDecor = DormDecor;
+        state.Dorm = Dorm;
+        state.CurfewPatrol = CurfewPatrol;
+        state.SchoolLife = SchoolLife;
         state.ToastMessage = ToastMessage;
         state.ToastTimer = ToastTimer;
         state.ZoneTransitionCounter = ZoneTransitionCounter;

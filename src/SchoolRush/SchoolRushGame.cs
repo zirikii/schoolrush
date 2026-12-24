@@ -22,6 +22,7 @@ public sealed class SchoolRushGame : Game
     private UiSkin _skin = null!;
     private ZoneRenderer _zoneRenderer = null!;
     private RpgHud _hud = null!;
+    private MinigameOverlay _overlay = null!;
     private RenderTarget2D? _worldTarget;
 
     private readonly GameSettings _settings;
@@ -56,7 +57,7 @@ public sealed class SchoolRushGame : Game
     {
         _options = options;
         _settings = GameSettings.Load();
-        _viewScale = options.CaptureDir != null ? options.CaptureViewScale : Math.Min(_settings.WindowScale, FitScaleToDisplay());
+        _viewScale = (options.CaptureDir != null || options.CaptureSlice2Dir != null) ? options.CaptureViewScale : Math.Min(_settings.WindowScale, FitScaleToDisplay());
         _viewTransform = Matrix.CreateScale(_viewScale);
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -66,10 +67,15 @@ public sealed class SchoolRushGame : Game
         };
         IsMouseVisible = true;
         Window.Title = "School Rush - Act 1: Willow Creek Boarding High";
-        if (!string.IsNullOrWhiteSpace(options.CaptureDir))
+        if (!string.IsNullOrWhiteSpace(options.CaptureSlice2Dir))
+        {
+            Directory.CreateDirectory(options.CaptureSlice2Dir);
+            _capture = new CaptureDirector(options.CaptureSlice2Dir, slice2: true);
+        }
+        else if (!string.IsNullOrWhiteSpace(options.CaptureDir))
         {
             Directory.CreateDirectory(options.CaptureDir);
-            _capture = new CaptureDirector(options.CaptureDir);
+            _capture = new CaptureDirector(options.CaptureDir, slice2: false);
         }
     }
 
@@ -82,6 +88,7 @@ public sealed class SchoolRushGame : Game
         _skin = new UiSkin(_batch, _art) { ViewScale = _viewScale };
         _zoneRenderer = new ZoneRenderer(_batch, _art);
         _hud = new RpgHud(_skin);
+        _overlay = new MinigameOverlay(_batch, _art, _skin);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
     }
 
@@ -97,7 +104,8 @@ public sealed class SchoolRushGame : Game
 
         if (_capture != null)
         {
-            RunCapture(dt);
+            if (_capture.Slice2) RunCaptureSlice2(dt);
+            else RunCapture(dt);
         }
         else if (_screen == Screen.Title)
         {
@@ -235,6 +243,27 @@ public sealed class SchoolRushGame : Game
             return;
         }
 
+        var events = new List<SimSoundEvent>();
+        if (_overlay.UpdateOverlay(state, keys, _prevKeys, mouse, _prevMouse, events))
+        {
+            SchoolLifeSystems.StepActiveSessions(state, dt);
+            _audio.PlayEvents(events);
+            return;
+        }
+
+        if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.B))
+        {
+            SchoolLifeSystems.OpenDormEditor(state, state.LocalPlayerId);
+            _audio.Play("click", 0.4f);
+            return;
+        }
+        if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.G))
+        {
+            DormCustomization.ToggleCorkboardDisguise(state, state.LocalPlayerId, events);
+            _audio.PlayEvents(events);
+            return;
+        }
+
         if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Rotate))
         {
             RpgSimulation.ToggleSidekickFollow(state);
@@ -242,7 +271,6 @@ public sealed class SchoolRushGame : Game
         }
 
         var localInput = ReadPlayInput(keys, pad);
-        var events = new List<SimSoundEvent>();
 
         if (state.Mode == MultiplayerMode.Solo)
         {
@@ -424,7 +452,8 @@ public sealed class SchoolRushGame : Game
         if (state == null || _worldTarget == null) return;
 
         var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
-        var prompt = _menu.Open || RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId)
+        var hasOverlay = SchoolLifeSystems.HasActiveSession(state, state.LocalPlayerId);
+        var prompt = _menu.Open || hasOverlay || RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId)
             ? null
             : RpgSimulation.FindNearbyInteractable(state, state.LocalPlayerId);
 
@@ -432,7 +461,7 @@ public sealed class SchoolRushGame : Game
         GraphicsDevice.Clear(new Color(44, 28, 18));
         _batch.End();
         BeginSprites(applyViewScale: false);
-        _zoneRenderer.DrawZone(state, zone, _camX, _camY, _time, prompt);
+        _zoneRenderer.DrawZone(state, zone, _camX, _camY, _time, prompt, _overlay);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);
@@ -448,7 +477,11 @@ public sealed class SchoolRushGame : Game
         }
 
         var mouse = MapMouse(Mouse.GetState());
-        _hud.DrawWorldChrome(state, _settings, prompt, mouse.X, mouse.Y, _menu.Open, _time);
+        _hud.DrawWorldChrome(state, _settings, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time);
+        if (hasOverlay)
+        {
+            _overlay.DrawOverlay(state, mouse.X, mouse.Y, _time);
+        }
         if (_menu.Open)
         {
             _hud.DrawMenu(state, _menu, _settings, mouse.X, mouse.Y, _audio.Muted);
@@ -604,7 +637,8 @@ public sealed class SchoolRushGame : Game
         Sprint: InputMap.Down(keys, _settings, GameAction.Dash) || pad.Buttons.B == ButtonState.Pressed,
         InteractPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released),
         ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz) || (pad.Buttons.X == ButtonState.Pressed && _prevPad.Buttons.X == ButtonState.Released),
-        DodgePressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Dash));
+        DodgePressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Dash),
+        Sneak: keys.IsKeyDown(Keys.C) || keys.IsKeyDown(Keys.LeftControl) || pad.Buttons.LeftShoulder == ButtonState.Pressed);
 
     /// <summary>Scripted traversal across all 5 Willow Creek zones + Case Board for headless captures.</summary>
     private void RunCapture(float dt)
@@ -755,15 +789,128 @@ public sealed class SchoolRushGame : Game
         return current;
     }
 
-    private sealed class CaptureDirector(string dir)
+    /// <summary>Scripted Slice 2 showcase capture: dorm editor + disguised corkboard, curfew flashlight stealth, Study-vs-Cheat exam, clubs UI, and Tessa's black market.</summary>
+    private void RunCaptureSlice2(float dt)
+    {
+        if (_capture == null) return;
+        _capture.Time += dt;
+        var t = _capture.Time;
+        var events = new List<SimSoundEvent>();
+
+        if (_screen == Screen.Title)
+        {
+            StartSolo();
+            if (_state != null)
+            {
+                _state.Money = 260;
+                _state.Sidekick.Recruited = true;
+                SkillSystem.AwardXp(_state, SkillId.Charm, 60);
+                SkillSystem.AwardXp(_state, SkillId.Stealth, 55);
+                SchoolLifeSystems.AddFriendship(_state, NpcId.Tessa, 45);
+                SchoolLifeSystems.AddFriendship(_state, NpcId.Danny, 45);
+                DormCustomization.UpgradeStudyDesk(_state);
+                DormCustomization.TryPlaceItem(_state, PropKind.DormLamp, 4, 3, out _);
+                DormCustomization.TryPlaceItem(_state, PropKind.DormRug, 9, 6, out _);
+                DormCustomization.TryPlaceItem(_state, PropKind.DormPoster, 11, 2, out _);
+                DormCustomization.ToggleCorkboardDisguise(_state, 0);
+                SchoolLifeSystems.OpenDormEditor(_state, 0);
+                var s = SchoolLifeSystems.GetSession(_state, 0);
+                if (s != null) { s.DormCursorX = 6; s.DormCursorY = 4; s.SelectedIndex = 2; }
+            }
+        }
+        var state = _state;
+        if (state == null) return;
+
+        // Stage 2: Curfew Flashlight Stealth in ClassroomsHallway!
+        if (t >= 1.5f && !_capture.HasSaved("curfew-flashlight-stealth.png"))
+        {
+            if (SchoolLifeSystems.HasActiveSession(state, 0)) SchoolLifeSystems.CloseSession(state, 0);
+            state.Clock.MinuteOfDay = Constants.CurfewMinute + 20;
+            var p = state.LocalPlayer;
+            p.Zone = ZoneId.ClassroomsHallway;
+            p.WorldX = 14.2f;
+            p.WorldY = 9.4f;
+            p.Facing = Direction.S;
+            p.IsSneaking = true;
+            state.CurfewPatrol.Active = true;
+            state.CurfewPatrol.Zone = ZoneId.ClassroomsHallway;
+            state.CurfewPatrol.WorldX = 11.2f;
+            state.CurfewPatrol.WorldY = 12.6f;
+            state.CurfewPatrol.FacingAngleRad = -0.10f;
+            state.CurfewPatrol.PauseTimer = 0f;
+            var pem = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
+            if (pem != null) { pem.Zone = ZoneId.ClassroomsHallway; pem.WorldX = 11.2f; pem.WorldY = 12.6f; pem.Facing = Direction.E; }
+            state.ToastMessage = "22:20 Curfew! Sneak past Mr. Pembrook's yellow flashlight beam!";
+            state.ToastTimer = 5f;
+            SnapCameraToLocalPlayer();
+        }
+        // Stage 3: Study-vs-Cheat Exam Overlay!
+        else if (t >= 3.0f && !_capture.HasSaved("study-vs-cheat-exam.png"))
+        {
+            state.Clock.MinuteOfDay = 9 * 60 + 15;
+            state.CurfewPatrol.Active = false;
+            state.LocalPlayer.IsSneaking = false;
+            state.ToastMessage = null;
+            state.SchoolLife.Knowledge = 40;
+            if (SchoolLifeSystems.GetSession(state, 0)?.Kind != ActivityKind.Exam)
+            {
+                var exam = SchoolLifeSystems.StartExam(state, 0, ExamKind.WeeklyQuiz);
+                exam.PeekMeterPos = 0.52f;
+            }
+            SchoolLifeSystems.StepActiveSessions(state, dt);
+        }
+        // Stage 4: After-School Clubs & Odd Jobs UI!
+        else if (t >= 4.5f && !_capture.HasSaved("clubs-and-jobs.png"))
+        {
+            if (SchoolLifeSystems.GetSession(state, 0)?.Kind != ActivityKind.ClubHub)
+            {
+                SchoolLifeSystems.OpenClubHub(state, 0);
+            }
+        }
+        // Stage 5: Tessa's School Black Market!
+        else if (t >= 6.0f && !_capture.HasSaved("tessa-black-market.png"))
+        {
+            if (SchoolLifeSystems.GetSession(state, 0)?.Kind != ActivityKind.BlackMarket)
+            {
+                state.LocalPlayer.Zone = ZoneId.Courtyard;
+                state.LocalPlayer.WorldX = 7.0f;
+                state.LocalPlayer.WorldY = 5.5f;
+                SnapCameraToLocalPlayer();
+                SchoolLifeSystems.OpenBlackMarket(state, 0);
+                var shop = SchoolLifeSystems.GetSession(state, 0);
+                if (shop != null) shop.ShopCategory = BlackMarketCategory.SpyGadgets;
+            }
+        }
+
+        if (t > 7.4f) Exit();
+    }
+
+    private sealed class CaptureDirector(string dir, bool slice2)
     {
         private readonly string _dir = dir;
         private readonly HashSet<string> _saved = [];
+        public bool Slice2 { get; } = slice2;
         public float Time { get; set; }
         public bool HasSaved(string file) => _saved.Contains(file);
 
         public void MaybeSave(GraphicsDevice device, Screen screen, GameState? state, GameMenuState menu)
         {
+            if (Slice2)
+            {
+                if (state == null) return;
+                if (Time > 0.7f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.DormEditor)
+                    SaveOnce(device, "dorm-editor-disguised.png");
+                if (Time > 2.1f && state.CurfewPatrol.Active && !SchoolLifeSystems.HasActiveSession(state, 0))
+                    SaveOnce(device, "curfew-flashlight-stealth.png");
+                if (Time > 3.6f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.Exam)
+                    SaveOnce(device, "study-vs-cheat-exam.png");
+                if (Time > 5.1f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.ClubHub)
+                    SaveOnce(device, "clubs-and-jobs.png");
+                if (Time > 6.6f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.BlackMarket)
+                    SaveOnce(device, "tessa-black-market.png");
+                return;
+            }
+
             if (screen == Screen.Title && Time > 0.6f) SaveOnce(device, "title-screen.png");
             if (state == null) return;
             if (menu.Open && menu.Tab == MenuTab.CaseBoard && Time > 17.0f) SaveOnce(device, "case-board-menu.png");
