@@ -1,0 +1,89 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Test
+        run: dotnet test SchoolRush.sln -c Release
+
+      - name: Publish self-contained win-x64
+        run: >
+          dotnet publish src/SchoolRush/SchoolRush.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -o publish/SchoolRush-win-x64
+
+      - name: Verify playtest layout
+        shell: pwsh
+        run: |
+          $dir = 'publish/SchoolRush-win-x64'
+          $required = @(
+            'SchoolRush.exe',
+            'SDL2.dll',
+            'openal.dll',
+            'soft_oal.dll'
+          )
+          foreach ($name in $required) {
+            $path = Join-Path $dir $name
+            if (-not (Test-Path $path)) {
+              throw "Missing $path"
+            }
+          }
+          $mesa = @('opengl32.dll', 'libgallium_wgl.dll')
+          foreach ($name in $mesa) {
+            $path = Join-Path $dir $name
+            if (Test-Path $path) {
+              throw "Release zip must not include $name"
+            }
+          }
+
+      - name: Zip playtest build
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/SchoolRush-win-x64/* -DestinationPath SchoolRush-win-x64-selfcontained.zip -Force
+          if (-not (Test-Path SchoolRush-win-x64-selfcontained.zip)) {
+            throw 'Zip was not created'
+          }
+
+      - name: Upload playtest zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: SchoolRush-win-x64-selfcontained
+          path: SchoolRush-win-x64-selfcontained.zip
+          if-no-files-found: error
+
+      - name: Update latest prerelease
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $notes = "Rolling Windows playtest build from $($env:GITHUB_SHA)."
+          gh release view latest | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create latest --prerelease --title 'Latest Windows build' --notes $notes --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release edit latest --prerelease --title 'Latest Windows build' --notes $notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload latest SchoolRush-win-x64-selfcontained.zip --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
