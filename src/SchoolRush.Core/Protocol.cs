@@ -54,122 +54,104 @@ public static class Protocol
 public sealed class NetMessage
 {
     public string Type { get; set; } = "";
-    public string? Role { get; set; }
     public string? Name { get; set; }
-    public SubjectId? Subject { get; set; }
     public string? HostName { get; set; }
-    public SubjectId? HostSubject { get; set; }
-    public float? PeriodDuration { get; set; }
-    public RoomSide? Side { get; set; }
-    public bool? Ready { get; set; }
-    public List<FurnitureItem>? Furniture { get; set; }
-    public List<FurnitureType>? Inventory { get; set; }
-    public int? Period { get; set; }
-    public int? Term { get; set; }
-    public DailyForecast? Forecast { get; set; }
+    public int? PlayerId { get; set; }
     public bool? Up { get; set; }
     public bool? Down { get; set; }
     public bool? Left { get; set; }
     public bool? Right { get; set; }
-    public bool? Dash { get; set; }
+    public bool? Sprint { get; set; }
     public bool? Interact { get; set; }
-    public bool? PopQuiz { get; set; }
-    public CompactSnapshot? Payload { get; set; }
-    public List<RotationRippleEntry>? Ripples { get; set; }
-    public List<StudentState>? Students { get; set; }
-    public ExamDaySummary? Summary { get; set; }
-    public string? CardId { get; set; }
+    public bool? Action { get; set; }
+    public bool? Dodge { get; set; }
+    public RpgSnapshot? Snapshot { get; set; }
+
+    public RpgInputState ToInput() => new(
+        Up == true,
+        Down == true,
+        Left == true,
+        Right == true,
+        Sprint == true,
+        Interact == true,
+        Action == true,
+        Dodge == true);
+
+    public static NetMessage FromInput(int playerId, RpgInputState input) => new()
+    {
+        Type = "player_input",
+        PlayerId = playerId,
+        Up = input.Up,
+        Down = input.Down,
+        Left = input.Left,
+        Right = input.Right,
+        Sprint = input.Sprint,
+        Interact = input.InteractPressed,
+        Action = input.ActionPressed,
+        Dodge = input.DodgePressed
+    };
 }
 
-public sealed class CompactSnapshot
+/// <summary>
+/// Authoritative shared campaign snapshot sent from Host to Guest in 2-player LAN co-op.
+/// Carries independent zones/positions for each player alongside the shared Case Board, clock, and skills.
+/// </summary>
+public sealed class RpgSnapshot
 {
-    public GamePhase Phase { get; set; }
-    public int Term { get; set; }
-    public int Period { get; set; }
-    public float TimeRemaining { get; set; }
-    public float Elapsed { get; set; }
-    public DailyForecast Forecast { get; set; } = null!;
-    public int SchoolPrestige { get; set; }
-    public CampusUpgrades CampusUpgrades { get; set; } = new();
-    public Dictionary<RoomSide, ClassroomState> Classrooms { get; set; } = [];
-    public Dictionary<RoomSide, TeacherState> Teachers { get; set; } = [];
-    public List<StudentState> Students { get; set; } = [];
-    public List<PaperAirplane> Airplanes { get; set; } = [];
-    public List<RotationRippleEntry> RotationRipples { get; set; } = [];
-    public ExamDaySummary? ExamSummary { get; set; }
-    public Dictionary<RoomSide, string?> SelectedUpgradeBySide { get; set; } = [];
+    public DayClock Clock { get; set; } = new();
+    public List<PlayerState> Players { get; set; } = [];
+    public SidekickState Sidekick { get; set; } = new();
+    public List<NpcState> Npcs { get; set; } = [];
+    public Dictionary<SkillId, SkillProgress> Skills { get; set; } = [];
+    public float Suspicion { get; set; }
+    public int CoverBlownCount { get; set; }
+    public int Money { get; set; }
+    public CaseBoardState CaseBoard { get; set; } = new();
+    public HashSet<string> WorldFlags { get; set; } = [];
+    public List<InventoryStack> Inventory { get; set; } = [];
     public string? ToastMessage { get; set; }
-    public int Year { get; set; }
-    public int YearLeftWins { get; set; }
-    public int YearRightWins { get; set; }
-    public int TutorialStep { get; set; }
-    public bool TutorialActive { get; set; }
-    public PeriodEventState? ActiveEvent { get; set; }
-    public float ExamRevealTimer { get; set; }
-    public int ExamRevealCount { get; set; }
-    public string PeriodGoal { get; set; } = "";
-    public YearSummary? YearSummary { get; set; }
-    public int RerollsUsed { get; set; }
+    public float ToastTimer { get; set; }
+    public int ZoneTransitionCounter { get; set; }
+    public List<FloatingCallout> Callouts { get; set; } = [];
+    public DialogueState? GuestDialogue { get; set; }
 
-    public static CompactSnapshot Pack(GameState state) => new()
+    public static RpgSnapshot Pack(GameState state) => new()
     {
-        Phase = state.Phase,
-        Term = state.Term,
-        Period = state.Period,
-        TimeRemaining = state.TimeRemaining,
-        Elapsed = state.Elapsed,
-        Forecast = state.Forecast,
-        SchoolPrestige = state.SchoolPrestige,
-        CampusUpgrades = state.CampusUpgrades,
-        Classrooms = state.Classrooms,
-        Teachers = state.Teachers,
-        Students = state.Students,
-        Airplanes = state.Airplanes,
-        RotationRipples = state.RotationRipples,
-        ExamSummary = state.ExamSummary,
-        SelectedUpgradeBySide = state.SelectedUpgradeBySide,
+        Clock = state.Clock,
+        Players = state.Players,
+        Sidekick = state.Sidekick,
+        Npcs = state.Npcs,
+        Skills = state.Skills,
+        Suspicion = state.Suspicion,
+        CoverBlownCount = state.CoverBlownCount,
+        Money = state.Money,
+        CaseBoard = state.CaseBoard,
+        WorldFlags = state.WorldFlags,
+        Inventory = state.Inventory,
         ToastMessage = state.ToastMessage,
-        Year = state.Year,
-        YearLeftWins = state.YearLeftWins,
-        YearRightWins = state.YearRightWins,
-        TutorialStep = state.TutorialStep,
-        TutorialActive = state.TutorialActive,
-        ActiveEvent = state.ActiveEvent,
-        ExamRevealTimer = state.ExamRevealTimer,
-        ExamRevealCount = state.ExamRevealCount,
-        PeriodGoal = state.PeriodGoal,
-        YearSummary = state.YearSummary,
-        RerollsUsed = state.RerollsUsed
+        ToastTimer = state.ToastTimer,
+        ZoneTransitionCounter = state.ZoneTransitionCounter,
+        Callouts = state.Callouts,
+        GuestDialogue = RpgSimulation.GetDialogue(state, 1)
     };
 
-    public void Apply(GameState state)
+    public void ApplyToGuest(GameState state)
     {
-        state.Phase = Phase;
-        state.Term = Term;
-        state.Period = Period;
-        state.TimeRemaining = TimeRemaining;
-        state.Elapsed = Elapsed;
-        state.Forecast = Forecast;
-        state.SchoolPrestige = SchoolPrestige;
-        state.CampusUpgrades = CampusUpgrades;
-        state.Classrooms = Classrooms;
-        state.Teachers = Teachers;
-        state.Students = Students;
-        state.Airplanes = Airplanes;
-        state.RotationRipples = RotationRipples;
-        state.ExamSummary = ExamSummary;
-        state.SelectedUpgradeBySide = SelectedUpgradeBySide;
+        state.Clock = Clock;
+        state.Players = Players;
+        state.Sidekick = Sidekick;
+        state.Npcs = Npcs;
+        state.Skills = Skills;
+        state.Suspicion = Suspicion;
+        state.CoverBlownCount = CoverBlownCount;
+        state.Money = Money;
+        state.CaseBoard = CaseBoard;
+        state.WorldFlags = WorldFlags;
+        state.Inventory = Inventory;
         state.ToastMessage = ToastMessage;
-        state.Year = Year;
-        state.YearLeftWins = YearLeftWins;
-        state.YearRightWins = YearRightWins;
-        state.TutorialStep = TutorialStep;
-        state.TutorialActive = TutorialActive;
-        state.ActiveEvent = ActiveEvent;
-        state.ExamRevealTimer = ExamRevealTimer;
-        state.ExamRevealCount = ExamRevealCount;
-        state.PeriodGoal = PeriodGoal;
-        state.YearSummary = YearSummary;
-        state.RerollsUsed = RerollsUsed;
+        state.ToastTimer = ToastTimer;
+        state.ZoneTransitionCounter = ZoneTransitionCounter;
+        state.Callouts = Callouts;
+        state.ActiveDialogueByPlayer[1] = GuestDialogue;
     }
 }

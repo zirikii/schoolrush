@@ -2,77 +2,64 @@ namespace SchoolRush.Core;
 
 public enum MenuTab
 {
-    Students,
-    Forecast,
-    Layout,
-    Upgrades,
+    CaseBoard,
+    Skills,
+    Relationships,
     Map,
-    Rival,
-    Settings,
-    Help
+    Dorm,
+    Settings
 }
 
 public sealed class GameMenuState
 {
-    public bool Open { get; private set; }
-    public MenuTab Tab { get; private set; } = MenuTab.Students;
-    public int FocusIndex { get; private set; }
-    public bool WaitingForBind { get; set; }
-    public GameAction? BindTarget { get; set; }
-
     public static readonly MenuTab[] Tabs =
     [
-        MenuTab.Students,
-        MenuTab.Forecast,
-        MenuTab.Layout,
-        MenuTab.Upgrades,
+        MenuTab.CaseBoard,
+        MenuTab.Skills,
+        MenuTab.Relationships,
         MenuTab.Map,
-        MenuTab.Rival,
-        MenuTab.Settings,
-        MenuTab.Help
+        MenuTab.Dorm,
+        MenuTab.Settings
     ];
+
+    public bool Open { get; private set; }
+    public MenuTab Tab { get; private set; } = MenuTab.CaseBoard;
+    public int FocusIndex { get; private set; }
+    public GameAction? ListeningFor { get; private set; }
 
     public void Toggle()
     {
         if (Open) Close();
-        else Show();
+        else OpenAt(Tab);
     }
 
-    public void Show(MenuTab tab = MenuTab.Students)
+    public void OpenAt(MenuTab tab)
     {
         Open = true;
         Tab = tab;
         FocusIndex = 0;
-        WaitingForBind = false;
-        BindTarget = null;
+        ListeningFor = null;
     }
 
     public void Close()
     {
         Open = false;
-        WaitingForBind = false;
-        BindTarget = null;
-        FocusIndex = 0;
+        ListeningFor = null;
     }
 
     public void SelectTab(MenuTab tab)
     {
         Tab = tab;
         FocusIndex = 0;
-        WaitingForBind = false;
-        BindTarget = null;
+        ListeningFor = null;
     }
 
-    public void NextTab()
+    public void StepTab(int delta)
     {
         var idx = Array.IndexOf(Tabs, Tab);
-        SelectTab(Tabs[(idx + 1) % Tabs.Length]);
-    }
-
-    public void PrevTab()
-    {
-        var idx = Array.IndexOf(Tabs, Tab);
-        SelectTab(Tabs[(idx + Tabs.Length - 1) % Tabs.Length]);
+        if (idx < 0) idx = 0;
+        idx = (idx + delta + Tabs.Length) % Tabs.Length;
+        SelectTab(Tabs[idx]);
     }
 
     public void MoveFocus(int delta, int itemCount)
@@ -82,31 +69,20 @@ public sealed class GameMenuState
             FocusIndex = 0;
             return;
         }
-        FocusIndex = (FocusIndex + delta % itemCount + itemCount) % itemCount;
+        FocusIndex = (FocusIndex + delta + itemCount) % itemCount;
     }
 
-    public void SetFocus(int index, int itemCount)
-    {
-        if (itemCount <= 0)
-        {
-            FocusIndex = 0;
-            return;
-        }
-        FocusIndex = Math.Clamp(index, 0, itemCount - 1);
-    }
+    public void BeginRebind(GameAction action) => ListeningFor = action;
+    public void CancelRebind() => ListeningFor = null;
 
     public static string TabLabel(MenuTab tab) => tab switch
     {
-        MenuTab.Students => "Students",
-        MenuTab.Forecast => "Forecast",
-        MenuTab.Layout => "Layout",
-        MenuTab.Upgrades => "Upgrades",
-        MenuTab.Map => "Map",
-        MenuTab.Rival => "Rival",
+        MenuTab.CaseBoard => "Case Board",
+        MenuTab.Skills => "Skills",
+        MenuTab.Relationships => "People",
+        MenuTab.Map => "Campus Map",
+        MenuTab.Dorm => "Dorm & Bag",
         MenuTab.Settings => "Settings",
-        MenuTab.Help => "Help",
         _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
     };
-
-    public static int SettingsItemCount => 6 + GameSettings.BindableActions.Length;
 }

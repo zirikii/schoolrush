@@ -16,6 +16,14 @@ public sealed class ContentBank : IDisposable
     public BodyFont Body { get; }
     public Texture2D Pixel { get; }
 
+    // Optional Slice 4 Act 1 expansion sheets (drop-in replacements per docs/act1-story-bible.md).
+    public Texture2D? Act1Tiles { get; }
+    public Texture2D? Act1Props { get; }
+    public Texture2D? Act1Characters { get; }
+    public Texture2D? Act1Vfx { get; }
+    public Texture2D? Act1Ui { get; }
+    public Texture2D? Act1Title { get; }
+
     public ContentBank(GraphicsDevice device)
     {
         Tiles = Load(device, "tiles.png");
@@ -30,6 +38,13 @@ public sealed class ContentBank : IDisposable
         Body = new BodyFont(BodyAtlas, File.ReadAllText(Path.Combine(ContentRoot, "body-font.json")));
         Pixel = new Texture2D(device, 1, 1);
         Pixel.SetData([Microsoft.Xna.Framework.Color.White]);
+
+        Act1Tiles = TryLoad(device, "act1-tiles.png");
+        Act1Props = TryLoad(device, "act1-props.png");
+        Act1Characters = TryLoad(device, "act1-characters.png");
+        Act1Vfx = TryLoad(device, "act1-vfx.png");
+        Act1Ui = TryLoad(device, "act1-ui.png");
+        Act1Title = TryLoad(device, "title-act1.png");
     }
 
     public static string ContentRoot
@@ -59,6 +74,14 @@ public sealed class ContentBank : IDisposable
         return Texture2D.FromStream(device, stream);
     }
 
+    private static Texture2D? TryLoad(GraphicsDevice device, string name)
+    {
+        var path = Path.Combine(ContentRoot, name);
+        if (!File.Exists(path)) return null;
+        using var stream = File.OpenRead(path);
+        return Texture2D.FromStream(device, stream);
+    }
+
     public void Dispose()
     {
         Tiles.Dispose();
@@ -71,5 +94,11 @@ public sealed class ContentBank : IDisposable
         Font.Dispose();
         BodyAtlas.Dispose();
         Pixel.Dispose();
+        Act1Tiles?.Dispose();
+        Act1Props?.Dispose();
+        Act1Characters?.Dispose();
+        Act1Vfx?.Dispose();
+        Act1Ui?.Dispose();
+        Act1Title?.Dispose();
     }
 }

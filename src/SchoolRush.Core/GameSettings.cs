@@ -54,7 +54,7 @@ public sealed class GameSettings
         [GameAction.Interact] = "Space",
         [GameAction.PopQuiz] = "Q",
         [GameAction.Rotate] = "R",
-        [GameAction.Bell] = "Enter",
+        [GameAction.Bell] = "C",
         [GameAction.Menu] = "E",
         [GameAction.Mute] = "M",
         [GameAction.Pause] = "Escape"
@@ -160,14 +160,14 @@ public sealed class GameSettings
         GameAction.MoveDown => "Move down",
         GameAction.MoveLeft => "Move left",
         GameAction.MoveRight => "Move right",
-        GameAction.Dash => "Dash",
-        GameAction.Interact => "Help / interact",
-        GameAction.PopQuiz => "Pop quiz",
-        GameAction.Rotate => "Rotate furniture",
-        GameAction.Bell => "Ring bell",
-        GameAction.Menu => "Open menu",
+        GameAction.Dash => "Sprint / Dodge",
+        GameAction.Interact => "Interact / Talk",
+        GameAction.PopQuiz => "Use Gadget / Action",
+        GameAction.Rotate => "Toggle Sidekick",
+        GameAction.Bell => "Quick Case Board",
+        GameAction.Menu => "Journal Menu",
         GameAction.Mute => "Mute",
-        GameAction.Pause => "Pause / menu",
+        GameAction.Pause => "Pause / Menu",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
     };
 
