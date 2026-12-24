@@ -792,7 +792,7 @@ public sealed class SchoolRushGame : Game
             : Math.Clamp(player.WorldY * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
         // Lifts the room so its bottom row clears the editor bar.
         if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) cy = -18f;
-        return (cx, cy);
+        return (cx, cy + SceneLayout.Lift(state, cy));
     }
 
     private void ToggleMute()

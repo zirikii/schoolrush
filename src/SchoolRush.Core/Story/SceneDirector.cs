@@ -108,7 +108,7 @@ public static class SceneDirector
 
     /// <summary>Everyone, or every spot, a scene is waiting for a player to go up to.</summary>
     public static IReadOnlyList<SceneActor> TalkTargets(GameState state) =>
-        state.Scene is { } scene ? SpotsOf(Current(scene)).Select(scene.Find).OfType<SceneActor>().ToList() : [];
+        state.Scene is { } scene ? SpotsOf(Current(scene)).Except(scene.Met).Select(scene.Find).OfType<SceneActor>().ToList() : [];
 
     private static string[] SpotsOf(SceneBeat beat) => beat switch
     {
@@ -325,8 +325,8 @@ public static class SceneDirector
     private static SceneCast.Member PlayerAsMember(PlayerState player, SceneState scene) => scene switch
     {
         { Costume: SceneCostume.Mascot } => new(player.Name, "Inside the police mascot", SceneCast.Mascot),
-        { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, "Junior officer", new(CastSheet.Act1, player.PlayerId)),
-        _ => new(player.Name, "New student", new(CastSheet.Act1, player.PlayerId))
+        { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, scene.Id == SceneId.Goodbyes ? "Detective" : "Junior officer", new(CastSheet.Act1, player.PlayerId)),
+        _ => new(player.Name, scene.Id == SceneId.Goodbyes ? "Detective" : "New student", new(CastSheet.Act1, player.PlayerId))
     };
 
     private static string WithNames(GameState state, SceneState scene, string text)

@@ -208,6 +208,16 @@ public sealed class UiSkin
     public void Image(Texture2D texture, Rectangle src, int x, int y, int scale, Color? tint = null) =>
         _batch.Draw(texture, new Rectangle(x, y, src.Width * scale, src.Height * scale), src, tint ?? Color.White);
 
+    public PlayerSheet SheetOf(CastLook look) => _players.SheetOf(look);
+
+    /// <summary>The front gate in the evening, twice life size, with the path at the bottom of the frame.</summary>
+    public void GateView(UiRect picture)
+    {
+        var gate = _art.Act1Title ?? _art.Title;
+        var (w, h) = (picture.W / 2, picture.H / 2);
+        _batch.Draw(gate, new Rectangle(picture.X, picture.Y, picture.W, picture.H), new Rectangle((gate.Width - w) / 2, gate.Height - h, w, h), Color.White);
+    }
+
     /// <summary>A straight line of small squares, for string and chalk.</summary>
     public void Line(int x0, int y0, int x1, int y1, int thickness, Color color)
     {
@@ -236,14 +246,16 @@ public sealed class UiSkin
         _batch.Draw(_art.Act1Vfx, new Rectangle(x, y, w, h), Act1Atlas.VfxRect(col, row), tint ?? Color.White);
     }
 
-    public void Heart(int x, int y, bool filled)
+    public void Heart(int x, int y, bool filled, int scale = 1)
     {
         var c = filled ? new Color(216, 66, 76) : new Color(176, 144, 114);
-        Fill(x + 1, y, 4, 3, c);
-        Fill(x + 7, y, 4, 3, c);
-        Fill(x, y + 2, 12, 4, c);
-        Fill(x + 2, y + 6, 8, 2, c);
-        Fill(x + 4, y + 8, 4, 2, c);
+        Part(1, 0, 4, 3);
+        Part(7, 0, 4, 3);
+        Part(0, 2, 12, 4);
+        Part(2, 6, 8, 2);
+        Part(4, 8, 4, 2);
+
+        void Part(int px, int py, int w, int h) => Fill(x + px * scale, y + py * scale, w * scale, h * scale, c);
     }
 
     public void Glyph(UiGlyph glyph, int x, int y, int size = 16, Color? tint = null)

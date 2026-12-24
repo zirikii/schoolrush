@@ -347,20 +347,17 @@ public sealed class StorySceneTests
     public void NothingOnTheSceneHudCoversAnythingElse()
     {
         var canvas = new UiRect(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight).Inset(HudLayout.SafeInset);
-        foreach (var onTop in new[] { false, true })
-        {
-            var talk = SceneLayout.Talk(onTop);
-            var choices = Enumerable.Range(0, 3).Select(i => SceneLayout.Choice(i, 3, onTop)).ToList();
-            AssertApart(canvas, [talk, SceneLayout.Toast(SceneBackdrop.World, onTop), .. choices]);
-            AssertApart(canvas, [talk, SceneLayout.Suspicion, SceneLayout.SkipHint]);
-            AssertApart(canvas, [talk, SceneLayout.Photo(onTop), SceneLayout.Toast(SceneBackdrop.World, onTop), SceneLayout.SkipHint]);
-            AssertApart(canvas, [talk, SceneLayout.Caption(onTop), SceneLayout.Toast(SceneBackdrop.World, onTop)]);
-            Assert.True(SceneLayout.TalkPortrait(talk).Bottom <= talk.Bottom - 12);
-            Assert.True(SceneLayout.TalkTextX + SceneLayout.TalkChars * 8 <= talk.W - 20);
-        }
-        AssertApart(canvas, [SceneLayout.Goal(low: false), SceneLayout.Goal(low: true), SceneLayout.Rhythm, SceneLayout.Suspicion, SceneLayout.SkipHint, SceneLayout.Caption(false), SceneLayout.Toast(SceneBackdrop.World)]);
-        AssertApart(canvas, [SceneLayout.CallScreen, SceneLayout.Talk(false), SceneLayout.SkipHint]);
-        AssertApart(canvas, [SceneLayout.Talk(false), SceneLayout.Caption(false, SceneBackdrop.CaseBoard), SceneLayout.BoardStar, SceneLayout.SkipHint, .. Enumerable.Range(0, 4).Select(SceneLayout.Suspect), .. Enumerable.Range(0, 3).Select(i => SceneLayout.Choice(i, 3, false))]);
+        var talk = SceneLayout.Talk;
+        var choices = Enumerable.Range(0, 3).Select(i => SceneLayout.Choice(i, 3)).ToList();
+        AssertApart(canvas, [talk, SceneLayout.Toast(SceneBackdrop.World), .. choices]);
+        AssertApart(canvas, [talk, SceneLayout.Photo, SceneLayout.Toast(SceneBackdrop.World), SceneLayout.SkipHint]);
+        AssertApart(canvas, [talk, SceneLayout.GroupPhoto, SceneLayout.Toast(SceneBackdrop.World), SceneLayout.SkipHint]);
+        AssertApart(canvas, [SceneLayout.Goal(low: false), SceneLayout.Goal(low: true), SceneLayout.Rhythm, SceneLayout.Suspicion, SceneLayout.SkipHint, SceneLayout.Caption(), SceneLayout.Toast(SceneBackdrop.World)]);
+        AssertApart(canvas, [talk, SceneLayout.Suspicion, SceneLayout.Caption(), SceneLayout.Toast(SceneBackdrop.World), SceneLayout.SkipHint]);
+        AssertApart(canvas, [SceneLayout.CallScreen, talk, SceneLayout.SkipHint]);
+        AssertApart(canvas, [talk, SceneLayout.Caption(SceneBackdrop.CaseBoard), SceneLayout.BoardStar, SceneLayout.SkipHint, .. Enumerable.Range(0, 4).Select(SceneLayout.Suspect), .. choices]);
+        Assert.True(SceneLayout.TalkPortrait(talk).Bottom <= talk.Bottom - 12);
+        Assert.True(SceneLayout.TalkTextX + SceneLayout.TalkChars * 8 <= talk.W - 20);
         AssertApart(SceneLayout.CallScreen, [SceneLayout.CallChief.Inset(ClearMargin), SceneLayout.CallSelf(0), SceneLayout.CallSelf(1), SceneLayout.Toast(SceneBackdrop.VideoCall)]);
     }
 

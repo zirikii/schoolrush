@@ -505,6 +505,12 @@ public static class RpgSimulation
     private static void StepSidekick(GameState state, float dt)
     {
         if (state.Mode != MultiplayerMode.Solo || !state.Sidekick.Recruited || !state.Sidekick.Following) return;
+        // During the fight at the fair he is at his post. He comes back when it is over.
+        if (state.Combat is { Active: true, Fair: not null })
+        {
+            state.Sidekick.Zone = WillowCreekWorld.OutOfSight.Zone;
+            return;
+        }
         var p1 = state.GetPlayer(0);
         if (state.Sidekick.Zone != p1.Zone)
         {
@@ -618,8 +624,13 @@ public static class RpgSimulation
                 }
                 else if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
                 {
-                    CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
-                    return;
+                    pages.Add(StoryPlan.Played(state, SceneId.VipersShow)
+                        ? "They're all still in there, kid. So get back in there. I'll follow you as soon as I've stopped dripping."
+                        : "The fair's open. I'm going in as a janitor. Meet me at the arch in the Courtyard. Try to look like somebody who wants candyfloss.");
+                }
+                else if (StoryPlan.SettingUpIsDue(state))
+                {
+                    pages.Add("That young lady with the clipboard has given me a job. Come to the arch in the Courtyard, kid. There are lanterns to put up.");
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
                 {
@@ -723,6 +734,14 @@ public static class RpgSimulation
                 {
                     pages.Add("Look at you, all trained up. Roof. Tomorrow. Eat something first - I'm not fighting anyone on an empty stomach.");
                 }
+                else if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead))
+                {
+                    SkillSystem.AwardXp(state, SkillId.Combat, 14, events);
+                    AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+14 Combat", "#F28C52");
+                    pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
+                        ? "I held a gate. For the POLICE. My mum's told the whole street. I'm writing one about it. It's already twenty-three syllables."
+                        : "If there's a gate at this fair, I'm holding it. I've been practising on my wardrobe.");
+                }
                 else if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown))
                 {
                     SkillSystem.AwardXp(state, SkillId.Combat, 14, events);
@@ -765,21 +784,22 @@ public static class RpgSimulation
                     events.Add(SimSoundEvent.Interact);
                     return;
                 }
+                if (StoryPlan.FairScene(state) == SceneId.SettingUp)
+                {
+                    SceneDirector.Start(state, SceneId.SettingUp, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
+                }
                 SkillSystem.AwardXp(state, SkillId.Charm, 12, events);
                 AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+12 Charm", "#F5A3C7");
-                pages.Add("The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand.");
-                if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead) && !StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
-                {
-                    pages.Add("Wait - Viper Crane just ran straight into the Fairground Maze clutching a velvet box! Head to the Fairground Arch!");
-                }
+                pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
+                    ? "Nine booths, four hundred visitors and one arrest. I've started the list for next year. It's going to need more string."
+                    : StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale)
+                        ? "It's OPEN! It's open and there's a QUEUE! Go in, go in, through the arch! And keep an eye out for him!"
+                        : "The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand.");
                 break;
 
             case NpcId.ViperCrane:
-                if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale) && player.Zone == ZoneId.Courtyard)
-                {
-                    CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
-                    return;
-                }
                 pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown)
                     ? "You look like somebody with a question. Ask me anything! I love questions. They tell you so much about a person."
                     : StoryPlan.Played(state, SceneId.BandPractice)
@@ -1026,14 +1046,19 @@ public static class RpgSimulation
                 return;
 
             case PropKind.FairgroundArch:
-                if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
+                if (StoryPlan.FairScene(state) is { } fair)
+                {
+                    SceneDirector.Start(state, fair, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                }
+                else if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
                 }
                 else if (state.WorldFlags.Contains("act1_complete"))
                 {
                     OpenDialogue(state, player.PlayerId, "Autumn School Fair", "Case Closed!", player.SpriteRow,
-                        ["The School Fair banners flutter peacefully! Chief Vance's Mayor's Star Badge is safe, and Harbourview International Academy awaits in Act 2."]);
+                        ["They've left the lanterns up. Somebody has written \"SAME TIME NEXT YEAR\" on the banner, in very organised handwriting."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))

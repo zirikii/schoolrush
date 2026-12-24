@@ -255,10 +255,9 @@ public static class WillowCreekWorld
                 ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
                 : new(ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
             NpcId.Nadia when StoryPlan.BandPracticeIsDue(state) => new(ZoneId.ClassroomsHallway, 14.2f, 7.4f, Direction.S),
-            NpcId.Nadia => (hour >= 14 || finaleReady) && StoryPlan.LeadWith(state, id) == null
+            NpcId.Nadia => (hour >= 14 || finaleReady || StoryPlan.SettingUpIsDue(state)) && StoryPlan.LeadWith(state, id) == null
                 ? new(ZoneId.Courtyard, 15.4f, 11.4f, Direction.W)
                 : new(ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
-            NpcId.ViperCrane when finaleReady => new(ZoneId.Courtyard, 12.0f, 13.4f, Direction.N),
             NpcId.ViperCrane => !SceneCast.IsViperUnmasked(state) && hour is >= 7 and < 19
                 ? new(ZoneId.Courtyard, 18.2f, 12.2f, Direction.W)
                 : OutOfSight,

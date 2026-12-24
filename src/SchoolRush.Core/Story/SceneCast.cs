@@ -30,6 +30,8 @@ public static class SceneCast
     public const string Boulder = "boulder";
     public const string Flash = "flash";
     public const string Ledger = "ledger";
+    public const string LookOut = "look_out";
+    public const string Runner = "runner";
 
     public static readonly CastLook Mascot = new(CastSheet.Story, 0);
     public static readonly CastLook VictorLook = new(CastSheet.Story, 6);
@@ -58,6 +60,8 @@ public static class SceneCast
         Boulder => new("Boulder", "Viper's crew", BoulderLook),
         Flash => new("Flash", "Viper's crew", FlashLook),
         Ledger => new("Ledger", "Viper's crew. Keeps the book.", LedgerLook),
+        LookOut => new("Look-Out", "Started on Tuesday", FlashLook),
+        Runner => new("Runner", "Started this morning", BoulderLook),
         Vance => new("Chief Vance", "Chief of Police", new(CastSheet.Story, 5)),
         Kid => new("Small Visitor", "Age seven", new(CastSheet.Story, 7)),
         TubaPlayer => new("Tuba Player", "Marching band", new(CastSheet.Story, 2)),
