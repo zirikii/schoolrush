@@ -194,14 +194,23 @@ public sealed class StorySceneTests
     }
 
     [Fact]
-    public void TheScenesAskForStudyMusicAndPlayNoFight()
+    public void OnlyTheUndercoverBriefingPlaysTheSneakingTrack()
     {
         foreach (var id in Enum.GetValues<SceneId>())
         {
             var state = ReadyFor(id);
             Step(state, Idle);
-            Assert.Equal(MusicTrack.ClassroomStudy, MusicSelector.Select(state));
+            Assert.Equal(id, state.Scene!.Id);
+            Assert.Equal(id == SceneId.PelicanBriefing ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
         }
+    }
+
+    [Fact]
+    public void TheSchoolTrackComesBackAfterTheBriefing()
+    {
+        var state = ReadyFor(SceneId.PelicanBriefing);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+        Assert.Equal(MusicTrack.ClassroomStudy, MusicSelector.Select(state));
     }
 
     [Fact]

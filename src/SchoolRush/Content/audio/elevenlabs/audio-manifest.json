@@ -4,94 +4,78 @@
   "elevenlabs_flow_id": "fNTpD8r64FFFBphPJCkl",
   "elevenlabs_canvas_url": "https://elevenlabs.io/app/flows/fNTpD8r64FFFBphPJCkl",
   "generated": "2026-12-24",
-  "credits_total": 1547.68,
-  "format_note": "All files are WAV PCM 16-bit 44.1 kHz so AudioBank can load them with SoundEffect.FromStream exactly like the existing Content/audio/*.wav files. Music is stereo; SFX and voice are mono. Silence trimmed, peaks normalized to -1 dBFS (-1.5 dBFS for voice). Music loops use a 0.75 s equal-power crossfade of the tail into the head.",
-  "wiring_note": "Nothing in the game loads these yet. AudioBank.cs currently loads bell, click, place, dash, quiz, success, fanfare, music from Content/audio/<name>.wav and maps SimSoundEvent -> those 8 files. To adopt this pack, load the files listed here (e.g. by relative path under Content/audio/elevenlabs/) and remap PlayEvents using each sfx entry's 'events'/'replaces'. Existing audio files are untouched.",
+  "credits_total": 1472.68,
+  "format_note": "All files are WAV PCM 16-bit 44.1 kHz. Music is stereo; SFX and voice are mono. SFX and voice have silence trimmed and peaks at -1 dBFS (-1.5 dBFS for voice). Each music loop is a whole number of bars cut from a 50 s take, with the end crossfaded into the audio that leads up to the start.",
+  "wiring_note": "AudioCatalog in SchoolRush.Core maps each clip to its file, and MusicSelector picks the music. The older files in Content/audio are stand-ins for a missing or damaged clip.",
   "assets": [
-    {
-      "id": "music_campus_day",
-      "type": "music",
-      "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_campus_day.wav",
-      "duration_seconds": 39.25,
-      "bytes": 6923740,
-      "sample_rate": 44100,
-      "channels": 2,
-      "format": "WAV PCM 16-bit",
-      "loop": true,
-      "elevenlabs": {
-        "generation_id": "rYUSCQfNiqeEbXIaSVjV",
-        "model_id": "eleven_music_v2_5",
-        "credits": 300,
-        "prompt": "Upbeat cozy campus daytime theme for a pixel-art school game. Bright acoustic guitar strumming, light shaker and hand percussion, warm bouncy bass, playful glockenspiel and whistle-like synth melody, "
-      },
-      "title": "Campus Daytime / Dorm & Free-Roam",
-      "use": "Dorm Room 204, Classrooms & Hallway daytime free-roam, Courtyard (outside combat)",
-      "zones": [
-        "DormRoom",
-        "ClassroomsHallway",
-        "Courtyard"
-      ]
-    },
     {
       "id": "music_classroom_study",
       "type": "music",
       "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_classroom_study.wav",
-      "duration_seconds": 36.25,
-      "bytes": 6394544,
+      "duration_seconds": 40.013,
+      "bytes": 7058296,
       "sample_rate": 44100,
       "channels": 2,
       "format": "WAV PCM 16-bit",
       "loop": true,
       "elevenlabs": {
-        "generation_id": "4yC6KA8Gv5RNQ9C20GMV",
+        "flow_id": "5uPdSjSRSIxM9P8cMVDM",
+        "generation_id": "uevgXGyzjDFCdFIB9PDG",
         "model_id": "eleven_music_v2_5",
-        "credits": 300,
-        "prompt": "Chill classroom study theme, lo-fi hip hop with soft Rhodes electric piano chords, mellow jazzy bass, brushed lo-fi drums, gentle vinyl texture, slow relaxed tempo around 80 BPM, calm and focused, ins"
+        "credits": 375,
+        "prompt": "Gentle, cozy Japanese school anime background music for a quiet afternoon, instrumental at exactly 96 BPM in G major, 4/4. A sweet, simple, memorable melody on soft felt piano answered by celesta and warm clarinet, over light nylon-string guitar, soft pizzicato strings, mellow upright bass, brushed drums and finger snaps, with tender jazzy J-pop chord changes. Light-hearted, hopeful and focused, relaxed but never sleepy, uncluttered clean production. Starts straight away at full groove with no intro, keeps the same steady tempo and energy throughout, no breakdown, no fade-out, no final ending chord. No vocals."
       },
-      "title": "Classroom / Study / Homeroom",
-      "use": "Homeroom 2B exams & quizzes, study desk, clubs, dorm decorating",
+      "title": "School Life / Wandering / Class",
+      "use": "Title screen, wandering the school by day, dorm, exams, clubs, dorm decorating, story scenes",
       "zones": [
-        "ClassroomsHallway"
+        "DormRoom",
+        "ClassroomsHallway",
+        "Courtyard",
+        "Rooftop",
+        "SchoolFairMaze",
+        "CivicDay",
+        "SchoolGate"
       ]
     },
     {
       "id": "music_stealth_investigation",
       "type": "music",
       "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_stealth_investigation.wav",
-      "duration_seconds": 39.25,
-      "bytes": 6923740,
+      "duration_seconds": 34.281,
+      "bytes": 6047248,
       "sample_rate": 44100,
       "channels": 2,
       "format": "WAV PCM 16-bit",
       "loop": true,
       "elevenlabs": {
-        "generation_id": "np4sZjb5zOn341R66VMU",
+        "flow_id": "5uPdSjSRSIxM9P8cMVDM",
+        "generation_id": "iDEj9NePmpkzZGhlwuzI",
         "model_id": "eleven_music_v2_5",
-        "credits": 300,
-        "prompt": "Tense stealth and investigation theme, sneaky pizzicato strings, muted upright bass walking line, soft ticking percussion, low suspenseful synth pad, mysterious detective mood, moderate tempo around 9"
+        "credits": 375,
+        "prompt": "Playful, sneaky comedy-mystery anime background music, instrumental at exactly 112 BPM in A minor, 4/4 with a light swing. A mischievous tiptoeing melody on pizzicato strings and bassoon answered by muted trumpet, marimba and glockenspiel, over a walking upright bass, finger snaps, soft brushed drums, woodblock ticks and small cheeky vibraphone runs. Curious and suspenseful but cute and funny, never dark or scary, crisp and spacious production. Starts straight away at full groove with no intro, keeps the same steady tempo and energy throughout, no breakdown, no fade-out, no final ending chord. No vocals."
       },
-      "title": "Stealth / Investigation / Red Chalk turf",
-      "use": "22:00 curfew stealth, Mr. Pembrook patrols, Red Chalk Hangout, clue hunting",
+      "title": "Sneaking",
+      "use": "Red Chalk Hangout, anywhere outside the dorm after the 22:00 curfew, and Uncle Lou's undercover briefing",
       "zones": [
-        "GangHangout",
-        "Rooftop"
+        "GangHangout"
       ]
     },
     {
       "id": "music_combat_brawl",
       "type": "music",
       "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_combat_brawl.wav",
-      "duration_seconds": 38.511,
-      "bytes": 6793340,
+      "duration_seconds": 29.999,
+      "bytes": 5291872,
       "sample_rate": 44100,
       "channels": 2,
       "format": "WAV PCM 16-bit",
       "loop": true,
       "elevenlabs": {
-        "generation_id": "V4CDU6JRMy80GQT8uTam",
+        "flow_id": "5uPdSjSRSIxM9P8cMVDM",
+        "generation_id": "6uADUWnsb1jNsz81QfN1",
         "model_id": "eleven_music_v2_5",
-        "credits": 300,
-        "prompt": "Energetic top-down schoolyard brawl battle theme, driving chiptune-flavored rock with distorted electric guitar riffs, punchy fast drums, aggressive bass, fast tempo around 150 BPM, exciting and adren"
+        "credits": 375,
+        "prompt": "High-energy, fun Japanese anime battle music, instrumental J-rock at exactly 160 BPM in E minor lifting to G major, 4/4. A heroic, catchy lead melody on bright electric guitar doubled by synth lead and punchy brass stabs, over fast galloping drums, driving slap bass, energetic piano hits and quick string runs. Spirited, cheeky and triumphant like a friendly school rivalry, exciting rather than dark or heavy, bright punchy modern production. Starts straight away at full groove with no intro, keeps the same steady tempo and energy throughout, no breakdown, no fade-out, no final ending chord. No vocals."
       },
       "title": "Combat / Boss Brawl",
       "use": "EarlyBullyAmbush, RooftopShowdown, GangHangoutRaid, SchoolFairFinale",

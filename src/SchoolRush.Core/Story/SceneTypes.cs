@@ -161,4 +161,5 @@ public sealed record Peek(string Goal, string Watcher, float Seconds, string Cau
 /// <summary>Opens the student ID form for every player and waits until all of them have filled it in.</summary>
 public sealed record FillInStudentId : SceneBeat;
 
+/// <summary>Music is the sneaking track when the scene is about staying undercover, and the school track otherwise. Fights bring their own.</summary>
 public sealed record SceneScript(MusicTrack Music, SceneId? Next, IReadOnlyList<SceneBeat> Beats);
