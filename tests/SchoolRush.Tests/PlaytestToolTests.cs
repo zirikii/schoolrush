@@ -278,12 +278,29 @@ public sealed class PlaytestToolTests
             }
             Assert.True(File.ReadAllText(Path.Combine(folder, "windows", "_open.bat")).Contains("\r\n"));
             Assert.True(!File.ReadAllText(Path.Combine(folder, "mac", "_open.sh")).Contains('\r'));
-            if (!OperatingSystem.IsWindows()) CheckLauncherFindsTheGame(folder, saves[0]);
+            if (OperatingSystem.IsWindows()) CheckWindowsLauncherFindsTheSource(folder, saves[0]);
+            else CheckLauncherFindsTheGame(folder, saves[0]);
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    private static void CheckWindowsLauncherFindsTheSource(string folder, string save)
+    {
+        var fakes = Directory.CreateDirectory(Path.Combine(folder, "fakes")).FullName;
+        File.WriteAllText(Path.Combine(fakes, "dotnet.cmd"), "@echo %*\r\n");
+        File.WriteAllText(Path.Combine(folder, "SchoolRush.sln"), "");
+        var launcher = Path.Combine(folder, "windows", Path.GetFileNameWithoutExtension(save) + ".bat");
+        var start = new ProcessStartInfo("cmd.exe", $"/d /c \"\"{launcher}\"\"") { RedirectStandardOutput = true, RedirectStandardInput = true };
+        start.Environment.Remove("SCHOOLRUSH");
+        start.Environment["PATH"] = fakes + ";" + Environment.GetEnvironmentVariable("PATH");
+        using var run = Process.Start(start)!;
+        run.StandardInput.Close();
+        var said = run.StandardOutput.ReadToEnd();
+        run.WaitForExit();
+        Assert.True(said.Contains("-- --dev --save") && said.Contains(Path.GetFileName(save)), $"The Windows launcher said: {said}");
     }
 
     private static void CheckLauncherFindsTheGame(string folder, string save)

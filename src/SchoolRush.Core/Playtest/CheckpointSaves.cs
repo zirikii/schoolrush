@@ -87,7 +87,9 @@ public static class CheckpointSaves
         export PATH
         dir=$(cd "$(dirname "$0")" && pwd)
         while :; do
-          if [ -f "$dir/SchoolRush" ] && [ -x "$dir/SchoolRush" ]; then exec "$dir/SchoolRush" --dev --save "$save"; fi
+          for game in "$dir/SchoolRush" "$dir/SchoolRush/SchoolRush" "$dir/SchoolRush.app/Contents/MacOS/SchoolRush"; do
+            if [ -f "$game" ] && [ -x "$game" ]; then exec "$game" --dev --save "$save"; fi
+          done
           if [ -f "$dir/SchoolRush.sln" ]; then
             cd "$dir" || exit 1
             exec dotnet run --project src/SchoolRush -c Release -p:RestoreSources=https://api.nuget.org/v3/index.json -- --dev --save "$save"
@@ -95,6 +97,8 @@ public static class CheckpointSaves
           [ "$dir" = / ] && break
           dir=$(dirname "$dir")
         done
+        game=/Applications/SchoolRush.app/Contents/MacOS/SchoolRush
+        if [ -x "$game" ]; then exec "$game" --dev --save "$save"; fi
         echo "School Rush was not found. Set SCHOOLRUSH to the full path of the game and try again." >&2
         exit 1
 
@@ -112,8 +116,8 @@ public static class CheckpointSaves
         )
         set "dir=%~dp0"
         :look
-        if exist "%dir%SchoolRush.exe" (
-          start "" "%dir%SchoolRush.exe" --dev --save "%save%"
+        for %%G in ("%dir%SchoolRush.exe" "%dir%SchoolRush\SchoolRush.exe") do if exist %%G (
+          start "" %%G --dev --save "%save%"
           exit /b
         )
         if exist "%dir%SchoolRush.sln" (

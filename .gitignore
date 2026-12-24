@@ -12,3 +12,6 @@ builds/
 *.exe
 *.zip
 **/__pycache__/
+
+# Made by PlaytestProbe saves
+checkpoints/
