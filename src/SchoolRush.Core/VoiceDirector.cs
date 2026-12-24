@@ -118,7 +118,8 @@ public sealed class VoiceDirector
         bool HighAlert,
         int SlipsPast,
         int SamClues,
-        bool Briefed,
+        VoiceLine? Spoken,
+        bool Arrived,
         CombatEncounterId? Fight,
         float FightSeconds,
         float SamAttackTimer,
@@ -128,14 +129,13 @@ public sealed class VoiceDirector
     private GameState? _state;
     private Glimpse? _last;
     private float _introDelay;
-    private bool _louHasMore;
 
     public void Begin(GameState state, bool newCampaign)
     {
         _state = state;
         _last = Look(state);
-        _introDelay = newCampaign ? IntroDelaySeconds : 0f;
-        _louHasMore = false;
+        // The opening scenes come first when there are any. He introduces himself once they are over.
+        _introDelay = newCampaign && state.Scene == null ? IntroDelaySeconds : 0f;
     }
 
     /// <summary>Lines to request this frame, most important first.</summary>
@@ -158,13 +158,14 @@ public sealed class VoiceDirector
         _last = now;
 
         AddFightLines(state, last, now, lines);
-        AddLouLines(state, last, now, lines);
+        if (now.Spoken is { } spoken && spoken != last.Spoken) lines.Add(spoken);
 
         if (now.Exam != null && !ReferenceEquals(now.Exam, last.Exam)) lines.Add(VoiceLine.MercerPopQuiz);
         else if (now.ExamCompleted && !last.ExamCompleted) lines.Add(VoiceLine.MercerBackToClass);
 
         AddSamBarks(state, last, now, lines);
 
+        if (now.Arrived && !last.Arrived) _introDelay = IntroDelaySeconds;
         if (_introDelay <= 0f) return lines;
         // The introduction gives way to anything that happens before he gets to it.
         _introDelay = lines.Count > 0 ? 0f : _introDelay - dt;
@@ -202,29 +203,6 @@ public sealed class VoiceDirector
         }
     }
 
-    /// <summary>The briefing has one recording per dialogue page, heard by whichever player is talking to him.</summary>
-    private void AddLouLines(GameState state, Glimpse last, Glimpse now, List<VoiceLine> lines)
-    {
-        var page = LouPage(state);
-        if (now.Briefed && !last.Briefed && page != null)
-        {
-            lines.Add(VoiceLine.LouBriefing);
-            _louHasMore = true;
-        }
-        if (page == null) _louHasMore = false;
-        if (!_louHasMore || page < 1) return;
-        lines.Add(VoiceLine.LouCase);
-        _louHasMore = false;
-    }
-
-    private static int? LouPage(GameState state)
-    {
-        var dialogue = RpgSimulation.GetDialogue(state, state.LocalPlayerId);
-        return dialogue != null && dialogue.Speaker == state.Npcs.FirstOrDefault(n => n.Id == NpcId.UncleLou)?.Name
-            ? dialogue.PageIndex
-            : null;
-    }
-
     private static void AddSamBarks(GameState state, Glimpse last, Glimpse now, List<VoiceLine> lines)
     {
         // Sam is always player 0. A guest playing Jules hears him only when they are together.
@@ -256,7 +234,8 @@ public sealed class VoiceDirector
             SuspicionSystem.IsHighAlert(state),
             state.CurfewPatrol.SlipsPastCount,
             state.CaseBoard.Clues.Count(c => c.DiscoveredByPlayerId == 0),
-            CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.HandlerBriefing),
+            RpgSimulation.GetDialogue(state, state.LocalPlayerId)?.Voice,
+            state.WorldFlags.Contains(SceneDirector.OpeningDoneFlag),
             fight?.EncounterId,
             fight?.ElapsedSeconds ?? 0f,
             sam is { ActiveAttack: AttackKind.Heavy or AttackKind.Light3 } ? sam.AttackTimer : 0f,

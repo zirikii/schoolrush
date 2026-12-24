@@ -17,7 +17,11 @@ public enum ZoneId
     Courtyard,
     Rooftop,
     GangHangout,
-    SchoolFairMaze
+    SchoolFairMaze,
+    /// <summary>Only story scenes happen here.</summary>
+    CivicDay,
+    /// <summary>Only story scenes happen here.</summary>
+    SchoolGate
 }
 
 public enum DayOfWeekId
@@ -129,7 +133,11 @@ public enum ZoneTileKind
     StairsDown,
     PortalMat,
     FairGround,
-    MirrorWall
+    MirrorWall,
+    /// <summary>Open ground in a zone whose floor is one painted picture.</summary>
+    PaintedGround,
+    /// <summary>Anything solid in a zone whose floor is one painted picture.</summary>
+    PaintedWall
 }
 
 public enum MultiplayerMode
@@ -180,7 +188,8 @@ public readonly record struct RpgInputState(
     bool HeavyAttackPressed = false,
     bool BlockHeld = false,
     bool GadgetPressed = false,
-    int HotbarSelect = -1);
+    int HotbarSelect = -1,
+    bool SkipPressed = false);
 
 public sealed class PlayerState
 {
@@ -239,6 +248,15 @@ public sealed class DialogueState
     public string Speaker { get; set; } = "";
     public string Role { get; set; } = "";
     public int PortraitRow { get; set; }
+    /// <summary>Set by story scenes, whose people come from more than one sheet. It takes the place of <see cref="PortraitRow"/>.</summary>
+    public CastLook? Look { get; set; }
+    /// <summary>The recording of this line, if there is one.</summary>
+    public VoiceLine? Voice { get; set; }
+    /// <summary>In a story scene, the only player who can turn the page or pick an answer.</summary>
+    public int? LeaderId { get; set; }
+    /// <summary>Answers to pick from, or empty for a plain line.</summary>
+    public List<string> Choices { get; set; } = [];
+    public int ChoiceIndex { get; set; }
     public List<string> Pages { get; set; } = [];
     public int PageIndex { get; set; }
     public string CurrentText => PageIndex >= 0 && PageIndex < Pages.Count ? Pages[PageIndex] : "";
@@ -314,6 +332,8 @@ public sealed class GameState
     public int ExamsPassed { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
+    /// <summary>The story scene being played. The rest of the world waits for it.</summary>
+    public SceneState? Scene { get; set; }
     public Act1VictorySummary? Act1Victory { get; set; }
     public string? ToastMessage { get; set; }
     public float ToastTimer { get; set; }

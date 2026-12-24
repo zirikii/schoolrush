@@ -13,11 +13,13 @@ public sealed class RpgHud
     private readonly UiSkin _skin;
 
     private readonly PlayerSprites _players;
+    private readonly SceneHud _scenes;
 
     public RpgHud(UiSkin skin, PlayerSprites players)
     {
         _skin = skin;
         _players = players;
+        _scenes = new SceneHud(skin, players);
     }
 
     public void DrawWorldChrome(
@@ -30,6 +32,11 @@ public sealed class RpgHud
         float time,
         CombatRenderer? combatRenderer = null)
     {
+        if (state.Scene is { } scene)
+        {
+            _scenes.Draw(state, scene, settings, mouseX, mouseY, menuOpen, time);
+            return;
+        }
         DrawVitals(state, time);
         DrawStudentId(state);
         DrawObjectivePin(state);
@@ -314,15 +321,18 @@ public sealed class RpgHud
             var rowIdx = i / 2;
             var card = new UiRect(body.X + col * 462, body.Y + 38 + rowIdx * 108, 446, 96);
             _skin.ParchmentPanel(card);
-            _skin.Portrait(npc.SpriteRow, card.X + 10, card.Y + 14, 34, 68);
-            _skin.HudText(npc.Name, card.X + 54, card.Y + 10, 2, UiSkin.Ink);
-            _skin.HudText($"{npc.Role} | {WillowCreekWorld.GetZone(npc.Zone).DisplayName}", card.X + 54, card.Y + 36, 1, UiSkin.WoodDark);
+            var (name, role, look) = SceneCast.KnownAs(state, npc);
+            _skin.Portrait(look, card.X + 10, card.Y + 14, 34, 68);
+            _skin.HudText(name, card.X + 54, card.Y + 10, 2, UiSkin.Ink);
+            // Naming the shed would give Victor away.
+            var place = npc.Zone == ZoneId.GangHangout && !SceneCast.IsViperUnmasked(state) ? "Around campus" : WillowCreekWorld.GetZone(npc.Zone).DisplayName;
+            _skin.HudText($"{role} | {place}", card.X + 54, card.Y + 36, 1, UiSkin.WoodDark);
             for (var h = 0; h < SchoolLifeSystems.MaxFriendshipHearts; h++)
             {
                 _skin.Heart(card.X + 54 + h * 16, card.Y + 56, h < npc.FriendshipHearts);
             }
             var perkUnlocked = SchoolLifeSystems.HasFriendshipPerk(state, npc.Id);
-            _skin.HudText(UiSkin.Trim(SchoolLifeSystems.GetPerkLabel(npc.Id), 42), card.X + 54, card.Y + 76, 1, perkUnlocked ? UiSkin.Confirm : UiSkin.WoodDark);
+            _skin.HudText(UiSkin.Trim(SchoolLifeSystems.GetPerkLabel(state, npc.Id), 42), card.X + 54, card.Y + 76, 1, perkUnlocked ? UiSkin.Confirm : UiSkin.WoodDark);
             if (npc.Id == NpcId.Danny && state.Sidekick.Recruited)
             {
                 _skin.HudText(state.Sidekick.Following ? "Following" : "Recruited", card.Right - 88, card.Y + 56, 1, UiSkin.Confirm);

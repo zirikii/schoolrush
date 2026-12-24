@@ -1,12 +1,13 @@
 namespace SchoolRush.Core;
 
-/// <summary>Picks the track for what the local player is doing: fighting, then studying, then sneaking, then the zone they are in.</summary>
+/// <summary>Picks the track for what the local player is doing: fighting, then a story scene, then studying, then sneaking, then the zone they are in.</summary>
 public static class MusicSelector
 {
     public static MusicTrack Select(GameState? state)
     {
         if (state == null) return MusicTrack.CampusDay;
         if (CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)) return MusicTrack.CombatBrawl;
+        if (state.Scene is { } scene) return SceneDirector.MusicFor(scene);
 
         var activity = SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind ?? ActivityKind.None;
         return IsStudying(activity) ? MusicTrack.ClassroomStudy : ForZone(state);
@@ -27,6 +28,7 @@ public static class MusicSelector
         {
             ZoneId.DormRoom or ZoneId.ClassroomsHallway or ZoneId.Courtyard or ZoneId.SchoolFairMaze => MusicTrack.CampusDay,
             ZoneId.Rooftop or ZoneId.GangHangout => MusicTrack.StealthInvestigation,
+            ZoneId.CivicDay or ZoneId.SchoolGate => MusicTrack.ClassroomStudy,
             _ => throw new ArgumentOutOfRangeException(nameof(state), zone, null)
         };
     }

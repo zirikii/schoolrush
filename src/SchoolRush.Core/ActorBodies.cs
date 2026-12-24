@@ -176,9 +176,15 @@ public static class ActorBodies
     {
         foreach (var npc in state.Npcs)
         {
-            if (npc.Zone != player.Zone || IsFollowing(state, npc.Id)) continue;
+            if (npc.Zone != player.Zone || IsFollowing(state, npc.Id) || state.Scene?.Has(npc.Id) == true) continue;
             if (Between(BodyLayer.Player, BodyLayer.Bystander) != BodyContact.Nudge) continue;
             (player.WorldX, player.WorldY) = NudgePast(zone, colliders, player.WorldX, player.WorldY, moveX, moveY, speed, npc.WorldX, npc.WorldY, dt);
+        }
+
+        foreach (var actor in state.Scene?.Actors ?? [])
+        {
+            if (!actor.InTheWay) continue;
+            (player.WorldX, player.WorldY) = NudgePast(zone, colliders, player.WorldX, player.WorldY, moveX, moveY, speed, actor.X, actor.Y, dt);
         }
 
         // Partners walk through each other; only the one standing still makes room.

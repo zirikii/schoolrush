@@ -75,6 +75,8 @@ public sealed class ContentBank : IDisposable
     public Texture2D? Act1Vfx { get; }
     public Texture2D? Act1Ui { get; }
     public Texture2D? Act1Title { get; }
+    /// <summary>People who only appear in story scenes, in the cast layout, with the set pieces in the last row.</summary>
+    public Texture2D Act1Story { get; }
 
     public ContentBank(GraphicsDevice device)
     {
@@ -98,6 +100,7 @@ public sealed class ContentBank : IDisposable
         Act1Vfx = TryLoad(device, "act1-vfx.png");
         Act1Ui = TryLoad(device, "act1-ui.png");
         Act1Title = TryLoad(device, "title-act1.png");
+        Act1Story = Load(device, "act1-story.png");
     }
 
     public static string ContentRoot
@@ -161,5 +164,6 @@ public sealed class ContentBank : IDisposable
         Act1Vfx?.Dispose();
         Act1Ui?.Dispose();
         Act1Title?.Dispose();
+        Act1Story.Dispose();
     }
 }

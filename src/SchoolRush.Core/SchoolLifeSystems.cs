@@ -671,7 +671,7 @@ public static class SchoolLifeSystems
         var gained = npc.FriendshipHearts - oldHearts;
         if (gained > 0)
         {
-            state.ToastMessage = $"{npc.Name} reached {npc.FriendshipHearts}/5 Friendship Hearts! ({GetPerkLabel(id)})";
+            state.ToastMessage = $"{SceneCast.KnownAs(state, npc).Name} reached {npc.FriendshipHearts}/5 Friendship Hearts! ({GetPerkLabel(state, id)})";
             state.ToastTimer = 4f;
             events?.Add(SimSoundEvent.SkillUp);
         }
@@ -717,7 +717,7 @@ public static class SchoolLifeSystems
     public static bool HasFriendshipPerk(GameState state, NpcId id) =>
         state.Npcs.FirstOrDefault(n => n.Id == id)?.FriendshipHearts >= 2;
 
-    public static string GetPerkLabel(NpcId id) => id switch
+    public static string GetPerkLabel(GameState state, NpcId id) => id switch
     {
         NpcId.UncleLou => "2+ Hearts: Stronger Janitor Alibi (-20 Suspicion) & +$10 odd job",
         NpcId.MsMercer => "2+ Hearts: +20% Study XP & -30% Class Suspicion",
@@ -726,7 +726,7 @@ public static class SchoolLifeSystems
         NpcId.MrPembrook => "2+ Hearts: Inspection leniency & slower curfew alert",
         NpcId.Tessa => "2+ Hearts: Extra 10% Black Market discount",
         NpcId.Nadia => "2+ Hearts: +20% Charm XP & Fair backstage perk",
-        NpcId.ViperCrane => "Act 1 Syndicate Boss",
+        NpcId.ViperCrane => SceneCast.IsViperUnmasked(state) ? "Act 1 Syndicate Boss" : "Carries everyone's bags",
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 

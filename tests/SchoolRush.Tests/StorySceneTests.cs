@@ -1,0 +1,407 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using SchoolRush.Core;
+
+namespace SchoolRush.Tests;
+
+public sealed class StorySceneTests
+{
+    private const string LongestAlias = "Bartholomew-Jane";
+    /// <summary>How much of the Chief's picture is see-through on each side.</summary>
+    private const int ClearMargin = 4 * SceneLayout.ChiefScale;
+    private static readonly RpgInputState Idle = new(HotbarSelect: -1);
+
+    [Fact]
+    public void TheOpeningPlaysFromCivicDayToMondayMorning()
+    {
+        var state = Opening();
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s => s.Scene == null), $"stuck in {state.Scene?.Id} at beat {state.Scene?.Beat}");
+
+        Assert.Equal(ZoneId.DormRoom, state.LocalPlayer.Zone);
+        Assert.Equal(1, state.Clock.DayNumber);
+        Assert.Equal("07:00", state.Clock.FormatTime());
+        Assert.Contains(SceneDirector.OpeningDoneFlag, state.WorldFlags);
+        Assert.Empty(state.ActiveDialogueByPlayer);
+        Assert.Equal(0f, state.Suspicion);
+        var dorm = WillowCreekWorld.GetZone(ZoneId.DormRoom);
+        Assert.False(ZoneCollision.FeetBlocked(dorm, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY, ZoneCollision.GetColliders(dorm, state)));
+    }
+
+    [Fact]
+    public void ThePlayerHasTheControlsWithinTwentySeconds()
+    {
+        const float secondsPerWord = 1f / 3.3f;
+        var state = Opening();
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s => s.Scene!.Goal != null));
+        var reading = player.Lines.Sum(l => l.CurrentText.Split(' ').Length) * secondsPerWord;
+        Assert.True(player.Seconds + reading < 20f, $"{player.Seconds + reading:0.0} seconds");
+    }
+
+    [Fact]
+    public void EveryAnswerIsRememberedAndChangesWhatIsSaidNext()
+    {
+        foreach (var id in Enum.GetValues<SceneId>())
+        {
+            var heard = Enumerable.Range(0, 3).Select(pick =>
+            {
+                var state = ReadyFor(id);
+                var player = new ScenePlayer(state) { Pick = _ => pick };
+                Assert.True(player.PlayScene(id), $"{id}, answer {pick}: stuck at beat {state.Scene?.Beat}");
+                foreach (var question in SceneLibrary.Get(id).Beats.OfType<Choose>())
+                    Assert.Equal([question.Options[Math.Min(pick, question.Options.Length - 1)].Flag], question.Options.Select(o => o.Flag).Where(state.WorldFlags.Contains));
+                return string.Join("\n", player.Lines.Select(l => l.CurrentText));
+            }).Distinct().Count();
+            Assert.Equal(SceneLibrary.Get(id).Beats.Any(b => b is Choose) ? 3 : 1, heard);
+        }
+    }
+
+    [Fact]
+    public void TheChiefHasHeardWhatTheMascotDid()
+    {
+        foreach (var (pick, remark) in new[] { (0, "video of the dance"), (1, "you saluted"), (2, "the word \"woof\"") })
+        {
+            var state = Opening();
+            var player = new ScenePlayer(state) { Pick = _ => pick };
+            Assert.True(player.PlayUntil(s => s.Scene!.Id == SceneId.TheGate));
+            var said = player.Lines.Where(l => l.Speaker == "Chief Vance").Select(l => l.CurrentText).ToList();
+            Assert.Equal(1, said.Count(t => t.Contains(remark, StringComparison.Ordinal)));
+            Assert.Equal(1, said.Count(t => t.Contains("dance", StringComparison.Ordinal) || t.Contains("saluted", StringComparison.Ordinal) || t.Contains("woof", StringComparison.Ordinal)));
+        }
+    }
+
+    [Fact]
+    public void EachChoiceHasItsOwnFlag()
+    {
+        var flags = Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).OfType<Choose>().SelectMany(c => c.Options).Select(o => o.Flag).ToList();
+        Assert.Equal(flags.Count, flags.Distinct().Count());
+    }
+
+    [Fact]
+    public void HoldingTheTalkKeyDownNeitherSkipsLinesNorPicksAnAnswerAtOnce()
+    {
+        var state = Opening();
+        new ScenePlayer(state).PlayUntil(s => RpgSimulation.GetDialogue(s, 0)?.Choices.Count > 0);
+        var beat = state.Scene!.Beat;
+        for (var t = 0f; t < SceneDirector.MinimumChoiceSeconds - 0.05f; t += ScenePlayer.TickSeconds) Step(state, new RpgInputState(InteractPressed: true));
+        Assert.Equal(beat, state.Scene.Beat);
+    }
+
+    [Fact]
+    public void TheChoiceCursorMovesOneAnswerPerPressAndWrapsAround()
+    {
+        var state = Opening();
+        new ScenePlayer(state).PlayUntil(s => RpgSimulation.GetDialogue(s, 0)?.Choices.Count > 0);
+        var line = RpgSimulation.GetDialogue(state, 0)!;
+        var visited = new List<int>();
+        for (var i = 0; i < 3; i++)
+        {
+            for (var held = 0; held < 10; held++) Step(state, Idle with { Down = true });
+            visited.Add(line.ChoiceIndex);
+            Step(state, Idle);
+        }
+        Step(state, Idle with { Up = true });
+        visited.Add(line.ChoiceIndex);
+        Assert.Equal([1, 2, 0, 2], visited);
+    }
+
+    [Fact]
+    public void SkippingStopsForEveryQuestionAndTheIdFormAndLeavesTheSameWorldBehind()
+    {
+        var played = Opening();
+        Assert.True(new ScenePlayer(played).PlayUntil(s => s.Scene == null));
+
+        var skipped = Opening();
+        var stops = 0;
+        while (skipped.Scene != null)
+        {
+            Step(skipped, Idle with { SkipPressed = true });
+            if (skipped.Scene is not { Beat: > 0 }) continue;
+            stops++;
+            if (SchoolLifeSystems.HasActiveSession(skipped, 0))
+            {
+                FillInTheForm(skipped, 0);
+                Step(skipped, Idle);
+            }
+            else
+            {
+                Assert.True(RpgSimulation.GetDialogue(skipped, 0)!.Choices.Count > 0);
+                for (var t = 0f; t < SceneDirector.MinimumChoiceSeconds; t += ScenePlayer.TickSeconds) Step(skipped, Idle);
+                Step(skipped, new RpgInputState(HotbarSelect: 0));
+            }
+        }
+        Assert.Equal(5, stops);
+        Assert.True(played.WorldFlags.SetEquals(skipped.WorldFlags));
+        Assert.Equal((played.LocalPlayer.Zone, played.LocalPlayer.WorldX, played.LocalPlayer.WorldY), (skipped.LocalPlayer.Zone, skipped.LocalPlayer.WorldX, skipped.LocalPlayer.WorldY));
+    }
+
+    [Fact]
+    public void TheNameOnTheIdFormIsTheNameEveryoneUses()
+    {
+        var state = Opening();
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s => SchoolLifeSystems.HasActiveSession(s, 0)));
+        CharacterCustomization.Apply(state, 0, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = state.LocalPlayer.Appearance, Alias = "Robin Vale" });
+        Assert.True(player.PlayUntil(s => s.Scene == null));
+
+        var after = player.Lines.Select(l => $"{l.Speaker}: {l.CurrentText} {string.Join(" / ", l.Choices)}").ToList();
+        Assert.Contains(after, l => l.StartsWith("Chief Vance: \"Robin Vale.\"", StringComparison.Ordinal));
+        Assert.Contains(after, l => l.Contains("And you are", StringComparison.Ordinal) && l.Contains("Robin, reporting for", StringComparison.Ordinal));
+        Assert.DoesNotContain(after, l => l.Contains('{') || l.Contains('}'));
+    }
+
+    [Fact]
+    public void LousBriefingScaresOnceAndCalmsDownAgain()
+    {
+        var state = ReadyFor(SceneId.PelicanBriefing);
+        var player = new ScenePlayer(state);
+        var highest = 0f;
+        Assert.True(player.PlayUntil(s =>
+        {
+            highest = Math.Max(highest, s.Suspicion);
+            return s.Scene == null;
+        }));
+        Assert.True(highest is >= 15f and < SceneStage.SafeSuspicion, $"{highest}");
+        Assert.Equal(0f, state.Suspicion);
+        Assert.Equal(1, player.Events.Count(e => e == SimSoundEvent.QuizCorrect));
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.HandlerBriefing));
+        Assert.True(CaseBoard.HasClue(state.CaseBoard, "badge_stolen"));
+    }
+
+    [Fact]
+    public void FidgetingInFrontOfATeacherCanNeverBlowTheCover()
+    {
+        var state = ReadyFor(SceneId.PelicanBriefing);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene!.GoalProgress != null));
+        for (var i = 0; i < 60 * 60; i++) Step(state, new RpgInputState(Left: i % 90 < 10));
+        Assert.True(state.Suspicion is > 25f and <= SceneStage.SafeSuspicion, $"{state.Suspicion}");
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+    }
+
+    [Fact]
+    public void TheClockAndThePatrolsWaitForAScene()
+    {
+        var state = ReadyFor(SceneId.PelicanBriefing);
+        var before = (state.Clock.DayNumber, state.Clock.MinuteOfDay);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+        Assert.Equal(before, (state.Clock.DayNumber, state.Clock.MinuteOfDay));
+    }
+
+    [Fact]
+    public void TheScenesAskForStudyMusicAndPlayNoFight()
+    {
+        foreach (var id in Enum.GetValues<SceneId>())
+        {
+            var state = ReadyFor(id);
+            Step(state, Idle);
+            Assert.Equal(MusicTrack.ClassroomStudy, MusicSelector.Select(state));
+        }
+    }
+
+    [Fact]
+    public void InCoopBothPlayersSeeTheSceneAndOnlyTheLeaderTurnsThePages()
+    {
+        var state = Opening(MultiplayerMode.Host);
+        Step(state, Idle);
+        var line = RpgSimulation.GetDialogue(state, 0)!;
+        Assert.True(ReferenceEquals(line, RpgSimulation.GetDialogue(state, 1)));
+        for (var i = 0; i < 60; i++) Step(state, Idle, new RpgInputState(InteractPressed: true, SkipPressed: true));
+        Assert.True(ReferenceEquals(line, RpgSimulation.GetDialogue(state, 1)));
+
+        var player = new ScenePlayer(state) { Follower = new RpgInputState(Right: true, Sprint: true) };
+        Assert.True(player.PlayUntil(s => s.Scene == null), $"stuck in {state.Scene?.Id} at beat {state.Scene?.Beat}");
+        Assert.Contains(player.Lines, l => l.Speaker == "Jules" && l.CurrentText.Contains("tripped over YOU", StringComparison.Ordinal));
+        Assert.True(state.Players.All(p => p.Zone == ZoneId.DormRoom));
+    }
+
+    [Fact]
+    public void WhoeverTalksToLouLeadsTheBriefingAndTheOtherIsBroughtAlong()
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, "Sam", "Jules");
+        CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, 0);
+        StandBy(state, NpcId.UncleLou, playerId: 1);
+        RpgSimulation.Interact(state, 1, []);
+        Assert.Equal(1, state.Scene!.LeaderId);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+        Assert.Equal(ZoneId.ClassroomsHallway, state.GetPlayer(0).Zone);
+    }
+
+    [Fact]
+    public void TheIdFormWaitsForBothPlayers()
+    {
+        var state = Opening(MultiplayerMode.Host);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => SchoolLifeSystems.HasActiveSession(s, 0)));
+        Assert.True(SchoolLifeSystems.HasActiveSession(state, 1));
+        var beat = state.Scene!.Beat;
+        FillInTheForm(state, 0);
+        for (var i = 0; i < 60; i++) Step(state, Idle);
+        Assert.Equal(beat, state.Scene.Beat);
+        FillInTheForm(state, 1);
+        Step(state, Idle);
+        Assert.True(state.Scene.Beat > beat);
+    }
+
+    [Fact]
+    public void ASceneGoesOnWhenThePartnerDropsOut()
+    {
+        var state = Opening(MultiplayerMode.Host);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => SchoolLifeSystems.HasActiveSession(s, 1)));
+        FillInTheForm(state, 0);
+        state.Scene!.LeaderId = 1;
+        var beat = state.Scene.Beat;
+        SceneDirector.PartnerLeft(state);
+        Step(state, Idle);
+        Assert.Equal(0, state.Scene.LeaderId);
+        Assert.True(state.Scene.Beat > beat);
+    }
+
+    [Fact]
+    public void AGuestSeesTheSameStageThroughSnapshots()
+    {
+        var host = Opening(MultiplayerMode.Host);
+        var guest = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, "Sam", "Jules");
+        var player = new ScenePlayer(host);
+        while (host.Scene != null)
+        {
+            for (var i = 0; i < 30 && host.Scene != null; i++) player.Tick();
+            var json = Protocol.Encode(new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(host) });
+            Protocol.Decode(json)!.Snapshot!.ApplyToGuest(guest);
+            Assert.Equal(JsonSerializer.Serialize(host.Scene), JsonSerializer.Serialize(guest.Scene));
+            Assert.Equal(RpgSimulation.GetDialogue(host, 1)?.CurrentText ?? "", RpgSimulation.GetDialogue(guest, 1)?.CurrentText ?? "");
+            Assert.Equal(RpgSimulation.GetDialogue(host, 1)?.Look, RpgSimulation.GetDialogue(guest, 1)?.Look);
+        }
+    }
+
+    [Fact]
+    public void ASaveMadeMidSceneStartsThatSceneAgain()
+    {
+        var state = Opening();
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene is { Id: SceneId.TheGate, Beat: > 6 }));
+        var loaded = SaveSystem.Deserialize(SaveSystem.Serialize(state))!;
+        Assert.Equal((SceneId.TheGate, 0), (loaded.Scene!.Id, loaded.Scene.Beat));
+        Assert.True(new ScenePlayer(loaded).PlayUntil(s => s.Scene == null));
+        Assert.Equal(ZoneId.DormRoom, loaded.LocalPlayer.Zone);
+    }
+
+    [Fact]
+    public void OlderSavesAndSettingsLoadWithoutAnOpening()
+    {
+        var json = JsonNode.Parse(SaveSystem.Serialize(RpgSimulation.CreateNewCampaign()))!.AsObject();
+        Assert.True(json.Remove("scene"));
+        var loaded = SaveSystem.Deserialize(json.ToJsonString())!;
+        Assert.True(loaded.Scene == null);
+        Assert.Equal(ZoneId.DormRoom, loaded.LocalPlayer.Zone);
+
+        var settings = JsonNode.Parse(new GameSettings { SeenScenes = [SceneId.TheGate] }.ToJson())!.AsObject();
+        Assert.Contains(SceneId.TheGate, GameSettings.FromJson(settings.ToJsonString()).SeenScenes);
+        Assert.True(settings.Remove(settings.First(p => p.Key.Equals("SeenScenes", StringComparison.OrdinalIgnoreCase)).Key));
+        Assert.Empty(GameSettings.FromJson(settings.ToJsonString()).SeenScenes);
+    }
+
+    [Fact]
+    public void ViperIsVictorUntilHeIsFoundInTheShed()
+    {
+        var state = RpgSimulation.CreateNewCampaign();
+        var viper = state.Npcs.First(n => n.Id == NpcId.ViperCrane);
+        Assert.Equal("Victor Crane", SceneCast.KnownAs(state, viper).Name);
+        Assert.DoesNotContain("Boss", SchoolLifeSystems.GetPerkLabel(state, NpcId.ViperCrane), StringComparison.Ordinal);
+
+        state.WorldFlags.Add("shed_gate_unlocked");
+        var gate = WillowCreekWorld.GetZone(ZoneId.Courtyard).Portals.First(p => p.TargetZone == ZoneId.GangHangout);
+        Assert.True(RpgSimulation.TryTransferZone(state, state.LocalPlayer, gate, []));
+        Assert.Equal(viper.Name, SceneCast.KnownAs(state, viper).Name);
+    }
+
+    [Fact]
+    public void EveryLineAndAnswerFitsItsBoxWithTheLongestAliases()
+    {
+        foreach (var beat in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats))
+        {
+            if (beat is Say say) AssertFits(say.Text);
+            if (beat is not Choose choose) continue;
+            AssertFits(choose.Text);
+            foreach (var option in choose.Options) Assert.True(Named(option.Text).Length <= SceneLayout.ChoiceChars, option.Text);
+        }
+        foreach (var goal in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).Select(b => b switch { Explore e => e.Goal, TalkTo t => t.Goal, HoldStill h => h.Goal, _ => "" }))
+            Assert.True(goal.Length * 8 <= SceneLayout.Goal.W - 40, goal);
+
+        static void AssertFits(string text) => Assert.True(LinesOf(Named(text)) <= SceneLayout.TalkLines, text);
+        static string Named(string text) => text.Replace("{name}", LongestAlias).Replace("{partner}", LongestAlias).Replace("{first}", LongestAlias);
+    }
+
+    [Fact]
+    public void NothingOnTheSceneHudCoversAnythingElse()
+    {
+        var canvas = new UiRect(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight).Inset(HudLayout.SafeInset);
+        foreach (var onTop in new[] { false, true })
+        {
+            var talk = SceneLayout.Talk(onTop);
+            var choices = Enumerable.Range(0, 3).Select(i => SceneLayout.Choice(i, 3, onTop)).ToList();
+            AssertApart(canvas, [talk, .. choices]);
+            AssertApart(canvas, [talk, SceneLayout.Suspicion, SceneLayout.SkipHint]);
+            AssertApart(canvas, [talk, SceneLayout.Caption(onTop), SceneLayout.Toast(SceneBackdrop.World)]);
+            Assert.True(SceneLayout.TalkPortrait(talk).Bottom <= talk.Bottom - 12);
+            Assert.True(SceneLayout.TalkTextX + SceneLayout.TalkChars * 8 <= talk.W - 20);
+        }
+        AssertApart(canvas, [SceneLayout.Goal, SceneLayout.Suspicion, SceneLayout.SkipHint, SceneLayout.Caption(false)]);
+        AssertApart(canvas, [SceneLayout.CallScreen, SceneLayout.Talk(false), SceneLayout.SkipHint]);
+        AssertApart(SceneLayout.CallScreen, [SceneLayout.CallChief.Inset(ClearMargin), SceneLayout.CallSelf(0), SceneLayout.CallSelf(1), SceneLayout.Toast(SceneBackdrop.VideoCall)]);
+    }
+
+    private static void AssertApart(UiRect within, List<UiRect> cards)
+    {
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var card = cards[i];
+            Assert.True(card.X >= within.X && card.Y >= within.Y && card.Right <= within.Right && card.Bottom <= within.Bottom, $"{card} leaves {within}");
+            for (var j = i + 1; j < cards.Count; j++) Assert.False(card.Overlaps(cards[j]), $"{card} covers {cards[j]}");
+        }
+    }
+
+    private static int LinesOf(string text)
+    {
+        var (lines, used) = (1, 0);
+        foreach (var word in text.Split(' '))
+        {
+            if (used > 0 && used + 1 + word.Length > SceneLayout.TalkChars) (lines, used) = (lines + 1, 0);
+            used += (used > 0 ? 1 : 0) + word.Length;
+        }
+        return lines;
+    }
+
+    private static void FillInTheForm(GameState state, int playerId) =>
+        CharacterCustomization.Apply(state, playerId, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = state.GetPlayer(playerId).Appearance, Alias = state.GetPlayer(playerId).Name });
+
+    private static void Step(GameState state, RpgInputState input, RpgInputState partner = default) =>
+        RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input, [1] = partner }, ScenePlayer.TickSeconds, []);
+
+    private static void StandBy(GameState state, NpcId id, int playerId = 0)
+    {
+        var npc = state.Npcs.First(n => n.Id == id);
+        var player = state.GetPlayer(playerId);
+        (player.Zone, player.WorldX, player.WorldY) = (npc.Zone, npc.WorldX, npc.WorldY + 0.8f);
+    }
+
+    /// <summary>A campaign with this scene about to start, reached the way a player would reach it.</summary>
+    private static GameState ReadyFor(SceneId id)
+    {
+        var state = Opening();
+        if (id == SceneId.PelicanBriefing)
+        {
+            state.Scene = null;
+            CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, 0);
+            StandBy(state, NpcId.UncleLou);
+            RpgSimulation.Interact(state, 0, []);
+        }
+        else SceneDirector.Start(state, id, 0);
+        return state;
+    }
+
+    private static GameState Opening(MultiplayerMode mode = MultiplayerMode.Solo)
+    {
+        var state = RpgSimulation.CreateNewCampaign(mode, "Sam", "Jules");
+        SceneDirector.StartOpening(state);
+        return state;
+    }
+}

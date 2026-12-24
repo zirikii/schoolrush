@@ -94,6 +94,7 @@ public readonly record struct NpcPlacement(ZoneId Zone, float X, float Y, Direct
 /// </summary>
 public static class WillowCreekWorld
 {
+    /// <summary>The campus players walk between. The places that only story scenes use are not on it.</summary>
     public static readonly ZoneId[] AllZones =
     [
         ZoneId.DormRoom,
@@ -110,7 +111,9 @@ public static class WillowCreekWorld
         [ZoneId.Courtyard] = BuildCourtyard(),
         [ZoneId.Rooftop] = BuildRooftop(),
         [ZoneId.GangHangout] = BuildGangHangout(),
-        [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone()
+        [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone(),
+        [ZoneId.CivicDay] = BuildCivicDay(),
+        [ZoneId.SchoolGate] = BuildSchoolGate()
     };
 
     /// <summary>Where players come back to when they leave the School Fair: on the path, just north of the arch.</summary>
@@ -148,7 +151,8 @@ public static class WillowCreekWorld
         ZoneTileKind.HedgeWall or
         ZoneTileKind.RoofParapet or
         ZoneTileKind.ShedWall or
-        ZoneTileKind.MirrorWall => true,
+        ZoneTileKind.MirrorWall or
+        ZoneTileKind.PaintedWall => true,
         ZoneTileKind.DormFloor or
         ZoneTileKind.DormRug or
         ZoneTileKind.ClassroomPlank or
@@ -162,7 +166,8 @@ public static class WillowCreekWorld
         ZoneTileKind.StairsUp or
         ZoneTileKind.StairsDown or
         ZoneTileKind.PortalMat or
-        ZoneTileKind.FairGround => false,
+        ZoneTileKind.FairGround or
+        ZoneTileKind.PaintedGround => false,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -564,6 +569,73 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "gang_crates_3", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 14, TileY = 10, Interactive = false },
                 new ZoneProp { Id = "gang_exit_door", Kind = PropKind.SideDoor, TileX = 0, TileY = 6, Facing = Direction.E, Interactive = false }
             ]
+        };
+    }
+
+    /// <summary>A long lawn dressed for Civic Day. The stalls and crates make the chase along the path a slalom.</summary>
+    private static ZoneDefinition BuildCivicDay()
+    {
+        const int w = 48, h = 15;
+        var tiles = FillGrid(w, h, ZoneTileKind.Grass, ZoneTileKind.HedgeWall, ZoneTileKind.BrickWall);
+        for (var x = 0; x < w; x++) tiles[x] = ZoneTileKind.BrickWall;
+        PaintRect(tiles, w, 1, 6, w - 2, 4, ZoneTileKind.CobblePath);
+        for (var x = 4; x < w - 6; x += 9) PaintRect(tiles, w, x, 11, 4, 2, ZoneTileKind.GrassLeaves);
+
+        return new ZoneDefinition
+        {
+            Id = ZoneId.CivicDay,
+            DisplayName = "Civic Day",
+            Subtitle = "One badge, one dog suit",
+            Width = w,
+            Height = h,
+            DefaultSpawnX = 3.5f,
+            DefaultSpawnY = 8.0f,
+            Tiles = tiles,
+            Props =
+            [
+                Scenery("civic_bench_1", PropKind.TrainingBench, 4, 3),
+                Scenery("civic_planter_1", PropKind.FlowerPlanter, 8, 4),
+                Scenery("civic_planter_2", PropKind.FlowerPlanter, 11, 4),
+                Scenery("civic_stall_1", PropKind.CottonCandyStall, 15, 6),
+                Scenery("civic_tree_1", PropKind.WillowTree, 19, 4),
+                Scenery("civic_crates_1", PropKind.CrateBarricade, 21, 8),
+                Scenery("civic_crates_2", PropKind.CrateBarricade, 21, 9),
+                Scenery("civic_bench_2", PropKind.TrainingBench, 23, 3),
+                Scenery("civic_stall_2", PropKind.CottonCandyStall, 27, 6),
+                Scenery("civic_tree_2", PropKind.WillowTree, 31, 4),
+                Scenery("civic_crates_3", PropKind.CrateBarricade, 33, 8),
+                Scenery("civic_crates_4", PropKind.CrateBarricade, 33, 9),
+                Scenery("civic_bench_3", PropKind.TrainingBench, 37, 3),
+                Scenery("civic_tree_3", PropKind.WillowTree, 7, 12),
+                Scenery("civic_tree_4", PropKind.WillowTree, 25, 12),
+                Scenery("civic_tree_5", PropKind.WillowTree, 43, 12)
+            ]
+        };
+
+        static ZoneProp Scenery(string id, PropKind kind, int tileX, int tileY) =>
+            new() { Id = id, Kind = kind, TileX = tileX, TileY = tileY, Interactive = false };
+    }
+
+    /// <summary>The front gate. Its floor is the title picture, so only the road and the path up to the gate are open.</summary>
+    private static ZoneDefinition BuildSchoolGate()
+    {
+        const int w = 25, h = 15;
+        var tiles = new ZoneTileKind[w * h];
+        PaintRect(tiles, w, 0, 0, w, h, ZoneTileKind.PaintedWall);
+        PaintRect(tiles, w, 0, 14, w, 1, ZoneTileKind.PaintedGround);
+        PaintRect(tiles, w, 9, 13, 7, 1, ZoneTileKind.PaintedGround);
+        PaintRect(tiles, w, 10, 12, 5, 1, ZoneTileKind.PaintedGround);
+
+        return new ZoneDefinition
+        {
+            Id = ZoneId.SchoolGate,
+            DisplayName = "Willow Creek Gate",
+            Subtitle = "Golden hour, one trunk",
+            Width = w,
+            Height = h,
+            DefaultSpawnX = 2.4f,
+            DefaultSpawnY = 13.9f,
+            Tiles = tiles
         };
     }
 }

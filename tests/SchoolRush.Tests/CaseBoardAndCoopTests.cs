@@ -39,7 +39,7 @@ public class CaseBoardAndCoopTests
         p.WorldX = lou.WorldX;
         p.WorldY = lou.WorldY + 0.8f;
         RpgSimulation.Interact(state, 0, events);
-        ClearDialogue(state, 0);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.PelicanBriefing));
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.HandlerBriefing));
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "badge_stolen"));
 
