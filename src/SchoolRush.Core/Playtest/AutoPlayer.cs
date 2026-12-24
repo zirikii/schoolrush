@@ -10,7 +10,7 @@ public readonly record struct FightResult(CombatEncounterId Id, bool Won, float 
 public sealed class AutoPlayer
 {
     private const float TickSeconds = ScenePlayer.TickSeconds;
-    private const int TicksBetweenPresses = 12;
+    private const float SecondsBetweenPresses = 0.2f;
 
     private readonly GameState _state;
     private readonly CombatBot _fighter;
@@ -21,7 +21,6 @@ public sealed class AutoPlayer
     private CombatState? _fight;
     private float _fightSeconds;
     private float _healthBefore;
-    private int _tick;
 
     public AutoPlayer(GameState state, BotSkill? skill = null, int seed = 0) => (_state, _fighter) = (state, new CombatBot(skill ?? BotSkill.Skilled, seed));
 
@@ -34,7 +33,7 @@ public sealed class AutoPlayer
 
     public List<FightResult> Fights { get; } = [];
 
-    public float Seconds => _tick * TickSeconds;
+    public float Seconds { get; private set; }
 
     public bool PlayUntil(Func<GameState, bool> done, float seconds)
     {
@@ -43,27 +42,27 @@ public sealed class AutoPlayer
     }
 
     /// <summary>What to press for the next tick.</summary>
-    public Dictionary<int, RpgInputState> NextInputs()
+    public Dictionary<int, RpgInputState> NextInputs(float dt = TickSeconds)
     {
-        _tick++;
-        _pressAge += TickSeconds;
-        NoteFight();
+        Seconds += dt;
+        _pressAge += dt;
+        NoteFight(dt);
         if (_state.Scene != null)
         {
             _scenes ??= new ScenePlayer(_state) { Pick = Answer, LineSeconds = LineSeconds };
             return _scenes.NextInputs();
         }
-        return new() { [_state.LocalPlayerId] = Play() };
+        return new() { [_state.LocalPlayerId] = Play(dt) };
     }
 
-    private RpgInputState Play()
+    private RpgInputState Play(float dt)
     {
         var player = _state.LocalPlayer;
         if (_state.Act1Victory is { Showing: true }) return Press(when: true);
-        if (_state.Combat is { Active: true }) return _fighter.Next(_state, player.PlayerId, TickSeconds);
+        if (_state.Combat is { Active: true }) return _fighter.Next(_state, player.PlayerId, dt);
         if (RpgSimulation.GetDialogue(_state, player.PlayerId) is { } line)
         {
-            _lineAge = _line == line ? _lineAge + TickSeconds : 0f;
+            _lineAge = _line == line ? _lineAge + dt : 0f;
             _line = line;
             return Press(_lineAge >= ScenePlayer.ReadingSeconds(line.CurrentText, LineSeconds) * (line.PageIndex + 1));
         }
@@ -89,7 +88,7 @@ public sealed class AutoPlayer
     /// <summary>Taps the talk key, letting go in between.</summary>
     private RpgInputState Press(bool when)
     {
-        if (!when || _pressAge < TicksBetweenPresses * TickSeconds) return new RpgInputState(HotbarSelect: -1);
+        if (!when || _pressAge < SecondsBetweenPresses) return new RpgInputState(HotbarSelect: -1);
         _pressAge = 0f;
         return new RpgInputState(InteractPressed: true, HotbarSelect: -1);
     }
@@ -105,7 +104,7 @@ public sealed class AutoPlayer
         return new RpgInputState(Up: dy < -0.05f, Down: dy > 0.05f, Left: dx < -0.05f, Right: dx > 0.05f, HotbarSelect: -1);
     }
 
-    private void NoteFight()
+    private void NoteFight(float dt)
     {
         if (_fight is { Active: false } over)
         {
@@ -114,7 +113,7 @@ public sealed class AutoPlayer
         }
         if (_state.Combat is not { Active: true } combat) return;
         if (_fight != combat) (_fight, _fightSeconds) = (combat, 0f);
-        _fightSeconds += TickSeconds;
+        _fightSeconds += dt;
         if (_state.LocalPlayer.Hp > 0f) _healthBefore = _state.LocalPlayer.Hp / _state.LocalPlayer.MaxHp;
     }
 }
