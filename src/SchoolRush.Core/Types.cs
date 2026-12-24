@@ -143,6 +143,15 @@ public sealed class StudentState
     public float ClownCooldown { get; set; }
     public float WalkPhase { get; set; }
     public Direction Facing { get; set; }
+    /// <summary>0 standing, 1 seated; in between the student is sitting down or standing up.</summary>
+    public float SeatBlend { get; set; }
+    /// <summary>The desk whose chair the student is on, kept until they have fully stood up.</summary>
+    public string? SeatDeskId { get; set; }
+    public Direction SeatFacing { get; set; }
+    public float SeatX { get; set; }
+    public float SeatY { get; set; }
+    public float StandX { get; set; }
+    public float StandY { get; set; }
     public LastPeriodDelta? LastPeriodDelta { get; set; }
 }
 

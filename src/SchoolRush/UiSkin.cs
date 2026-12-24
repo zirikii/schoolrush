@@ -83,6 +83,9 @@ public sealed class UiSkin
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
 
+    /// <summary>Output pixels per design pixel; set by the game whenever the window scale changes.</summary>
+    public float ViewScale { get; set; } = 1f;
+
     public UiSkin(SpriteBatch batch, ContentBank art)
     {
         _batch = batch;
@@ -212,7 +215,7 @@ public sealed class UiSkin
         _batch.Draw(tex, dest, src, Color.White);
 
     public void Portrait(int row, int x, int y, int w, int h) =>
-        _batch.Draw(_art.Characters, new Rectangle(x, y, w, h), new Rectangle(2 * 7 * 16, row * 32, 16, 32), Color.White);
+        _batch.Draw(_art.Characters, new Rectangle(x, y, w, h), new Rectangle(2 * 7 * WorldGeometry.ActorWidth, row * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight), Color.White);
 
     public void StudentPortrait(string studentId, int x, int y, int w, int h)
     {
@@ -242,7 +245,10 @@ public sealed class UiSkin
             FurnitureType.Bench => 7,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
         };
-        _batch.Draw(_art.Furniture, new Rectangle(x, y, size, size), new Rectangle(2 * 16, row * 24, 16, 24), Color.White);
+        // Furniture cells are 2:3, so fit the icon to the slot height and centre it.
+        var w = size * WorldGeometry.FurnitureWidth / WorldGeometry.FurnitureHeight;
+        var src = new Rectangle(2 * WorldGeometry.FurnitureWidth, row * WorldGeometry.FurnitureHeight, WorldGeometry.FurnitureWidth, WorldGeometry.FurnitureHeight);
+        _batch.Draw(_art.Furniture, new Rectangle(x + (size - w) / 2, y, w, size), src, Color.White);
     }
 
     public void Glyph(UiGlyph glyph, int x, int y, int size = 16, Color? tint = null)
@@ -402,7 +408,7 @@ public sealed class UiSkin
             if (next.Length > maxChars && line.Length > 0)
             {
                 HudText(line, x, cy, scale, color);
-                cy += 12 * scale;
+                cy += LineStep(scale);
                 line = word;
             }
             else line = next;
@@ -412,7 +418,9 @@ public sealed class UiSkin
 
     public static string Trim(string text, int max) => text.Length <= max ? text : text[..Math.Max(0, max - 1)] + ".";
 
-    public static int TextWidth(string text, int scale) => text.Length * 7 * scale;
+    public static int TextWidth(string text, int scale) => scale == 1 ? BodyFont.Width(text) : text.Length * 7 * scale;
+
+    public static int LineStep(int scale) => scale == 1 ? BodyFont.LineHeight : 12 * scale;
 
     private void KitIcon(Rectangle src, int x, int y, int size) =>
         _batch.Draw(_art.UiKit, new Rectangle(x, y, size, size), src, Color.White);
@@ -485,6 +493,11 @@ public sealed class UiSkin
 
     private void Raw(string text, int x, int y, int scale, Color color)
     {
+        if (scale == 1)
+        {
+            _art.Body.Draw(_batch, text, x, y, color, ViewScale);
+            return;
+        }
         var cx = x;
         foreach (var ch in text)
         {

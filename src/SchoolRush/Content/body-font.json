@@ -1,0 +1,159 @@
+{
+ "first": 32,
+ "count": 96,
+ "sizes": [
+  {
+   "px": 8,
+   "y": 0,
+   "advance": 5,
+   "cellW": 7,
+   "cellH": 14,
+   "baseline": 10,
+   "pad": 1
+  },
+  {
+   "px": 9,
+   "y": 14,
+   "advance": 5,
+   "cellW": 7,
+   "cellH": 15,
+   "baseline": 11,
+   "pad": 1
+  },
+  {
+   "px": 10,
+   "y": 29,
+   "advance": 6,
+   "cellW": 8,
+   "cellH": 16,
+   "baseline": 12,
+   "pad": 1
+  },
+  {
+   "px": 11,
+   "y": 45,
+   "advance": 7,
+   "cellW": 9,
+   "cellH": 18,
+   "baseline": 13,
+   "pad": 1
+  },
+  {
+   "px": 12,
+   "y": 63,
+   "advance": 7,
+   "cellW": 9,
+   "cellH": 19,
+   "baseline": 14,
+   "pad": 1
+  },
+  {
+   "px": 13,
+   "y": 82,
+   "advance": 8,
+   "cellW": 10,
+   "cellH": 20,
+   "baseline": 15,
+   "pad": 1
+  },
+  {
+   "px": 14,
+   "y": 102,
+   "advance": 8,
+   "cellW": 10,
+   "cellH": 22,
+   "baseline": 16,
+   "pad": 1
+  },
+  {
+   "px": 15,
+   "y": 124,
+   "advance": 9,
+   "cellW": 11,
+   "cellH": 23,
+   "baseline": 17,
+   "pad": 1
+  },
+  {
+   "px": 16,
+   "y": 147,
+   "advance": 10,
+   "cellW": 12,
+   "cellH": 24,
+   "baseline": 18,
+   "pad": 1
+  },
+  {
+   "px": 17,
+   "y": 171,
+   "advance": 10,
+   "cellW": 12,
+   "cellH": 26,
+   "baseline": 19,
+   "pad": 1
+  },
+  {
+   "px": 18,
+   "y": 197,
+   "advance": 11,
+   "cellW": 13,
+   "cellH": 27,
+   "baseline": 20,
+   "pad": 1
+  },
+  {
+   "px": 19,
+   "y": 224,
+   "advance": 11,
+   "cellW": 13,
+   "cellH": 28,
+   "baseline": 21,
+   "pad": 1
+  },
+  {
+   "px": 20,
+   "y": 252,
+   "advance": 12,
+   "cellW": 14,
+   "cellH": 29,
+   "baseline": 22,
+   "pad": 1
+  },
+  {
+   "px": 21,
+   "y": 281,
+   "advance": 13,
+   "cellW": 15,
+   "cellH": 31,
+   "baseline": 23,
+   "pad": 1
+  },
+  {
+   "px": 22,
+   "y": 312,
+   "advance": 13,
+   "cellW": 15,
+   "cellH": 32,
+   "baseline": 24,
+   "pad": 1
+  },
+  {
+   "px": 23,
+   "y": 344,
+   "advance": 14,
+   "cellW": 16,
+   "cellH": 33,
+   "baseline": 25,
+   "pad": 1
+  },
+  {
+   "px": 24,
+   "y": 377,
+   "advance": 14,
+   "cellW": 16,
+   "cellH": 35,
+   "baseline": 26,
+   "pad": 1
+  }
+ ]
+}

@@ -34,7 +34,7 @@ public static class HudLayout
         new(width / 2 - 280, SafeInset, 560, 40);
 
     public static UiRect ClockBox(int width = DesignWidth) =>
-        new(width - SafeInset - 176, SafeInset, 176, 64);
+        new(width - SafeInset - 176, SafeInset, 176, 72);
 
     public static UiRect GoldChip(int width = DesignWidth)
     {
@@ -199,7 +199,7 @@ public static class HudLayout
     public static UiRect WorldTooltip(int cursorX, int cursorY, int textWidth, int width = DesignWidth, int height = DesignHeight)
     {
         var w = Math.Clamp(textWidth + 20, 120, 360);
-        const int h = 52;
+        const int h = 60;
         var x = Math.Clamp(cursorX + 18, SafeInset, width - SafeInset - w);
         var y = Math.Clamp(cursorY + 18, SafeInset, height - SafeInset - h);
         return new(x, y, w, h);
@@ -210,7 +210,7 @@ public static class HudLayout
 
     public static int PlayZoom(GamePhase phase) => phase switch
     {
-        GamePhase.Title or GamePhase.Layout or GamePhase.Period or GamePhase.Rotation or GamePhase.Exam or GamePhase.Finale => 4,
+        GamePhase.Title or GamePhase.Layout or GamePhase.Period or GamePhase.Rotation or GamePhase.Exam or GamePhase.Finale => Constants.RenderScale,
         _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, null)
     };
 

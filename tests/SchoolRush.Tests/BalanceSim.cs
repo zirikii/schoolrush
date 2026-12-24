@@ -165,10 +165,14 @@ public class BalanceSim
         var dist = MathF.Sqrt(dx * dx + dy * dy);
         if (dist > 0.4f)
         {
-            if (dx < -0.15f) input.Left = true;
-            if (dx > 0.15f) input.Right = true;
-            if (dy < -0.15f) input.Up = true;
-            if (dy > 0.15f) input.Down = true;
+            var grid = WorldCollision.NavGrid(WorldCollision.Colliders(state));
+            var waypoint = WorldCollision.NextWaypoint(grid, teacher.WorldX, teacher.WorldY, tx, ty);
+            var wx = waypoint.X - teacher.WorldX;
+            var wy = waypoint.Y - teacher.WorldY;
+            if (wx < -0.1f) input.Left = true;
+            if (wx > 0.1f) input.Right = true;
+            if (wy < -0.1f) input.Up = true;
+            if (wy > 0.1f) input.Down = true;
             if (best >= 3.5f && dist > 2.4f && teacher.DashCooldown <= 0) input.DashPressed = true;
         }
         if (dist <= 2.2f && best >= 3f) input.InteractPressed = true;

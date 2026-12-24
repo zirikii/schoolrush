@@ -12,6 +12,8 @@ public sealed class ContentBank : IDisposable
     public Texture2D UiKit { get; }
     public Texture2D Title { get; }
     public Texture2D Font { get; }
+    public Texture2D BodyAtlas { get; }
+    public BodyFont Body { get; }
     public Texture2D Pixel { get; }
 
     public ContentBank(GraphicsDevice device)
@@ -24,6 +26,8 @@ public sealed class ContentBank : IDisposable
         UiKit = Load(device, "ui-kit.png");
         Title = Load(device, "title.png");
         Font = Load(device, "font.png");
+        BodyAtlas = Load(device, "body-font.png");
+        Body = new BodyFont(BodyAtlas, File.ReadAllText(Path.Combine(ContentRoot, "body-font.json")));
         Pixel = new Texture2D(device, 1, 1);
         Pixel.SetData([Microsoft.Xna.Framework.Color.White]);
     }
@@ -65,6 +69,7 @@ public sealed class ContentBank : IDisposable
         UiKit.Dispose();
         Title.Dispose();
         Font.Dispose();
+        BodyAtlas.Dispose();
         Pixel.Dispose();
     }
 }

@@ -45,7 +45,7 @@ public sealed class PlayHud
         {
             var toast = HudLayout.ToastBanner();
             _skin.TooltipCard(toast, false);
-            _skin.HudText(UiSkin.Trim(state.ToastMessage, 62), toast.X + 12, toast.Y + 10, 1, UiSkin.Ink);
+            _skin.HudText(UiSkin.Trim(state.ToastMessage, 56), toast.X + 12, toast.Y + 10, 1, UiSkin.Ink);
         }
         if (state.Phase == GamePhase.Rotation) DrawRotation(state);
         var hideDialogue = menuOpen || state.Phase is GamePhase.Exam or GamePhase.Finale;
@@ -132,9 +132,9 @@ public sealed class PlayHud
         var you = Engine.GetClassroomMasteryAverage(state, local);
         var them = Engine.GetClassroomMasteryAverage(state, rival);
         var rivalName = UiSkin.Trim(state.Teachers[rival].Name, 14);
-        var line = $"You {you}   vs   {rivalName} {them}    {state.YearLeftWins}-{state.YearRightWins}";
-        var tx = banner.CenterX - UiSkin.TextWidth(line, 1) / 2;
-        _skin.HudText(line, tx, banner.Y + 14, 1, UiSkin.Ink);
+        var line = $"You {you}  vs  {rivalName} {them}   {state.YearLeftWins}-{state.YearRightWins}";
+        var tx = banner.CenterX - UiSkin.TextWidth(line, 2) / 2;
+        _skin.HudText(line, tx, banner.Y + 10, 2, UiSkin.Ink);
     }
 
     private void DrawClock(GameState state)
@@ -144,8 +144,8 @@ public sealed class PlayHud
         _skin.Glyph(UiGlyph.Clock, box.X + 12, box.Y + 12, 16, UiSkin.Ink);
         _skin.HudText($"Y{state.Year}  T{state.Term}/4  P{state.Period}/3", box.X + 32, box.Y + 14, 1, UiSkin.Ink);
         var time = state.Phase == GamePhase.Period ? $"{Math.Ceiling(state.TimeRemaining)}s" : PhaseLabel(state.Phase);
-        _skin.HudText(time, box.X + 32, box.Y + 30, 2, UiSkin.Ink);
-        _skin.HudText(UiSkin.Trim(state.Forecast.Title, 18), box.X + 12, box.Y + 50, 1, UiSkin.Ink);
+        _skin.HudText(time, box.X + 32, box.Y + 29, 2, UiSkin.Ink);
+        _skin.HudText(UiSkin.Trim(state.Forecast.Title, 18), box.X + 12, box.Y + 52, 1, UiSkin.Ink);
 
         var gold = HudLayout.GoldChip();
         var prestige = HudLayout.PrestigeChip();
@@ -257,16 +257,16 @@ public sealed class PlayHud
             if (stu != null) text = stu.Name + ": " + Constants.Traits[stu.Trait].Tip;
         }
         if (text == null) return;
-        var tip = HudLayout.WorldTooltip(mouseX, mouseY, Math.Min(48, text.Length) * 7);
+        var tip = HudLayout.WorldTooltip(mouseX, mouseY, UiSkin.TextWidth(text[..Math.Min(42, text.Length)], 1));
         _skin.TooltipCard(tip, false);
-        _skin.Wrapped(UiSkin.Trim(text, 90), tip.X + 8, tip.Y + 8, 1, UiSkin.Ink, 42);
+        _skin.Wrapped(UiSkin.Trim(text, 84), tip.X + 8, tip.Y + 8, 1, UiSkin.Ink, 42);
     }
 
     private void DrawTutorial(GameState state, int anchorX, int anchorY, int mouseX, int mouseY)
     {
         var prompt = Simulation.TutorialPrompt(state);
         if (string.IsNullOrEmpty(prompt)) return;
-        var tip = HudLayout.TutorialTooltip(anchorX, anchorY, Math.Min(42, prompt.Length) * 7);
+        var tip = HudLayout.TutorialTooltip(anchorX, anchorY, UiSkin.TextWidth(prompt[..Math.Min(42, prompt.Length)], 1));
         var fromX = tip.X > anchorX ? tip.X : tip.Right;
         var fromY = tip.CenterY;
         _skin.Arrow(fromX, fromY, anchorX, anchorY);
@@ -285,7 +285,7 @@ public sealed class PlayHud
         _skin.Portrait(row, box.X + 10, box.Y + 14, 32, 64);
         var ink = UiSkin.Ink * dialogue.Opacity;
         _skin.HudText(dialogue.Speaker, box.X + 50, box.Y + 14, 2, ink);
-        _skin.Wrapped(dialogue.Line, box.X + 50, box.Y + 42, 1, ink, 42);
+        _skin.Wrapped(dialogue.Line, box.X + 50, box.Y + 42, 1, ink, 40);
     }
 
     private void DrawRotation(GameState state)
@@ -334,7 +334,7 @@ public sealed class PlayHud
             _skin.TooltipCard(rect, selected || rect.Contains(mouseX, mouseY));
             _skin.HudText(UiSkin.Trim(card.Title, 22), rect.X + 12, rect.Y + 12, 2, UiSkin.Ink);
             _skin.HudText(card.Badge, rect.X + 12, rect.Y + 36, 1, new Color(120, 72, 40));
-            _skin.Wrapped(card.Description, rect.X + 12, rect.Y + 56, 1, UiSkin.Ink, 34);
+            _skin.Wrapped(card.Description, rect.X + 12, rect.Y + 56, 1, UiSkin.Ink, 32);
         }
 
         var reroll = HudLayout.ExamReroll();
@@ -448,7 +448,8 @@ public sealed class PlayHud
         if (world == null) return;
         var rival = state.LocalSide == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
         var origin = Constants.RoomOrigins[rival];
-        var src = new Rectangle(origin.X * 16 - 8, 0, 8 * 16 + 16, 12 * 16);
+        const int t = WorldGeometry.Tile;
+        var src = new Rectangle(origin.X * t - t / 2, 0, Constants.RoomCols * t + t, 12 * t);
         _skin.WoodFrame(new UiRect(body.X, body.Y + 32, 280, 200));
         _skin.Blit(world, new Rectangle(body.X + 12, body.Y + 44, 256, 176), src);
         _skin.HudText("Rival room", body.X, body.Y + 240, 1, UiSkin.Ink);

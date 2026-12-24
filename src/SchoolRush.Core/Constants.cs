@@ -2,8 +2,8 @@ namespace SchoolRush.Core;
 
 public static class Constants
 {
-    public const int TileSize = 16;
-    public const int RenderScale = 4;
+    public const int TileSize = 32;
+    public const int RenderScale = 2;
     public const int WorldCols = 24;
     public const int WorldRows = 17;
     public const int LogicalWidth = WorldCols * TileSize;

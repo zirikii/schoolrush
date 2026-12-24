@@ -24,7 +24,7 @@ public static class Simulation
             var origin = Constants.RoomOrigins[side];
             var teacher = state.Teachers[side];
             teacher.WorldX = origin.X + Constants.RoomCols / 2f;
-            teacher.WorldY = origin.Y + 2.7f;
+            teacher.WorldY = origin.Y + 1.9f;
             teacher.Facing = Direction.S;
             teacher.DashCooldown = 0;
             teacher.DashActiveTimer = 0;
@@ -40,8 +40,15 @@ public static class Simulation
             state.Classrooms[side].Furniture = LayoutEngine.AutoSeatStudentsInRoom(state.Classrooms[side].Furniture, roomStudents);
         }
 
-        PlaceInHallway(state, RoomSide.Left);
-        PlaceInHallway(state, RoomSide.Right);
+        var colliders = WorldCollision.Colliders(state);
+        foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
+        {
+            var teacher = state.Teachers[side];
+            (teacher.WorldX, teacher.WorldY) = WorldCollision.NearestFree(teacher.WorldX, teacher.WorldY, colliders);
+        }
+
+        PlaceInHallway(state, RoomSide.Left, colliders);
+        PlaceInHallway(state, RoomSide.Right, colliders);
 
         state.Airplanes.Clear();
         state.Effects.Clear();
@@ -347,8 +354,7 @@ public static class Simulation
             my /= len;
             var baseSpeed = 4.35f * (1 + teacher.SpeedBonus);
             var speed = teacher.DashActiveTimer > 0 ? baseSpeed * 2.35f : baseSpeed;
-            teacher.WorldX += mx * speed * dt;
-            teacher.WorldY += my * speed * dt;
+            (teacher.WorldX, teacher.WorldY) = WorldCollision.Move(teacher.WorldX, teacher.WorldY, mx * speed * dt, my * speed * dt, WorldCollision.Colliders(state));
             teacher.WalkPhase += dt * (teacher.DashActiveTimer > 0 ? 18 : 10);
             teacher.Facing = Math.Abs(mx) >= Math.Abs(my) ? (mx > 0 ? Direction.E : Direction.W) : (my > 0 ? Direction.S : Direction.N);
             if (teacher.DashActiveTimer > 0 && rng() < dt * 28)
@@ -393,25 +399,24 @@ public static class Simulation
         var pressure = Constants.TermPressure(state.Term);
         var eventId = state.ActiveEvent is { Resolved: false } ? state.ActiveEvent.Id : PeriodEventId.None;
 
+        var colliders = WorldCollision.Colliders(state);
+        var nav = WorldCollision.NavGrid(colliders);
         foreach (var stu in state.Students)
         {
             if (!stu.Seated)
             {
-                var arrived = WalkStudentToRoomTarget(stu, dt);
+                if (StepStandUp(stu, dt)) continue;
+                var arrived = WalkStudentToRoomTarget(stu, dt, nav, colliders);
                 if (arrived)
                 {
                     stu.Seated = true;
                     var desk = state.Classrooms[stu.RoomSide].Furniture.FirstOrDefault(f => f.Id == stu.DeskId);
-                    if (desk != null)
-                    {
-                        var w = Constants.LocalToWorld(stu.RoomSide, desk.X, desk.Y);
-                        stu.WorldX = w.X + 0.5f;
-                        stu.WorldY = w.Y + 0.62f;
-                    }
-                    stu.Facing = desk?.Facing ?? Direction.N;
+                    if (desk != null) BeginSitting(stu, desk);
+                    else stu.Facing = Direction.N;
                 }
                 continue;
             }
+            StepSitDown(stu, dt);
 
             var side = stu.RoomSide;
             var analysis = analysisBySide[side];
@@ -557,8 +562,8 @@ public static class Simulation
             }
         }
 
-        SeparateWalkingStudents(state.Students);
-        SeparateWalkingStudents(state.Students);
+        SeparateWalkingStudents(state.Students, colliders);
+        SeparateWalkingStudents(state.Students, colliders);
 
         for (var i = state.Airplanes.Count - 1; i >= 0; i--)
         {
@@ -681,12 +686,15 @@ public static class Simulation
     {
         if (state.Phase != GamePhase.Rotation) return;
         state.Elapsed += dt;
+        var colliders = WorldCollision.Colliders(state);
+        var nav = WorldCollision.NavGrid(colliders);
         foreach (var stu in state.Students)
         {
-            WalkStudentToRoomTarget(stu, dt * 1.15f);
+            if (StepStandUp(stu, dt)) continue;
+            WalkStudentToRoomTarget(stu, dt * 1.15f, nav, colliders);
         }
-        SeparateWalkingStudents(state.Students);
-        SeparateWalkingStudents(state.Students);
+        SeparateWalkingStudents(state.Students, colliders);
+        SeparateWalkingStudents(state.Students, colliders);
     }
 
     public static void AdvanceToNextPeriodLayout(GameState state)
@@ -907,6 +915,7 @@ public static class Simulation
             stu.EmoteTimer = 0;
             stu.LastPeriodDelta = null;
             stu.Seated = false;
+            ClearSeat(stu);
         }
 
         foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
@@ -966,6 +975,7 @@ public static class Simulation
             stu.EmoteTimer = 0;
             stu.LastPeriodDelta = null;
             stu.Seated = false;
+            ClearSeat(stu);
         }
 
         foreach (var side in new[] { RoomSide.Left, RoomSide.Right })
@@ -1026,7 +1036,7 @@ public static class Simulation
         _ = rng;
     }
 
-    private static void PlaceInHallway(GameState state, RoomSide side)
+    private static void PlaceInHallway(GameState state, RoomSide side, IReadOnlyList<WorldRect> colliders)
     {
         var list = state.Students.Where(s => s.RoomSide == side).ToList();
         var desks = state.Classrooms[side].Furniture.Where(f => f.Type == FurnitureType.Desk).ToList();
@@ -1036,6 +1046,7 @@ public static class Simulation
             var assignedDesk = desks.FirstOrDefault(d => d.AssignedStudentId == student.Id) ?? (i < desks.Count ? desks[i] : null);
             student.DeskId = assignedDesk?.Id;
             student.Seated = false;
+            ClearSeat(student);
             student.Emote = StudentEmote.None;
             student.EmoteTimer = 0;
             student.HandRaisedTimer = 0;
@@ -1047,13 +1058,20 @@ public static class Simulation
                 student.Energy = Clamp(student.Energy + 10 * state.CampusUpgrades.CafeteriaLevel, 20, 100);
             }
             var colOffset = side == RoomSide.Left ? -0.7f : 0.7f;
-            student.WorldX = Constants.Hallway.CenterX + colOffset;
-            student.WorldY = 4.4f + i * 1.15f;
+            (student.WorldX, student.WorldY) = WorldCollision.NearestFree(Constants.Hallway.CenterX + colOffset, 4.4f + i * 1.15f, colliders);
             if (assignedDesk != null)
             {
                 var w = Constants.LocalToWorld(side, assignedDesk.X, assignedDesk.Y);
-                student.TargetX = w.X + 0.5f;
-                student.TargetY = w.Y + 0.52f;
+                var seat = WorldGeometry.Seat(w.X, w.Y, assignedDesk.Facing);
+                (student.TargetX, student.TargetY) = (seat.StandX, seat.StandWorldY);
+                if (WorldCollision.FeetBlocked(student.TargetX, student.TargetY, colliders))
+                {
+                    // The chair side is walled in by other furniture; walk up from any open side instead.
+                    var open = new[] { Direction.S, Direction.E, Direction.W, Direction.N }
+                        .Select(f => WorldGeometry.Seat(w.X, w.Y, f))
+                        .FirstOrDefault(s => !WorldCollision.FeetBlocked(s.StandX, s.StandWorldY, colliders), seat);
+                    (student.TargetX, student.TargetY) = (open.StandX, open.StandWorldY);
+                }
             }
             else
             {
@@ -1064,42 +1082,82 @@ public static class Simulation
         }
     }
 
-    private static bool MoveStudentToward(StudentState student, float destX, float destY, float speed, float dt)
+    /// <summary>Seconds for the 4-frame sit-down or stand-up.</summary>
+    public const float SitSeconds = 0.5f;
+
+    private static void ClearSeat(StudentState student)
+    {
+        student.SeatBlend = 0;
+        student.SeatDeskId = null;
+    }
+
+    private static void BeginSitting(StudentState student, FurnitureItem desk)
+    {
+        var w = Constants.LocalToWorld(student.RoomSide, desk.X, desk.Y);
+        var seat = WorldGeometry.Seat(w.X, w.Y, desk.Facing);
+        student.SeatDeskId = desk.Id;
+        student.SeatFacing = desk.Facing;
+        student.Facing = desk.Facing;
+        student.SeatX = seat.SeatX;
+        student.SeatY = seat.SeatWorldY;
+        student.StandX = student.WorldX;
+        student.StandY = student.WorldY;
+        student.SeatBlend = 0;
+    }
+
+    private static float SeatEase(float t) => t * t * (3 - 2 * t);
+
+    private static void PlaceOnSeatPath(StudentState student)
+    {
+        var t = SeatEase(student.SeatBlend);
+        student.WorldX = student.StandX + (student.SeatX - student.StandX) * t;
+        student.WorldY = student.StandY + (student.SeatY - student.StandY) * t;
+        student.Facing = student.SeatFacing;
+    }
+
+    private static void StepSitDown(StudentState student, float dt)
+    {
+        if (student.SeatDeskId == null || student.SeatBlend >= 1) return;
+        student.SeatBlend = Math.Min(1, student.SeatBlend + dt / SitSeconds);
+        PlaceOnSeatPath(student);
+    }
+
+    /// <summary>Plays the stand-up before an unseated student walks off. True while it is still playing.</summary>
+    private static bool StepStandUp(StudentState student, float dt)
+    {
+        if (student.Seated || student.SeatDeskId == null) return false;
+        student.SeatBlend = Math.Max(0, student.SeatBlend - dt / SitSeconds);
+        PlaceOnSeatPath(student);
+        if (student.SeatBlend > 0) return true;
+        student.SeatDeskId = null;
+        return false;
+    }
+
+    private static void MoveStudentToward(StudentState student, float destX, float destY, float speed, float dt, IReadOnlyList<WorldRect> colliders)
     {
         var dx = destX - student.WorldX;
         var dy = destY - student.WorldY;
         var dist = Hypot(dx, dy);
-        if (dist <= speed * dt + 0.05f)
-        {
-            student.WorldX = destX;
-            student.WorldY = destY;
-            return true;
-        }
-        student.WorldX += dx / dist * speed * dt;
-        student.WorldY += dy / dist * speed * dt;
+        if (dist < 0.0001f) return;
+        var step = Math.Min(dist, speed * dt);
+        (student.WorldX, student.WorldY) = WorldCollision.Move(student.WorldX, student.WorldY, dx / dist * step, dy / dist * step, colliders);
         student.WalkPhase += dt * 10;
         student.Facing = Math.Abs(dx) >= Math.Abs(dy) ? (dx > 0 ? Direction.E : Direction.W) : (dy > 0 ? Direction.S : Direction.N);
-        return false;
     }
 
-    private static float StudentLaneOffset(StudentState student)
-    {
-        var hash = 0;
-        for (var i = 0; i < student.Id.Length; i++) hash = (hash + student.Id[i] * (i + 3)) % 7;
-        return (hash - 3) * 0.12f;
-    }
+    private static bool Anchored(StudentState student) => student.Seated || student.SeatDeskId != null;
 
-    private static void SeparateWalkingStudents(List<StudentState> students)
+    private static void SeparateWalkingStudents(List<StudentState> students, IReadOnlyList<WorldRect> colliders)
     {
         const float minDist = 1.02f;
         for (var i = 0; i < students.Count; i++)
         {
             var a = students[i];
-            if (a.Seated) continue;
+            if (Anchored(a)) continue;
             for (var j = i + 1; j < students.Count; j++)
             {
                 var b = students[j];
-                if (b.Seated) continue;
+                if (Anchored(b)) continue;
                 var dx = b.WorldX - a.WorldX;
                 var dy = b.WorldY - a.WorldY;
                 var dist = Hypot(dx, dy);
@@ -1107,51 +1165,35 @@ public static class Simulation
                 var nx = dist < 0.001f ? (i % 2 == 0 ? 1 : -1) : dx / dist;
                 var ny = dist < 0.001f ? 0 : dy / dist;
                 var push = (minDist - Math.Max(dist, 0.001f)) / 2;
-                a.WorldX -= nx * push;
-                a.WorldY -= ny * push;
-                b.WorldX += nx * push;
-                b.WorldY += ny * push;
+                (a.WorldX, a.WorldY) = WorldCollision.Move(a.WorldX, a.WorldY, -nx * push, -ny * push, colliders);
+                (b.WorldX, b.WorldY) = WorldCollision.Move(b.WorldX, b.WorldY, nx * push, ny * push, colliders);
             }
-            foreach (var seated in students)
-            {
-                if (!seated.Seated) continue;
-                var dx = a.WorldX - seated.WorldX;
-                var dy = a.WorldY - seated.WorldY;
-                var dist = Hypot(dx, dy);
-                if (dist >= minDist) continue;
-                var nx = dist < 0.001f ? 1 : dx / dist;
-                var ny = dist < 0.001f ? 0 : dy / dist;
-                var push = minDist - Math.Max(dist, 0.001f);
-                a.WorldX += nx * push;
-                a.WorldY += ny * push;
-            }
-            a.WorldX = Math.Clamp(a.WorldX, 0.6f, 23.4f);
-            a.WorldY = Math.Clamp(a.WorldY, 3.4f, 16.4f);
+            (a.WorldX, a.WorldY) = WorldCollision.NearestFree(a.WorldX, a.WorldY, colliders);
         }
     }
 
-    private static bool WalkStudentToRoomTarget(StudentState student, float dt)
+    /// <summary>
+    /// Walks a student along the grid path to their target, around furniture
+    /// and through doorways. True once they stand on the target, or as close
+    /// to it as the footprints allow.
+    /// </summary>
+    private static bool WalkStudentToRoomTarget(StudentState student, float dt, bool[,] nav, IReadOnlyList<WorldRect> colliders)
     {
-        var door = Constants.Doorways[student.RoomSide];
-        var doorInsideX = student.RoomSide == RoomSide.Left ? door.WallX - 0.65f : door.WallX + 0.65f;
-        var doorCenterY = (door.MinY + door.MaxY) / 2f + 0.5f + StudentLaneOffset(student);
         const float speed = 3.85f;
-        var inWrongHorizontalZone = student.RoomSide == RoomSide.Left
-            ? student.WorldX > door.WallX - 0.45f
-            : student.WorldX < door.WallX + 0.45f;
-        if (inWrongHorizontalZone)
+        var waypoint = WorldCollision.NextWaypoint(nav, student.WorldX, student.WorldY, student.TargetX, student.TargetY);
+        var beforeX = student.WorldX;
+        var beforeY = student.WorldY;
+        MoveStudentToward(student, waypoint.X, waypoint.Y, speed, dt, colliders);
+        var remaining = Hypot(student.TargetX - student.WorldX, student.TargetY - student.WorldY);
+        if (remaining <= 0.05f)
         {
-            if (Math.Abs(student.WorldY - doorCenterY) > 0.75f && Math.Abs(student.WorldX - door.WallX) < 1.3f)
-            {
-                MoveStudentToward(student, student.WorldX, doorCenterY, speed, dt);
-            }
-            else
-            {
-                MoveStudentToward(student, doorInsideX, doorCenterY, speed, dt);
-            }
-            return false;
+            student.WorldX = student.TargetX;
+            student.WorldY = student.TargetY;
+            return true;
         }
-        return MoveStudentToward(student, student.TargetX, student.TargetY, speed, dt);
+        var progress = Hypot(student.WorldX - beforeX, student.WorldY - beforeY);
+        // Blocked short of the target (its tile taken by furniture): settle where the footprints allow.
+        return progress < speed * dt * 0.05f && remaining < 2.5f;
     }
 
     private static void AddFloatingEffect(GameState state, float worldX, float worldY, string text, string color, float duration = 1.35f)

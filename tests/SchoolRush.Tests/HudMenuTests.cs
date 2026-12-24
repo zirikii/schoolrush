@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SchoolRush.Core;
 using Xunit;
 
@@ -5,6 +6,28 @@ namespace SchoolRush.Tests;
 
 public class HudMenuTests
 {
+    private const int BodyDesignPx = 13;
+    private const int BodyDesignAdvance = 8;
+
+    [Fact]
+    public void BodyFontHasANativeSizeForEveryWindowScale()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "SchoolRush.sln"))) dir = dir.Parent;
+        Assert.True(dir != null, "repository root not found");
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir!.FullName, "src", "SchoolRush", "Content", "body-font.json")));
+        var sizes = doc.RootElement.GetProperty("sizes").EnumerateArray()
+            .ToDictionary(s => s.GetProperty("px").GetInt32(), s => s.GetProperty("advance").GetInt32());
+        // 0.625 covers fitting the window onto a 1280x720 display.
+        foreach (var step in GameSettings.ScaleSteps.Append(0.625f))
+        {
+            var px = (int)MathF.Round(BodyDesignPx * step);
+            Assert.True(sizes.ContainsKey(px), $"no {px}px body font for window scale {step}");
+            Assert.True(sizes[px] <= MathF.Round(BodyDesignAdvance * step) + 1, $"{px}px glyphs overflow the {step}x text pitch");
+        }
+        Assert.True(BodyDesignPx >= 12, "HUD body text must stay at least 12px on the 1600x960 canvas");
+    }
+
     [Fact]
     public void FullScreenViewCoversTheDesignCanvas()
     {
@@ -41,12 +64,14 @@ public class HudMenuTests
     }
 
     [Fact]
-    public void PlayZoomKeepsTheArtPassCharacterScale()
+    public void PlayZoomKeepsTheSameWorldFramingAtDoubleDensity()
     {
-        Assert.Equal(4, HudLayout.PlayZoom(GamePhase.Layout));
-        Assert.Equal(4, HudLayout.PlayZoom(GamePhase.Exam));
-        Assert.Equal(4, HudLayout.PlayZoom(GamePhase.Period));
-        Assert.Equal(4, HudLayout.PlayZoom(GamePhase.Rotation));
+        foreach (var phase in Enum.GetValues<GamePhase>())
+        {
+            Assert.Equal(2, HudLayout.PlayZoom(phase));
+            // One 32 px tile still covers 64 screen pixels, as 16 px at 4x did.
+            Assert.Equal(64, Constants.TileSize * HudLayout.PlayZoom(phase));
+        }
     }
 
     [Fact]

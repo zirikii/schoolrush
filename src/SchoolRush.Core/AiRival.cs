@@ -152,10 +152,14 @@ public static class AiRival
             var dist = MathF.Sqrt(dx * dx + dy * dy);
             if (dist > 0.45f)
             {
-                if (dx < -0.18f) input.Left = true;
-                if (dx > 0.18f) input.Right = true;
-                if (dy < -0.18f) input.Up = true;
-                if (dy > 0.18f) input.Down = true;
+                var grid = WorldCollision.NavGrid(WorldCollision.Colliders(state));
+                var waypoint = WorldCollision.NextWaypoint(grid, teacher.WorldX, teacher.WorldY, targetX.Value, targetY.Value);
+                var wx = waypoint.X - teacher.WorldX;
+                var wy = waypoint.Y - teacher.WorldY;
+                if (wx < -0.12f) input.Left = true;
+                if (wx > 0.12f) input.Right = true;
+                if (wy < -0.12f) input.Up = true;
+                if (wy > 0.12f) input.Down = true;
                 if (urgency >= 3.5f && dist > 2.2f && teacher.DashCooldown <= 0) input.DashPressed = true;
             }
             if (dist <= 2.25f && teacher.InteractAnimTimer <= 0 && teacher.ChannelingBoardTimer <= 0)
