@@ -142,7 +142,7 @@ public static partial class DormCustomization
         else
         {
             if (rect.X < 2 || rect.Y < 2 || rect.Right > Dorm.Width - 2 || rect.Bottom > Dorm.Height - 2)
-                return "Out of Dorm Room floor bounds.";
+                return "Leave a tile free along the walls.";
             if (rect.Intersects(DoorClearance)) return "Keep the hallway doorway clear.";
             if (definition.Mount == PropMount.Floor && rect.Intersects(EntryClearance)) return "Cannot block the dorm entry spot.";
         }

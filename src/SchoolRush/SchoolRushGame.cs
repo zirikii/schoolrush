@@ -252,14 +252,14 @@ public sealed class SchoolRushGame : Game
 
         var openMenu = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Menu) ||
                        InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Pause);
-        if (openMenu)
+        if (openMenu && (_menu.Open || !_overlay.Claims(state, keys)))
         {
             if (_menu.ListeningFor != null) _menu.CancelRebind();
             else _menu.Toggle();
             _audio.Play("click", 0.4f);
             return;
         }
-        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Bell))
+        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Bell) && (_menu.Open || !_overlay.Claims(state, keys)))
         {
             if (_menu.Open && _menu.Tab == MenuTab.CaseBoard) _menu.Close();
             else _menu.OpenAt(MenuTab.CaseBoard);
@@ -281,6 +281,7 @@ public sealed class SchoolRushGame : Game
         {
             SchoolLifeSystems.StepActiveSessions(state, dt);
             PumpNetworkWhileInOverlay(state, dt);
+            SmoothCameraToLocalPlayer(dt);
             _audio.PlayEvents(events);
             return;
         }
@@ -629,20 +630,21 @@ public sealed class SchoolRushGame : Game
     private void SnapCameraToLocalPlayer()
     {
         if (_state == null) return;
-        (_camX, _camY) = TargetCamera(_state.LocalPlayer);
+        (_camX, _camY) = TargetCamera(_state);
     }
 
     private void SmoothCameraToLocalPlayer(float dt)
     {
         if (_state == null) return;
-        var (tx, ty) = TargetCamera(_state.LocalPlayer);
+        var (tx, ty) = TargetCamera(_state);
         var lerp = Math.Clamp(dt * 10f, 0f, 1f);
         _camX += (tx - _camX) * lerp;
         _camY += (ty - _camY) * lerp;
     }
 
-    private static (float X, float Y) TargetCamera(PlayerState player)
+    private static (float X, float Y) TargetCamera(GameState state)
     {
+        var player = state.LocalPlayer;
         var zone = WillowCreekWorld.GetZone(player.Zone);
         var mapW = zone.Width * WorldGeometry.Tile;
         var mapH = zone.Height * WorldGeometry.Tile;
@@ -652,6 +654,8 @@ public sealed class SchoolRushGame : Game
         var cy = mapH <= Constants.LogicalHeight
             ? -(Constants.LogicalHeight - mapH) * 0.5f
             : Math.Clamp(player.WorldY * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
+        // Lifts the room so its bottom row clears the editor bar.
+        if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) cy = -18f;
         return (cx, cy);
     }
 

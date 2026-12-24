@@ -160,6 +160,19 @@ public sealed class MinigameOverlay
     // Screen-space modal overlays (1600x960 HUD canvas)
     // =========================================================================
 
+    /// <summary>Whether the open window uses the keys being pressed, so the pause menu must leave them alone.</summary>
+    public bool Claims(GameState state, KeyboardState keys)
+    {
+        var kind = SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind ?? ActivityKind.None;
+        return kind switch
+        {
+            ActivityKind.DormEditor => keys.IsKeyDown(Keys.Escape) || DormKeys.Any(k => keys.IsKeyDown(k.Key)),
+            ActivityKind.ClubHub or ActivityKind.BlackMarket => keys.IsKeyDown(Keys.Escape),
+            ActivityKind.None or ActivityKind.Exam or ActivityKind.ClubDrill => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(state), kind, null)
+        };
+    }
+
     public bool UpdateOverlay(
         GameState state,
         KeyboardState keys,
