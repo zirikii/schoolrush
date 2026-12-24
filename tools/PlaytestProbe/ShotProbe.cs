@@ -54,6 +54,7 @@ internal sealed class ShotProbe : Game
         SneakingInTorchlight();
         ExitDuringFight();
         FinaleOpening();
+        RoccoFinisherMoves();
         Exit();
     }
 
@@ -142,6 +143,23 @@ internal sealed class ShotProbe : Game
         SaveAround("finale-opening", state, 13f, 6f);
     }
 
+    private void RoccoFinisherMoves()
+    {
+        var state = Fight(CombatEncounterId.EarlyBullyAmbush);
+        var p = state.LocalPlayer;
+        var rocco = state.Combat!.Enemies[0];
+        rocco.Hp = rocco.MaxHp * 0.3f;
+        (p.WorldX, p.WorldY) = (rocco.WorldX - 3f, rocco.WorldY + 0.5f);
+        // Sam keeps pacing and rolling, so the leap has to follow him
+        for (var i = 1; i <= 140; i++)
+        {
+            var left = i % 60 < 30;
+            Step(state, new RpgInputState(Left: left, Right: !left, DodgePressed: i % 20 == 0));
+            if (i is 60 or 108 or 140)
+                Save($"rocco-finisher-{(i == 60 ? "1-taunt" : i == 108 ? "2-leap" : "3-landed")}", state, ZoneId.Courtyard, 0f, 0f, 25f, 15f, hud: true);
+        }
+    }
+
     private static CombatEnemy WindUp(GameState state, EnemyMoveKind move, float offsetX, float offsetY, float secondsLeft)
     {
         var p = state.LocalPlayer;
@@ -179,7 +197,7 @@ internal sealed class ShotProbe : Game
     private void SaveAround(string name, GameState state, float x, float y) =>
         Save(name, state, state.LocalPlayer.Zone, x - 4f, y - 2.5f, 8f, 5f);
 
-    private void Save(string name, GameState state, ZoneId zoneId, float x, float y, float w, float h, bool solids = false)
+    private void Save(string name, GameState state, ZoneId zoneId, float x, float y, float w, float h, bool solids = false, bool hud = false)
     {
         var zone = WillowCreekWorld.GetZone(zoneId);
         using var target = new RenderTarget2D(GraphicsDevice, (int)(w * T * Zoom), (int)(h * T * Zoom));
@@ -196,6 +214,13 @@ internal sealed class ShotProbe : Game
             foreach (var p in state.Players.Where(p => p.Zone == zoneId && p.IsConnected)) Outline(WorldGeometry.FootBox(p.WorldX, p.WorldY), Color.Cyan);
         }
         _batch.End();
+        if (hud)
+        {
+            // Laid out for the game's 1600x960 screen, which is 25x15 tiles at this zoom
+            _batch.Begin(samplerState: SamplerState.PointClamp);
+            _combat.DrawCombatHud(state, 0, 0, 1f);
+            _batch.End();
+        }
         GraphicsDevice.SetRenderTarget(null);
         using var file = File.Create(Path.Combine(_folder, name + ".png"));
         target.SaveAsPng(file, target.Width, target.Height);

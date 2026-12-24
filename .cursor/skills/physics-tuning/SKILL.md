@@ -80,7 +80,8 @@ Rolling players, charging enemies and downed players ignore everyone.
 ### 4. Hits and warnings
 
 One `StrikeShape` decides the hit and paints the warning: `CombatRenderer` asks
-`StrikeShape.Contains`. Never draw a separate circle for an attack. All hits also need
+`StrikeShape.Contains`. Never draw a separate circle for an attack. Red ground always means "step
+out of here", so a move that cannot be avoided must not use it. All hits also need
 `ZoneSweeps.HasClearLine`. Enemies follow their target during wind-up, then commit for the last
 `EnemyAimLockSeconds`; keep that long enough to step aside.
 
@@ -110,8 +111,8 @@ Look for `Failed: 0`. `PhysicsRegressionTests` holds one test per past bug and
 dotnet run --project tools/PlaytestProbe -c Release -- fights 300
 ```
 
-Compare win rate, seconds and health left. The brawler must still lose `EarlyBullyAmbush` at
-level 1 and win every later fight. The bots are scripts: use them to compare two versions, not to
+Compare win rate, seconds and health left. Every bot must lose `EarlyBullyAmbush`
+(`RoccoFinisher` guarantees it), and the brawler must win every later fight. The bots are scripts: use them to compare two versions, not to
 judge how hard a fight feels.
 
 **3. Pictures**
@@ -130,6 +131,8 @@ Leave out `xvfb-run -a` on a machine with a display. Screenshots only, no video.
 - `torch-sneaking.png`: the bright part of the beam ends before Sam.
 - `exit-during-fight.png`: the door reads LOCK.
 - `finale-opening.png`: Victor starts dry.
+- `rocco-finisher-*.png`: Rocco glows gold, is in the air, then Sam is flat. No red warning, because it
+  cannot be dodged.
 
 **4. By hand**: walk into each person from all four sides, fight with your back in a corner, and
 press attack or dodge during the freeze after a hit. For LAN, repeat as the guest.
