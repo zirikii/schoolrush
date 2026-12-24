@@ -6,32 +6,8 @@
   "generated": "2026-12-24",
   "credits_total": 1547.68,
   "format_note": "All files are WAV PCM 16-bit 44.1 kHz so AudioBank can load them with SoundEffect.FromStream exactly like the existing Content/audio/*.wav files. Music is stereo; SFX and voice are mono. Silence trimmed, peaks normalized to -1 dBFS (-1.5 dBFS for voice). Music loops use a 0.75 s equal-power crossfade of the tail into the head.",
-  "wiring_note": "Nothing in the game loads these yet. AudioBank.cs currently loads bell, click, place, dash, quiz, success, fanfare, music from Content/audio/<name>.wav and maps SimSoundEvent -> those 8 files. To adopt this pack, load the files listed here (e.g. by relative path under Content/audio/elevenlabs/) and remap PlayEvents using each sfx entry's 'events'/'replaces'. Existing audio files are untouched.",
+  "wiring_note": "AudioCatalog in SchoolRush.Core maps each clip to its file, and MusicSelector picks the music. The older files in Content/audio are stand-ins for a missing or damaged clip.",
   "assets": [
-    {
-      "id": "music_campus_day",
-      "type": "music",
-      "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_campus_day.wav",
-      "duration_seconds": 39.25,
-      "bytes": 6923740,
-      "sample_rate": 44100,
-      "channels": 2,
-      "format": "WAV PCM 16-bit",
-      "loop": true,
-      "elevenlabs": {
-        "generation_id": "rYUSCQfNiqeEbXIaSVjV",
-        "model_id": "eleven_music_v2_5",
-        "credits": 300,
-        "prompt": "Upbeat cozy campus daytime theme for a pixel-art school game. Bright acoustic guitar strumming, light shaker and hand percussion, warm bouncy bass, playful glockenspiel and whistle-like synth melody, "
-      },
-      "title": "Campus Daytime / Dorm & Free-Roam",
-      "use": "Dorm Room 204, Classrooms & Hallway daytime free-roam, Courtyard (outside combat)",
-      "zones": [
-        "DormRoom",
-        "ClassroomsHallway",
-        "Courtyard"
-      ]
-    },
     {
       "id": "music_classroom_study",
       "type": "music",
@@ -48,10 +24,14 @@
         "credits": 300,
         "prompt": "Chill classroom study theme, lo-fi hip hop with soft Rhodes electric piano chords, mellow jazzy bass, brushed lo-fi drums, gentle vinyl texture, slow relaxed tempo around 80 BPM, calm and focused, ins"
       },
-      "title": "Classroom / Study / Homeroom",
-      "use": "Homeroom 2B exams & quizzes, study desk, clubs, dorm decorating",
+      "title": "School Life / Wandering / Class",
+      "use": "Title screen, wandering the school by day, dorm, exams, clubs, dorm decorating",
       "zones": [
-        "ClassroomsHallway"
+        "DormRoom",
+        "ClassroomsHallway",
+        "Courtyard",
+        "Rooftop",
+        "SchoolFairMaze"
       ]
     },
     {
@@ -70,11 +50,10 @@
         "credits": 300,
         "prompt": "Tense stealth and investigation theme, sneaky pizzicato strings, muted upright bass walking line, soft ticking percussion, low suspenseful synth pad, mysterious detective mood, moderate tempo around 9"
       },
-      "title": "Stealth / Investigation / Red Chalk turf",
-      "use": "22:00 curfew stealth, Mr. Pembrook patrols, Red Chalk Hangout, clue hunting",
+      "title": "Sneaking",
+      "use": "Red Chalk Hangout, and anywhere outside the dorm after the 22:00 curfew",
       "zones": [
-        "GangHangout",
-        "Rooftop"
+        "GangHangout"
       ]
     },
     {

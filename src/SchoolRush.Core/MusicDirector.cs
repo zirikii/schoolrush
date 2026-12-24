@@ -1,35 +1,29 @@
 namespace SchoolRush.Core;
 
-/// <summary>Picks the track for what the local player is doing: fighting, then studying, then sneaking, then the zone they are in.</summary>
+/// <summary>Picks the track for what the local player is doing: fighting, then sneaking, then everyday school life.</summary>
 public static class MusicSelector
 {
     public static MusicTrack Select(GameState? state)
     {
-        if (state == null) return MusicTrack.CampusDay;
+        if (state == null) return MusicTrack.ClassroomStudy;
         if (CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)) return MusicTrack.CombatBrawl;
-
-        var activity = SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind ?? ActivityKind.None;
-        return IsStudying(activity) ? MusicTrack.ClassroomStudy : ForZone(state);
+        return IsSneaking(state) ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy;
     }
 
-    private static bool IsStudying(ActivityKind kind) => kind switch
+    /// <summary>In the gang's hangout, or out of bounds after curfew. Sitting down to an exam or a club is neither.</summary>
+    private static bool IsSneaking(GameState state)
+    {
+        if (IsInClass(SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind ?? ActivityKind.None)) return false;
+        var zone = state.LocalPlayer.Zone;
+        return zone == ZoneId.GangHangout || (state.Clock.IsCurfew && !WillowCreekWorld.GetZone(zone).IsSafeZone);
+    }
+
+    private static bool IsInClass(ActivityKind kind) => kind switch
     {
         ActivityKind.Exam or ActivityKind.ClubHub or ActivityKind.ClubDrill or ActivityKind.DormEditor => true,
         ActivityKind.None or ActivityKind.BlackMarket or ActivityKind.Customizer => false,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
-
-    private static MusicTrack ForZone(GameState state)
-    {
-        var zone = state.LocalPlayer.Zone;
-        if (state.Clock.IsCurfew && !WillowCreekWorld.GetZone(zone).IsSafeZone) return MusicTrack.StealthInvestigation;
-        return zone switch
-        {
-            ZoneId.DormRoom or ZoneId.ClassroomsHallway or ZoneId.Courtyard or ZoneId.SchoolFairMaze => MusicTrack.CampusDay,
-            ZoneId.Rooftop or ZoneId.GangHangout => MusicTrack.StealthInvestigation,
-            _ => throw new ArgumentOutOfRangeException(nameof(state), zone, null)
-        };
-    }
 }
 
 /// <summary>
