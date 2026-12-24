@@ -91,7 +91,7 @@ public class CaseBoardAndCoopTests
         // 8. GangLeaderLead: raid Red Chalk Shed & inspect Viper's Lockbox in GangHangout
         p.Zone = ZoneId.GangHangout;
         p.WorldX = 15.8f;
-        p.WorldY = 6.2f;
+        p.WorldY = 3.2f;
         RpgSimulation.Interact(state, 0, events);
         ResolveActiveCombat(state, win: true, events);
         ClearDialogue(state, 0);
@@ -100,8 +100,7 @@ public class CaseBoardAndCoopTests
 
         // 9. SchoolFairFinale: enter School Fair Maze at Courtyard Fairground Arch & defeat Viper!
         p.Zone = ZoneId.Courtyard;
-        p.WorldX = 16.5f;
-        p.WorldY = 12.2f;
+        (p.WorldX, p.WorldY) = WillowCreekWorld.FairArchFront;
         RpgSimulation.Interact(state, 0, events);
         Assert.Equal(ZoneId.SchoolFairMaze, p.Zone);
         ResolveActiveCombat(state, win: true, events);

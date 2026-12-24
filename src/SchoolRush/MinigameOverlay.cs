@@ -7,7 +7,7 @@ namespace SchoolRush;
 
 /// <summary>
 /// Renders and drives interactive school-life overlays and world-space visuals:
-/// - Dorm customization decor, disguised corkboard visual, and grid placement cursor
+/// - Dorm editor cursor, item preview and controls
 /// - Curfew Mr. Pembrook raycasted yellow flashlight vision cone + sneak/hidden badges
 /// - Morning Class / Quiz / Term Exam Study-vs-Cheat overlay
 /// - After-School Clubs & Odd Jobs hub + live timing drill
@@ -32,83 +32,59 @@ public sealed class MinigameOverlay
     // World-space overlays (800x480 logical world target)
     // =========================================================================
 
-    public void DrawDormWorldExtras(GameState state, ZoneDefinition zone, int ox, int oy, float time)
+    /// <summary>What the dorm editor would put down at the cursor, or null when the cursor is on an item instead.</summary>
+    private static (ZoneProp Prop, bool Valid, string Reason)? PreviewAt(GameState state, PlayerActivitySession session)
+    {
+        var held = HeldItem(state, session);
+        var kind = held?.Kind ?? SelectedDormSpec(session).Kind;
+        var valid = DormCustomization.CanPlaceAt(state, kind, session.DormCursorX, session.DormCursorY, session.DormFacing, held?.Id, out var reason);
+        if (!valid && held == null && DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY) != null) return null;
+        var prop = DormCustomization.PropFor(new DormPlacement
+        {
+            Id = held?.Id ?? "preview",
+            Kind = kind,
+            TileX = session.DormCursorX,
+            TileY = session.DormCursorY,
+            Facing = DormCustomization.FacingAt(kind, session.DormCursorX, session.DormFacing)
+        });
+        return (prop, valid, reason);
+    }
+
+    private static DormPlacement? HeldItem(GameState state, PlayerActivitySession session) =>
+        session.DormHeldId == null ? null : state.DormDecor.FirstOrDefault(d => d.Id == session.DormHeldId);
+
+    public void DrawDormEditorPreview(GameState state, ZoneDefinition zone, int ox, int oy, float time, ZoneRenderer renderer)
     {
         if (zone.Id != ZoneId.DormRoom) return;
+        var session = SchoolLifeSystems.GetSession(state, state.LocalPlayerId);
+        if (session is not { Kind: ActivityKind.DormEditor }) return;
 
-        // Draw placed custom dorm decor (non-starter placements)
-        foreach (var d in state.DormDecor)
+        var pulse = 0.28f + 0.08f * MathF.Sin(time * 6f);
+        if (PreviewAt(state, session) is { } preview)
         {
-            if (d.Id.StartsWith("starter_", StringComparison.Ordinal)) continue;
-            var x = ox + d.TileX * T;
-            var y = oy + d.TileY * T;
-            switch (d.Kind)
+            var color = preview.Valid ? new Color(92, 214, 104) : new Color(224, 68, 56);
+            DrawFootprint(preview.Prop, ox, oy, color, pulse);
+            foreach (var part in preview.Prop.View.Parts) renderer.DrawPropPart(state, preview.Prop, part, ox, oy, time, 0.75f);
+            if (_art.Act1Ui != null)
             {
-                case PropKind.DormRug:
-                    Fill(x + 2, y + 2, 2 * T - 4, 2 * T - 4, new Color(56, 98, 128));
-                    Fill(x + 6, y + 6, 2 * T - 12, 2 * T - 12, new Color(84, 134, 166));
-                    Fill(x + 6, y + T - 3, 2 * T - 12, 6, new Color(232, 184, 84) * 0.75f);
-                    Fill(x + T - 3, y + 6, 6, 2 * T - 12, new Color(232, 184, 84) * 0.75f);
-                    Stroke(x + 2, y + 2, 2 * T - 4, 2 * T - 4, new Color(42, 24, 16));
-                    break;
-                case PropKind.DormLamp:
-                    // Warm golden lamp glow halo
-                    var pulse = 0.22f + 0.05f * MathF.Sin(time * 3f);
-                    Fill(x - 10, y - 10, T + 20, T + 20, new Color(255, 224, 128) * pulse);
-                    Fill(x + 12, y + 12, 8, 16, new Color(168, 122, 48));
-                    Fill(x + 6, y + 2, 20, 12, new Color(246, 214, 118));
-                    Stroke(x + 6, y + 2, 20, 12, new Color(42, 24, 16));
-                    break;
-                case PropKind.DormPoster:
-                    if (_art.Act1Props != null)
-                        _batch.Draw(_art.Act1Props, new Rectangle(x - 8, y - 10, 48, 36), Act1Atlas.PropClubSignboard, Color.White);
-                    else
-                        Fill(x + 4, y - 6, 24, 30, new Color(46, 56, 118));
-                    break;
-                case PropKind.StudyDesk:
-                    if (_art.Act1Props != null)
-                        _batch.Draw(_art.Act1Props, new Rectangle(x, y - 16, 64, 48), Act1Atlas.PropStudyDesk, Color.White);
-                    else
-                        Fill(x + 4, y + 4, 2 * T - 8, T - 6, new Color(138, 86, 42));
-                    break;
-                case PropKind.PunchingBag:
-                    if (_art.Act1Props != null)
-                        _batch.Draw(_art.Act1Props, new Rectangle(x, y - 32, 32, 64), Act1Atlas.PropPunchingBag, Color.White);
-                    else
-                        Fill(x + 8, y + 2, 16, 24, new Color(176, 52, 46));
-                    break;
-                default:
-                    break;
+                _batch.Draw(_art.Act1Ui, new Rectangle(ox + session.DormCursorX * T, oy + session.DormCursorY * T, 16, 16),
+                    preview.Valid ? Act1Atlas.UiDormValid : Act1Atlas.UiDormLocked, Color.White);
             }
         }
+        else if (DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY) is { } item)
+        {
+            DrawFootprint(DormCustomization.PropFor(item), ox, oy, new Color(255, 214, 96), pulse);
+        }
+        Stroke(ox + session.DormCursorX * T, oy + session.DormCursorY * T, T, T, new Color(255, 246, 228));
+    }
 
-        // Upgrade gold trim badges on upgraded starter Study Desk / Punching Bag
-        if (state.Dorm.StudyDeskTier > 1)
-        {
-            Fill(ox + 5 * T + 6, oy + 2 * T - 14, 16, 10, new Color(42, 24, 16));
-            Fill(ox + 5 * T + 7, oy + 2 * T - 13, 14, 8, new Color(246, 212, 118));
-        }
-        if (state.Dorm.PunchingBagTier > 1)
-        {
-            Fill(ox + 2 * T + 6, oy + 7 * T - 16, 16, 10, new Color(42, 24, 16));
-            Fill(ox + 2 * T + 7, oy + 7 * T - 15, 14, 8, new Color(246, 212, 118));
-        }
-
-        // Grid placement preview cursor when Dorm Editor is open
-        var session = SchoolLifeSystems.GetSession(state, state.LocalPlayerId);
-        if (session is { Kind: ActivityKind.DormEditor })
-        {
-            var spec = SelectedDormSpec(session);
-            var valid = DormCustomization.CanPlaceAt(state, spec.Kind, session.DormCursorX, session.DormCursorY, out _);
-            var cx = ox + session.DormCursorX * T;
-            var cy = oy + session.DormCursorY * T;
-            var cw = spec.TileW * T;
-            var ch = spec.TileH * T;
-            var col = valid ? new Color(92, 214, 104) : new Color(224, 68, 56);
-            Fill(cx, cy, cw, ch, col * (0.28f + 0.08f * MathF.Sin(time * 6f)));
-            Stroke(cx, cy, cw, ch, col);
-            Stroke(cx + 1, cy + 1, cw - 2, ch - 2, col);
-        }
+    private void DrawFootprint(ZoneProp prop, int ox, int oy, Color color, float strength)
+    {
+        var x = ox + prop.TileX * T;
+        var y = oy + prop.TileY * T;
+        Fill(x, y, prop.TileW * T, prop.TileH * T, color * strength);
+        Stroke(x, y, prop.TileW * T, prop.TileH * T, color);
+        Stroke(x + 1, y + 1, prop.TileW * T - 2, prop.TileH * T - 2, color);
     }
 
     private void FillFlashlightWedge(List<(float X, float Y)> pts, float originX, float originY, int ox, int oy, Color color)
@@ -184,6 +160,19 @@ public sealed class MinigameOverlay
     // Screen-space modal overlays (1600x960 HUD canvas)
     // =========================================================================
 
+    /// <summary>Whether the open window uses the keys being pressed, so the pause menu must leave them alone.</summary>
+    public bool Claims(GameState state, KeyboardState keys)
+    {
+        var kind = SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind ?? ActivityKind.None;
+        return kind switch
+        {
+            ActivityKind.DormEditor => keys.IsKeyDown(Keys.Escape) || DormKeys.Any(k => keys.IsKeyDown(k.Key)),
+            ActivityKind.ClubHub or ActivityKind.BlackMarket => keys.IsKeyDown(Keys.Escape),
+            ActivityKind.None or ActivityKind.Exam or ActivityKind.ClubDrill => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(state), kind, null)
+        };
+    }
+
     public bool UpdateOverlay(
         GameState state,
         KeyboardState keys,
@@ -201,7 +190,8 @@ public sealed class MinigameOverlay
 
         if (Pressed(keys, prevKeys, Keys.Escape))
         {
-            SchoolLifeSystems.CloseSession(state, pid);
+            if (session.Kind == ActivityKind.DormEditor) CancelDormEditor(state, pid, session, events);
+            else SchoolLifeSystems.CloseSession(state, pid);
             events.Add(SimSoundEvent.DialogueAdvance);
             return true;
         }
@@ -643,89 +633,194 @@ public sealed class MinigameOverlay
     // Dorm Room Editor Docked Bar
     // -------------------------------------------------------------------------
 
+    /// <summary>Set for a co-op guest. Editor steps then go to the host instead of changing this copy of the room.</summary>
+    public Action<DormRequest>? SendDormRequest { get; set; }
+
+    public void RequestDorm(GameState state, int pid, DormRequest request, List<SimSoundEvent> events)
+    {
+        if (SendDormRequest == null)
+        {
+            DormCustomization.Apply(state, pid, request, events);
+            return;
+        }
+        SendDormRequest(request);
+        events.Add(SimSoundEvent.Interact);
+    }
+
+    private void CancelDormEditor(GameState state, int pid, PlayerActivitySession session, List<SimSoundEvent> events)
+    {
+        if (session.DormHeldId != null) session.DormHeldId = null;
+        else RequestDorm(state, pid, new DormRequest { Action = DormAction.CloseEditor }, events);
+    }
+
     private void UpdateDormEditor(GameState state, int pid, PlayerActivitySession session, KeyboardState keys, KeyboardState prevKeys, bool clicked, Point mp, List<SimSoundEvent> events)
     {
-        if (Pressed(keys, prevKeys, Keys.W) || Pressed(keys, prevKeys, Keys.Up)) session.DormCursorY = Math.Max(2, session.DormCursorY - 1);
-        if (Pressed(keys, prevKeys, Keys.S) || Pressed(keys, prevKeys, Keys.Down)) session.DormCursorY = Math.Min(9, session.DormCursorY + 1);
-        if (Pressed(keys, prevKeys, Keys.A) || Pressed(keys, prevKeys, Keys.Left)) session.DormCursorX = Math.Max(2, session.DormCursorX - 1);
-        if (Pressed(keys, prevKeys, Keys.D) || Pressed(keys, prevKeys, Keys.Right)) session.DormCursorX = Math.Min(13, session.DormCursorX + 1);
+        if (Pressed(keys, prevKeys, Keys.W) || Pressed(keys, prevKeys, Keys.Up)) session.DormCursorY = Math.Max(1, session.DormCursorY - 1);
+        if (Pressed(keys, prevKeys, Keys.S) || Pressed(keys, prevKeys, Keys.Down)) session.DormCursorY = Math.Min(10, session.DormCursorY + 1);
+        if (Pressed(keys, prevKeys, Keys.A) || Pressed(keys, prevKeys, Keys.Left)) session.DormCursorX = Math.Max(0, session.DormCursorX - 1);
+        if (Pressed(keys, prevKeys, Keys.D) || Pressed(keys, prevKeys, Keys.Right)) session.DormCursorX = Math.Min(15, session.DormCursorX + 1);
+        if (session.DormHeldId != null && HeldItem(state, session) == null) session.DormHeldId = null;
 
-        if (Pressed(keys, prevKeys, Keys.Tab) || Pressed(keys, prevKeys, Keys.Q))
-            session.SelectedIndex = (session.SelectedIndex + 1) % DormCustomization.PlaceableSpecs.Count;
+        var button = clicked ? DormButtons.Where(b => b.Rect.Contains(mp.X, mp.Y)).Select(b => (DormButton?)b.Id).FirstOrDefault() : null;
+        foreach (var (key, id) in DormKeys)
+        {
+            if (Pressed(keys, prevKeys, key)) button = id;
+        }
+        if (button is not { } chosen) return;
 
-        if (Pressed(keys, prevKeys, Keys.Space) || Pressed(keys, prevKeys, Keys.Enter))
+        var held = HeldItem(state, session);
+        var under = DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY);
+        switch (chosen)
         {
-            var spec = SelectedDormSpec(session);
-            DormCustomization.TryPlaceItem(state, spec.Kind, session.DormCursorX, session.DormCursorY, out _, events);
-            return;
+            case DormButton.Next:
+                if (held == null) session.SelectedIndex = (session.SelectedIndex + 1) % DormCustomization.PlaceableSpecs.Count;
+                break;
+            case DormButton.Place:
+                PutDown(state, pid, session, held, events);
+                break;
+            case DormButton.PickUp:
+                if (held != null)
+                {
+                    PutDown(state, pid, session, held, events);
+                }
+                else if (under != null)
+                {
+                    session.DormHeldId = under.Id;
+                    session.DormFacing = under.Facing;
+                    session.DormCursorX = under.TileX;
+                    session.DormCursorY = under.TileY;
+                    events.Add(SimSoundEvent.Interact);
+                }
+                break;
+            case DormButton.Turn:
+                if (held == null && under != null)
+                {
+                    RequestDorm(state, pid, new DormRequest { Action = DormAction.Turn, PlacementId = under.Id }, events);
+                }
+                else
+                {
+                    var definition = PropCatalog.Get(held?.Kind ?? SelectedDormSpec(session).Kind);
+                    session.DormFacing = definition.NextFacing(definition.Has(session.DormFacing) ? session.DormFacing : Direction.S);
+                    events.Add(SimSoundEvent.Interact);
+                }
+                break;
+            case DormButton.Remove:
+                if ((held ?? under) is { } target)
+                {
+                    session.DormHeldId = null;
+                    RequestDorm(state, pid, new DormRequest { Action = DormAction.Remove, PlacementId = target.Id }, events);
+                }
+                break;
+            case DormButton.Disguise:
+                RequestDorm(state, pid, new DormRequest { Action = DormAction.FlipCorkboard }, events);
+                break;
+            case DormButton.Stash:
+                RequestDorm(state, pid, new DormRequest { Action = DormAction.ToggleStash }, events);
+                break;
+            case DormButton.Inspect:
+                RequestDorm(state, pid, new DormRequest { Action = DormAction.Inspect }, events);
+                break;
+            case DormButton.Done:
+                CancelDormEditor(state, pid, session, events);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(chosen), chosen, null);
         }
-        if (Pressed(keys, prevKeys, Keys.G))
-        {
-            DormCustomization.ToggleCorkboardDisguise(state, pid, events);
-            return;
-        }
-        if (Pressed(keys, prevKeys, Keys.H))
-        {
-            DormCustomization.ToggleSecretStash(state, pid, events);
-            return;
-        }
-        if (Pressed(keys, prevKeys, Keys.I))
-        {
-            DormCustomization.RunSurpriseInspection(state, pid, attemptCharmTalk: true, events);
-            return;
-        }
+    }
 
-        if (!clicked) return;
-        if (DormPlaceBtn().Contains(mp.X, mp.Y))
+    private void PutDown(GameState state, int pid, PlayerActivitySession session, DormPlacement? held, List<SimSoundEvent> events)
+    {
+        var kind = held?.Kind ?? SelectedDormSpec(session).Kind;
+        var fits = DormCustomization.CanPlaceAt(state, kind, session.DormCursorX, session.DormCursorY, session.DormFacing, held?.Id, out _);
+        RequestDorm(state, pid, new DormRequest
         {
-            var spec = SelectedDormSpec(session);
-            DormCustomization.TryPlaceItem(state, spec.Kind, session.DormCursorX, session.DormCursorY, out _, events);
-        }
-        else if (DormDisguiseBtn().Contains(mp.X, mp.Y))
-        {
-            DormCustomization.ToggleCorkboardDisguise(state, pid, events);
-        }
-        else if (DormStashBtn().Contains(mp.X, mp.Y))
-        {
-            DormCustomization.ToggleSecretStash(state, pid, events);
-        }
-        else if (DormCycleBtn().Contains(mp.X, mp.Y))
-        {
-            session.SelectedIndex = (session.SelectedIndex + 1) % DormCustomization.PlaceableSpecs.Count;
-        }
-        else if (DormCloseBtn().Contains(mp.X, mp.Y))
-        {
-            SchoolLifeSystems.CloseSession(state, pid);
-        }
+            Action = held == null ? DormAction.Place : DormAction.Move,
+            PlacementId = held?.Id,
+            Kind = kind,
+            TileX = session.DormCursorX,
+            TileY = session.DormCursorY,
+            Facing = session.DormFacing
+        }, events);
+        if (fits) session.DormHeldId = null;
     }
 
     private void DrawDormEditorHud(GameState state, PlayerActivitySession session, int mx, int my)
     {
-        // Docked bottom bar so the entire Dorm Room 204 world stays visible!
-        var bar = new UiRect(120, 772, 1360, 168);
+        // Docked bottom bar so the entire Dorm Room 204 floor stays visible!
+        var bar = new UiRect(120, 742, 1360, 206);
         _skin.Window(bar);
-        var spec = SelectedDormSpec(session);
-        var valid = DormCustomization.CanPlaceAt(state, spec.Kind, session.DormCursorX, session.DormCursorY, out var reason);
+        var held = HeldItem(state, session);
+        var under = DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY);
+        var preview = PreviewAt(state, session);
 
         _skin.HudText($"Dorm Room 204 Editor   |   Cozy: {DormCustomization.ComputeCozyRating(state)} (+{(int)DormCustomization.MorningStaminaBonus(state)} Morning ST)   |   Desk Tier {state.Dorm.StudyDeskTier}   |   Bag Tier {state.Dorm.PunchingBagTier}", bar.X + 24, bar.Y + 18, 2, UiSkin.Ink);
-        _skin.HudText($"Selected: {spec.Label} ({spec.BonusText})   |   Cursor ({session.DormCursorX},{session.DormCursorY}): {(valid ? "READY TO PLACE" : reason)}", bar.X + 24, bar.Y + 50, 1, valid ? UiSkin.Confirm : UiSkin.AlertRed);
+
+        var spec = SelectedDormSpec(session);
+        var subject = held != null ? $"Carrying: {DormCustomization.LabelFor(held.Kind)}" : $"New item: {spec.Label} ({spec.BonusText})";
+        var status = preview is { } p
+            ? p.Valid ? "FITS HERE" : p.Reason
+            : under != null ? $"On {DormCustomization.LabelFor(under.Kind)}: pick up or turn it" : "";
+        _skin.HudText($"{subject}   |   {status}", bar.X + 24, bar.Y + 50, 1, preview is { Valid: false } ? UiSkin.AlertRed : UiSkin.Confirm);
 
         var corkStatus = state.Dorm.CorkboardDisguised ? "DISGUISED (Band Poster)" : "EXPOSED (Case Clues!)";
         var stashStatus = DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED CONTRABAND!" : "SAFE / HIDDEN";
-        _skin.HudText($"Corkboard: {corkStatus}   |   Secret Stash: {stashStatus}   |   Inspections Passed: {state.Dorm.InspectionsPassed}", bar.X + 24, bar.Y + 74, 1, UiSkin.WoodDark);
+        _skin.HudText($"Corkboard: {corkStatus}   |   Secret Stash: {stashStatus}   |   Inspections Passed: {state.Dorm.InspectionsPassed}", bar.X + 24, bar.Y + 72, 1, UiSkin.WoodDark);
 
-        _skin.Button(DormCycleBtn(), "[Q] Next Item", false, DormCycleBtn().Contains(mx, my), false);
-        _skin.Button(DormPlaceBtn(), "[Space] Place", valid, DormPlaceBtn().Contains(mx, my), false);
-        _skin.Button(DormDisguiseBtn(), "[G] Flip Corkboard", state.Dorm.CorkboardDisguised, DormDisguiseBtn().Contains(mx, my), false);
-        _skin.Button(DormStashBtn(), "[H] Toggle Stash", state.Dorm.SecretStashHidden, DormStashBtn().Contains(mx, my), false);
-        _skin.DangerButton(DormCloseBtn(), "[Esc] Done", DormCloseBtn().Contains(mx, my));
+        foreach (var (id, rect, label) in DormButtons)
+        {
+            var hover = rect.Contains(mx, my);
+            switch (id)
+            {
+                case DormButton.Place:
+                    _skin.Button(rect, held != null ? "[Space] Put Down" : label, preview is { Valid: true }, hover, false);
+                    break;
+                case DormButton.PickUp:
+                    _skin.Button(rect, label, held == null && under != null, hover, false);
+                    break;
+                case DormButton.Disguise:
+                    _skin.Button(rect, label, state.Dorm.CorkboardDisguised, hover, false);
+                    break;
+                case DormButton.Stash:
+                    _skin.Button(rect, label, state.Dorm.SecretStashHidden, hover, false);
+                    break;
+                case DormButton.Done:
+                    _skin.DangerButton(rect, held != null ? "[Esc] Cancel" : label, hover);
+                    break;
+                case DormButton.Next:
+                case DormButton.Turn:
+                case DormButton.Remove:
+                case DormButton.Inspect:
+                    _skin.Button(rect, label, false, hover, false);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(id), id, null);
+            }
+        }
     }
 
-    private static UiRect DormCycleBtn() => new(144, 876, 220, 42);
-    private static UiRect DormPlaceBtn() => new(380, 876, 220, 42);
-    private static UiRect DormDisguiseBtn() => new(616, 876, 280, 42);
-    private static UiRect DormStashBtn() => new(912, 876, 260, 42);
-    private static UiRect DormCloseBtn() => new(1188, 876, 268, 42);
+    private enum DormButton { Next, Place, PickUp, Turn, Remove, Disguise, Stash, Inspect, Done }
+
+    private static readonly (DormButton Id, UiRect Rect, string Label)[] DormButtons =
+    [
+        (DormButton.Next, new(144, 834, 248, 42), "[Q] Next Item"),
+        (DormButton.Place, new(404, 834, 260, 42), "[Space] Place"),
+        (DormButton.PickUp, new(676, 834, 248, 42), "[E] Pick Up"),
+        (DormButton.Turn, new(936, 834, 248, 42), "[R] Turn"),
+        (DormButton.Remove, new(1196, 834, 260, 42), "[X] Remove"),
+        (DormButton.Disguise, new(144, 886, 316, 42), "[G] Flip Corkboard"),
+        (DormButton.Stash, new(472, 886, 316, 42), "[H] Toggle Stash"),
+        (DormButton.Inspect, new(800, 886, 316, 42), "[I] Inspection"),
+        (DormButton.Done, new(1128, 886, 328, 42), "[Esc] Done")
+    ];
+
+    private static readonly (Keys Key, DormButton Id)[] DormKeys =
+    [
+        (Keys.Q, DormButton.Next), (Keys.Tab, DormButton.Next),
+        (Keys.Space, DormButton.Place), (Keys.Enter, DormButton.Place),
+        (Keys.E, DormButton.PickUp), (Keys.R, DormButton.Turn),
+        (Keys.X, DormButton.Remove), (Keys.Delete, DormButton.Remove),
+        (Keys.G, DormButton.Disguise), (Keys.H, DormButton.Stash), (Keys.I, DormButton.Inspect)
+    ];
 
     private static DormCatalogSpec SelectedDormSpec(PlayerActivitySession session) =>
         DormCustomization.PlaceableSpecs[Math.Clamp(session.SelectedIndex, 0, DormCustomization.PlaceableSpecs.Count - 1)];

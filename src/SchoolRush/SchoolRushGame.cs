@@ -252,14 +252,14 @@ public sealed class SchoolRushGame : Game
 
         var openMenu = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Menu) ||
                        InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Pause);
-        if (openMenu)
+        if (openMenu && (_menu.Open || !_overlay.Claims(state, keys)))
         {
             if (_menu.ListeningFor != null) _menu.CancelRebind();
             else _menu.Toggle();
             _audio.Play("click", 0.4f);
             return;
         }
-        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Bell))
+        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Bell) && (_menu.Open || !_overlay.Claims(state, keys)))
         {
             if (_menu.Open && _menu.Tab == MenuTab.CaseBoard) _menu.Close();
             else _menu.OpenAt(MenuTab.CaseBoard);
@@ -274,22 +274,27 @@ public sealed class SchoolRushGame : Game
         }
 
         var events = new List<SimSoundEvent>();
+        _overlay.SendDormRequest = state.Mode == MultiplayerMode.Guest && _lan is { Connected: true } link
+            ? request => link.Send(new NetMessage { Type = "dorm_request", PlayerId = state.LocalPlayerId, Dorm = request })
+            : null;
         if (_overlay.UpdateOverlay(state, keys, _prevKeys, mouse, _prevMouse, events))
         {
             SchoolLifeSystems.StepActiveSessions(state, dt);
+            PumpNetworkWhileInOverlay(state, dt);
+            SmoothCameraToLocalPlayer(dt);
             _audio.PlayEvents(events);
             return;
         }
 
         if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.B))
         {
-            SchoolLifeSystems.OpenDormEditor(state, state.LocalPlayerId);
+            _overlay.RequestDorm(state, state.LocalPlayerId, new DormRequest { Action = DormAction.OpenEditor }, events);
             _audio.Play("click", 0.4f);
             return;
         }
         if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.G))
         {
-            DormCustomization.ToggleCorkboardDisguise(state, state.LocalPlayerId, events);
+            _overlay.RequestDorm(state, state.LocalPlayerId, new DormRequest { Action = DormAction.FlipCorkboard }, events);
             _audio.PlayEvents(events);
             return;
         }
@@ -576,6 +581,24 @@ public sealed class SchoolRushGame : Game
         _audio.Play(ok ? "success" : "dash", 0.5f);
     }
 
+    /// <summary>Keeps the two rooms in step while a player has a full-screen activity such as the dorm editor open.</summary>
+    private void PumpNetworkWhileInOverlay(GameState state, float dt)
+    {
+        if (state.Mode == MultiplayerMode.Guest)
+        {
+            DrainGuestMessages(state);
+            return;
+        }
+        if (state.Mode != MultiplayerMode.Host) return;
+        DrainHostMessages();
+        // The world is paused here, so a guest's press must not fire late when it starts again.
+        _guestInput = GuestInput.WithoutPresses(_guestInput);
+        _netTick += dt;
+        if (_lan?.Connected != true || _netTick < 0.05f) return;
+        _netTick = 0f;
+        _lan.Send(new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(state) });
+    }
+
     private void DrainHostMessages()
     {
         if (_lan == null) return;
@@ -584,6 +607,10 @@ public sealed class SchoolRushGame : Game
             if (msg.Type == "player_input" && msg.PlayerId == 1)
             {
                 _guestInput = GuestInput.Merge(_guestInput, msg.ToInput());
+            }
+            else if (msg.Type == "dorm_request" && msg.Dorm != null && _state != null)
+            {
+                DormCustomization.Apply(_state, 1, msg.Dorm);
             }
         }
     }
@@ -603,20 +630,21 @@ public sealed class SchoolRushGame : Game
     private void SnapCameraToLocalPlayer()
     {
         if (_state == null) return;
-        (_camX, _camY) = TargetCamera(_state.LocalPlayer);
+        (_camX, _camY) = TargetCamera(_state);
     }
 
     private void SmoothCameraToLocalPlayer(float dt)
     {
         if (_state == null) return;
-        var (tx, ty) = TargetCamera(_state.LocalPlayer);
+        var (tx, ty) = TargetCamera(_state);
         var lerp = Math.Clamp(dt * 10f, 0f, 1f);
         _camX += (tx - _camX) * lerp;
         _camY += (ty - _camY) * lerp;
     }
 
-    private static (float X, float Y) TargetCamera(PlayerState player)
+    private static (float X, float Y) TargetCamera(GameState state)
     {
+        var player = state.LocalPlayer;
         var zone = WillowCreekWorld.GetZone(player.Zone);
         var mapW = zone.Width * WorldGeometry.Tile;
         var mapH = zone.Height * WorldGeometry.Tile;
@@ -626,6 +654,8 @@ public sealed class SchoolRushGame : Game
         var cy = mapH <= Constants.LogicalHeight
             ? -(Constants.LogicalHeight - mapH) * 0.5f
             : Math.Clamp(player.WorldY * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
+        // Lifts the room so its bottom row clears the editor bar.
+        if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) cy = -18f;
         return (cx, cy);
     }
 
@@ -1002,7 +1032,7 @@ public sealed class SchoolRushGame : Game
                 DormCustomization.UpgradeStudyDesk(_state);
                 DormCustomization.TryPlaceItem(_state, PropKind.DormLamp, 4, 3, out _);
                 DormCustomization.TryPlaceItem(_state, PropKind.DormRug, 9, 6, out _);
-                DormCustomization.TryPlaceItem(_state, PropKind.DormPoster, 11, 2, out _);
+                DormCustomization.TryPlaceItem(_state, PropKind.DormPoster, 4, 1, out _);
                 DormCustomization.ToggleCorkboardDisguise(_state, 0);
                 SchoolLifeSystems.OpenDormEditor(_state, 0);
                 var s = SchoolLifeSystems.GetSession(_state, 0);

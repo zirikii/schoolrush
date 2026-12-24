@@ -76,18 +76,6 @@ public static class WorldGeometry
     public static UiRect CellOnBase(float centerX, float baseY) =>
         new((int)MathF.Round(centerX * Tile) - FurnitureWidth / 2, (int)MathF.Round(baseY * Tile) - FurnitureHeight, FurnitureWidth, FurnitureHeight);
 
-    /// <summary>Builds a footprint collider aligned to the 8px sub-grid inside a prop's tile span.</summary>
-    public static WorldRect PropCollider(int tileX, int tileY, int tileW, int tileH, int insetX = 0, int insetTop = 8)
-    {
-        var wPx = Math.Max(8, tileW * Tile - insetX * 2);
-        var hPx = Math.Max(8, tileH * Tile - insetTop);
-        return new WorldRect(
-            tileX + insetX / (float)Tile,
-            tileY + insetTop / (float)Tile,
-            wPx / (float)Tile,
-            hPx / (float)Tile);
-    }
-
     public static WorldRect FootBox(float worldX, float worldY)
     {
         var foot = FootY(worldY);
@@ -95,8 +83,6 @@ public static class WorldGeometry
     }
 
     public static float FurnitureSortY(int worldY) => worldY + 1f;
-
-    public static float PropSortY(int tileY, int tileH) => tileY + tileH;
 
     public static float ActorSortY(float worldY) => FootY(worldY);
 

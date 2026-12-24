@@ -8,16 +8,11 @@ public static class ZoneCollision
     public static List<WorldRect> GetColliders(ZoneDefinition zone, GameState? state = null)
     {
         var list = new List<WorldRect>();
-        foreach (var prop in zone.Props)
+        foreach (var prop in PropLayout.For(zone, state)) list.AddRange(prop.Colliders);
+        if (state != null)
         {
-            if (!prop.Solid) continue;
-            if (prop.UnlocksOnFlag != null && state != null && state.WorldFlags.Contains(prop.UnlocksOnFlag))
-                continue;
-            list.Add(prop.Collider);
-        }
-        if (zone.Id == ZoneId.DormRoom && state != null)
-        {
-            list.AddRange(DormCustomization.GetCustomDormColliders(state));
+            foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state.Clock))
+                list.Add(WorldGeometry.FootBox(student.WorldX, student.WorldY));
         }
         return list;
     }
@@ -151,6 +146,8 @@ public static class ZoneCollision
         var from = FootTile(zone, x, y);
         var goal = FootTile(zone, targetX, targetY);
         if (from == goal) return (targetX, targetY);
+        if (!grid[from.X, from.Y] && NearestOpenNeighbour(zone, grid, x, y, from) is { } open)
+            return (open.X + 0.5f, WorldGeometry.WorldYForFoot(open.Y + 0.5f));
 
         var dist = Distances(zone, grid, from);
         if (dist[goal.X, goal.Y] < 0)
@@ -195,11 +192,56 @@ public static class ZoneCollision
             }
             if (!moved) break;
         }
-        if (step == FootTile(zone, targetX, targetY)) return (targetX, targetY);
+        if (step == FootTile(zone, targetX, targetY)) return AroundCorner(zone, grid, x, y, from, step) ?? (targetX, targetY);
         return (step.X + 0.5f, WorldGeometry.WorldYForFoot(step.Y + 0.5f));
     }
 
-    private static int[,] Distances(ZoneDefinition zone, bool[,] grid, (int X, int Y) start)
+    /// <summary>
+    /// Feet can fit in the sliver between a prop and the edge of its tile. A route from that tile could lead
+    /// through the prop, so whoever stands there first steps back out on their own side.
+    /// </summary>
+    private static (int X, int Y)? NearestOpenNeighbour(ZoneDefinition zone, bool[,] grid, float x, float y, (int X, int Y) from)
+    {
+        (int X, int Y)? best = null;
+        var bestDistance = float.MaxValue;
+        foreach (var (ox, oy) in Neighbours)
+        {
+            var (nx, ny) = (from.X + ox, from.Y + oy);
+            if (nx < 0 || ny < 0 || nx >= zone.Width || ny >= zone.Height || !grid[nx, ny]) continue;
+            var distance = CombatSystem.Hypot(nx + 0.5f - x, ny + 0.5f - WorldGeometry.FootY(y));
+            if (distance >= bestDistance) continue;
+            bestDistance = distance;
+            best = (nx, ny);
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Two people can stand in neighbouring open tiles with their feet against the ends of the same prop,
+    /// where a straight line only pushes into it. Whoever hugs that edge steps to the middle of the tile first.
+    /// </summary>
+    private static (float X, float Y)? AroundCorner(ZoneDefinition zone, bool[,] grid, float x, float y, (int X, int Y) from, (int X, int Y) to)
+    {
+        const float edge = 0.3f;
+        var offX = x - (from.X + 0.5f);
+        var offY = WorldGeometry.FootY(y) - (from.Y + 0.5f);
+        if (from.Y == to.Y && MathF.Abs(offY) > edge)
+        {
+            var side = from.Y + MathF.Sign(offY);
+            if (!Open(from.X, side) || !Open(to.X, side)) return (x, WorldGeometry.WorldYForFoot(from.Y + 0.5f));
+        }
+        if (from.X == to.X && MathF.Abs(offX) > edge)
+        {
+            var side = from.X + MathF.Sign(offX);
+            if (!Open(side, from.Y) || !Open(side, to.Y)) return (from.X + 0.5f, y);
+        }
+        return null;
+
+        bool Open(int tx, int ty) => tx >= 0 && ty >= 0 && tx < zone.Width && ty < zone.Height && grid[tx, ty];
+    }
+
+    /// <summary>Steps from a tile to every other tile, or -1 where feet can't get to.</summary>
+    public static int[,] Distances(ZoneDefinition zone, bool[,] grid, (int X, int Y) start)
     {
         var dist = new int[zone.Width, zone.Height];
         for (var y = 0; y < zone.Height; y++)

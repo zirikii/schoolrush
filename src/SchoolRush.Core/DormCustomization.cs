@@ -29,9 +29,6 @@ public sealed record DormCatalogSpec(
     string ItemId,
     string Label,
     PropKind Kind,
-    int TileW,
-    int TileH,
-    bool Solid,
     int CozyPoints,
     string BonusText);
 
@@ -39,15 +36,15 @@ public sealed record DormCatalogSpec(
 /// Dorm Room 204 customization: placeable/upgradeable furniture, disguised clue corkboard,
 /// secret contraband stash, cozy morning bonuses, and Mr. Pembrook's surprise inspections.
 /// </summary>
-public static class DormCustomization
+public static partial class DormCustomization
 {
     public static readonly IReadOnlyList<DormCatalogSpec> PlaceableSpecs =
     [
-        new("poster_band", "Indie Band Poster", PropKind.DormPoster, 1, 1, false, 1, "+1 Cozy, +5% Charm XP"),
-        new("dorm_rug", "Plaid Reading Rug", PropKind.DormRug, 2, 2, false, 2, "+2 Cozy, +10 Morning Stamina"),
-        new("dorm_lamp", "Brass Study Lamp", PropKind.DormLamp, 1, 1, true, 2, "+2 Cozy, +10 Morning Stamina"),
-        new("study_desk_extra", "Compact Study Desk", PropKind.StudyDesk, 2, 1, true, 1, "Extra Study Desk (+Academics)"),
-        new("punching_bag_extra", "Spare Training Bag", PropKind.PunchingBag, 1, 1, true, 1, "Extra Training Bag (+Combat)")
+        new("poster_band", "Indie Band Poster", PropKind.DormPoster, 1, "+1 Cozy, +5% Charm XP"),
+        new("dorm_rug", "Plaid Reading Rug", PropKind.DormRug, 2, "+2 Cozy, +10 Morning Stamina"),
+        new("dorm_lamp", "Brass Study Lamp", PropKind.DormLamp, 2, "+2 Cozy, +10 Morning Stamina"),
+        new("study_desk_extra", "Compact Study Desk", PropKind.StudyDesk, 1, "Extra Study Desk (+Academics)"),
+        new("punching_bag_extra", "Spare Training Bag", PropKind.PunchingBag, 1, "Extra Training Bag (+Combat)")
     ];
 
     public static DormCatalogSpec? GetSpec(PropKind kind) =>
@@ -61,6 +58,8 @@ public static class DormCustomization
         var score = 0;
         foreach (var placement in state.DormDecor)
         {
+            // The furniture the room comes with only counts for the bed and desk.
+            if (IsStarter(placement) && placement.Kind is (PropKind.DormPoster or PropKind.PunchingBag)) continue;
             score += placement.Kind switch
             {
                 PropKind.DormPoster => 1,
@@ -143,98 +142,6 @@ public static class DormCustomization
         });
         events?.Add(SimSoundEvent.Interact);
         return state.Dorm.SecretStashHidden;
-    }
-
-    public static bool CanPlaceAt(GameState state, PropKind kind, int tileX, int tileY, out string reason)
-    {
-        var spec = GetSpec(kind);
-        var w = spec?.TileW ?? 1;
-        var h = spec?.TileH ?? 1;
-        var dorm = WillowCreekWorld.GetZone(ZoneId.DormRoom);
-
-        if (tileX < 2 || tileY < 2 || tileX + w > dorm.Width - 2 || tileY + h > dorm.Height - 2)
-        {
-            reason = "Out of Dorm Room floor bounds.";
-            return false;
-        }
-
-        // Keep doorway to hallway & default spawn clear.
-        var rect = new WorldRect(tileX, tileY, w, h);
-        var doorClearance = new WorldRect(12, 4, 3, 4);
-        var spawnClearance = new WorldRect(4, 5, 2, 2);
-        if (rect.Intersects(doorClearance))
-        {
-            reason = "Keep the hallway doorway clear.";
-            return false;
-        }
-        if ((spec?.Solid ?? true) && rect.Intersects(spawnClearance))
-        {
-            reason = "Cannot block the dorm entry spot.";
-            return false;
-        }
-
-        // Avoid overlapping fixed dorm props.
-        foreach (var prop in dorm.Props)
-        {
-            var pr = new WorldRect(prop.TileX, prop.TileY, prop.TileW, prop.TileH);
-            if (rect.Intersects(pr))
-            {
-                reason = $"Overlaps {prop.Label}.";
-                return false;
-            }
-        }
-
-        // Avoid overlapping existing custom dorm placements.
-        foreach (var placed in state.DormDecor)
-        {
-            if (placed.Id.StartsWith("starter_", StringComparison.Ordinal)) continue;
-            var ps = GetSpec(placed.Kind);
-            var pr = new WorldRect(placed.TileX, placed.TileY, ps?.TileW ?? 1, ps?.TileH ?? 1);
-            if (rect.Intersects(pr))
-            {
-                reason = "Space already occupied by dorm decor.";
-                return false;
-            }
-        }
-
-        reason = "";
-        return true;
-    }
-
-    public static bool TryPlaceItem(
-        GameState state,
-        PropKind kind,
-        int tileX,
-        int tileY,
-        out string message,
-        List<SimSoundEvent>? events = null)
-    {
-        if (!CanPlaceAt(state, kind, tileX, tileY, out message))
-        {
-            events?.Add(SimSoundEvent.Error);
-            return false;
-        }
-
-        var placement = new DormPlacement
-        {
-            Id = $"custom_{kind.ToString().ToLowerInvariant()}_{tileX}_{tileY}_{state.DormDecor.Count}",
-            Kind = kind,
-            TileX = tileX,
-            TileY = tileY,
-            Facing = Direction.S
-        };
-        state.DormDecor.Add(placement);
-        message = $"Placed {GetSpec(kind)?.Label ?? kind.ToString()} at ({tileX},{tileY})! Cozy rating: {ComputeCozyRating(state)}.";
-        state.ToastMessage = message;
-        state.ToastTimer = 3f;
-        events?.Add(SimSoundEvent.Interact);
-        return true;
-    }
-
-    public static bool RemovePlacement(GameState state, string placementId)
-    {
-        if (placementId.StartsWith("starter_", StringComparison.Ordinal)) return false;
-        return state.DormDecor.RemoveAll(d => d.Id == placementId) > 0;
     }
 
     public static bool UpgradeStudyDesk(GameState state, List<SimSoundEvent>? events = null)
@@ -355,18 +262,5 @@ public static class DormCustomization
         state.ToastMessage = result.Summary;
         state.ToastTimer = 4.8f;
         return result;
-    }
-
-    public static List<WorldRect> GetCustomDormColliders(GameState state)
-    {
-        var list = new List<WorldRect>();
-        foreach (var d in state.DormDecor)
-        {
-            if (d.Id.StartsWith("starter_", StringComparison.Ordinal)) continue;
-            var spec = GetSpec(d.Kind);
-            if (spec == null || !spec.Solid) continue;
-            list.Add(WorldGeometry.PropCollider(d.TileX, d.TileY, spec.TileW, spec.TileH));
-        }
-        return list;
     }
 }

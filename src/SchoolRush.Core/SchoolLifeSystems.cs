@@ -99,6 +99,9 @@ public sealed class PlayerActivitySession
     public int SelectedIndex { get; set; }
     public int DormCursorX { get; set; } = 6;
     public int DormCursorY { get; set; } = 5;
+    public Direction DormFacing { get; set; } = Direction.S;
+    /// <summary>The placed item being carried in the dorm editor, or null when choosing a new one.</summary>
+    public string? DormHeldId { get; set; }
 }
 
 public sealed record BlackMarketItem(

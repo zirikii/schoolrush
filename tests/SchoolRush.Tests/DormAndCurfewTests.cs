@@ -21,7 +21,7 @@ public class DormAndCurfewTests
 
         var dorm = WillowCreekWorld.GetZone(ZoneId.DormRoom);
         var colliders = ZoneCollision.GetColliders(dorm, state);
-        Assert.True(colliders.Any(c => c.X <= 6.5f && c.Right >= 6.5f && c.Y <= 4.5f && c.Bottom >= 4.5f),
+        Assert.True(colliders.Any(c => c.Intersects(new WorldRect(6, 4, 1, 1))),
             "Placed solid DormLamp should register a footprint collider");
     }
 

@@ -27,12 +27,7 @@ public static class RpgSimulation
                 new InventoryStack { ItemId = "detective_notebook", Label = "Disguised Notebook", Description = "Looks like algebra homework; holds Act 1 case notes.", Quantity = 1 },
                 new InventoryStack { ItemId = "precinct_snack", Label = "Precinct Granola Bar", Description = "Restores stamina during long training stretches.", Quantity = 2 }
             ],
-            DormDecor =
-            [
-                new DormPlacement { Id = "starter_bed", Kind = PropKind.Bed, TileX = 2, TileY = 2, Facing = Direction.S },
-                new DormPlacement { Id = "starter_desk", Kind = PropKind.StudyDesk, TileX = 5, TileY = 2, Facing = Direction.S },
-                new DormPlacement { Id = "starter_corkboard", Kind = PropKind.ClueCorkboard, TileX = 8, TileY = 2, Facing = Direction.S }
-            ],
+            DormDecor = DormCustomization.CreateStarterDecor(),
             Sidekick = new SidekickState
             {
                 NpcId = NpcId.Danny,
@@ -171,8 +166,7 @@ public static class RpgSimulation
             if (p.Zone == ZoneId.SchoolFairMaze)
             {
                 p.Zone = ZoneId.Courtyard;
-                p.WorldX = 16.5f;
-                p.WorldY = 12.2f;
+                (p.WorldX, p.WorldY) = WillowCreekWorld.FairArchFront;
                 p.Facing = Direction.S;
             }
         }
@@ -327,10 +321,9 @@ public static class RpgSimulation
             }
         }
 
-        foreach (var prop in zone.Props)
+        foreach (var prop in PropLayout.For(zone, state))
         {
             if (!prop.Interactive) continue;
-            if (prop.UnlocksOnFlag != null && state.WorldFlags.Contains(prop.UnlocksOnFlag)) continue;
             if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore)
             {
                 bestScore = score;
@@ -393,7 +386,7 @@ public static class RpgSimulation
         if (prompt.PropId != null)
         {
             var zone = WillowCreekWorld.GetZone(player.Zone);
-            var prop = zone.Props.FirstOrDefault(p => p.Id == prompt.PropId);
+            var prop = PropLayout.For(zone, state).FirstOrDefault(p => p.Id == prompt.PropId);
             if (prop != null) InteractWithProp(state, player, prop, events);
         }
     }
@@ -407,6 +400,18 @@ public static class RpgSimulation
             npc.WorldX = slot.X;
             npc.WorldY = slot.Y;
             npc.Facing = slot.Facing;
+            npc.Seated = slot.Seated;
+        }
+        FreeBlockedPlayers(state);
+    }
+
+    /// <summary>Steps players aside when the hour seats a classmate where they stand.</summary>
+    private static void FreeBlockedPlayers(GameState state)
+    {
+        foreach (var p in state.Players)
+        {
+            var zone = WillowCreekWorld.GetZone(p.Zone);
+            (p.WorldX, p.WorldY) = ZoneCollision.NearestFree(zone, p.WorldX, p.WorldY, ZoneCollision.GetColliders(zone, state));
         }
     }
 
@@ -935,6 +940,9 @@ public static class RpgSimulation
             case PropKind.CrateBarricade:
             case PropKind.CottonCandyStall:
             case PropKind.FunhouseMirror:
+            case PropKind.HomeroomChair:
+            case PropKind.MopBucket:
+            case PropKind.SideDoor:
                 return;
 
             default:

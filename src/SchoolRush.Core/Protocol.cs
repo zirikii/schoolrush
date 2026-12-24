@@ -72,6 +72,7 @@ public sealed class NetMessage
     public bool? Gadget { get; set; }
     public int? HotbarSelect { get; set; }
     public RpgSnapshot? Snapshot { get; set; }
+    public DormRequest? Dorm { get; set; }
 
     public RpgInputState ToInput() => new(
         Up == true,
@@ -136,6 +137,7 @@ public sealed class RpgSnapshot
     public int ZoneTransitionCounter { get; set; }
     public List<FloatingCallout> Callouts { get; set; } = [];
     public DialogueState? GuestDialogue { get; set; }
+    public bool GuestEditingDorm { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
     public Act1VictorySummary? Act1Victory { get; set; }
@@ -162,6 +164,7 @@ public sealed class RpgSnapshot
         ZoneTransitionCounter = state.ZoneTransitionCounter,
         Callouts = state.Callouts,
         GuestDialogue = RpgSimulation.GetDialogue(state, 1),
+        GuestEditingDorm = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.DormEditor },
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
         Act1Victory = state.Act1Victory
@@ -183,7 +186,14 @@ public sealed class RpgSnapshot
         state.DormDecor = DormDecor;
         state.Dorm = Dorm;
         state.CurfewPatrol = CurfewPatrol;
+        var editor = SchoolLifeSystems.GetSession(state, 1);
         state.SchoolLife = SchoolLife;
+        // The host decides whether the editor is open. The cursor and carried item stay on the guest's side.
+        if (GuestEditingDorm)
+        {
+            if (editor is { Kind: ActivityKind.DormEditor }) state.SchoolLife.ActiveByPlayer[1] = editor;
+            else SchoolLifeSystems.OpenDormEditor(state, 1);
+        }
         state.ToastMessage = ToastMessage;
         state.ToastTimer = ToastTimer;
         state.ZoneTransitionCounter = ZoneTransitionCounter;

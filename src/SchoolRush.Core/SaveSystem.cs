@@ -30,12 +30,36 @@ public static class SaveSystem
                 return null;
             loaded.ActiveDialogueByPlayer = [];
             SkillSystem.SyncDerivedPlayerStats(loaded);
+            if (loaded.SaveVersion < 2) UpgradeToTurnableProps(loaded);
+            loaded.SaveVersion = Math.Max(loaded.SaveVersion, Constants.SaveSchemaVersion);
             return loaded;
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Version 1 saves predate turnable props. Dorm items may no longer fit where they were, and people
+    /// may stand where furniture is now.
+    /// </summary>
+    private static void UpgradeToTurnableProps(GameState state)
+    {
+        DormCustomization.RefitPlacements(state);
+        RpgSimulation.RefreshNpcSchedules(state);
+
+        var sidekick = state.Sidekick;
+        (sidekick.WorldX, sidekick.WorldY) = StepClear(state, sidekick.Zone, sidekick.WorldX, sidekick.WorldY);
+        if (state.Combat is not { } combat) return;
+        foreach (var enemy in combat.Enemies)
+            (enemy.WorldX, enemy.WorldY) = StepClear(state, combat.Zone, enemy.WorldX, enemy.WorldY);
+    }
+
+    private static (float X, float Y) StepClear(GameState state, ZoneId zoneId, float x, float y)
+    {
+        var zone = WillowCreekWorld.GetZone(zoneId);
+        return ZoneCollision.NearestFree(zone, x, y, ZoneCollision.GetColliders(zone, state));
     }
 
     public static bool HasSave(string? path = null) => File.Exists(path ?? DefaultSavePath);

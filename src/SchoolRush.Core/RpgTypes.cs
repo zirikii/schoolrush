@@ -100,7 +100,10 @@ public enum PropKind
     CottonCandyStall,
     FunhouseMirror,
     DunkTank,
-    ConfettiCannon
+    ConfettiCannon,
+    HomeroomChair,
+    MopBucket,
+    SideDoor
 }
 
 public enum ZoneTileKind
@@ -218,6 +221,7 @@ public sealed class NpcState
     public float WorldX { get; set; }
     public float WorldY { get; set; }
     public Direction Facing { get; set; } = Direction.S;
+    public bool Seated { get; set; }
     public float WalkPhase { get; set; }
     public bool TalkedToday { get; set; }
     public int FriendshipHearts { get; set; }

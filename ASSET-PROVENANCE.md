@@ -8,6 +8,7 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | Tiles | `src/SchoolRush/Content/tiles.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
 | Furniture and chairs | `src/SchoolRush/Content/furniture.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
 | Props | `src/SchoolRush/Content/props.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
+| Act 1 prop facings | `src/SchoolRush/Content/act1-prop-facings.png` | AI-generated source sheets, `tools/process_act1_art.py`, 2026-12-24. The fence mesh, folded bleachers and school desk sides are drawn by the script | Original work for this project |
 | UI kit | `src/SchoolRush/Content/ui-kit.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
 | UI frames | `src/SchoolRush/Content/ui.png` | Original, `tools/style_art.py`, 2026-12-23 | Original work for this project |
 | Title exterior | `src/SchoolRush/Content/title.png` | AI-generated source sheet, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |

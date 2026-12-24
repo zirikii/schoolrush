@@ -15,29 +15,6 @@ public static class Act1Atlas
     public static Rectangle TileRect(int col, int row) => new(col * Tile, row * Tile, Tile, Tile);
     public static Rectangle VfxRect(int col, int row) => new(col * Tile, row * Tile, Tile, Tile);
 
-    // 19 bespoke 32px props on act1-props.png (512x384)
-    public static readonly Rectangle PropDormBed = new(0, 0, 64, 64);
-    public static readonly Rectangle PropStudyDesk = new(64, 0, 64, 48);
-    public static readonly Rectangle PropPunchingBag = new(128, 0, 32, 64);
-    public static readonly Rectangle PropClueCorkboard = new(160, 0, 64, 48);
-    public static readonly Rectangle PropSecretStash = new(224, 0, 48, 32);
-    public static readonly Rectangle PropJanitorDoor = new(272, 0, 48, 64);
-    public static readonly Rectangle PropMopBucket = new(320, 0, 32, 32);
-    public static readonly Rectangle PropClubSignboard = new(352, 0, 64, 48);
-    public static readonly Rectangle PropVendingMachine = new(416, 0, 48, 64);
-
-    public static readonly Rectangle PropWillowTree = new(0, 64, 96, 112);
-    public static readonly Rectangle PropFairgroundArch = new(96, 64, 128, 80);
-    public static readonly Rectangle PropBleachersStash = new(224, 64, 96, 64);
-    public static readonly Rectangle PropWaterTower = new(320, 64, 96, 96);
-    public static readonly Rectangle PropAirVent = new(416, 64, 48, 48);
-
-    public static readonly Rectangle PropBadgeLockbox = new(0, 176, 48, 48);
-    public static readonly Rectangle PropBoilerFurnace = new(48, 176, 64, 80);
-    public static readonly Rectangle PropWoodenCrates = new(112, 176, 64, 48);
-    public static readonly Rectangle PropRedChalkBanner = new(176, 176, 64, 48);
-    public static readonly Rectangle PropFairBoothTent = new(240, 176, 96, 80);
-
     // UI icons & HUD panels on act1-ui.png (256x128)
     public static readonly Rectangle UiSkillAcademics = new(0, 0, 16, 16);
     public static readonly Rectangle UiSkillCombat = new(16, 0, 16, 16);
@@ -79,7 +56,6 @@ public static class Act1Atlas
 public sealed class ContentBank : IDisposable
 {
     public Texture2D Tiles { get; }
-    public Texture2D Props { get; }
     public Texture2D Furniture { get; }
     public Texture2D Characters { get; }
     public Texture2D Ui { get; }
@@ -93,6 +69,7 @@ public sealed class ContentBank : IDisposable
     // Bespoke 32px Willow Creek Act 1 expansion sheets.
     public Texture2D? Act1Tiles { get; }
     public Texture2D? Act1Props { get; }
+    public Texture2D? Act1Facings { get; }
     public Texture2D? Act1Characters { get; }
     public Texture2D? Act1Vfx { get; }
     public Texture2D? Act1Ui { get; }
@@ -101,7 +78,6 @@ public sealed class ContentBank : IDisposable
     public ContentBank(GraphicsDevice device)
     {
         Tiles = Load(device, "tiles.png");
-        Props = Load(device, "props.png");
         Furniture = Load(device, "furniture.png");
         Characters = Load(device, "characters.png");
         Ui = Load(device, "ui.png");
@@ -115,6 +91,7 @@ public sealed class ContentBank : IDisposable
 
         Act1Tiles = TryLoad(device, "act1-tiles.png");
         Act1Props = TryLoad(device, "act1-props.png");
+        Act1Facings = TryLoad(device, "act1-prop-facings.png");
         Act1Characters = TryLoad(device, "act1-characters.png");
         Act1Vfx = TryLoad(device, "act1-vfx.png");
         Act1Ui = TryLoad(device, "act1-ui.png");
@@ -159,7 +136,6 @@ public sealed class ContentBank : IDisposable
     public void Dispose()
     {
         Tiles.Dispose();
-        Props.Dispose();
         Furniture.Dispose();
         Characters.Dispose();
         Ui.Dispose();
@@ -170,6 +146,7 @@ public sealed class ContentBank : IDisposable
         Pixel.Dispose();
         Act1Tiles?.Dispose();
         Act1Props?.Dispose();
+        Act1Facings?.Dispose();
         Act1Characters?.Dispose();
         Act1Vfx?.Dispose();
         Act1Ui?.Dispose();

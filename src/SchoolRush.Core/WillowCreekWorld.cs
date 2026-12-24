@@ -26,19 +26,43 @@ public sealed class ZoneProp
     public string Hint { get; init; } = "";
     public int TileX { get; init; }
     public int TileY { get; init; }
-    public int TileW { get; init; } = 1;
-    public int TileH { get; init; } = 1;
     public Direction Facing { get; init; } = Direction.S;
-    public bool Solid { get; init; } = true;
     public bool Interactive { get; init; } = true;
-    public int InsetX { get; init; }
-    public int InsetTop { get; init; } = 8;
     public string? UnlocksOnFlag { get; init; }
 
+    public PropDefinition Definition => PropCatalog.Get(Kind);
+    public PropView View => Definition.View(Facing);
+    public int TileW => View.TileW;
+    public int TileH => View.TileH;
+    public bool Solid => View.Solids.Count > 0;
     public float CenterX => TileX + TileW * 0.5f;
     public float CenterY => TileY + TileH * 0.5f;
+    public WorldRect Footprint => new(TileX, TileY, TileW, TileH);
 
-    public WorldRect Collider => WorldGeometry.PropCollider(TileX, TileY, TileW, TileH, InsetX, InsetTop);
+    public IEnumerable<WorldRect> Colliders =>
+        View.Solids.Select(s => s with { X = TileX + s.X, Y = TileY + s.Y });
+
+    public float SortY(PropPart part) => TileY + part.Anchor;
+
+    /// <summary>Where a part is drawn, in zone pixels.</summary>
+    public UiRect PartRect(PropPart part) => new(
+        TileX * Constants.TileSize + (TileW * Constants.TileSize - part.Sprite.W) / 2 + part.OffsetX,
+        (TileY + TileH) * Constants.TileSize - part.Sprite.H + part.OffsetY,
+        part.Sprite.W,
+        part.Sprite.H);
+
+    public ZoneProp MovedTo(int tileX, int tileY, Direction facing) => new()
+    {
+        Id = Id,
+        Kind = Kind,
+        Label = Label,
+        Hint = Hint,
+        TileX = tileX,
+        TileY = tileY,
+        Facing = facing,
+        Interactive = Interactive,
+        UnlocksOnFlag = UnlocksOnFlag
+    };
 }
 
 public sealed class ZoneDefinition
@@ -63,7 +87,7 @@ public sealed class ZoneDefinition
     }
 }
 
-public readonly record struct NpcPlacement(ZoneId Zone, float X, float Y, Direction Facing);
+public readonly record struct NpcPlacement(ZoneId Zone, float X, float Y, Direction Facing, bool Seated = false);
 
 /// <summary>
 /// Authoritative map and schedule definitions for Act 1: Willow Creek Boarding High.
@@ -88,6 +112,30 @@ public static class WillowCreekWorld
         [ZoneId.GangHangout] = BuildGangHangout(),
         [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone()
     };
+
+    /// <summary>Where players come back to when they leave the School Fair: on the path, just north of the arch.</summary>
+    public static (float X, float Y) FairArchFront => (12.0f, 10.8f);
+
+    /// <summary>World point of someone sitting on a homeroom chair that faces north.</summary>
+    private static (float X, float Y) ChairSeat(int tileX, int tileY) =>
+        (tileX + 0.5f, WorldGeometry.WorldYForFoot(tileY + 0.7f));
+
+    private static readonly (float X, float Y) DannySeat = ChairSeat(9, 8);
+
+    private static readonly SeatedStudent[] MorningClassmates =
+    [
+        Classmate(6, 3, 6), Classmate(0, 6, 6), Classmate(7, 9, 6), Classmate(5, 3, 8), Classmate(1, 6, 8)
+    ];
+
+    private static SeatedStudent Classmate(int spriteRow, int tileX, int tileY)
+    {
+        var seat = ChairSeat(tileX, tileY);
+        return new SeatedStudent(spriteRow, seat.X, seat.Y, Direction.N);
+    }
+
+    /// <summary>Homeroom students at their desks on weekday mornings. They leave at 13:00, when Danny does.</summary>
+    public static IReadOnlyList<SeatedStudent> SeatedClassmates(ZoneId zone, DayClock clock) =>
+        zone == ZoneId.ClassroomsHallway && !clock.IsWeekend && clock.Hour < 13 ? MorningClassmates : [];
 
     public static ZoneDefinition GetZone(ZoneId id) => Zones[id];
 
@@ -122,10 +170,10 @@ public static class WillowCreekWorld
     [
         MakeNpc(NpcId.UncleLou, "Uncle Lou", "Handler / Janitor", 2, ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),
         MakeNpc(NpcId.MsMercer, "Ms. Mercer", "Homeroom Teacher", 3, ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
-        MakeNpc(NpcId.Danny, "Danny Okafor", "Photo Club / Sidekick", 4, ZoneId.ClassroomsHallway, 10.2f, 8.2f, Direction.S),
+        MakeNpc(NpcId.Danny, "Danny Okafor", "Photo Club / Sidekick", 4, ZoneId.ClassroomsHallway, DannySeat.X, DannySeat.Y, Direction.N, seated: true),
         MakeNpc(NpcId.Rocco, "Rocco Kowalski", "Varsity Bully", 5, ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
         MakeNpc(NpcId.MrPembrook, "Mr. Pembrook", "Dorm Warden", 6, ZoneId.ClassroomsHallway, 5.5f, 12.2f, Direction.E),
-        MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 4.0f, 4.2f, Direction.S),
+        MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
         MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 8, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
         MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.GangHangout, 13.5f, 6.5f, Direction.W)
     ];
@@ -147,7 +195,7 @@ public static class WillowCreekWorld
                 ? new(ZoneId.Courtyard, 7.0f, 9.8f, Direction.S)
                 : new(ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
             NpcId.Danny => hour < 13 || !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CoverForSidekick)
-                ? new(ZoneId.ClassroomsHallway, 10.2f, 8.2f, Direction.S)
+                ? new(ZoneId.ClassroomsHallway, DannySeat.X, DannySeat.Y, Direction.N, Seated: true)
                 : hour < 19
                     ? new(ZoneId.Courtyard, 8.5f, 6.5f, Direction.E)
                     : new(ZoneId.Rooftop, 6.5f, 9.5f, Direction.E),
@@ -159,18 +207,18 @@ public static class WillowCreekWorld
                 : new(ZoneId.ClassroomsHallway, 7.2f, 12.2f, Direction.S),
             NpcId.Tessa => hour >= 21
                 ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
-                : new(ZoneId.Courtyard, 4.0f, 4.2f, Direction.S),
+                : new(ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
             NpcId.Nadia => hour >= 14 || finaleReady
-                ? new(ZoneId.Courtyard, 16.5f, 9.8f, Direction.N)
+                ? new(ZoneId.Courtyard, 15.4f, 11.4f, Direction.W)
                 : new(ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
             NpcId.ViperCrane => finaleReady
-                ? new(ZoneId.Courtyard, 16.5f, 12.8f, Direction.N)
+                ? new(ZoneId.Courtyard, 12.0f, 13.4f, Direction.N)
                 : new(ZoneId.GangHangout, 13.5f, 6.5f, Direction.W),
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
         };
     }
 
-    private static NpcState MakeNpc(NpcId id, string name, string role, int spriteRow, ZoneId zone, float x, float y, Direction facing) => new()
+    private static NpcState MakeNpc(NpcId id, string name, string role, int spriteRow, ZoneId zone, float x, float y, Direction facing, bool seated = false) => new()
     {
         Id = id,
         Name = name,
@@ -179,7 +227,8 @@ public static class WillowCreekWorld
         Zone = zone,
         WorldX = x,
         WorldY = y,
-        Facing = facing
+        Facing = facing,
+        Seated = seated
     };
 
     private static ZoneTileKind[] FillGrid(int w, int h, ZoneTileKind floor, ZoneTileKind wall, ZoneTileKind topTrim)
@@ -241,13 +290,14 @@ public static class WillowCreekWorld
             ],
             Props =
             [
-                new ZoneProp { Id = "dorm_bed", Kind = PropKind.Bed, Label = "Dorm Bed", Hint = "Sleep to 07:00 (+HP/Stamina, -Suspicion)", TileX = 2, TileY = 2, TileW = 2, TileH = 2 },
-                new ZoneProp { Id = "dorm_desk", Kind = PropKind.StudyDesk, Label = "Study Desk", Hint = "Study algebra & prep cover (+Academics)", TileX = 5, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "dorm_corkboard", Kind = PropKind.ClueCorkboard, Label = "Clue Corkboard", Hint = "Review Act 1 Case Board & leads", TileX = 8, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "dorm_wardrobe", Kind = PropKind.Wardrobe, Label = "Uniform Wardrobe", Hint = "Tidy uniform (-Suspicion)", TileX = 11, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "dorm_bag", Kind = PropKind.PunchingBag, Label = "Punching Bag", Hint = "Train slapstick combos (+Combat)", TileX = 2, TileY = 8, TileW = 1, TileH = 1, InsetX = 4 },
-                new ZoneProp { Id = "dorm_stash", Kind = PropKind.SecretStash, Label = "Secret Stash Trunk", Hint = "Inspect undercover gear & contraband", TileX = 5, TileY = 9, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "dorm_poster", Kind = PropKind.DormPoster, Label = "Poster Slot", Hint = "Swap band posters & decor in Dorm Editor [B]", TileX = 11, TileY = 9, TileW = 1, TileH = 1 }
+                new ZoneProp { Id = "dorm_bed", Kind = PropKind.Bed, Label = "Dorm Bed", Hint = "Sleep to 07:00 (+HP/Stamina, -Suspicion)", TileX = 2, TileY = 2 },
+                new ZoneProp { Id = "dorm_desk", Kind = PropKind.StudyDesk, Label = "Study Desk", Hint = "Study algebra & prep cover (+Academics)", TileX = 5, TileY = 2 },
+                new ZoneProp { Id = "dorm_corkboard", Kind = PropKind.ClueCorkboard, Label = "Clue Corkboard", Hint = "Review Act 1 Case Board & leads", TileX = 8, TileY = 1 },
+                new ZoneProp { Id = "dorm_wardrobe", Kind = PropKind.Wardrobe, Label = "Uniform Wardrobe", Hint = "Tidy uniform (-Suspicion)", TileX = 11, TileY = 2 },
+                new ZoneProp { Id = "dorm_bag", Kind = PropKind.PunchingBag, Label = "Punching Bag", Hint = "Train slapstick combos (+Combat)", TileX = 2, TileY = 8 },
+                new ZoneProp { Id = "dorm_stash", Kind = PropKind.SecretStash, Label = "Secret Stash Trunk", Hint = "Inspect undercover gear & contraband", TileX = 2, TileY = 4 },
+                new ZoneProp { Id = "dorm_poster", Kind = PropKind.DormPoster, Label = "Poster Slot", Hint = "Swap band posters & decor in Dorm Editor [B]", TileX = 13, TileY = 1 },
+                new ZoneProp { Id = "dorm_exit_door", Kind = PropKind.SideDoor, TileX = 15, TileY = 5, Facing = Direction.W, Interactive = false }
             ]
         };
     }
@@ -323,19 +373,27 @@ public static class WillowCreekWorld
             ],
             Props =
             [
-                new ZoneProp { Id = "homeroom_podium", Kind = PropKind.TeacherPodium, Label = "Homeroom Board", Hint = "Attend study session (+Academics)", TileX = 5, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "homeroom_desk_1", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Practice quiz notes (+Academics)", TileX = 3, TileY = 5, TileW = 1, TileH = 1, Facing = Direction.N },
-                new ZoneProp { Id = "homeroom_desk_2", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Check desk drawer (+Investigation)", TileX = 6, TileY = 5, TileW = 1, TileH = 1, Facing = Direction.N },
-                new ZoneProp { Id = "homeroom_desk_3", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 9, TileY = 5, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
-                new ZoneProp { Id = "homeroom_desk_4", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 3, TileY = 7, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
-                new ZoneProp { Id = "homeroom_desk_5", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 6, TileY = 7, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
-                new ZoneProp { Id = "homeroom_desk_6", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 9, TileY = 7, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
-                new ZoneProp { Id = "hall_janitor", Kind = PropKind.JanitorCloset, Label = "Janitor Closet", Hint = "Uncle Lou's mop-bucket drop", TileX = 14, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "hall_trophy", Kind = PropKind.TrophyCase, Label = "Trophy Case", Hint = "Empty velvet stand where Chief Vance's badge sat!", TileX = 17, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "hall_clubs", Kind = PropKind.ClubSignboard, Label = "Club Signboard", Hint = "Music, Martial Arts, Photo & Cooking clubs (+Charm)", TileX = 19, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "hall_lockers_1", Kind = PropKind.StudentLockers, Label = "North Lockers", Hint = "Snoop locker notes (+Stealth / +Investigation)", TileX = 24, TileY = 5, TileW = 1, TileH = 2 },
-                new ZoneProp { Id = "hall_lockers_2", Kind = PropKind.StudentLockers, Label = "South Lockers", Hint = "Check red-chalk drop (+Investigation)", TileX = 24, TileY = 8, TileW = 1, TileH = 2 },
-                new ZoneProp { Id = "hall_notice", Kind = PropKind.NoticeBoard, Label = "Hallway Notice Board", Hint = "School Fair flyer & curfew hours (22:00)", TileX = 9, TileY = 11, TileW = 2, TileH = 1 }
+                new ZoneProp { Id = "homeroom_podium", Kind = PropKind.TeacherPodium, Label = "Homeroom Board", Hint = "Attend study session (+Academics)", TileX = 5, TileY = 2 },
+                new ZoneProp { Id = "homeroom_desk_1", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Practice quiz notes (+Academics)", TileX = 3, TileY = 5, Facing = Direction.N },
+                new ZoneProp { Id = "homeroom_desk_2", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Check desk drawer (+Investigation)", TileX = 6, TileY = 5, Facing = Direction.N },
+                new ZoneProp { Id = "homeroom_desk_3", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 9, TileY = 5, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_desk_4", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 3, TileY = 7, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_desk_5", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 6, TileY = 7, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_desk_6", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 9, TileY = 7, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_chair_1", Kind = PropKind.HomeroomChair, TileX = 3, TileY = 6, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_chair_2", Kind = PropKind.HomeroomChair, TileX = 6, TileY = 6, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_chair_3", Kind = PropKind.HomeroomChair, TileX = 9, TileY = 6, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_chair_4", Kind = PropKind.HomeroomChair, TileX = 3, TileY = 8, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_chair_5", Kind = PropKind.HomeroomChair, TileX = 6, TileY = 8, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_chair_6", Kind = PropKind.HomeroomChair, TileX = 9, TileY = 8, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "hall_janitor", Kind = PropKind.JanitorCloset, Label = "Janitor Closet", Hint = "Uncle Lou's mop-bucket drop", TileX = 14, TileY = 1 },
+                new ZoneProp { Id = "hall_mop_bucket", Kind = PropKind.MopBucket, TileX = 15, TileY = 2, Interactive = false },
+                new ZoneProp { Id = "hall_trophy", Kind = PropKind.TrophyCase, Label = "Trophy Case", Hint = "Empty velvet stand where Chief Vance's badge sat!", TileX = 17, TileY = 2 },
+                new ZoneProp { Id = "hall_clubs", Kind = PropKind.ClubSignboard, Label = "Club Signboard", Hint = "Music, Martial Arts, Photo & Cooking clubs (+Charm)", TileX = 19, TileY = 1 },
+                new ZoneProp { Id = "hall_lockers_1", Kind = PropKind.StudentLockers, Label = "North Lockers", Hint = "Snoop locker notes (+Stealth / +Investigation)", TileX = 24, TileY = 5, Facing = Direction.W },
+                new ZoneProp { Id = "hall_lockers_2", Kind = PropKind.StudentLockers, Label = "South Lockers", Hint = "Check red-chalk drop (+Investigation)", TileX = 24, TileY = 8, Facing = Direction.W },
+                new ZoneProp { Id = "hall_notice", Kind = PropKind.NoticeBoard, Label = "Hallway Notice Board", Hint = "School Fair flyer & curfew hours (22:00)", TileX = 9, TileY = 10 },
+                new ZoneProp { Id = "hall_dorm_door", Kind = PropKind.SideDoor, TileX = 0, TileY = 12, Facing = Direction.E, Interactive = false }
             ]
         };
     }
@@ -350,6 +408,9 @@ public static class WillowCreekWorld
         PaintRect(tiles, w, 2, 4, 3, 2, ZoneTileKind.GrassLeaves);
         PaintRect(tiles, w, 16, 4, 4, 2, ZoneTileKind.GrassLeaves);
         PaintRect(tiles, w, 11, 2, 2, 1, ZoneTileKind.PortalMat);
+        // Hedge on both sides of the shed gate, so the padlocked gate is the only way through.
+        PaintRect(tiles, w, 21, 2, 2, 5, ZoneTileKind.HedgeWall);
+        PaintRect(tiles, w, 21, 9, 2, 6, ZoneTileKind.HedgeWall);
         PaintRect(tiles, w, 22, 7, 1, 2, ZoneTileKind.PortalMat);
 
         return new ZoneDefinition
@@ -397,16 +458,16 @@ public static class WillowCreekWorld
             ],
             Props =
             [
-                new ZoneProp { Id = "courtyard_vending", Kind = PropKind.VendingStash, Label = "Vending Stash", Hint = "Tessa's under-the-bleachers supply exchange", TileX = 3, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "courtyard_notice", Kind = PropKind.NoticeBoard, Label = "Campus Bulletin", Hint = "Odd jobs & Autumn School Fair map", TileX = 6, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "courtyard_planter_1", Kind = PropKind.FlowerPlanter, Label = "Planter", Hint = "Autumn marigolds", TileX = 9, TileY = 2, TileW = 1, TileH = 1, InsetX = 8, Interactive = false },
-                new ZoneProp { Id = "courtyard_planter_2", Kind = PropKind.FlowerPlanter, Label = "Planter", Hint = "Autumn marigolds", TileX = 15, TileY = 2, TileW = 1, TileH = 1, InsetX = 8, Interactive = false },
-                new ZoneProp { Id = "courtyard_tree_nw", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 2, TileY = 5, TileW = 2, TileH = 1, InsetX = 8, Interactive = false },
-                new ZoneProp { Id = "courtyard_tree_ne", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 18, TileY = 4, TileW = 2, TileH = 1, InsetX = 8, Interactive = false },
-                new ZoneProp { Id = "courtyard_tree_sw", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 3, TileY = 12, TileW = 2, TileH = 1, InsetX = 8, Interactive = false },
-                new ZoneProp { Id = "courtyard_bench", Kind = PropKind.TrainingBench, Label = "Courtyard Bench", Hint = "Catch your breath (+Stamina / +Charm)", TileX = 6, TileY = 11, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "courtyard_fair_arch", Kind = PropKind.FairgroundArch, Label = "School Fair Arch", Hint = "Autumn School Fair Maze entrance (Act 1 Finale)", TileX = 15, TileY = 11, TileW = 3, TileH = 1 },
-                new ZoneProp { Id = "courtyard_shed_gate", Kind = PropKind.ShedGate, Label = "Locked Shed Gate", Hint = "Inspect padlock (Stealth Lv 3 or Rocco's key)", TileX = 21, TileY = 7, TileW = 1, TileH = 2, UnlocksOnFlag = "shed_gate_unlocked" }
+                new ZoneProp { Id = "courtyard_vending", Kind = PropKind.VendingStash, Label = "Vending Stash", Hint = "Tessa's under-the-bleachers supply exchange", TileX = 3, TileY = 2 },
+                new ZoneProp { Id = "courtyard_notice", Kind = PropKind.NoticeBoard, Label = "Campus Bulletin", Hint = "Odd jobs & Autumn School Fair map", TileX = 6, TileY = 1 },
+                new ZoneProp { Id = "courtyard_planter_1", Kind = PropKind.FlowerPlanter, Label = "Planter", Hint = "Autumn marigolds", TileX = 9, TileY = 2, Interactive = false },
+                new ZoneProp { Id = "courtyard_planter_2", Kind = PropKind.FlowerPlanter, Label = "Planter", Hint = "Autumn marigolds", TileX = 15, TileY = 2, Interactive = false },
+                new ZoneProp { Id = "courtyard_tree_nw", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 2, TileY = 5, Interactive = false },
+                new ZoneProp { Id = "courtyard_tree_ne", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 18, TileY = 4, Interactive = false },
+                new ZoneProp { Id = "courtyard_tree_sw", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 3, TileY = 12, Interactive = false },
+                new ZoneProp { Id = "courtyard_bench", Kind = PropKind.TrainingBench, Label = "Courtyard Bench", Hint = "Catch your breath (+Stamina / +Charm)", TileX = 6, TileY = 11 },
+                new ZoneProp { Id = "courtyard_fair_arch", Kind = PropKind.FairgroundArch, Label = "School Fair Arch", Hint = "Autumn School Fair Maze entrance (Act 1 Finale)", TileX = 10, TileY = 12 },
+                new ZoneProp { Id = "courtyard_shed_gate", Kind = PropKind.ShedGate, Label = "Locked Shed Gate", Hint = "Inspect padlock (Stealth Lv 3 or Rocco's key)", TileX = 21, TileY = 7, Facing = Direction.W, UnlocksOnFlag = "shed_gate_unlocked" }
             ]
         };
     }
@@ -449,12 +510,12 @@ public static class WillowCreekWorld
             ],
             Props =
             [
-                new ZoneProp { Id = "roof_tower", Kind = PropKind.WaterTower, Label = "Water Tower", Hint = "Old Willow Creek water tower", TileX = 2, TileY = 2, TileW = 3, TileH = 2, Interactive = false },
-                new ZoneProp { Id = "roof_vent", Kind = PropKind.AirVent, Label = "Roof Air Vent", Hint = "Listen in on hallway gossip (+Stealth / +Investigation)", TileX = 7, TileY = 2, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "roof_lookout", Kind = PropKind.LookoutRail, Label = "East Lookout Rail", Hint = "Scout the hedge shed (+Investigation)", TileX = 13, TileY = 2, TileW = 3, TileH = 1 },
-                new ZoneProp { Id = "roof_sparring", Kind = PropKind.SparringMat, Label = "Chalk Sparring Ring", Hint = "Spar & challenge Rocco (+Combat / Showdown)", TileX = 10, TileY = 7, TileW = 2, TileH = 1, Solid = false },
-                new ZoneProp { Id = "roof_bag", Kind = PropKind.PunchingBag, Label = "Heavy Bag", Hint = "Rooftop workout (+Combat)", TileX = 16, TileY = 4, TileW = 1, TileH = 1, InsetX = 4 },
-                new ZoneProp { Id = "roof_bench", Kind = PropKind.TrainingBench, Label = "Rooftop Bench", Hint = "Quiet breeze (-Suspicion, +Stamina)", TileX = 15, TileY = 10, TileW = 2, TileH = 1 }
+                new ZoneProp { Id = "roof_tower", Kind = PropKind.WaterTower, Label = "Water Tower", Hint = "Old Willow Creek water tower", TileX = 2, TileY = 2, Interactive = false },
+                new ZoneProp { Id = "roof_vent", Kind = PropKind.AirVent, Label = "Roof Air Vent", Hint = "Listen in on hallway gossip (+Stealth / +Investigation)", TileX = 7, TileY = 2 },
+                new ZoneProp { Id = "roof_lookout", Kind = PropKind.LookoutRail, Label = "East Lookout Rail", Hint = "Scout the hedge shed (+Investigation)", TileX = 13, TileY = 1 },
+                new ZoneProp { Id = "roof_sparring", Kind = PropKind.SparringMat, Label = "Chalk Sparring Ring", Hint = "Spar & challenge Rocco (+Combat / Showdown)", TileX = 10, TileY = 7 },
+                new ZoneProp { Id = "roof_bag", Kind = PropKind.PunchingBag, Label = "Heavy Bag", Hint = "Rooftop workout (+Combat)", TileX = 16, TileY = 4 },
+                new ZoneProp { Id = "roof_bench", Kind = PropKind.TrainingBench, Label = "Rooftop Bench", Hint = "Quiet breeze (-Suspicion, +Stamina)", TileX = 17, TileY = 8, Facing = Direction.W }
             ]
         };
     }
@@ -495,12 +556,13 @@ public static class WillowCreekWorld
             ],
             Props =
             [
-                new ZoneProp { Id = "gang_boiler", Kind = PropKind.BoilerConsole, Label = "Old Boiler", Hint = "Humming pipes mask footsteps (+Stealth)", TileX = 3, TileY = 2, TileW = 2, TileH = 2 },
-                new ZoneProp { Id = "gang_graffiti", Kind = PropKind.RedChalkGraffiti, Label = "Red Chalk Tag", Hint = "Examine syndicate symbol (+Investigation)", TileX = 8, TileY = 2, TileW = 3, TileH = 1 },
-                new ZoneProp { Id = "gang_lockbox", Kind = PropKind.BadgeLockbox, Label = "Viper's Lockbox", Hint = "Inspect for Chief Vance's badge & fairground ledger", TileX = 15, TileY = 5, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "gang_crates_1", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 6, TileY = 6, TileW = 2, TileH = 1, Interactive = false },
-                new ZoneProp { Id = "gang_crates_2", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 10, TileY = 9, TileW = 2, TileH = 1, Interactive = false },
-                new ZoneProp { Id = "gang_crates_3", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 14, TileY = 10, TileW = 2, TileH = 1, Interactive = false }
+                new ZoneProp { Id = "gang_boiler", Kind = PropKind.BoilerConsole, Label = "Old Boiler", Hint = "Humming pipes mask footsteps (+Stealth)", TileX = 3, TileY = 2 },
+                new ZoneProp { Id = "gang_graffiti", Kind = PropKind.RedChalkGraffiti, Label = "Red Chalk Tag", Hint = "Examine syndicate symbol (+Investigation)", TileX = 8, TileY = 1 },
+                new ZoneProp { Id = "gang_lockbox", Kind = PropKind.BadgeLockbox, Label = "Viper's Lockbox", Hint = "Inspect for Chief Vance's badge & fairground ledger", TileX = 15, TileY = 2 },
+                new ZoneProp { Id = "gang_crates_1", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 6, TileY = 6, Interactive = false },
+                new ZoneProp { Id = "gang_crates_2", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 10, TileY = 9, Interactive = false },
+                new ZoneProp { Id = "gang_crates_3", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 14, TileY = 10, Interactive = false },
+                new ZoneProp { Id = "gang_exit_door", Kind = PropKind.SideDoor, TileX = 0, TileY = 6, Facing = Direction.E, Interactive = false }
             ]
         };
     }

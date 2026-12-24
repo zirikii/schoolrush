@@ -4,6 +4,7 @@
 Implements Section 4.3 of the Act 1 Story Bible & Asset Manifest:
   - src/SchoolRush/Content/act1-tiles.png       (512x256, 16x8 grid of 32x32)
   - src/SchoolRush/Content/act1-props.png       (512x384, 19 props on 16px grid)
+  - src/SchoolRush/Content/act1-prop-facings.png (512x384, straight front, back and side views of props)
   - src/SchoolRush/Content/act1-characters.png  (896x1920, 28x30 grid of 32x64)
   - src/SchoolRush/Content/act1-vfx.png         (256x128, 8x4 grid of 32x32)
   - src/SchoolRush/Content/act1-ui.png          (256x128, 16px grid Case Board & HUD)
@@ -664,6 +665,194 @@ def pack_act1_props(src: str, extras: list[Image.Image]) -> tuple[Image.Image, l
     return sheet, meta
 
 
+# ---------- Prop Facings ----------
+
+FACINGS_SIZE = (512, 384)
+
+
+def fit_exact(sprite: Image.Image, w: int, h: int) -> Image.Image:
+    """Scale a sprite to exactly w x h including its 1px outline."""
+    cropped = crop_opaque(sprite.convert("RGBA")) or sprite
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    canvas.paste(resize_rgba(cropped, (w - 2, h - 2)), (1, 1))
+    return outline_sprite(canvas)
+
+
+def cut_rows(sprite: Image.Image, y0: int, lo: int, hi: int) -> Image.Image:
+    """Shorten a repeating pattern by removing the row span whose two edges match best."""
+    rgb = sprite.convert("RGB")
+    w, h = sprite.size
+
+    def cost(cut: int) -> int:
+        a = flatten(rgb.crop((0, y0, w, y0 + 6)))
+        b = flatten(rgb.crop((0, y0 + cut, w, y0 + cut + 6)))
+        return sum(abs(p[i] - q[i]) for p, q in zip(a, b) for i in range(3))
+
+    cut = min(range(lo, hi), key=cost)
+    out = Image.new("RGBA", (w, h - cut), (0, 0, 0, 0))
+    out.paste(sprite.crop((0, 0, w, y0)), (0, 0))
+    out.paste(sprite.crop((0, y0 + cut, w, h)), (0, y0))
+    return out
+
+
+def stack_down(sprite: Image.Image, count: int, dx: int, dy: int) -> Image.Image:
+    """Repeat a finished sprite, later copies overlapping earlier ones."""
+    w, h = sprite.size
+    out = Image.new("RGBA", (w + dx * (count - 1), h + dy * (count - 1)), (0, 0, 0, 0))
+    for i in range(count):
+        out.alpha_composite(sprite, (dx * i, dy * i))
+    return out
+
+
+def build_bleachers_side(end_frame: Image.Image, plank: Image.Image, w: int, h: int) -> Image.Image:
+    """Run a bench plank back from each step of the end frame, for bleachers seen from their short end."""
+    fw, fh = end_frame.size
+    frame_h = 40
+    frame = resize_rgba(end_frame, (w - 2, frame_h))
+    run = h - 2 - frame_h
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    steps = 4
+    sw = (w - 2) / steps
+    fp = frame.load()
+    for i in range(steps):
+        x0, x1 = 1 + int(round(i * sw)), 1 + int(round((i + 1) * sw))
+        mid = min(w - 3, (x0 + x1) // 2 - 1)
+        top = next(y for y in range(frame_h) if fp[mid, y][3] > 0)
+        y1 = 1 + run + top
+        out.paste((72, 40, 24, 255), (x0, y1 - run, x1, y1 + 1))
+        out.paste(resize_rgba(plank, (x1 - x0 - 1, run)), (x0, y1 - run))
+    out.alpha_composite(frame, (1, 1 + run))
+    return outline_sprite(out)
+
+
+def build_school_desk_side(top: Image.Image, frame: Image.Image, w: int, h: int) -> Image.Image:
+    """School desk turned 90 degrees: the front view's top turned, over the side view's leg frame."""
+    leg_h = 16
+    tw, th = top.size
+    surface = top.crop((3, 3, tw - 3, int(th * 0.40))).rotate(90, expand=True)
+    fw, fh = frame.size
+    legs = resize_rgba(frame, (w - 2, leg_h))
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    out.paste(resize_rgba(surface, (w - 2, h - 2 - leg_h + 2)), (1, 1))
+    out.alpha_composite(legs, (1, h - 1 - leg_h))
+    return outline_sprite(out)
+
+
+def redraw_chain_link(panel: Image.Image) -> Image.Image:
+    """Replace mesh that breaks up at 32px with a clean diamond weave inside the same posts and rails."""
+    out = panel.copy()
+    px = out.load()
+    w, h = out.size
+    for y in range(6, h - 9):
+        for x in range(4, w - 4):
+            on_wire = (x + y) % 6 == 0 or (x - y) % 6 == 0
+            px[x, y] = (118, 116, 118, 255) if on_wire else (0, 0, 0, 0)
+    return out
+
+
+def build_disguised_corkboard(board: Image.Image, poster: Image.Image, w: int, h: int) -> Image.Image:
+    """The case corkboard's own frame with the band poster pinned over the clues."""
+    out = fit_exact(board, w, h)
+    pw, ph = poster.size
+    art = resize_rgba(poster.crop((int(pw * 0.08), int(ph * 0.22), int(pw * 0.92), int(ph * 0.94))), (w - 10, h - 10))
+    out.paste(art, (5, 5), art)
+    return out
+
+
+def pack_act1_prop_facings(src: str) -> tuple[Image.Image, list[dict[str, Any]]]:
+    """Pack act1-prop-facings.png: every view a prop needs that the older sheets lack.
+
+    These sprites stay out of the shared palette's sample set. Adding them there
+    would shift the palette and repaint every other Act 1 atlas.
+    """
+    def sheet_rows(letter: str) -> list[list[Image.Image]]:
+        return segment_sheet(key_image(load_rgb(os.path.join(src, f"act1-facings-{letter}.jpg"))))
+
+    a, b, c, d, e, f, g, h, i, j, k = (sheet_rows(letter) for letter in "abcdefghijk")
+    outdoor = segment_sheet(key_image(load_rgb(os.path.join(src, "act1-props-outdoor.jpg"))))
+
+    back = i[0][0]
+    bleachers_back = back.crop((0, 0, back.size[0], int(back.size[1] * 0.64)))
+    planks = k[0][0]
+    fence = redraw_chain_link(fit_exact(h[0][2], 34, 33))
+    rug = fit_exact(f[0][2], 62, 62)
+    mat = fit_exact(k[0][2], 62, 38)
+
+    views: list[tuple[str, Image.Image]] = [
+        ("bed_s", fit_exact(a[0][0], 58, 78)),
+        ("bed_n", fit_exact(cut_rows(b[0][3], 120, 85, 125), 58, 82)),
+        ("bed_e", fit_exact(j[0][0], 64, 56)),
+        ("study_desk_s", fit_exact(c[1][0], 60, 52)),
+        ("study_desk_n", fit_exact(c[1][1], 60, 52)),
+        ("study_desk_e", fit_exact(j[0][1], 30, 80)),
+        ("teacher_desk_s", fit_exact(c[0][0], 62, 49)),
+        ("teacher_desk_n", fit_exact(c[0][1], 60, 50)),
+        ("teacher_desk_e", fit_exact(j[0][2], 30, 80)),
+        ("school_desk_s", fit_exact(j[0][3], 30, 36)),
+        ("school_desk_n", fit_exact(k[0][1], 30, 36)),
+        ("school_desk_e", build_school_desk_side(k[0][1], c[1][3], 24, 40)),
+        ("trunk_s", fit_exact(c[0][2], 44, 34)),
+        ("trunk_n", fit_exact(c[0][3], 44, 34)),
+        ("trunk_e", fit_exact(b[0][2], 26, 68)),
+        ("wardrobe_s", fit_exact(d[0][0], 50, 70)),
+        ("wardrobe_e", fit_exact(d[0][1], 30, 76)),
+        ("trophy_case_s", fit_exact(d[0][2], 54, 52)),
+        ("trophy_case_e", fit_exact(d[0][3], 30, 62)),
+        ("locker_s", fit_exact(d[1][0], 30, 66)),
+        ("locker_e", fit_exact(d[1][1], 24, 64)),
+        ("vending_s", fit_exact(d[1][2], 46, 72)),
+        ("vending_e", fit_exact(d[1][3], 28, 74)),
+        ("punching_bag_e", fit_exact(e[0][0], 34, 58)),
+        ("air_vent_s", fit_exact(e[0][1], 46, 44)),
+        ("air_vent_e", fit_exact(e[0][2], 30, 56)),
+        ("lockbox_s", fit_exact(e[0][3], 40, 54)),
+        ("lockbox_e", fit_exact(e[1][0], 28, 60)),
+        ("bleachers_n", fit_exact(bleachers_back, 82, 60)),
+        ("bleachers_e", build_bleachers_side(e[1][2], planks.crop((4, 6, 38, 200)), 36, 122)),
+        ("fair_arch_s", fit_exact(outdoor[0][1], 126, 112)),
+        ("fair_arch_e", fit_exact(e[1][3], 38, 112)),
+        ("corkboard_s", fit_exact(f[0][0], 58, 48)),
+        ("corkboard_disguised_s", build_disguised_corkboard(f[0][0], f[0][1], 58, 48)),
+        ("corkboard_e", fit_exact(f[1][0], 14, 66)),
+        ("notice_board_e", fit_exact(f[1][1], 10, 66)),
+        ("poster_s", fit_exact(f[0][1], 30, 42)),
+        ("poster_e", fit_exact(f[1][2], 7, 44)),
+        ("banner_e", fit_exact(f[1][3], 10, 52)),
+        ("rug_s", rug),
+        ("rug_e", rug.rotate(-90, expand=True)),
+        ("lamp", fit_exact(f[0][3], 24, 46)),
+        ("dunk_tank_s", fit_exact(g[0][0], 64, 63)),
+        ("funhouse_mirror_s", fit_exact(g[0][1], 46, 70)),
+        ("funhouse_mirror_e", fit_exact(ImageOps.mirror(g[0][2]), 26, 72)),
+        ("confetti_cannon_s", fit_exact(g[0][3], 46, 56)),
+        ("confetti_cannon_n", fit_exact(g[1][0], 38, 62)),
+        ("confetti_cannon_e", fit_exact(g[1][1], 62, 44)),
+        ("shed_gate_s", fit_exact(g[1][2], 64, 57)),
+        ("shed_gate_e", fit_exact(g[1][3], 18, 96)),
+        ("door_s", fit_exact(h[0][0], 36, 62)),
+        ("door_e", fit_exact(i[0][1], 14, 86)),
+        ("fence_s", stack_down(fence, 3, 31, 0)),
+        ("fence_e", fit_exact(i[0][2], 13, 118)),
+        ("sparring_mat_s", mat),
+        ("sparring_mat_e", mat.rotate(-90, expand=True)),
+    ]
+
+    sheet = Image.new("RGBA", FACINGS_SIZE, (0, 0, 0, 0))
+    meta: list[dict[str, Any]] = []
+    x = y = shelf = 0
+    for key, sprite in sorted(views, key=lambda v: (-v[1].size[1], v[0])):
+        w, sh = sprite.size
+        if x + w > FACINGS_SIZE[0]:
+            x, y, shelf = 0, y + shelf + 2, 0
+        if y + sh > FACINGS_SIZE[1]:
+            raise RuntimeError(f"act1-prop-facings.png is full at {key}")
+        sheet.paste(sprite, (x, y), sprite)
+        meta.append({"key": key, "rect": {"x": x, "y": y, "w": w, "h": sh}})
+        x += w + 2
+        shelf = max(shelf, sh)
+    return sheet, sorted(meta, key=lambda m: m["key"])
+
+
 # ---------- Characters ----------
 
 def head_box(im: Image.Image) -> tuple[int, int, int, int]:
@@ -1149,6 +1338,7 @@ def write_manifest_files(
     prop_meta: list[dict[str, Any]],
     char_meta: list[dict[str, Any]],
     ui_regions: list[dict[str, Any]],
+    facing_meta: list[dict[str, Any]],
 ) -> None:
     bounds = {
         "tileSize": TILE,
@@ -1156,6 +1346,7 @@ def write_manifest_files(
         "atlases": {
             "act1-tiles.png": {"width": 512, "height": 256, "cols": 16, "rows": 8},
             "act1-props.png": {"width": 512, "height": 384},
+            "act1-prop-facings.png": {"width": FACINGS_SIZE[0], "height": FACINGS_SIZE[1]},
             "act1-characters.png": {"width": 896, "height": 1920, "cols": 28, "rows": 30},
             "act1-vfx.png": {"width": 256, "height": 128, "cols": 8, "rows": 4},
             "act1-ui.png": {"width": 256, "height": 128},
@@ -1178,6 +1369,7 @@ def write_manifest_files(
             "attack_recovery_west": 27,
         },
         "props": prop_meta,
+        "propFacings": facing_meta,
         "uiRegions": ui_regions,
     }
     with open(os.path.join(out_dir, "act1-art-bounds.json"), "w", encoding="utf-8") as fh:
@@ -1196,6 +1388,7 @@ def write_manifest_files(
         "| --- | --- | --- |",
         "| `act1-tiles.png` | `512 x 256` | `16 x 8` grid of `32 x 32` tiles (Section 4.3 A) |",
         "| `act1-props.png` | `512 x 384` | 19 props packed on 16px grid (Section 4.3 B) |",
+        f"| `act1-prop-facings.png` | `{FACINGS_SIZE[0]} x {FACINGS_SIZE[1]}` | {len(facing_meta)} straight front, back and side views; west views are the east views flipped |",
         "| `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |",
         "| `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |",
         "| `act1-ui.png` | `256 x 128` | Case Board pushpins, polaroid, clue card, 5 skill icons, suspicion eye, dorm grid icons |",
@@ -1222,6 +1415,18 @@ def write_manifest_files(
     ])
     for r in ui_regions:
         lines.append(f"| `{r['name']}` | {r['x']} | {r['y']} | {r['w']} | {r['h']} |")
+    lines.extend([
+        "",
+        "## Prop Facings (`act1-prop-facings.png`)",
+        "",
+        "Used by `PropCatalog` in `SchoolRush.Core`. `_s` is the front, `_n` the back, `_e` the side facing east.",
+        "",
+        "| View | x | y | w | h |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ])
+    for m in facing_meta:
+        r = m["rect"]
+        lines.append(f"| `{m['key']}` | {r['x']} | {r['y']} | {r['w']} | {r['h']} |")
     lines.append("")
 
     with open(os.path.join(out_dir, "act1-art-manifest.md"), "w", encoding="utf-8") as fh:
@@ -1379,6 +1584,7 @@ def main() -> None:
     props, prop_meta = pack_act1_props(args.src, extras)
     vfx = pack_act1_vfx(args.src, extras)
     ui, ui_regions = pack_act1_ui(args.src, extras)
+    facings, facing_meta = pack_act1_prop_facings(args.src)
     title = pack_act1_title(args.src)
     extras.append(title)
 
@@ -1396,6 +1602,7 @@ def main() -> None:
     outputs = {
         "act1-tiles.png": tiles_q,
         "act1-props.png": props_q,
+        "act1-prop-facings.png": quantize_rgba(facings, palette),
         "act1-characters.png": characters,
         "act1-vfx.png": vfx_q,
         "act1-ui.png": ui_q,
@@ -1405,7 +1612,7 @@ def main() -> None:
         im.save(os.path.join(args.out, fname))
         im.save(os.path.join(args.pack, fname))
 
-    write_manifest_files(args.out, prop_meta, char_meta, ui_regions)
+    write_manifest_files(args.out, prop_meta, char_meta, ui_regions, facing_meta)
     for extra_doc in ("act1-art-bounds.json", "act1-art-manifest.md"):
         with open(os.path.join(args.out, extra_doc), "rb") as rf, open(os.path.join(args.pack, extra_doc), "wb") as wf:
             wf.write(rf.read())
