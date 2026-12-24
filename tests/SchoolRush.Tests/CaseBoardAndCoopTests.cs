@@ -59,14 +59,22 @@ public class CaseBoardAndCoopTests
         SceneDirector.Start(state, SceneId.FirstNight, 0);
         Assert.True(new ScenePlayer(state).PlayScene(SceneId.FirstNight));
 
+        foreach (var id in new[] { SceneId.BleachersLunch, SceneId.BandPractice })
+        {
+            SceneDirector.Start(state, id, 0);
+            Assert.True(new ScenePlayer(state).PlayScene(id));
+        }
+        RpgSimulation.Sleep(state, 0, events);
+
         // 5. EarlyBullyBeatdown: confront Rocco in Courtyard (launches real-time Courtyard Ambush!)
         p.Zone = ZoneId.Courtyard;
         var rocco = state.Npcs.First(n => n.Id == NpcId.Rocco);
         p.WorldX = rocco.WorldX;
         p.WorldY = rocco.WorldY + 0.8f;
         RpgSimulation.Interact(state, 0, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.RoccoShakedown));
         ResolveActiveCombat(state, win: false, events);
-        ClearDialogue(state, 0);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown));
 
         // 6. TrainAndLevelUp: train Combat >= 2 and Investigation >= 2

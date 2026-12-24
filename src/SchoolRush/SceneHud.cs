@@ -35,9 +35,11 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
 
         var onTop = SceneLayout.TalksOnTop(state);
         if (RpgSimulation.GetDialogue(state, state.LocalPlayerId) is { } line) DrawTalk(state, scene, settings, line, onTop, ChoiceAt(state, mouseX, mouseY));
+        else if (SceneDirector.RhythmMarker(state) is { } marker) DrawRhythm(scene, settings, marker);
         else if (scene.Goal != null) DrawGoal(scene, settings, SceneLayout.GoalSitsLow(state));
         else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
+        if (scene.Photo != ScenePhoto.None) DrawPhoto(scene.Photo, SceneLayout.Photo(onTop));
         if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption, onTop);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
         if (state.ToastMessage is { } toast) DrawCard(SceneLayout.Toast(scene.Backdrop, onTop), UiSkin.Trim(toast, SceneLayout.ToastChars));
@@ -79,6 +81,80 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
         var card = SceneLayout.Goal(low);
         DrawCard(card, WithKeys(scene.Goal!, settings));
         if (scene.GoalProgress is { } progress) skin.ColorBar(card.X + 10, card.Bottom + 4, card.W - 20, 12, progress, UiSkin.Confirm);
+    }
+
+    private void DrawRhythm(SceneState scene, GameSettings settings, float marker)
+    {
+        const float zone = SceneDirector.RhythmTo - SceneDirector.RhythmFrom;
+        const int progressH = 7;
+        DrawCard(SceneLayout.Goal(low: false), WithKeys(scene.Goal!, settings));
+        var bar = SceneLayout.Rhythm with { H = SceneLayout.Rhythm.H - progressH };
+        var inner = bar.Inset(3);
+        var onBeat = marker is >= SceneDirector.RhythmFrom and <= SceneDirector.RhythmTo;
+        skin.Fill(bar, UiSkin.Ink);
+        skin.Fill(inner, UiSkin.Parchment);
+        skin.Fill(inner.X + (int)(inner.W * SceneDirector.RhythmFrom), inner.Y, (int)(inner.W * zone), inner.H, onBeat ? new Color(150, 222, 128) : new Color(112, 178, 98));
+        skin.ColorBar(bar.X, bar.Bottom + 1, bar.W, progressH - 1, scene.GoalProgress ?? 0f, UiSkin.Confirm);
+        skin.Fill(inner.X + (int)((inner.W - 12) * marker), bar.Y - 2, 12, bar.H + 4, UiSkin.AlertRed);
+    }
+
+    /// <summary>One of Danny's prints, put together from the same pictures the scenes themselves use.</summary>
+    private void DrawPhoto(ScenePhoto photo, UiRect card)
+    {
+        const int edge = 20;
+        var picture = new UiRect(card.X + edge, card.Y + edge, card.W - edge * 2, card.W - edge * 2 - 16);
+        skin.Fill(card.X + 8, card.Y + 10, card.W, card.H, UiSkin.Ink * 0.35f);
+        skin.Fill(card.Inset(-3), UiSkin.Ink);
+        skin.Fill(card, new Color(250, 246, 234));
+        skin.Fill(picture, new Color(150, 200, 226));
+        skin.Fill(picture.X, picture.Y + 210, picture.W, picture.H - 210, new Color(126, 168, 92));
+
+        var story = players.SheetOf(SceneCast.Get(SceneCast.Thief).Look);
+        string note;
+        switch (photo)
+        {
+            case ScenePhoto.None:
+                return;
+            case ScenePhoto.Thumb:
+                skin.Fill(picture.X + 96, picture.Y + 60, 264, picture.H - 60, new Color(226, 158, 122));
+                skin.Fill(picture.X + 116, picture.Y + 36, 224, 24, new Color(226, 158, 122));
+                skin.Fill(picture.X + 146, picture.Y + 58, 156, 130, new Color(246, 200, 176));
+                skin.Fill(picture.X + 146, picture.Y + 58, 156, 14, new Color(252, 228, 212));
+                skin.Fill(picture.X + 110, picture.Y + 236, 236, 6, new Color(200, 128, 96));
+                skin.Fill(picture.X + 110, picture.Y + 262, 236, 6, new Color(200, 128, 96));
+                note = "me!! (thumb)";
+                break;
+            case ScenePhoto.Blur:
+                for (var i = 0; i < 6; i++) skin.Image(story.Texture, story.WalkFrame(Direction.E, 3), picture.X + 8 + i * 34, picture.Y + 68, 4, Color.White * (0.14f + i * 0.05f));
+                for (var i = 0; i < 9; i++) skin.Fill(picture.X, picture.Y + 90 + i * 24, picture.W - i * 31 % 140, 4, Color.White * 0.35f);
+                note = "thief OR bus";
+                break;
+            case ScenePhoto.Dog:
+                skin.Fill(picture.X + 70, picture.Y + 206, 220, 96, new Color(196, 52, 48));
+                skin.Fill(picture.X + 62, picture.Y + 196, 236, 16, new Color(244, 236, 218));
+                skin.Fill(picture.X + 62, picture.Y + 290, 236, 14, new Color(244, 236, 218));
+                skin.Image(story.Texture, new Rectangle((int)SetPiece.FallenMascot * 64, ZoneRenderer.SetPieceRow * WorldGeometry.ActorHeight + 28, 64, 36), picture.X + 20, picture.Y + 32, 5, Color.White);
+                skin.Text("z", picture.X + 60, picture.Y + 26, 2, UiSkin.Cream);
+                skin.Text("Z", picture.X + 84, picture.Y + 8, 3, UiSkin.Cream);
+                note = "BEST ONE. hero.";
+                break;
+            case ScenePhoto.Sleeve:
+                var body = story.WalkFrame(Direction.S, 0);
+                skin.Image(story.Texture, new Rectangle(body.X, body.Y + 18, 32, 30), picture.X + 4, picture.Y + 14, 11, Color.White);
+                var (sleeveX, sleeveY) = (picture.X + 232, picture.Y + 170);
+                foreach (var (dx, dy, size) in new[] { (0, 0, 22), (20, 18, 16), (-14, 26, 14), (8, 44, 18), (26, -14, 10) }) skin.Fill(sleeveX + dx, sleeveY + dy, size, size / 2 + 2, new Color(236, 58, 52));
+                const int points = 40;
+                for (var i = 0; i < points; i++)
+                {
+                    var angle = i * MathF.Tau / points;
+                    skin.Fill(sleeveX + 14 + (int)(MathF.Cos(angle) * 70f), sleeveY + 24 + (int)(MathF.Sin(angle) * 62f), 10, 10, new Color(255, 226, 96));
+                }
+                note = "red chalk??";
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(photo), photo, null);
+        }
+        skin.Text(note, card.CenterX - UiSkin.TextWidth(note, 2) / 2, picture.Bottom + 22, 2, UiSkin.Ink);
     }
 
     private void DrawCard(UiRect card, string text)

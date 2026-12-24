@@ -27,7 +27,7 @@ public sealed class FirstDayTests
         Assert.Equal((2, "07:00"), (state.Clock.DayNumber, state.Clock.FormatTime()));
         Assert.Equal(ZoneId.DormRoom, state.LocalPlayer.Zone);
         Assert.False(StoryPlan.FirstNightIsDue(state));
-        Assert.Equal(NpcId.Rocco, StoryPlan.Next(state).Who);
+        Assert.Equal(NpcId.Danny, StoryPlan.Next(state).Who);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class FirstDayTests
         Assert.True(player.PlayUntil(s => RpgSimulation.GetDialogue(s, 0)?.CurrentText.Contains("band poster", StringComparison.Ordinal) != true));
         Assert.True(SceneDirector.Prompt(state, 0) != null, "the window should be in reach, still waiting for its own press");
         Step(state, Idle);
-        Assert.True(SceneDirector.TalkTarget(state) != null);
+        Assert.NotEmpty(SceneDirector.TalkTargets(state));
         Assert.True(player.PlayUntil(s => s.Scene == null));
     }
 
@@ -158,8 +158,7 @@ public sealed class FirstDayTests
         GoToBed(state);
         Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
         Assert.Equal((3, "07:00"), (state.Clock.DayNumber, state.Clock.FormatTime()));
-        TalkTo(state, NpcId.Rocco, ZoneId.Courtyard);
-        Assert.True(state.Combat is { Active: true, EncounterId: CombatEncounterId.EarlyBullyAmbush });
+        Assert.True(StoryPlan.LunchIsDue(state));
     }
 
     [Fact]
@@ -207,6 +206,12 @@ public sealed class FirstDayTests
             {
                 GoToBed(loaded);
                 Assert.True(new ScenePlayer(loaded).PlayUntil(s => s.Scene == null));
+                foreach (var id in new[] { SceneId.BleachersLunch, SceneId.BandPractice })
+                {
+                    SceneDirector.Start(loaded, id, 0);
+                    Assert.True(new ScenePlayer(loaded).PlayUntil(s => s.Scene == null));
+                }
+                RpgSimulation.Sleep(loaded, 0, []);
             }
             else RpgSimulation.Sleep(loaded, 0, []);
             Assert.True(StoryPlan.IsReady(loaded, next), $"{next}");

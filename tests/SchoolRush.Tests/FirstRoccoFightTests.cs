@@ -8,7 +8,7 @@ namespace SchoolRush.Tests;
 public class FirstRoccoFightTests
 {
     private const float Tick = 1f / 60f;
-    private const float LongestFightSeconds = RoccoFinisher.FightTimeLimitSeconds + 10f;
+    private const float LongestFightSeconds = RoccoFinisher.FightTimeLimitSeconds + 3 * FightLesson.StepLimitSeconds + 10f;
 
     [Fact]
     public void APlayerWhoDodgesEverythingStillLoses()
@@ -77,6 +77,7 @@ public class FirstRoccoFightTests
             var state = ReadyForRocco();
             StartByTalkingToRocco(state);
             var combat = state.Combat!;
+            combat.Lesson = null;
             var rocco = combat.Enemies[0];
             rocco.Hp = RoccoFinisher.MinimumHealth(rocco);
             Step(state, new());
@@ -99,7 +100,8 @@ public class FirstRoccoFightTests
     {
         var state = ReadyForRocco();
         StartByTalkingToRocco(state);
-        var rocco = state.Combat!.Enemies[0];
+        state.Combat!.Lesson = null;
+        var rocco = state.Combat.Enemies[0];
         rocco.Hp = RoccoFinisher.MinimumHealth(rocco);
         Step(state, new());
         Assert.True(state.Combat.Finisher != null);
@@ -149,7 +151,8 @@ public class FirstRoccoFightTests
     public void APartnerElsewhereOnCampusIsLeftAlone()
     {
         var state = ReadyForRocco(MultiplayerMode.Host);
-        StartByTalkingToRocco(state);
+        state.LocalPlayer.Zone = ZoneId.Courtyard;
+        CombatSystem.StartEncounter(state, CombatEncounterId.EarlyBullyAmbush, 0, []);
         var partner = state.GetPlayer(1);
         var hp = partner.Hp;
         PlayUntilOver(state, _ => new());
@@ -163,7 +166,8 @@ public class FirstRoccoFightTests
     {
         var state = ReadyForRocco();
         StartByTalkingToRocco(state);
-        state.Combat!.Enemies[0].Hp = 1f;
+        state.Combat!.Lesson = null;
+        state.Combat.Enemies[0].Hp = 1f;
         for (var i = 0; i < 300 && state.Combat.Finisher is not { IsAirborne: true }; i++) Step(state, new());
         Assert.True(state.Combat.Finisher is { IsAirborne: true });
         var loaded = JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(state))!;
@@ -207,6 +211,7 @@ public class FirstRoccoFightTests
 
     private static void TrainAndWinRooftop(GameState state)
     {
+        if (state.Scene != null) Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
         CloseDialogue(state);
         while (SkillSystem.GetLevel(state, SkillId.Combat) < 2) SkillSystem.AwardXp(state, SkillId.Combat, 10);
         while (SkillSystem.GetLevel(state, SkillId.Investigation) < 2) SkillSystem.AwardXp(state, SkillId.Investigation, 10);
@@ -236,7 +241,8 @@ public class FirstRoccoFightTests
         CaseBoard.CompleteMilestone(state, MilestoneId.CaughtCheating, 0);
         CaseBoard.AddClue(state, "locker_whisper", "Locker", "Danny tip", ZoneId.ClassroomsHallway, 0);
         CaseBoard.CompleteMilestone(state, MilestoneId.CoverForSidekick, 0);
-        state.SceneDays[SceneId.FirstNight] = 1;
+        foreach (var id in new[] { SceneId.FirstNight, SceneId.BleachersLunch, SceneId.BandPractice }) state.SceneDays[id] = 1;
+        state.Clock.DayNumber = 2;
         state.Sidekick.Recruited = true;
         state.Sidekick.Following = mode == MultiplayerMode.Solo;
         RpgSimulation.RefreshNpcSchedules(state);
@@ -249,7 +255,8 @@ public class FirstRoccoFightTests
         (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (ZoneId.Courtyard, rocco.WorldX, rocco.WorldY + 0.8f);
         state.LocalPlayer.Facing = Direction.N;
         RpgSimulation.Interact(state, 0, []);
-        Assert.True(state.Combat is { Active: true, EncounterId: CombatEncounterId.EarlyBullyAmbush });
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.RoccoShakedown));
+        Assert.True(state.Combat is { Active: true, EncounterId: CombatEncounterId.EarlyBullyAmbush, Lesson: not null });
     }
 
     /// <summary>Returns whether the finisher was used.</summary>
@@ -272,7 +279,7 @@ public class FirstRoccoFightTests
         Assert.False(state.Combat.LastOutcomeVictory);
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown));
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "rocco_turf"));
-        Assert.True(RpgSimulation.HasActiveDialogue(state, 0));
+        Assert.Equal(SceneId.NineSeconds, state.Scene?.Id);
         foreach (var p in state.Players)
         {
             Assert.True(p.Hp > 0f);

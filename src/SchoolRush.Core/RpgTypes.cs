@@ -302,6 +302,7 @@ public sealed class InteractablePrompt
     public NpcId? NpcId { get; set; }
     public string? PropId { get; set; }
     public string? PortalId { get; set; }
+    public string? SceneKey { get; set; }
 }
 
 public sealed class GameState

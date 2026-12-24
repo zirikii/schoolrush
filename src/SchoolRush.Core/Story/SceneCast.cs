@@ -23,6 +23,8 @@ public static class SceneCast
     public const string Thief = "thief";
     public const string Stand = "stand";
     public const string Trunk = "trunk";
+    public const string Rocco = "rocco";
+    public const string FirstYear = "first_year";
 
     public static readonly CastLook Mascot = new(CastSheet.Story, 0);
     public static readonly CastLook VictorLook = new(CastSheet.Story, 6);
@@ -40,6 +42,8 @@ public static class SceneCast
         DannyWhisper => new("Danny Okafor", "Whispering", new(CastSheet.Act1, 4)),
         Pembrook => new("Mr. Pembrook", "Dorm Warden", new(CastSheet.Act1, 6), NpcId.MrPembrook),
         Nadia => new("Nadia Al-Mansoor", "Welcome Committee (all of it)", new(CastSheet.Act1, 8), NpcId.Nadia),
+        Rocco => new("Rocco Kowalski", "Varsity Bully", new(CastSheet.Act1, 5), NpcId.Rocco),
+        FirstYear => new("Pip", "First-year", new(CastSheet.Story, 8)),
         Victor => new("Victor Crane", "Senior", VictorLook, NpcId.ViperCrane),
         Vance => new("Chief Vance", "Chief of Police", new(CastSheet.Story, 5)),
         Kid => new("Small Visitor", "Age seven", new(CastSheet.Story, 7)),

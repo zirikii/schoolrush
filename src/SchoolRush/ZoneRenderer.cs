@@ -42,6 +42,7 @@ public sealed class ZoneRenderer
         if (zone.Id == ZoneId.SchoolGate) _batch.Draw(_art.Act1Title ?? _art.Title, new Rectangle(ox, oy, zone.Width * T, zone.Height * T), Color.White);
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy, state.Clock.Hour >= NightHour);
+        if (zone.Id == ZoneId.ClassroomsHallway) DrawFairPosters(state, ox, oy);
         DrawPortals(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
@@ -95,23 +96,24 @@ public sealed class ZoneRenderer
         }
 
         var scene = state.Scene;
-        var target = SceneDirector.TalkTarget(state);
+        var targets = SceneDirector.TalkTargets(state);
         foreach (var actor in scene?.Actors ?? [])
         {
             var captured = actor;
             if (actor.Look.Sheet == CastSheet.Unseen) continue;
-            draws.Add((WorldGeometry.ActorSortY(actor.Y), draws.Count, () =>
+            var underfoot = actor.Look == SceneCast.LookOf(SetPiece.ChalkArrow) || actor.Look == SceneCast.LookOf(SetPiece.ChalkSnake) || actor.Look == SceneCast.LookOf(SetPiece.ChalkTally);
+            draws.Add((underfoot ? float.MinValue : WorldGeometry.ActorSortY(actor.Y), draws.Count, () =>
             {
                 if (captured.Look.Sheet == CastSheet.SetPiece) DrawSetPiece((SetPiece)captured.Look.Row, captured.X, captured.Y, ox, oy);
-                else DrawActor(captured.Look.Row, captured.Facing, captured.WalkPhase, captured.X, captured.Y, ox, oy, captured.Npc == null ? captured.Name : ShortNpcName(captured.Name), captured == target, isPlayer: false, combatPoseCol: null, time, captured.Seated, _players.SheetOf(captured.Look));
+                else DrawActor(captured.Look.Row, captured.Facing, captured.WalkPhase, captured.X, captured.Y, ox, oy, captured.Npc == null ? captured.Name : ShortNpcName(captured.Name), targets.Contains(captured), isPlayer: false, combatPoseCol: null, time, captured.Seated, _players.SheetOf(captured.Look));
             }));
         }
 
-        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id)
+        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id && scene?.Has(NpcId.Danny) != true)
         {
             // Danny Okafor is row 4 on act1-characters.png
             draws.Add((WorldGeometry.ActorSortY(state.Sidekick.WorldY), draws.Count, () =>
-                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", false, isPlayer: false, combatPoseCol: null, time)));
+                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", scene == null && wanted == NpcId.Danny && StoryPlan.Next(state).Zone == zone.Id, isPlayer: false, combatPoseCol: null, time)));
         }
 
         combatRenderer?.AddWorldActorDraws(state, zone.Id, ox, oy, time, draws);
@@ -122,7 +124,11 @@ public sealed class ZoneRenderer
             var captured = p;
             if (scene is { PlayersFallen: true })
             {
-                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawSetPiece(SetPiece.FallenMascot, captured.WorldX, captured.WorldY, ox, oy)));
+                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => 
+                {
+                    if (scene.Costume == SceneCostume.Mascot) DrawSetPiece(SetPiece.FallenMascot, captured.WorldX, captured.WorldY, ox, oy);
+                    else DrawFallenPlayer(captured, ox, oy);
+                }));
                 continue;
             }
             if (scene is { PlayersSeated: true })
@@ -149,7 +155,8 @@ public sealed class ZoneRenderer
 
         if (scene != null)
         {
-            if (target is { Look.Sheet: CastSheet.Unseen }) DrawQuestMark(ox + (int)MathF.Round(target.X * T), oy + (int)MathF.Round(target.Y * T) - 26, time);
+            foreach (var target in targets.Where(t => t.Look.Sheet is CastSheet.Unseen or CastSheet.SetPiece))
+                DrawQuestMark(ox + (int)MathF.Round(target.X * T), oy + (int)MathF.Round(target.Y * T) - 26, time);
             DrawSceneEffects(scene, ox, oy);
         }
         else if (prompt != null && (prompt.NpcId == null || prompt.NpcId != wanted))
@@ -677,13 +684,44 @@ public sealed class ZoneRenderer
         _nameplates.Add((player.Name, ox + rect.CenterX, oy + rect.Bottom + 1, new Color(255, 244, 196)));
     }
 
+    /// <summary>A player flat on their back, which is their front view turned on its side.</summary>
+    private void DrawFallenPlayer(PlayerState player, int ox, int oy)
+    {
+        var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
+        var sheet = _players.Sheet(player.PlayerId);
+        var middle = new Vector2(ox + rect.CenterX, oy + rect.Bottom - WorldGeometry.ActorWidth / 2f);
+        var pivot = new Vector2(WorldGeometry.ActorWidth / 2f, WorldGeometry.ActorHeight / 2f);
+        _batch.Draw(sheet.Texture, middle, sheet.WalkFrame(Direction.S, 0), Color.White, -MathF.PI / 2f, pivot, 1f, SpriteEffects.None, 0f);
+        _nameplates.Add((player.Name, ox + rect.CenterX, oy + rect.Bottom + 1, new Color(255, 244, 196)));
+    }
+
+    /// <summary>The fair posters that are up so far, each with the small red mark in its corner.</summary>
+    private void DrawFairPosters(GameState state, int ox, int oy)
+    {
+        const int w = 20, h = 26;
+        foreach (var poster in WillowCreekWorld.FairPosters.Where(p => state.WorldFlags.Contains(p.Flag)))
+        {
+            var (x, y) = (ox + (int)(poster.WallX * T) - w / 2, oy + (int)(poster.WallY * T) - h / 2);
+            Fill(x - 1, y - 1, w + 2, h + 2, new Color(42, 24, 16));
+            Fill(x, y, w, h, new Color(250, 238, 206));
+            for (var i = 0; i < 4; i++) Fill(x + 9 - i * 2, y + 3 + i * 2, 2 + i * 4, 2, i % 2 == 0 ? new Color(206, 84, 62) : new Color(240, 190, 74));
+            Fill(x + 4, y + 11, 12, 5, new Color(206, 84, 62));
+            Fill(x + 8, y + 12, 4, 4, new Color(92, 40, 34));
+            Fill(x + 3, y + 18, 14, 1, new Color(96, 74, 62));
+            Fill(x + 3, y + 21, 10, 1, new Color(96, 74, 62));
+            Fill(x + w - 4, y + h - 4, 3, 3, new Color(214, 44, 40));
+        }
+    }
+
+    /// <summary>The last row of the story sheet, which holds the 64x64 pictures.</summary>
+    public const int SetPieceRow = 9;
+
     /// <summary>Draws one of the 64x64 pictures in the last row of the story sheet, standing on its point like a person.</summary>
     private void DrawSetPiece(SetPiece piece, float worldX, float worldY, int ox, int oy)
     {
         const int size = 64;
-        const int pieceRow = 8;
         var foot = WorldGeometry.ActorRect(worldX, worldY);
-        _batch.Draw(_art.Act1Story, new Rectangle(ox + foot.CenterX - size / 2, oy + foot.Bottom - size, size, size), new Rectangle((int)piece * size, pieceRow * WorldGeometry.ActorHeight, size, size), Color.White);
+        _batch.Draw(_art.Act1Story, new Rectangle(ox + foot.CenterX - size / 2, oy + foot.Bottom - size, size, size), new Rectangle((int)piece * size, SetPieceRow * WorldGeometry.ActorHeight, size, size), Color.White);
     }
 
     private void DrawSceneEffects(SceneState scene, int ox, int oy)
@@ -692,6 +730,11 @@ public sealed class ZoneRenderer
         foreach (var effect in scene.Effects)
         {
             var life = Math.Clamp(effect.Age / effect.Duration, 0f, 1f);
+            if (effect.Kind == SceneEffectKind.Note)
+            {
+                DrawNote(effect, life, ox, oy);
+                continue;
+            }
             var flicker = (int)(effect.Age * 5f) & 1;
             var (cell, size, color, rise) = effect.Kind switch
             {
@@ -705,6 +748,19 @@ public sealed class ZoneRenderer
             var x = ox + (int)MathF.Round(effect.X * T) - size / 2;
             var y = oy + (int)MathF.Round(effect.Y * T - life * rise) - size / 2;
             _batch.Draw(_art.Act1Vfx, new Rectangle(x, y, size, size), cell, color);
+        }
+    }
+
+    private void DrawNote(SceneEffect effect, float life, int ox, int oy)
+    {
+        var x = ox + (int)MathF.Round(effect.X * T + MathF.Sin(effect.Age * 6f + effect.X) * 3f);
+        var y = oy + (int)MathF.Round(effect.Y * T - life * 22f);
+        var fade = Math.Min(1f, (1f - life) * 3f);
+        foreach (var (grow, color) in new[] { (1, new Color(42, 24, 16)), (0, new Color(255, 226, 120)) })
+        {
+            Fill(x - 4 - grow, y + 4 - grow, 5 + grow * 2, 4 + grow * 2, color * fade);
+            Fill(x - grow, y - 6 - grow, 2 + grow * 2, 12 + grow * 2, color * fade);
+            Fill(x - grow, y - 6 - grow, 6 + grow * 2, 3 + grow * 2, color * fade);
         }
     }
 

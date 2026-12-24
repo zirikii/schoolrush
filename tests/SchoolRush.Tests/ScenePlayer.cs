@@ -65,6 +65,8 @@ public sealed class ScenePlayer(GameState state)
 
     private RpgInputState Walk(SceneState scene)
     {
+        if (SceneDirector.RhythmMarker(state) is { } marker)
+            return new RpgInputState(InteractPressed: scene.BeatTime > FormSeconds && marker is > 0.4f and < 0.6f);
         if (scene.GoalProgress != null)
             return new RpgInputState(Down: scene.Id == SceneId.PopQuiz && (Careless || scene.Find(SceneCast.Mercer)!.Facing == Direction.N));
         var player = state.GetPlayer(scene.LeaderId);
@@ -73,7 +75,7 @@ public sealed class ScenePlayer(GameState state)
             SceneId.CivicDay when scene.Find(SceneCast.Thief) == null => (9.5f, 7.8f),
             SceneId.CivicDay => (50f, SlalomLane(player.WorldX)),
             SceneId.TheGate => player.WorldX < 12.8f ? (13.2f, 13.9f) : (13.2f, 13.4f),
-            _ when SceneDirector.TalkTarget(state) is { } target && SceneDirector.Prompt(state, player.PlayerId) == null => NextStepTo(player, target),
+            _ when SceneDirector.TalkTargets(state).FirstOrDefault() is { } target && SceneDirector.Prompt(state, player.PlayerId) == null => NextStepTo(player, target),
             _ => (player.WorldX, player.WorldY)
         };
         const float near = 0.05f;

@@ -194,6 +194,8 @@ public sealed class CombatState
     public FairMazeState? FairMaze { get; set; }
     /// <summary>Set once Rocco starts ending the first fight. See RoccoFinisher.</summary>
     public RoccoFinisherState? Finisher { get; set; }
+    /// <summary>What Rocco is teaching before the first fight begins, or null once it is a fight. See FightLesson.</summary>
+    public FightLessonState? Lesson { get; set; }
     public float HitStopTimer { get; set; }
     public float Trauma { get; set; }
     public float ElapsedSeconds { get; set; }
@@ -461,7 +463,7 @@ public static class CombatSystem
             return;
         }
 
-        combat.ElapsedSeconds += clampedDt;
+        if (combat.Lesson == null) combat.ElapsedSeconds += clampedDt;
         var zone = WillowCreekWorld.GetZone(combat.Zone);
         var colliders = ZoneCollision.GetColliders(zone, state);
 
@@ -484,7 +486,7 @@ public static class CombatSystem
         }
 
         // Step Solo Danny sidekick camera-flash support
-        if (combat.Finisher == null && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
+        if (combat.Finisher == null && combat.Lesson == null && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
         {
             StepSoloSidekickAssist(state, combat, clampedDt, events);
         }
@@ -515,6 +517,7 @@ public static class CombatSystem
         }
 
         ActorBodies.SeparateFighters(combat, activePlayers, zone, colliders);
+        FightLesson.Step(state, combat, activePlayers, clampedDt, events);
         RoccoFinisher.BeginIfDue(state, combat, activePlayers, events);
 
         // Check Victory or Defeat
@@ -998,6 +1001,7 @@ public static class CombatSystem
 
         if (anyHit)
         {
+            FightLesson.NoteStrike(combat);
             var heavy = kind is AttackKind.Heavy or AttackKind.Light3;
             TriggerHitStop(combat, heavy ? 0.08f : 0.045f);
             AddTrauma(combat, heavy ? 0.45f : 0.24f);
@@ -1078,7 +1082,7 @@ public static class CombatSystem
                     }
                 }
 
-                if (enemy.AttackCooldown <= 0f && inSight && distToTarget <= AttackTriggerRange(enemy))
+                if (enemy.AttackCooldown <= 0f && !FightLesson.HoldsBack(combat) && inSight && distToTarget <= AttackTriggerRange(enemy))
                 {
                     BeginEnemyWindup(state, combat, enemy, tx, ty);
                 }
@@ -1242,6 +1246,7 @@ public static class CombatSystem
             case EnemyArchetype.EarlyRocco:
                 enemy.PendingMove = enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.WillowSuplex : EnemyMoveKind.ChargeTackle;
                 enemy.WindupDuration = enemy.PendingMove == EnemyMoveKind.WillowSuplex ? 0.46f : 0.34f;
+                if (combat.Lesson is { } lesson) (enemy.PendingMove, enemy.WindupDuration) = FightLesson.MoveFor(lesson.Step);
                 break;
 
             case EnemyArchetype.RooftopRocco:
@@ -1348,9 +1353,12 @@ public static class CombatSystem
             return;
         }
 
+        if (combat.Lesson != null) rawDamage *= FightLesson.DamageScale;
+
         // Textbook Block / Timed Parry
         if (pc.IsBlocking)
         {
+            FightLesson.NoteBlocked(combat);
             if (pc.BlockHeldTime <= ParryWindowSeconds)
             {
                 pc.ParryFlashTimer = 0.35f;
@@ -1384,6 +1392,7 @@ public static class CombatSystem
         }
         else
         {
+            FightLesson.NoteHurt(combat);
             var finalDmg = MathF.Round(rawDamage);
             player.Hp = Math.Max(0f, player.Hp - finalDmg);
             pc.HurtFlashTimer = 0.25f;
@@ -1397,7 +1406,7 @@ public static class CombatSystem
             events.Add(SimSoundEvent.PlayerHurt);
         }
 
-        if (player.Hp <= 0.01f && RoccoFinisher.KeepsStanding(state, combat, player)) player.Hp = 1f;
+        if (player.Hp <= 0.01f && (combat.Lesson != null || RoccoFinisher.KeepsStanding(state, combat, player))) player.Hp = 1f;
         if (player.Hp <= 0.01f)
         {
             player.Hp = 0f;
@@ -1721,14 +1730,7 @@ public static class CombatSystem
             SkillSystem.AwardXp(state, SkillId.Combat, 15, events);
             CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, leadId, events);
             RpgSimulation.RefreshNpcSchedules(state);
-            RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Courtyard Ambush", 11,
-            [
-                combat.Finisher != null
-                    ? "You got a few good ones in, transfer. But I was still warming up - you're not in my league. Not yet."
-                    : "*WHAM!* Welcome to Willow Creek, transfer! You just ate the famous Willow Suplex!",
-                "No hard feelings - punch that heavy bag in Dorm Room 204, learn to dodge [Space] & block [L/Q], and challenge me on the Rooftop when you're Combat Lv 2+!",
-                "(Zero Game Over! Take as many days as you want to train, join clubs, and stock up on gadgets.)"
-            ]);
+            SceneDirector.Start(state, SceneId.NineSeconds, leadId);
             return;
         }
 

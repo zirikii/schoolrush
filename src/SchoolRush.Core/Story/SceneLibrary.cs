@@ -3,7 +3,7 @@ using static SchoolRush.Core.SceneCast;
 namespace SchoolRush.Core;
 
 /// <summary>Every story scene, written as a list of beats.</summary>
-public static class SceneLibrary
+public static partial class SceneLibrary
 {
     private const string DancedFlag = "mascot_dance";
     private const string SalutedFlag = "mascot_salute";
@@ -27,7 +27,12 @@ public static class SceneLibrary
         [SceneId.PelicanBriefing] = PelicanBriefing(),
         [SceneId.PopQuiz] = PopQuiz(),
         [SceneId.TakeTheHeat] = TakeTheHeat(),
-        [SceneId.FirstNight] = FirstNight()
+        [SceneId.FirstNight] = FirstNight(),
+        [SceneId.BleachersLunch] = BleachersLunch(),
+        [SceneId.BandPractice] = BandPractice(),
+        [SceneId.RoccoShakedown] = RoccoShakedown(),
+        [SceneId.NineSeconds] = NineSeconds(),
+        [SceneId.IcePack] = IcePack()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];
