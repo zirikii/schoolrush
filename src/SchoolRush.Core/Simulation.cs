@@ -984,7 +984,7 @@ public static class Simulation
             1 => "First term: read the forecast, then split chatterboxes who sit together.",
             2 => "Seat kids so green links grow and red links break. Then ring the bell.",
             3 => "Walk to a raised hand and press Space. A streak builds a combo.",
-            4 => "Keep helping. Watch your score against the rival in the sidebar.",
+            4 => "Keep helping. Watch the race banner at the top of the screen.",
             5 => "Exam Day: pick an upgrade that fits the room you just taught.",
             _ => "Keep the class moving. The year ends after term 4."
         };

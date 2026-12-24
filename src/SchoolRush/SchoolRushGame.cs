@@ -7,29 +7,28 @@ namespace SchoolRush;
 
 public sealed class SchoolRushGame : Game
 {
-    private const int WindowW = 1600;
-    private const int WindowH = 960;
-    // One scale for every phase so a 16x32 character stays about one tile wide and the desk cluster stays readable.
-    private int Zoom => 4;
-    private const int ViewX = 20;
-    private const int ViewY = 48;
-    private const int ViewW = 960;
-    private const int ViewH = 768;
-    private const int SidebarX = 1000;
-    private const int SidebarW = 580;
-    private const int BottomY = 832;
-    private const int WorldX = ViewX;
-    private const int WorldY = ViewY;
-    private int Scale => Zoom;
-    private const int WorldDrawW = ViewW;
-    private const int WorldDrawH = ViewH;
+    private const int WindowW = HudLayout.DesignWidth;
+    private const int WindowH = HudLayout.DesignHeight;
+    // Keep the art pass scale so a 16x32 character stays about one tile wide.
+    private int Zoom => HudLayout.PlayZoom(_state?.Phase ?? GamePhase.Layout);
+    private int ViewX => 0;
+    private int ViewY => 0;
+    private int ViewW => WindowW;
+    private int ViewH => WindowH;
 
     private readonly LaunchOptions _options;
     private readonly GraphicsDeviceManager _graphics;
     private SpriteBatch _batch = null!;
     private ContentBank _art = null!;
     private AudioBank _audio = null!;
+    private UiSkin _skin = null!;
+    private PlayHud _hud = null!;
     private RenderTarget2D? _worldTarget;
+    private readonly GameSettings _settings;
+    private readonly GameMenuState _menu = new();
+    private readonly RivalDialogueCue _dialogue = new();
+    private GamePadState _prevPad;
+    private bool _pausedByMenu;
 
     private Screen _screen = Screen.Title;
     private GameState? _state;
@@ -54,25 +53,30 @@ public sealed class SchoolRushGame : Game
     private readonly CaptureDirector? _capture;
     private int _frame;
     private bool _upgradePickedForCapture;
+    private float _finaleHold;
     private float _camX;
     private float _camY;
     private bool _camReady;
     private GamePhase? _camPhase;
-    private readonly float _viewScale;
-    private readonly Matrix _viewTransform;
+    private int _tutorialDismissedStep = -1;
+    private float _viewScale;
+    private Matrix _viewTransform;
     private readonly Dictionary<int, float> _lastWalk = new();
 
     public SchoolRushGame(LaunchOptions options)
     {
         _options = options;
+        _settings = GameSettings.Load();
+        if (options.Mute) _settings.Muted = true;
         // Capture records the designed 1600x960 frame. Play still fits smaller displays.
-        _viewScale = options.CaptureDir != null ? 1f : FitScaleToDisplay();
+        _viewScale = options.CaptureDir != null ? 1f : Math.Min(_settings.WindowScale, FitScaleToDisplay());
         _viewTransform = Matrix.CreateScale(_viewScale);
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = Math.Max(1, (int)Math.Round(WindowW * _viewScale)),
             PreferredBackBufferHeight = Math.Max(1, (int)Math.Round(WindowH * _viewScale)),
-            SynchronizeWithVerticalRetrace = true
+            SynchronizeWithVerticalRetrace = true,
+            IsFullScreen = options.CaptureDir == null && _settings.Fullscreen
         };
         IsMouseVisible = true;
         Window.Title = "School Rush";
@@ -93,7 +97,10 @@ public sealed class SchoolRushGame : Game
     {
         _batch = new SpriteBatch(GraphicsDevice);
         _art = new ContentBank(GraphicsDevice);
-        _audio = new AudioBank(_options.Mute || _options.CaptureDir != null);
+        _audio = new AudioBank(_options.Mute || _options.CaptureDir != null || _settings.Muted);
+        _audio.SetVolume(_settings.Volume);
+        _skin = new UiSkin(_batch, _art);
+        _hud = new PlayHud(_skin);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
     }
 
@@ -104,6 +111,7 @@ public sealed class SchoolRushGame : Game
         if (_bellTimer > 0) _bellTimer -= dt;
         var keys = Keyboard.GetState();
         var mouse = MapMouse(Mouse.GetState());
+        var pad = GamePad.GetState(PlayerIndex.One);
         var typed = TypedChars(keys, _prevKeys);
 
         if (_capture != null)
@@ -112,16 +120,21 @@ public sealed class SchoolRushGame : Game
         }
         else
         {
-            HandleGlobalKeys(keys);
+            HandleGlobalKeys(keys, pad);
             if (_screen == Screen.Title) UpdateTitle(keys, mouse, typed);
             else if (_screen == Screen.Lobby) UpdateLobby(keys, mouse);
-            else UpdateGame(dt, keys, mouse);
+            else UpdateGame(dt, keys, mouse, pad);
         }
 
         PumpNetwork();
-        if (_state != null && _screen == Screen.Game) UpdateCamera(_state, dt, mouse);
+        if (_state != null && _screen == Screen.Game)
+        {
+            TickDialogue(_state, dt);
+            UpdateCamera(_state, dt, mouse);
+        }
         _prevKeys = keys;
         _prevMouse = mouse;
+        _prevPad = pad;
         base.Update(gameTime);
     }
 
@@ -136,7 +149,7 @@ public sealed class SchoolRushGame : Game
         if (_capture != null)
         {
             _frame++;
-            _capture.MaybeSave(GraphicsDevice, _frame, _screen, _state);
+            _capture.MaybeSave(GraphicsDevice, _frame, _screen, _state, _menu);
         }
         base.Draw(gameTime);
     }
@@ -150,17 +163,60 @@ public sealed class SchoolRushGame : Game
         base.UnloadContent();
     }
 
-    private void HandleGlobalKeys(KeyboardState keys)
+    private void HandleGlobalKeys(KeyboardState keys, GamePadState pad)
     {
-        if (Pressed(keys, Keys.M)) _audio.ToggleMute();
-        if (Pressed(keys, Keys.Escape) && _screen != Screen.Title)
-        {
-            _lan?.Dispose();
-            _lan = null;
-            _state = null;
-            _screen = Screen.Title;
-        }
+        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Mute)) ToggleMute();
+        if (_screen == Screen.Title) return;
+        var menuPressed = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Menu)
+                          || InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Pause)
+                          || PadPressed(pad, Buttons.Start)
+                          || PadPressed(pad, Buttons.Back);
+        if (!menuPressed) return;
+        if (_menu.Open) CloseMenu();
+        else OpenMenu();
     }
+
+    private void OpenMenu()
+    {
+        _menu.Show();
+        _pausedByMenu = _state?.Role == MultiplayerRole.Solo;
+        _audio.Play("click");
+    }
+
+    private void CloseMenu()
+    {
+        _menu.Close();
+        _pausedByMenu = false;
+        _settings.Save();
+        ApplySettings();
+        _audio.Play("click");
+    }
+
+    private void ReturnToTitle()
+    {
+        _menu.Close();
+        _pausedByMenu = false;
+        _lan?.Dispose();
+        _lan = null;
+        _state = null;
+        _screen = Screen.Title;
+    }
+
+    private void ToggleMute()
+    {
+        _audio.ToggleMute();
+        _settings.Muted = _audio.Muted;
+    }
+
+    private void TickDialogue(GameState state, float dt)
+    {
+        if (state.Role != MultiplayerRole.Solo) return;
+        var rival = state.LocalSide == RoomSide.Left ? state.Teachers[RoomSide.Right] : state.Teachers[RoomSide.Left];
+        _dialogue.Tick(dt, rival.Name, AiRival.RivalSpeech(state));
+    }
+
+    private bool PadPressed(GamePadState pad, Buttons button) =>
+        pad.IsButtonDown(button) && _prevPad.IsButtonUp(button);
 
     private void UpdateTitle(KeyboardState keys, MouseState mouse, string typed)
     {
@@ -209,17 +265,23 @@ public sealed class SchoolRushGame : Game
         if (Pressed(keys, Keys.Enter) && _role == MultiplayerRole.Host && _lan?.Connected == true) _screen = Screen.Game;
     }
 
-    private void UpdateGame(float dt, KeyboardState keys, MouseState mouse)
+    private void UpdateGame(float dt, KeyboardState keys, MouseState mouse, GamePadState pad)
     {
         var state = _state;
         if (state == null) return;
-        var input = ReadPlayInput(keys);
+        if (_menu.Open)
+        {
+            HandleMenuInput(state, keys, mouse, pad);
+            if (_pausedByMenu) return;
+        }
+        var input = ReadPlayInput(keys, pad);
         var isHostSim = state.Role is MultiplayerRole.Solo or MultiplayerRole.Host;
+        if (_menu.Open) return;
 
         if (state.Phase == GamePhase.Layout)
         {
             HandleLayoutInput(state, keys, mouse);
-            if (Pressed(keys, Keys.Enter) || Pressed(keys, Keys.Space)) RingBellOrReady();
+            if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Bell) || PadPressed(pad, Buttons.A)) RingBellOrReady();
         }
         else if (state.Phase == GamePhase.Period)
         {
@@ -257,16 +319,23 @@ public sealed class SchoolRushGame : Game
 
             if (Clicked(mouse) && Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH))
             {
-                var world = ScreenToWorld(mouse.X, mouse.Y);
-                var events = new List<SimSoundEvent>();
-                if (state.Role == MultiplayerRole.Guest)
+                if (HudBlocksWorldClick(state, mouse.X, mouse.Y))
                 {
-                    _lan?.Send(new NetMessage { Type = "input", Side = state.LocalSide, Interact = true });
+                    HandleHudClick(state, mouse);
                 }
                 else
                 {
-                    Simulation.PerformTeacherInteract(state, state.LocalSide, events, world);
-                    _audio.PlayEvents(events);
+                    var world = ScreenToWorld(mouse.X, mouse.Y);
+                    var events = new List<SimSoundEvent>();
+                    if (state.Role == MultiplayerRole.Guest)
+                    {
+                        _lan?.Send(new NetMessage { Type = "input", Side = state.LocalSide, Interact = true });
+                    }
+                    else
+                    {
+                        Simulation.PerformTeacherInteract(state, state.LocalSide, events, world);
+                        _audio.PlayEvents(events);
+                    }
                 }
             }
         }
@@ -284,11 +353,11 @@ public sealed class SchoolRushGame : Game
         else if (state.Phase == GamePhase.Exam)
         {
             Simulation.StepExamReveal(state, dt);
-            HandleExamInput(state, keys, mouse);
+            HandleExamInput(state, keys, mouse, pad);
         }
         else if (state.Phase == GamePhase.Finale)
         {
-            HandleFinaleInput(state, keys, mouse);
+            HandleFinaleInput(state, keys, mouse, pad);
         }
 
         if (isHostSim && state.Role == MultiplayerRole.Host)
@@ -323,7 +392,7 @@ public sealed class SchoolRushGame : Game
 
     private void HandleLayoutInput(GameState state, KeyboardState keys, MouseState mouse)
     {
-        if (Pressed(keys, Keys.R) && _selectedFurniture != null)
+        if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Rotate) && _selectedFurniture != null)
         {
             var side = state.LocalSide;
             state.Classrooms[side].Furniture = LayoutEngine.RotateFurnitureItem(state.Classrooms[side].Furniture, _selectedFurniture);
@@ -331,9 +400,10 @@ public sealed class SchoolRushGame : Game
             SendLayout(state);
         }
 
-        if (mouse.X >= SidebarX || !Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH))
+        HandleInventoryHotkeys(state, keys);
+        if (HudBlocksWorldClick(state, mouse.X, mouse.Y))
         {
-            HandleSidebarClick(state, mouse);
+            HandleHudClick(state, mouse);
             return;
         }
 
@@ -388,33 +458,234 @@ public sealed class SchoolRushGame : Game
         }
     }
 
-    private void HandleSidebarClick(GameState state, MouseState mouse)
+    private void HandleInventoryHotkeys(GameState state, KeyboardState keys)
+    {
+        var inv = state.Classrooms[state.LocalSide].Inventory;
+        for (var i = 0; i < Math.Min(6, inv.Count); i++)
+        {
+            if (Pressed(keys, Keys.D1 + i) || Pressed(keys, Keys.NumPad1 + i)) _inventoryIndex = i;
+        }
+    }
+
+    private bool HudBlocksWorldClick(GameState state, int x, int y)
+    {
+        if (_menu.Open) return true;
+        if (HudLayout.RaceBanner().Contains(x, y) || HudLayout.ClockBox().Contains(x, y)) return true;
+        if (HudLayout.GoldChip().Contains(x, y) || HudLayout.PrestigeChip().Contains(x, y)) return true;
+        if (HudLayout.EnergyBar().Contains(x, y) || HudLayout.StressBar().Contains(x, y)) return true;
+        if (HudLayout.EnergyIcon().Contains(x, y) || HudLayout.StressIcon().Contains(x, y)) return true;
+        if (state.Phase == GamePhase.Layout)
+        {
+            var inv = state.Classrooms[state.LocalSide].Inventory.Count;
+            if (HudLayout.LayoutToolbar(inv).Contains(x, y)) return true;
+            if (inv > 0 && HudLayout.Hotbar(inv).Contains(x, y)) return true;
+        }
+        if (state.Phase == GamePhase.Period && HudLayout.Hotbar(4).Contains(x, y)) return true;
+        if (state.Phase == GamePhase.Exam && HudLayout.ExamModal().Contains(x, y)) return true;
+        if (state.Phase == GamePhase.Finale && HudLayout.FinaleModal().Contains(x, y)) return true;
+        if (_dialogue.Visible && HudLayout.DialogueBox().Contains(x, y)) return true;
+        if (TutorialVisible(state) && CurrentTutorialTip(state).Contains(x, y)) return true;
+        return false;
+    }
+
+    private void HandleHudClick(GameState state, MouseState mouse)
     {
         if (!Clicked(mouse)) return;
         var x = mouse.X;
         var y = mouse.Y;
-        if (state.Phase == GamePhase.Layout)
+        if (_dialogue.Visible && HudLayout.DialogueBox().Contains(x, y))
         {
-            if (Hit(x, y, SidebarX + 28, 548, 120, 36) && _selectedFurniture != null)
-            {
-                state.Classrooms[state.LocalSide].Furniture = LayoutEngine.RotateFurnitureItem(state.Classrooms[state.LocalSide].Furniture, _selectedFurniture);
-                SendLayout(state);
-            }
-            if (Hit(x, y, SidebarX + 160, 548, 160, 36)) RingBellOrReady();
-            var students = state.Students.Where(s => s.RoomSide == state.LocalSide).ToList();
-            for (var i = 0; i < students.Count; i++)
-            {
-                if (Hit(x, y, SidebarX + 28 + (i % 2) * 250, 622 + (i / 2) * 24, 230, 22)) _selectedStudent = students[i].Id;
-            }
-            for (var i = 0; i < state.Classrooms[state.LocalSide].Inventory.Count; i++)
-            {
-                if (Hit(x, y, SidebarX + 28 + (i % 6) * 86, 500 + (i / 6) * 36, 78, 32)) _inventoryIndex = i;
-            }
+            _dialogue.Dismiss();
+            return;
         }
-        if (Hit(x, y, 1488, 8, 96, 26)) _audio.ToggleMute();
+        if (TutorialVisible(state) && CurrentTutorialTip(state).Contains(x, y))
+        {
+            _tutorialDismissedStep = state.TutorialStep;
+            _audio.Play("click");
+            return;
+        }
+        if (state.Phase != GamePhase.Layout) return;
+        var invCount = state.Classrooms[state.LocalSide].Inventory.Count;
+        if (HudLayout.RotateButton(invCount).Contains(x, y) && _selectedFurniture != null)
+        {
+            state.Classrooms[state.LocalSide].Furniture = LayoutEngine.RotateFurnitureItem(state.Classrooms[state.LocalSide].Furniture, _selectedFurniture);
+            SendLayout(state);
+            _audio.Play("click");
+        }
+        if (HudLayout.BellButton(invCount).Contains(x, y)) RingBellOrReady();
+        var inv = state.Classrooms[state.LocalSide].Inventory;
+        if (inv.Count == 0) return;
+        var bar = HudLayout.Hotbar(inv.Count);
+        for (var i = 0; i < inv.Count; i++)
+        {
+            if (HudLayout.HotbarSlotAt(bar, i).Contains(x, y)) _inventoryIndex = i;
+        }
     }
 
-    private void HandleExamInput(GameState state, KeyboardState keys, MouseState mouse)
+    private void HandleMenuInput(GameState state, KeyboardState keys, MouseState mouse, GamePadState pad)
+    {
+        if (_menu.WaitingForBind)
+        {
+            var pressed = InputMap.FirstPressedKeyName(keys, _prevKeys);
+            if (pressed != null && _menu.BindTarget != null && _settings.TryBind(_menu.BindTarget.Value, pressed))
+            {
+                _menu.WaitingForBind = false;
+                _menu.BindTarget = null;
+                _audio.Play("click");
+            }
+            return;
+        }
+
+        var left = Pressed(keys, Keys.Left) || PadPressed(pad, Buttons.DPadLeft);
+        var right = Pressed(keys, Keys.Right) || PadPressed(pad, Buttons.DPadRight);
+        if (PadPressed(pad, Buttons.LeftShoulder) || (left && _menu.Tab != MenuTab.Settings)) _menu.PrevTab();
+        if (PadPressed(pad, Buttons.RightShoulder) || (right && _menu.Tab != MenuTab.Settings)) _menu.NextTab();
+        if (_menu.Tab == MenuTab.Settings && left) AdjustSetting(-1);
+        if (_menu.Tab == MenuTab.Settings && right) AdjustSetting(1);
+        if (Pressed(keys, Keys.Up) || PadPressed(pad, Buttons.DPadUp) || PadPressed(pad, Buttons.LeftThumbstickUp))
+            _menu.MoveFocus(-1, MenuItemCount(state));
+        if (Pressed(keys, Keys.Down) || PadPressed(pad, Buttons.DPadDown) || PadPressed(pad, Buttons.LeftThumbstickDown))
+            _menu.MoveFocus(1, MenuItemCount(state));
+        if (Pressed(keys, Keys.Enter) || PadPressed(pad, Buttons.A)) ActivateMenuFocus(state);
+
+        if (!Clicked(mouse)) return;
+        for (var i = 0; i < GameMenuState.Tabs.Length; i++)
+        {
+            if (HudLayout.MenuTab(i).Contains(mouse.X, mouse.Y))
+            {
+                _menu.SelectTab(GameMenuState.Tabs[i]);
+                _audio.Play("click");
+                return;
+            }
+        }
+        if (HudLayout.MenuClose().Contains(mouse.X, mouse.Y))
+        {
+            CloseMenu();
+            return;
+        }
+        if (HudLayout.MenuQuit().Contains(mouse.X, mouse.Y))
+        {
+            ReturnToTitle();
+            return;
+        }
+        if (_menu.Tab == MenuTab.Students)
+        {
+            var kids = state.Students.Where(s => s.RoomSide == state.LocalSide).ToList();
+            var body = HudLayout.MenuBody();
+            for (var i = 0; i < kids.Count; i++)
+            {
+                if (Hit(mouse.X, mouse.Y, body.X, body.Y + 36 + i * HudLayout.StudentRow, body.W, HudLayout.StudentRow - 2))
+                {
+                    _selectedStudent = kids[i].Id;
+                    _menu.SetFocus(i, kids.Count);
+                }
+            }
+        }
+        if (_menu.Tab == MenuTab.Settings)
+        {
+            var body = HudLayout.MenuBody();
+            var count = GameMenuState.SettingsItemCount;
+            for (var i = 0; i < count; i++)
+            {
+                var column = i < 6 ? 0 : 1;
+                var row = i < 6 ? i : i - 6;
+                var x = body.X + column * (body.W / 2);
+                if (Hit(mouse.X, mouse.Y, x, body.Y + 36 + row * 28, body.W / 2 - 8, 24))
+                {
+                    _menu.SetFocus(i, count);
+                    ActivateMenuFocus(state);
+                }
+            }
+        }
+    }
+
+    private int MenuItemCount(GameState state) => _menu.Tab switch
+    {
+        MenuTab.Students => state.Students.Count(s => s.RoomSide == state.LocalSide),
+        MenuTab.Settings => GameMenuState.SettingsItemCount,
+        MenuTab.Forecast => 1,
+        MenuTab.Layout => 1,
+        MenuTab.Upgrades => 1,
+        MenuTab.Map => 1,
+        MenuTab.Rival => 1,
+        MenuTab.Help => 1,
+        _ => throw new ArgumentOutOfRangeException(nameof(_menu.Tab), _menu.Tab, null)
+    };
+
+    private void ActivateMenuFocus(GameState state)
+    {
+        if (_menu.Tab == MenuTab.Students)
+        {
+            var kids = state.Students.Where(s => s.RoomSide == state.LocalSide).ToList();
+            if (_menu.FocusIndex >= 0 && _menu.FocusIndex < kids.Count) _selectedStudent = kids[_menu.FocusIndex].Id;
+            return;
+        }
+        if (_menu.Tab != MenuTab.Settings) return;
+        switch (_menu.FocusIndex)
+        {
+            case 0:
+                _settings.NudgeVolume(0.1f);
+                ApplySettings();
+                break;
+            case 1:
+                ToggleMute();
+                break;
+            case 2:
+                _settings.CycleScale(1);
+                ApplySettings();
+                break;
+            case 3:
+                _settings.Fullscreen = !_settings.Fullscreen;
+                ApplySettings();
+                break;
+            case 4:
+                _settings.Bindings = GameSettings.DefaultBindings();
+                break;
+            case 5:
+                _settings.Save();
+                break;
+            default:
+                var bindIndex = _menu.FocusIndex - 6;
+                if (bindIndex >= 0 && bindIndex < GameSettings.BindableActions.Length)
+                {
+                    _menu.WaitingForBind = true;
+                    _menu.BindTarget = GameSettings.BindableActions[bindIndex];
+                }
+                break;
+        }
+        _audio.Play("click");
+    }
+
+    private void AdjustSetting(int direction)
+    {
+        if (_menu.FocusIndex == 0) _settings.NudgeVolume(0.1f * direction);
+        else if (_menu.FocusIndex == 2) _settings.CycleScale(direction);
+        ApplySettings();
+    }
+
+    private void ApplySettings()
+    {
+        _settings.Clamp();
+        _audio.SetVolume(_settings.Volume);
+        _audio.SetMuted(_settings.Muted || _options.Mute);
+        if (_options.CaptureDir != null) return;
+        _viewScale = Math.Min(_settings.WindowScale, FitScaleToDisplay());
+        _viewTransform = Matrix.CreateScale(_viewScale);
+        _graphics.PreferredBackBufferWidth = Math.Max(1, (int)Math.Round(WindowW * _viewScale));
+        _graphics.PreferredBackBufferHeight = Math.Max(1, (int)Math.Round(WindowH * _viewScale));
+        _graphics.IsFullScreen = _settings.Fullscreen;
+        try
+        {
+            _graphics.ApplyChanges();
+        }
+        catch (Exception)
+        {
+            _settings.Fullscreen = false;
+            _graphics.IsFullScreen = false;
+        }
+    }
+
+    private void HandleExamInput(GameState state, KeyboardState keys, MouseState mouse, GamePadState pad)
     {
         if (state.ExamSummary == null) return;
         var revealDone = state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f;
@@ -431,10 +702,17 @@ public sealed class SchoolRushGame : Game
             _audio.Play("click");
         }
 
+        if (PadPressed(pad, Buttons.A) && state.ExamSummary.UpgradeOptions.Count > 0 && state.SelectedUpgradeBySide[state.LocalSide] == null)
+        {
+            var card = state.ExamSummary.UpgradeOptions[0];
+            Simulation.ApplyUpgradeToSide(state, state.LocalSide, card);
+            _lan?.Send(new NetMessage { Type = "upgrade", Side = state.LocalSide, CardId = card.Id });
+        }
+
         if (!Clicked(mouse)) return;
         for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
         {
-            if (Hit(mouse.X, mouse.Y, 28 + i * 300, BottomY + 10, 284, 96))
+            if (HudLayout.ExamCard(i).Contains(mouse.X, mouse.Y))
             {
                 var card = state.ExamSummary.UpgradeOptions[i];
                 Simulation.ApplyUpgradeToSide(state, state.LocalSide, card);
@@ -442,17 +720,17 @@ public sealed class SchoolRushGame : Game
                 _audio.Play("click");
             }
         }
-        if (Hit(mouse.X, mouse.Y, 980, BottomY + 18, 140, 36) && Simulation.TryRerollUpgrades(state, state.LocalSide))
+        if (HudLayout.ExamReroll().Contains(mouse.X, mouse.Y) && Simulation.TryRerollUpgrades(state, state.LocalSide))
         {
             _lan?.Send(new NetMessage { Type = "reroll", Side = state.LocalSide });
             _audio.Play("click");
         }
-        if (Hit(mouse.X, mouse.Y, 980, BottomY + 60, 140, 36) && Simulation.TryBuyGadget(state, state.LocalSide))
+        if (HudLayout.ExamGadget().Contains(mouse.X, mouse.Y) && Simulation.TryBuyGadget(state, state.LocalSide))
         {
             _lan?.Send(new NetMessage { Type = "gadget", Side = state.LocalSide });
             _audio.Play("click");
         }
-        if (Hit(mouse.X, mouse.Y, 1280, BottomY + 18, 284, 80) && state.SelectedUpgradeBySide[state.LocalSide] != null)
+        if (HudLayout.ExamNext().Contains(mouse.X, mouse.Y) && state.SelectedUpgradeBySide[state.LocalSide] != null)
         {
             Simulation.StartNextTerm(state);
             if (state.Role == MultiplayerRole.Solo && state.Phase == GamePhase.Layout) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
@@ -460,10 +738,10 @@ public sealed class SchoolRushGame : Game
         }
     }
 
-    private void HandleFinaleInput(GameState state, KeyboardState keys, MouseState mouse)
+    private void HandleFinaleInput(GameState state, KeyboardState keys, MouseState mouse, GamePadState pad)
     {
-        var start = Pressed(keys, Keys.Enter) || Pressed(keys, Keys.Space) ||
-                    (Clicked(mouse) && Hit(mouse.X, mouse.Y, 1280, BottomY + 18, 284, 80));
+        var start = Pressed(keys, Keys.Enter) || Pressed(keys, Keys.Space) || PadPressed(pad, Buttons.A) ||
+                    (Clicked(mouse) && HudLayout.FinaleNext().Contains(mouse.X, mouse.Y));
         if (!start) return;
         Simulation.StartNextYear(state);
         if (state.Role == MultiplayerRole.Solo) AiRival.OptimizeAIRivalLayout(state, RoomSide.Right);
@@ -487,6 +765,8 @@ public sealed class SchoolRushGame : Game
         _screen = Screen.Game;
         _camReady = false;
         _camPhase = null;
+        _menu.Close();
+        _pausedByMenu = false;
         _audio.Play("bell");
         _bellTimer = 1.1f;
     }
@@ -714,11 +994,7 @@ public sealed class SchoolRushGame : Game
         DrawText(logo, logoX, 16, logoScale, new Color(255, 246, 228), outline: true);
 
         // wooden menu sits below the school so the door and path stay visible
-        Fill(468, 548, 664, 384, new Color(90, 50, 24));
-        Fill(476, 556, 648, 368, new Color(181, 106, 52));
-        Fill(488, 568, 624, 344, new Color(246, 230, 196));
-        Stroke(468, 548, 664, 384, new Color(42, 24, 16));
-        Stroke(488, 568, 624, 344, new Color(120, 72, 40));
+        _skin.Window(new UiRect(468, 548, 664, 384));
 
         DrawText("Run your classroom and race your rival", 516, 584, 2, Ink);
         DrawText("for Teacher of the Term.", 516, 608, 2, Ink);
@@ -727,26 +1003,25 @@ public sealed class SchoolRushGame : Game
         Stroke(516, 664, 280, 36, _focus == TitleField.Name ? new Color(47, 138, 82) : Ink);
         DrawText(_playerName + (_focus == TitleField.Name ? "_" : ""), 528, 672, 2, Ink);
         DrawText("Subject  " + Constants.Subjects.First(s => s.Id == _subject).Label, 816, 672, 2, Ink);
-        Button(516, 712, 240, 44, "Solo vs AI Rival", true);
-        Button(772, 712, 200, 44, "Create Room", false);
+        _skin.Button(new UiRect(516, 712, 240, 44), "Solo vs AI Rival", true, false, false);
+        _skin.Button(new UiRect(772, 712, 200, 44), "Create Room", false, false, false);
         DrawText("Join with 4-letter code", 516, 768, 2, Ink);
         Fill(516, 792, 220, 36, Color.White);
         Stroke(516, 792, 220, 36, _focus == TitleField.Join ? new Color(47, 138, 82) : Ink);
         DrawText(_joinCode + (_focus == TitleField.Join ? "_" : ""), 528, 800, 2, Ink);
-        Button(772, 788, 200, 44, "Join Room", false);
+        _skin.Button(new UiRect(772, 788, 200, 44), "Join Room", false, false, false);
         DrawText("LAN rooms: host shares a 4-letter code.", 516, 840, 2, Ink);
-        const string help = "WASD move  Shift dash  Space  Q quiz  M mute";
+        const string help = "Esc menu   WASD   Shift   Space   Q quiz";
         DrawText(help, (WindowW - help.Length * 7 * 2) / 2, 864, 2, Ink);
         DrawText("Same Wi-Fi or this PC.", 516, 888, 1, Ink);
 
         if (_screen == Screen.Lobby)
         {
-            Fill(500, 500, 600, 220, new Color(246, 230, 196));
-            Stroke(500, 500, 600, 220, Ink);
+            _skin.Window(new UiRect(500, 500, 600, 220));
             DrawText(_role == MultiplayerRole.Host ? "Room ready" : "Joining room", 560, 520, 3, Ink);
             if (_roomCode != null) DrawText("Share this code: " + _roomCode, 560, 560, 2, Ink);
             DrawText(_lan?.Status ?? "", 560, 590, 2, Ink);
-            if (_role == MultiplayerRole.Host) Button(700, 630, 200, 44, "Enter School", _lan?.Connected == true);
+            if (_role == MultiplayerRole.Host) _skin.Button(new UiRect(700, 630, 200, 44), "Enter School", _lan?.Connected == true, false, false);
         }
     }
 
@@ -786,37 +1061,25 @@ public sealed class SchoolRushGame : Game
         GraphicsDevice.Clear(new Color(62, 36, 20));
         BeginSprites(applyViewScale: true);
 
-        Fill(0, 0, WindowW, WindowH, new Color(78, 46, 24));
-        DrawWoodBar(0, 0, WindowW, 40);
-        DrawHudText("School Rush", 16, 12, 2, Cream);
-        DrawHudText(state.Teachers[RoomSide.Left].Name + " vs " + state.Teachers[RoomSide.Right].Name, 220, 12, 2, Cream);
-        DrawHudText(state.Role == MultiplayerRole.Solo ? "Solo vs AI Rival" : "LAN " + (state.RoomCode ?? ""), 1080, 12, 2, Cream);
-        Button(1488, 8, 96, 26, _audio.Muted ? "Unmute" : "Mute", false);
+        Fill(0, 0, WindowW, WindowH, new Color(42, 28, 18));
 
         var rainy = state.Forecast.Id == ForecastId.RainyMorning;
         // Keep the indoor floor warm. Rain is drawn only in the window glass.
         var tint = rainy ? new Color(236, 226, 210) : new Color(255, 236, 206);
-        var src = new Rectangle((int)MathF.Round(_camX), (int)MathF.Round(_camY), ViewW / Zoom, ViewH / Zoom);
-        DrawWoodFrame(ViewX - 8, ViewY - 8, ViewW + 16, ViewH + 16);
+        var srcW = Math.Min(Constants.LogicalWidth, Math.Max(1, ViewW / Zoom));
+        var srcH = Math.Min(Constants.LogicalHeight, Math.Max(1, ViewH / Zoom));
+        var srcX = Math.Clamp((int)MathF.Round(_camX), 0, Math.Max(0, Constants.LogicalWidth - srcW));
+        var srcY = Math.Clamp((int)MathF.Round(_camY), 0, Math.Max(0, Constants.LogicalHeight - srcH));
+        var src = new Rectangle(srcX, srcY, srcW, srcH);
         _batch.Draw(_worldTarget, new Rectangle(ViewX, ViewY, ViewW, ViewH), src, tint);
         DrawAdditiveGlow(state, rainy);
         DrawViewportLighting(state, rainy);
-        DrawSidebar(state);
-        if (state.Phase != GamePhase.Exam && state.Phase != GamePhase.Finale) DrawSidebarFooter(state);
-        if (state.Phase == GamePhase.Period) DrawPeriodHud(state);
-        if (state.Phase == GamePhase.Exam) DrawExamBar(state);
-        if (state.Phase == GamePhase.Finale) DrawFinaleBar(state);
-        if (state.Phase == GamePhase.Rotation) DrawRotation(state);
-        if (state.TutorialActive && !string.IsNullOrEmpty(Simulation.TutorialPrompt(state)))
-        {
-            DrawParchment(40, 88, 900, 32);
-            DrawHudText(Trim(Simulation.TutorialPrompt(state), 78), 52, 96, 1, Ink);
-        }
-        if (state.ToastMessage != null)
-        {
-            DrawParchment(300, 52, 560, 36);
-            DrawHudText(state.ToastMessage, 316, 62, 2, Ink);
-        }
+        var mouse = MapMouse(Mouse.GetState());
+        var tips = TooltipTargets(state, mouse.X, mouse.Y);
+        var tutorialOn = TutorialVisible(state) && !_menu.Open;
+        var anchor = tutorialOn ? TutorialAnchorScreen(state) : (X: 0, Y: 0);
+        _hud.DrawWorldChrome(state, _settings, _dialogue, _worldTarget, mouse.X, mouse.Y, tips.Student, tips.Furniture, _inventoryIndex, _audio.Muted, _menu.Open, tutorialOn, anchor.X, anchor.Y);
+        if (_menu.Open) _hud.DrawMenu(state, _menu, _settings, _worldTarget, mouse.X, mouse.Y, _selectedStudent);
     }
 
     private void DrawWorld(GameState state)
@@ -972,162 +1235,6 @@ public sealed class SchoolRushGame : Game
         }
     }
 
-    private void DrawSidebar(GameState state)
-    {
-        DrawWoodFrame(SidebarX, ViewY - 8, SidebarW, ViewH + 16);
-        DrawParchment(SidebarX + 12, ViewY + 8, SidebarW - 24, ViewH - 16);
-        var x = SidebarX + 28;
-        DrawRivalPeek(state);
-        DrawHudText("Today's Forecast", x, 250, 2, Ink);
-        DrawHudText(state.Forecast.Title, x, 274, 2, Ink);
-        DrawWrapped(state.Forecast.Description, x, 298, 1, Ink, 48);
-        var local = state.LocalSide;
-        var kids = state.Students.Where(s => s.RoomSide == local).ToList();
-        var energy = kids.Count == 0 ? 0 : (int)kids.Average(s => s.Energy);
-        var stress = kids.Count == 0 ? 0 : (int)kids.Average(s => s.Stress);
-        DrawStatSlot(x, 322, 0, energy.ToString());
-        DrawStatSlot(x + 130, 322, 1, stress.ToString());
-        DrawStatSlot(x + 260, 322, 2, state.Teachers[local].Gold.ToString());
-        DrawStatSlot(x + 390, 322, 3, state.SchoolPrestige.ToString());
-        DrawHudText($"Year {state.Year}  Term {state.Term}/4  Period {state.Period}/3", x, 358, 2, Ink);
-        var rivalSide = local == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
-        var youScore = Engine.GetClassroomMasteryAverage(state, local);
-        var rivalScore = Engine.GetClassroomMasteryAverage(state, rivalSide);
-        DrawHudText($"You {youScore}   Rival {rivalScore}   Year {state.YearLeftWins}-{state.YearRightWins}", x, 382, 1, Ink);
-
-        if (state.Phase == GamePhase.Layout)
-        {
-            var analysis = LayoutEngine.AnalyzeClassroomLayout(local, state.Classrooms[local].Furniture, kids, state.Forecast);
-            DrawHudText("Layout Puzzle", x, 404, 2, Ink);
-            DrawHudText($"Synergy {analysis.SynergyScore}   Distraction {analysis.DistractionScore}   Net {analysis.NetScore}", x, 428, 1, Ink);
-            DrawHudText(Trim(state.PeriodGoal, 52), x, 444, 1, Ink);
-            var line = 460;
-            foreach (var b in analysis.Breakdown.Take(3))
-            {
-                DrawHudText(Trim(b.Label, 42) + $" ({(b.Value > 0 ? "+" : "")}{b.Value})", x, line, 1, Ink);
-                line += 14;
-            }
-            for (var i = 0; i < state.Classrooms[local].Inventory.Count; i++)
-            {
-                Button(SidebarX + 28 + (i % 6) * 86, 500 + (i / 6) * 36, 78, 32, Constants.FurnitureCatalog[state.Classrooms[local].Inventory[i]].ShortName, _inventoryIndex == i);
-            }
-            Button(SidebarX + 28, 548, 120, 36, "Rotate", false);
-            Button(SidebarX + 160, 548, 160, 36, state.Role == MultiplayerRole.Solo ? "Ring Bell" : (state.Teachers[local].Ready ? "Waiting" : "Ready Up"), true);
-            DrawHudText("Students", x, 596, 2, Ink);
-            for (var i = 0; i < kids.Count; i++)
-            {
-                var s = kids[i];
-                DrawHudText($"{s.Name}  {Constants.Traits[s.Trait].Short}", x + (i % 2) * 250, 622 + (i / 2) * 24, 2, _selectedStudent == s.Id ? new Color(47, 138, 82) : Ink);
-            }
-            DrawHudText("Drag furniture. R rotates. Click student then desk.", x, 700, 1, Ink);
-        }
-        else if (state.Phase == GamePhase.Period)
-        {
-            var teacher = state.Teachers[local];
-            DrawHudText("Live Period", x, 404, 2, Ink);
-            DrawHudText($"Time left: {Math.Ceiling(state.TimeRemaining)}s", x, 428, 2, Ink);
-            DrawHudText($"Mastery {youScore}   Focus {Engine.GetClassroomFocusAverage(state, local)}", x, 452, 2, Ink);
-            DrawHudText(teacher.HelpCombo >= 2 ? $"Combo x{teacher.HelpCombo}" : "Help streak: chain Space", x, 478, 1, Ink);
-            DrawHudText(Trim(state.PeriodGoal, 52), x, 496, 1, Ink);
-            if (state.ActiveEvent is { Resolved: false })
-            {
-                DrawHudText($"Event {Math.Ceiling(state.ActiveEvent.TimeRemaining)}s", x, 514, 1, Ink);
-            }
-            DrawHudText("WASD  Shift dash  Space help  Q quiz", x, 534, 1, Ink);
-        }
-        else if (state.Phase == GamePhase.Exam && state.ExamSummary != null)
-        {
-            DrawHudText("Exam Day", x, 404, 2, Ink);
-            var revealed = Math.Max(1, state.ExamRevealCount);
-            var leftShown = (int)MathF.Round(state.ExamSummary.LeftAvgScore * Math.Min(1f, revealed / (float)Math.Max(1, state.ExamSummary.StudentResults.Count)));
-            var rightShown = (int)MathF.Round(state.ExamSummary.RightAvgScore * Math.Min(1f, revealed / (float)Math.Max(1, state.ExamSummary.StudentResults.Count)));
-            var revealDone = state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f;
-            var winner = !revealDone
-                ? "Counting papers..."
-                : state.ExamSummary.Winner == "tie" ? "It is a tie!" : state.Teachers[state.ExamSummary.Winner == "left" ? RoomSide.Left : RoomSide.Right].Name + " is Teacher of the Term!";
-            DrawWrapped(winner, x, 428, 2, Ink, 32);
-            DrawHudText("Red tiles mark the bottleneck heatmap.", x, 478, 1, Ink);
-            DrawHudText($"{state.Teachers[RoomSide.Left].Name}: {leftShown}", x, 498, 1, Ink);
-            DrawHudText($"{state.Teachers[RoomSide.Right].Name}: {rightShown}", x, 514, 1, Ink);
-            DrawHudText($"Honors {state.ExamSummary.LeftHonorsCount}-{state.ExamSummary.RightHonorsCount}   Prestige +{state.ExamSummary.SchoolPrestigeEarned}", x, 530, 1, Ink);
-            DrawHudText($"Gold +{(local == RoomSide.Left ? state.ExamSummary.LeftGoldEarned : state.ExamSummary.RightGoldEarned)}", x, 546, 1, Ink);
-        }
-        else if (state.Phase == GamePhase.Finale && state.YearSummary != null)
-        {
-            DrawHudText("Year Finale", x, 404, 2, Ink);
-            var yearWinner = state.YearSummary.Winner == "tie"
-                ? "The year ends in a tie."
-                : state.Teachers[state.YearSummary.Winner == "left" ? RoomSide.Left : RoomSide.Right].Name + " wins the year!";
-            DrawWrapped(yearWinner, x, 432, 2, Ink, 32);
-            DrawHudText($"Terms won {state.YearSummary.LeftWins}-{state.YearSummary.RightWins}", x, 490, 2, Ink);
-            DrawHudText($"Prestige {state.YearSummary.TotalPrestige}", x, 518, 1, Ink);
-        }
-        DrawRivalDialogue(state);
-    }
-
-    private void DrawPeriodHud(GameState state)
-    {
-        DrawWoodFrame(ViewX - 8, BottomY, ViewW + 16, 112);
-        DrawParchment(ViewX + 8, BottomY + 12, ViewW - 16, 88);
-        var teacher = state.Teachers[state.LocalSide];
-        DrawHudText("Dash", 36, BottomY + 40, 2, Ink);
-        Fill(96, BottomY + 46, 140, 12, new Color(90, 50, 24));
-        Fill(96, BottomY + 46, (int)(140 * Math.Max(0, 1 - teacher.DashCooldown / 2.6f)), 12, new Color(47, 138, 82));
-        DrawHudText($"Hands {teacher.HandsAnswered}  Wakes {teacher.SleepersWoken}  Combo {teacher.HelpCombo}", 250, BottomY + 40, 2, Ink);
-        DrawHudText("Q Quiz   Space Help", 700, BottomY + 40, 2, Ink);
-    }
-
-    private void DrawExamBar(GameState state)
-    {
-        if (state.ExamSummary == null) return;
-        DrawWoodFrame(16, BottomY, 1568, 116);
-        var revealDone = state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f;
-        if (!revealDone)
-        {
-            DrawParchment(28, BottomY + 18, 1200, 80);
-            DrawHudText("Exam papers coming in...", 48, BottomY + 42, 2, Ink);
-            return;
-        }
-        for (var i = 0; i < state.ExamSummary.UpgradeOptions.Count; i++)
-        {
-            var card = state.ExamSummary.UpgradeOptions[i];
-            var selected = state.SelectedUpgradeBySide[state.LocalSide] == card.Id;
-            DrawTooltipCard(28 + i * 300, BottomY + 10, 284, 96, selected);
-            DrawHudText(Trim(card.Title, 22), 40 + i * 300, BottomY + 18, 2, Ink);
-            DrawHudText(card.Badge, 40 + i * 300, BottomY + 40, 1, new Color(120, 72, 40));
-            DrawWrapped(card.Description, 40 + i * 300, BottomY + 54, 1, Ink, 36);
-        }
-        Button(980, BottomY + 18, 140, 36, "Reroll 40g", false);
-        Button(980, BottomY + 60, 140, 36, "Gadget 80g", false);
-        var nextLabel = state.Term >= Constants.TermsPerYear ? "Year Finale" : "Start Term " + (state.Term + 1);
-        Button(1280, BottomY + 18, 284, 80, nextLabel, state.SelectedUpgradeBySide[state.LocalSide] != null);
-    }
-
-    private void DrawFinaleBar(GameState state)
-    {
-        DrawWoodFrame(16, BottomY, 1568, 116);
-        DrawParchment(28, BottomY + 18, 1200, 80);
-        var line = state.YearSummary == null
-            ? "Year complete."
-            : $"Year {state.YearSummary.Year} closed. Terms {state.YearSummary.LeftWins}-{state.YearSummary.RightWins}.";
-        DrawHudText(line, 48, BottomY + 42, 2, Ink);
-        Button(1280, BottomY + 18, 284, 80, "Start Year " + (state.Year + 1), true);
-    }
-
-    private void DrawRotation(GameState state)
-    {
-        DrawWoodFrame(ViewX + 40, ViewY + 16, 720, 168);
-        DrawParchment(ViewX + 56, ViewY + 32, 688, 136);
-        DrawHudText("Hallway Rotation Ripple", ViewX + 72, ViewY + 44, 2, Ink);
-        DrawHudText("Students cross the hall carrying leftover Energy and Stress.", ViewX + 72, ViewY + 68, 1, Ink);
-        var y = ViewY + 88;
-        foreach (var r in state.RotationRipples.Where(r => r.ArrivingSide == state.LocalSide).Take(4))
-        {
-            DrawHudText(Trim(r.StudentName + " - " + r.Note, 62), ViewX + 72, y, 1, Ink);
-            y += 16;
-        }
-    }
-
     private void DrawFurniture(RoomSide side, FurnitureItem item, bool selected)
     {
         var w = Constants.LocalToWorld(side, item.X, item.Y);
@@ -1203,7 +1310,7 @@ public sealed class SchoolRushGame : Game
     private void DrawStudentNames(GameState state)
     {
         var mouse = MapMouse(Mouse.GetState());
-        var hover = Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH) ? ScreenToWorld(mouse.X, mouse.Y) : ((float X, float Y)?)null;
+        var hover = Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH) && !_menu.Open ? ScreenToWorld(mouse.X, mouse.Y) : ((float X, float Y)?)null;
         foreach (var stu in state.Students)
         {
             var pose = StudentDrawPose(state, stu);
@@ -1331,19 +1438,6 @@ public sealed class SchoolRushGame : Game
     private static bool TileOccupied(GameState state, RoomSide side, int localX, int localY) =>
         state.Classrooms[side].Furniture.Any(f => f.X == localX && f.Y == localY);
 
-    private void DrawSidebarFooter(GameState state)
-    {
-        var top = ViewY + ViewH + 8;
-        if (top >= WindowH - 8) return;
-        DrawWoodFrame(SidebarX, top, SidebarW, WindowH - top - 8);
-        DrawParchment(SidebarX + 12, top + 12, SidebarW - 24, WindowH - top - 32);
-        var footer = state.Phase == GamePhase.Period
-            ? "Walk. Help hands. Chain a combo."
-            : state.TutorialActive ? "Read the prompt. Then ring the bell." : "Your classroom";
-        DrawHudText(footer, SidebarX + 28, top + 28, 2, Ink);
-        DrawHudText("M mute    Esc title", SidebarX + 28, top + 56, 1, Ink);
-    }
-
     private void DrawTeacher(TeacherState teacher)
     {
         var row = teacher.Side == RoomSide.Left ? 12 : 13;
@@ -1454,7 +1548,9 @@ public sealed class SchoolRushGame : Game
             StartSolo();
         }
         if (_state == null) return;
-        if (_state.Phase == GamePhase.Layout && _capture.Time > 2.2f)
+        if (_options.HudCapture) RunHudCaptureTour();
+        var layoutHold = _options.HudCapture ? 14.5f : 2.2f;
+        if (_state.Phase == GamePhase.Layout && _capture.Time > layoutHold && !_menu.Open)
         {
             RingBellOrReady();
         }
@@ -1488,25 +1584,75 @@ public sealed class SchoolRushGame : Game
                 Simulation.ApplyUpgradeToSide(_state, RoomSide.Left, _state.ExamSummary.UpgradeOptions[0]);
                 _upgradePickedForCapture = true;
             }
+            if (revealDone && _upgradePickedForCapture && _state.ExamRevealTimer > 3.4f)
+            {
+                Simulation.StartNextTerm(_state);
+                if (_state.Role == MultiplayerRole.Solo && _state.Phase == GamePhase.Layout)
+                    AiRival.OptimizeAIRivalLayout(_state, RoomSide.Right);
+                _upgradePickedForCapture = false;
+            }
         }
         else if (_state.Phase == GamePhase.Finale)
         {
-            Simulation.StartNextYear(_state);
+            _finaleHold += dt;
+            if (_finaleHold > 2.4f) Simulation.StartNextYear(_state);
         }
 
-        if (_capture.Time > 58f) Exit();
+        if (_capture.Time > (_options.HudCapture ? 150f : 100f)) Exit();
     }
 
-    private InputState ReadPlayInput(KeyboardState keys) => new()
+    private void RunHudCaptureTour()
     {
-        Up = keys.IsKeyDown(Keys.W) || keys.IsKeyDown(Keys.Up),
-        Down = keys.IsKeyDown(Keys.S) || keys.IsKeyDown(Keys.Down),
-        Left = keys.IsKeyDown(Keys.A) || keys.IsKeyDown(Keys.Left),
-        Right = keys.IsKeyDown(Keys.D) || keys.IsKeyDown(Keys.Right),
-        DashPressed = Pressed(keys, Keys.LeftShift) || Pressed(keys, Keys.RightShift),
-        InteractPressed = Pressed(keys, Keys.Space),
-        PopQuizPressed = Pressed(keys, Keys.Q)
+        if (_capture == null || _state == null) return;
+        var t = _capture.Time;
+        if (_state.Phase == GamePhase.Layout && t > 2.0f && t < 13.6f)
+        {
+            var tabIndex = Math.Clamp((int)((t - 2.4f) / 1.3f), 0, GameMenuState.Tabs.Length - 1);
+            if (!_menu.Open) OpenMenu();
+            _menu.SelectTab(GameMenuState.Tabs[tabIndex]);
+            _pausedByMenu = true;
+            var hoverTab = HudLayout.MenuTab(tabIndex);
+            Mouse.SetPosition(hoverTab.CenterX, hoverTab.CenterY);
+        }
+        else if (_menu.Open && t >= 13.6f)
+        {
+            CloseMenu();
+        }
+    }
+
+    private InputState ReadPlayInput(KeyboardState keys, GamePadState pad) => new()
+    {
+        Up = InputMap.Down(keys, _settings, GameAction.MoveUp) || pad.ThumbSticks.Left.Y > 0.4f || pad.DPad.Up == ButtonState.Pressed,
+        Down = InputMap.Down(keys, _settings, GameAction.MoveDown) || pad.ThumbSticks.Left.Y < -0.4f || pad.DPad.Down == ButtonState.Pressed,
+        Left = InputMap.Down(keys, _settings, GameAction.MoveLeft) || pad.ThumbSticks.Left.X < -0.4f || pad.DPad.Left == ButtonState.Pressed,
+        Right = InputMap.Down(keys, _settings, GameAction.MoveRight) || pad.ThumbSticks.Left.X > 0.4f || pad.DPad.Right == ButtonState.Pressed,
+        DashPressed = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Dash) || PadPressed(pad, Buttons.B),
+        InteractPressed = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || PadPressed(pad, Buttons.A),
+        PopQuizPressed = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz) || PadPressed(pad, Buttons.X)
     };
+
+    private (string? Student, string? Furniture) TooltipTargets(GameState state, int mouseX, int mouseY)
+    {
+        if (_selectedFurniture != null || _selectedStudent != null)
+            return (_selectedStudent, _selectedFurniture);
+        if (state.Phase != GamePhase.Layout || _menu.Open || HudBlocksWorldClick(state, mouseX, mouseY))
+            return (null, null);
+        var local = ScreenToLocal(state, mouseX, mouseY);
+        if (local != null)
+        {
+            var hit = state.Classrooms[state.LocalSide].Furniture.FirstOrDefault(f => f.X == local.Value.X && f.Y == local.Value.Y);
+            if (hit != null) return (null, hit.Id);
+        }
+        var hover = ScreenToWorld(mouseX, mouseY);
+        foreach (var stu in state.Students.Where(s => s.RoomSide == state.LocalSide))
+        {
+            var pose = StudentDrawPose(state, stu);
+            var dx = hover.X - pose.X;
+            var dy = hover.Y - pose.Y;
+            if (dx * dx + dy * dy < 0.7f) return (stu.Id, null);
+        }
+        return (null, null);
+    }
 
     private GridCoord? ScreenToLocal(GameState state, int sx, int sy)
     {
@@ -1519,6 +1665,66 @@ public sealed class SchoolRushGame : Game
         var lx = _camX + (sx - ViewX) / (float)Zoom;
         var ly = _camY + (sy - ViewY) / (float)Zoom;
         return (lx / 16f, ly / 16f);
+    }
+
+    private (int X, int Y) WorldToScreen(float worldX, float worldY)
+    {
+        var sx = ViewX + (int)MathF.Round((worldX * 16f - _camX) * Zoom);
+        var sy = ViewY + (int)MathF.Round((worldY * 16f - _camY) * Zoom);
+        return (sx, sy);
+    }
+
+    private bool TutorialVisible(GameState state) =>
+        state.TutorialActive
+        && !string.IsNullOrEmpty(Simulation.TutorialPrompt(state))
+        && _tutorialDismissedStep != state.TutorialStep
+        && state.Phase is not GamePhase.Exam and not GamePhase.Finale and not GamePhase.Rotation;
+
+    private UiRect CurrentTutorialTip(GameState state)
+    {
+        var prompt = Simulation.TutorialPrompt(state);
+        var anchor = TutorialAnchorScreen(state);
+        return HudLayout.TutorialTooltip(anchor.X, anchor.Y, Math.Min(42, prompt.Length) * 7);
+    }
+
+    private (int X, int Y) TutorialAnchorScreen(GameState state)
+    {
+        var target = TutorialHint.TargetFor(state);
+        switch (target)
+        {
+            case TutorialTarget.Clock:
+                return (HudLayout.ClockBox().CenterX, HudLayout.ClockBox().Bottom);
+            case TutorialTarget.Chatterbox:
+            {
+                var id = TutorialHint.ChatterboxId(state);
+                var stu = state.Students.FirstOrDefault(s => s.Id == id);
+                if (stu == null) return (HudLayout.ClockBox().CenterX, HudLayout.ClockBox().Bottom);
+                var pose = StudentDrawPose(state, stu);
+                return WorldToScreen(pose.X, pose.Y);
+            }
+            case TutorialTarget.Bell:
+            {
+                var inv = state.Classrooms[state.LocalSide].Inventory.Count;
+                var bell = HudLayout.BellButton(inv);
+                return (bell.CenterX, bell.Y);
+            }
+            case TutorialTarget.RaisedHand:
+            {
+                var id = TutorialHint.RaisedHandId(state);
+                var stu = state.Students.FirstOrDefault(s => s.Id == id);
+                if (stu == null) return (HudLayout.RaceBanner().CenterX, HudLayout.RaceBanner().Bottom);
+                var pose = StudentDrawPose(state, stu);
+                return WorldToScreen(pose.X, pose.Y - 0.4f);
+            }
+            case TutorialTarget.RaceBanner:
+                return (HudLayout.RaceBanner().CenterX, HudLayout.RaceBanner().Bottom);
+            case TutorialTarget.ExamCard:
+                return (HudLayout.ExamCard(0).CenterX, HudLayout.ExamCard(0).Y);
+            case null:
+                return (HudLayout.RaceBanner().CenterX, HudLayout.RaceBanner().Bottom);
+            default:
+                throw new ArgumentOutOfRangeException(nameof(target), target, null);
+        }
     }
 
     private void UpdateCamera(GameState state, float dt, MouseState mouse)
@@ -1543,9 +1749,9 @@ public sealed class SchoolRushGame : Game
             focusX = (origin.X + Constants.RoomCols * 0.5f) * 16f;
             // Keep the tall back wall in frame; pan down only when the cursor asks for the rear desks.
             focusY = (ViewH / (float)Zoom) * 0.5f;
-            if (state.Phase == GamePhase.Layout && Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH))
+            if (state.Phase == GamePhase.Layout && Hit(mouse.X, mouse.Y, ViewX, ViewY, ViewW, ViewH) && !_menu.Open)
             {
-                if (mouse.Y > ViewY + ViewH - 70) focusY += 56f;
+                if (mouse.Y > ViewY + ViewH - 90) focusY += 56f;
             }
         }
 
@@ -1764,35 +1970,6 @@ public sealed class SchoolRushGame : Game
         _ = state;
     }
 
-    private void DrawRivalPeek(GameState state)
-    {
-        if (_worldTarget == null) return;
-        var rival = state.LocalSide == RoomSide.Left ? RoomSide.Right : RoomSide.Left;
-        var origin = Constants.RoomOrigins[rival];
-        var src = new Rectangle(origin.X * 16 - 8, 0, 8 * 16 + 16, 12 * 16);
-        DrawHudText("Rival room", SidebarX + 28, 64, 1, Ink);
-        DrawWoodFrame(SidebarX + 16, 80, 250, 150);
-        _batch.Draw(_worldTarget, new Rectangle(SidebarX + 28, 92, 226, 126), src, Color.White);
-
-        DrawHudText("School map", SidebarX + 286, 64, 1, Ink);
-        var mini = new Rectangle(SidebarX + 286, 92, 260, 126);
-        DrawWoodFrame(SidebarX + 274, 80, 284, 150);
-        _batch.Draw(_worldTarget, mini, Color.White);
-    }
-
-    private void DrawRivalDialogue(GameState state)
-    {
-        if (state.Role != MultiplayerRole.Solo) return;
-        var rival = state.LocalSide == RoomSide.Left ? state.Teachers[RoomSide.Right] : state.Teachers[RoomSide.Left];
-        var line = AiRival.RivalSpeech(state);
-        DrawWoodFrame(SidebarX + 20, 724, SidebarW - 40, 84);
-        DrawParchment(SidebarX + 32, 736, SidebarW - 64, 60);
-        var row = rival.Side == RoomSide.Left ? 12 : 13;
-        Blit(_art.Characters, new Rectangle(2 * 7 * 16, row * 32, 16, 32), new Rectangle(SidebarX + 40, 740, 32, 64), Color.White);
-        DrawHudText(rival.Name, SidebarX + 80, 742, 1, Ink);
-        DrawHudText(Trim(line, 42), SidebarX + 80, 760, 1, Ink);
-    }
-
     private void DrawText(string text, int x, int y, int scale, Color color, bool outline = false)
     {
         if (outline)
@@ -1877,22 +2054,31 @@ internal sealed class CaptureDirector
 {
     private readonly string _dir;
     public float Time { get; set; }
-    private bool _title, _layout, _live, _exam;
-    private int _videoFrames;
+    private bool _title, _layout, _live, _hall, _exam, _finale;
+    private readonly HashSet<MenuTab> _tabs = [];
 
     public CaptureDirector(string dir) => _dir = dir;
 
-    public void MaybeSave(GraphicsDevice device, int frame, object screen, GameState? state)
+    public void MaybeSave(GraphicsDevice device, int frame, object screen, GameState? state, GameMenuState menu)
     {
         if (!_title && Time > 0.4f)
         {
             Save(device, Path.Combine(_dir, "title-screen.png"));
             _title = true;
         }
-        if (!_layout && state?.Phase == GamePhase.Layout && Time > 1.4f)
+        if (!_layout && state?.Phase == GamePhase.Layout && Time > 1.4f && !menu.Open)
         {
-            Save(device, Path.Combine(_dir, "between-periods-layout.png"));
+            Save(device, Path.Combine(_dir, "layout-puzzle.png"));
             _layout = true;
+        }
+        if (menu.Open && state != null)
+        {
+            var readyAt = 2.4f + (int)menu.Tab * 1.3f + 0.7f;
+            if (!_tabs.Contains(menu.Tab) && Time >= readyAt)
+            {
+                Save(device, Path.Combine(_dir, "menu-" + GameMenuState.TabLabel(menu.Tab).ToLowerInvariant() + ".png"));
+                _tabs.Add(menu.Tab);
+            }
         }
         var localSeated = state != null && state.Students.Where(s => s.RoomSide == state.LocalSide).All(s => s.Seated);
         if (!_live && state?.Phase == GamePhase.Period && localSeated && state.TimeRemaining < state.PeriodDuration - 0.6f)
@@ -1900,19 +2086,23 @@ internal sealed class CaptureDirector
             Save(device, Path.Combine(_dir, "live-class-period.png"));
             _live = true;
         }
+        if (!_hall && state?.Phase == GamePhase.Rotation)
+        {
+            Save(device, Path.Combine(_dir, "hallway-rotation.png"));
+            _hall = true;
+        }
         if (!_exam && state?.Phase == GamePhase.Exam && state.ExamSummary != null &&
             (state.ExamRevealCount >= state.ExamSummary.StudentResults.Count || state.ExamRevealTimer > 2.4f))
         {
             Save(device, Path.Combine(_dir, "exam-day-upgrades.png"));
             _exam = true;
         }
-        if (frame % 2 == 0 && Time < 56f)
+        if (!_finale && state?.Phase == GamePhase.Finale)
         {
-            var frames = Path.Combine(_dir, "frames");
-            Directory.CreateDirectory(frames);
-            Save(device, Path.Combine(frames, $"f{_videoFrames:0000}.png"));
-            _videoFrames++;
+            Save(device, Path.Combine(_dir, "year-finale.png"));
+            _finale = true;
         }
+        _ = frame;
     }
 
     private static void Save(GraphicsDevice device, string path)
