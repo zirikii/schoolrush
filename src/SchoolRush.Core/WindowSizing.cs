@@ -79,7 +79,7 @@ public sealed class WindowMemory(GameSettings settings)
     }
 }
 
-/// <summary>Spots F11 and Alt+Enter, and says when the game must not also see that Enter.</summary>
+/// <summary>Spots the full screen key (F11, or its stand-in on a Mac) and Alt+Enter, and says when the game must not also see that Enter.</summary>
 public sealed class FullscreenShortcut
 {
     private bool _wasDown;

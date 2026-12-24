@@ -36,6 +36,13 @@ public sealed class AudioBank : IDisposable
 
     public bool Muted => _muted || !_hasDevice;
 
+    /// <summary>Why the game is silent on this machine, or null while sound works.</summary>
+    public string? DeviceError { get; private set; }
+
+    /// <summary>Clips that could be loaded, out of all the music, effects and voices there are.</summary>
+    public (int Loaded, int Expected) ClipCount => (_music.Count + _sfx.Count + _voices.Count,
+        Enum.GetValues<MusicTrack>().Length + Enum.GetValues<SfxClip>().Length + Enum.GetValues<VoiceLine>().Length);
+
     public void SetMuted(bool muted)
     {
         _muted = muted;
@@ -70,6 +77,7 @@ public sealed class AudioBank : IDisposable
         {
             // Losing the sound card mid-game must not end the game.
             _hasDevice = false;
+            DeviceError = ex.Message;
         }
     }
 
@@ -128,15 +136,17 @@ public sealed class AudioBank : IDisposable
         effect.Play(cue.Volume, pitch, 0f);
     }
 
-    private static bool TryOpenDevice()
+    private bool TryOpenDevice()
     {
         try
         {
             SoundEffect.Initialize();
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            DeviceError = ex.Message;
+            Console.Error.WriteLine($"Playing without sound: {ex.Message}");
             return false;
         }
     }

@@ -9,7 +9,11 @@
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <PublishTrimmed>false</PublishTrimmed>
     <IsAotCompatible>false</IsAotCompatible>
-    <RestoreSources></RestoreSources>
+    <!-- Building needs no packages. Publishing downloads the .NET runtime of the platform it is for. -->
+    <RestoreSources>https://api.nuget.org/v3/index.json</RestoreSources>
+    <NuGetAudit>false</NuGetAudit>
+    <!-- Numbers look the same whatever language the computer is set to, and Linux needs no libicu. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
     <DisableImplicitNuGetFallbackFolder>true</DisableImplicitNuGetFallbackFolder>
   </PropertyGroup>
 </Project>

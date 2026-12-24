@@ -1,0 +1,20 @@
+<Project>
+  <!-- Turns a macOS publish into SchoolRush.app. Works from any system, but only a Mac can sign the result. -->
+  <Target Name="BundleMacApp" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
+    <PropertyGroup>
+      <MacApp>$(PublishDir)SchoolRush.app</MacApp>
+    </PropertyGroup>
+    <RemoveDir Directories="$(MacApp)" />
+    <ItemGroup>
+      <MacResource Include="$(PublishDir)Content/**/*" />
+      <MacProgram Include="$(PublishDir)*" />
+    </ItemGroup>
+    <Move SourceFiles="@(MacResource)" DestinationFiles="@(MacResource->'$(MacApp)/Contents/Resources/Content/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Move SourceFiles="@(MacProgram)" DestinationFolder="$(MacApp)/Contents/MacOS" />
+    <RemoveDir Directories="$(PublishDir)Content" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)Info.plist" DestinationFolder="$(MacApp)/Contents" />
+    <!-- Apple Silicon refuses to start a program with no signature. An ad-hoc one ("-") is enough for that, but not for Gatekeeper. -->
+    <Exec Condition="$([MSBuild]::IsOSPlatform('OSX'))" Command="codesign --force --deep --sign - &quot;$(MacApp)&quot; &amp;&amp; codesign --verify --deep --strict &quot;$(MacApp)&quot;" />
+    <Warning Condition="!$([MSBuild]::IsOSPlatform('OSX'))" Text="SchoolRush.app is not signed, so Apple Silicon Macs will not start it. On the Mac, run: codesign --force --deep --sign - SchoolRush.app" />
+  </Target>
+</Project>

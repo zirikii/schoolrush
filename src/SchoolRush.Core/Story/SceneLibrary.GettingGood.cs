@@ -273,7 +273,7 @@ public static partial class SceneLibrary
     {
         const string trophySpot = "spot_behind_case", exitSpot = "spot_courtyard_doors";
         ScenePoint dormDoor = new(2.8f, 12.6f), trophies = new(18.0f, 4.0f), exit = new(16.4f, 12.8f);
-        const string howTo = "Hold [Ctrl] to sneak, and stay out of the light.";
+        var howTo = $"Hold {KeyHints.Sneak} to sneak, and stay out of the light.";
 
         // Anyone who had tea with him on the first night gets one warning before it counts.
         bool LetsOff(SceneStage stage)
