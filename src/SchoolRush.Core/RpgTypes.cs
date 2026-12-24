@@ -16,7 +16,8 @@ public enum ZoneId
     ClassroomsHallway,
     Courtyard,
     Rooftop,
-    GangHangout
+    GangHangout,
+    SchoolFairMaze
 }
 
 public enum DayOfWeekId
@@ -95,7 +96,11 @@ public enum PropKind
     BadgeLockbox,
     RedChalkGraffiti,
     CrateBarricade,
-    BoilerConsole
+    BoilerConsole,
+    CottonCandyStall,
+    FunhouseMirror,
+    DunkTank,
+    ConfettiCannon
 }
 
 public enum ZoneTileKind
@@ -119,7 +124,9 @@ public enum ZoneTileKind
     ShedWall,
     StairsUp,
     StairsDown,
-    PortalMat
+    PortalMat,
+    FairGround,
+    MirrorWall
 }
 
 public enum MultiplayerMode
@@ -140,7 +147,15 @@ public enum SimSoundEvent
     MilestoneComplete,
     Sleep,
     DialogueAdvance,
-    Error
+    Error,
+    AttackLight,
+    AttackHeavy,
+    DodgeRoll,
+    BlockParry,
+    GadgetThrow,
+    EnemyHit,
+    PlayerHurt,
+    BossVictory
 }
 
 public readonly record struct RpgInputState(
@@ -152,7 +167,12 @@ public readonly record struct RpgInputState(
     bool InteractPressed = false,
     bool ActionPressed = false,
     bool DodgePressed = false,
-    bool Sneak = false);
+    bool Sneak = false,
+    bool LightAttackPressed = false,
+    bool HeavyAttackPressed = false,
+    bool BlockHeld = false,
+    bool GadgetPressed = false,
+    int HotbarSelect = -1);
 
 public sealed class PlayerState
 {
@@ -283,6 +303,8 @@ public sealed class GameState
     public HashSet<string> ClubsJoined { get; set; } = [];
     public int ExamsPassed { get; set; }
     public string? ActiveEncounterId { get; set; }
+    public CombatState? Combat { get; set; }
+    public Act1VictorySummary? Act1Victory { get; set; }
     public string? ToastMessage { get; set; }
     public float ToastTimer { get; set; }
     public int ZoneTransitionCounter { get; set; }

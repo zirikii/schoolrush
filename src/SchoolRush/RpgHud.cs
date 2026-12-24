@@ -24,17 +24,25 @@ public sealed class RpgHud
         int mouseX,
         int mouseY,
         bool menuOpen,
-        float time)
+        float time,
+        CombatRenderer? combatRenderer = null)
     {
         DrawVitals(state, time);
         DrawObjectivePin(state);
         DrawClockAndChips(state);
 
-        if (state.ToastMessage != null)
+        var inCombat = CombatSystem.IsInActiveCombat(state, state.LocalPlayerId);
+        if (!inCombat && state.ToastMessage != null)
         {
             var toast = HudLayout.ToastBanner();
             _skin.TooltipCard(toast, false);
             _skin.HudText(UiSkin.Trim(state.ToastMessage, 64), toast.X + 14, toast.Y + 11, 1, UiSkin.Ink);
+        }
+
+        if (state.Act1Victory is { Showing: true })
+        {
+            combatRenderer?.DrawAct1Victory(state, mouseX, mouseY);
+            return;
         }
 
         var dialogue = RpgSimulation.GetDialogue(state, state.LocalPlayerId);
@@ -44,14 +52,21 @@ public sealed class RpgHud
         }
         else if (!menuOpen)
         {
-            if (prompt != null)
+            if (inCombat)
             {
-                var pill = HudLayout.InteractPill();
-                _skin.TooltipCard(pill, true);
-                var tx = pill.CenterX - UiSkin.TextWidth(prompt.Label, 1) / 2;
-                _skin.HudText(prompt.Label, tx, pill.Y + 9, 1, UiSkin.Ink);
+                combatRenderer?.DrawCombatHud(state, mouseX, mouseY, time);
             }
-            DrawHotbar(state, settings, mouseX, mouseY);
+            else
+            {
+                if (prompt != null)
+                {
+                    var pill = HudLayout.InteractPill();
+                    _skin.TooltipCard(pill, true);
+                    var tx = pill.CenterX - UiSkin.TextWidth(prompt.Label, 1) / 2;
+                    _skin.HudText(prompt.Label, tx, pill.Y + 9, 1, UiSkin.Ink);
+                }
+                DrawHotbar(state, settings, mouseX, mouseY);
+            }
         }
     }
 

@@ -21,6 +21,7 @@ public sealed class SchoolRushGame : Game
     private AudioBank _audio = null!;
     private UiSkin _skin = null!;
     private ZoneRenderer _zoneRenderer = null!;
+    private CombatRenderer _combatRenderer = null!;
     private RpgHud _hud = null!;
     private MinigameOverlay _overlay = null!;
     private RenderTarget2D? _worldTarget;
@@ -57,7 +58,9 @@ public sealed class SchoolRushGame : Game
     {
         _options = options;
         _settings = GameSettings.Load();
-        _viewScale = (options.CaptureDir != null || options.CaptureSlice2Dir != null) ? options.CaptureViewScale : Math.Min(_settings.WindowScale, FitScaleToDisplay());
+        _viewScale = (options.CaptureDir != null || options.CaptureSlice2Dir != null || options.CaptureCombatDir != null || options.CaptureFinalDir != null)
+            ? options.CaptureViewScale
+            : Math.Min(_settings.WindowScale, FitScaleToDisplay());
         _viewTransform = Matrix.CreateScale(_viewScale);
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -67,15 +70,25 @@ public sealed class SchoolRushGame : Game
         };
         IsMouseVisible = true;
         Window.Title = "School Rush - Act 1: Willow Creek Boarding High";
-        if (!string.IsNullOrWhiteSpace(options.CaptureSlice2Dir))
+        if (!string.IsNullOrWhiteSpace(options.CaptureFinalDir))
+        {
+            Directory.CreateDirectory(options.CaptureFinalDir);
+            _capture = new CaptureDirector(options.CaptureFinalDir, CaptureMode.FinalShowcase);
+        }
+        else if (!string.IsNullOrWhiteSpace(options.CaptureSlice2Dir))
         {
             Directory.CreateDirectory(options.CaptureSlice2Dir);
-            _capture = new CaptureDirector(options.CaptureSlice2Dir, slice2: true);
+            _capture = new CaptureDirector(options.CaptureSlice2Dir, CaptureMode.Slice2);
+        }
+        else if (!string.IsNullOrWhiteSpace(options.CaptureCombatDir))
+        {
+            Directory.CreateDirectory(options.CaptureCombatDir);
+            _capture = new CaptureDirector(options.CaptureCombatDir, CaptureMode.CombatShowcase);
         }
         else if (!string.IsNullOrWhiteSpace(options.CaptureDir))
         {
             Directory.CreateDirectory(options.CaptureDir);
-            _capture = new CaptureDirector(options.CaptureDir, slice2: false);
+            _capture = new CaptureDirector(options.CaptureDir, CaptureMode.CoreTour);
         }
     }
 
@@ -87,6 +100,7 @@ public sealed class SchoolRushGame : Game
         _audio.SetVolume(_settings.Volume);
         _skin = new UiSkin(_batch, _art) { ViewScale = _viewScale };
         _zoneRenderer = new ZoneRenderer(_batch, _art);
+        _combatRenderer = new CombatRenderer(_batch, _art, _skin);
         _hud = new RpgHud(_skin);
         _overlay = new MinigameOverlay(_batch, _art, _skin);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
@@ -104,8 +118,23 @@ public sealed class SchoolRushGame : Game
 
         if (_capture != null)
         {
-            if (_capture.Slice2) RunCaptureSlice2(dt);
-            else RunCapture(dt);
+            switch (_capture.Mode)
+            {
+                case CaptureMode.Slice2:
+                    RunCaptureSlice2(dt);
+                    break;
+                case CaptureMode.CombatShowcase:
+                    RunCapture(dt);
+                    break;
+                case CaptureMode.FinalShowcase:
+                    RunCaptureFinal(dt);
+                    break;
+                case CaptureMode.CoreTour:
+                    RunCapture(dt);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(_capture.Mode), _capture.Mode, "Unhandled capture mode.");
+            }
         }
         else if (_screen == Screen.Title)
         {
@@ -270,7 +299,18 @@ public sealed class SchoolRushGame : Game
             _audio.Play("click", 0.4f);
         }
 
-        var localInput = ReadPlayInput(keys, pad);
+        if (state.Act1Victory is { Showing: true })
+        {
+            if (Pressed(keys, Keys.Space) || Pressed(keys, Keys.Enter) ||
+                (Clicked(mouse) && CombatRenderer.Act1VictoryContinueButton().Contains(mouse.X, mouse.Y)))
+            {
+                RpgSimulation.DismissAct1Victory(state);
+                _audio.Play("click", 0.5f);
+            }
+            return;
+        }
+
+        var localInput = ReadPlayInput(state, keys, mouse, pad);
 
         if (state.Mode == MultiplayerMode.Solo)
         {
@@ -285,7 +325,16 @@ public sealed class SchoolRushGame : Game
                 [1] = _guestInput
             };
             RpgSimulation.Step(state, inputs, dt, events);
-            _guestInput = _guestInput with { InteractPressed = false, ActionPressed = false, DodgePressed = false };
+            _guestInput = _guestInput with
+            {
+                InteractPressed = false,
+                ActionPressed = false,
+                DodgePressed = false,
+                LightAttackPressed = false,
+                HeavyAttackPressed = false,
+                GadgetPressed = false,
+                HotbarSelect = -1
+            };
             _netTick += dt;
             if (_netTick >= 0.05f && _lan?.Connected == true)
             {
@@ -453,7 +502,7 @@ public sealed class SchoolRushGame : Game
 
         var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
         var hasOverlay = SchoolLifeSystems.HasActiveSession(state, state.LocalPlayerId);
-        var prompt = _menu.Open || hasOverlay || RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId)
+        var prompt = _menu.Open || hasOverlay || RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) || CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)
             ? null
             : RpgSimulation.FindNearbyInteractable(state, state.LocalPlayerId);
 
@@ -461,7 +510,8 @@ public sealed class SchoolRushGame : Game
         GraphicsDevice.Clear(new Color(44, 28, 18));
         _batch.End();
         BeginSprites(applyViewScale: false);
-        _zoneRenderer.DrawZone(state, zone, _camX, _camY, _time, prompt, _overlay);
+        var (shakeX, shakeY) = CombatSystem.GetCameraShakeOffset(state.Combat, _time);
+        _zoneRenderer.DrawZone(state, zone, _camX + shakeX, _camY + shakeY, _time, prompt, _overlay, _combatRenderer);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);
@@ -477,7 +527,7 @@ public sealed class SchoolRushGame : Game
         }
 
         var mouse = MapMouse(Mouse.GetState());
-        _hud.DrawWorldChrome(state, _settings, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time);
+        _hud.DrawWorldChrome(state, _settings, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
         if (hasOverlay)
         {
             _overlay.DrawOverlay(state, mouse.X, mouse.Y, _time);
@@ -629,23 +679,50 @@ public sealed class SchoolRushGame : Game
         try { _graphics.ApplyChanges(); } catch (Exception) { }
     }
 
-    private RpgInputState ReadPlayInput(KeyboardState keys, GamePadState pad) => new(
-        Up: InputMap.Down(keys, _settings, GameAction.MoveUp) || pad.ThumbSticks.Left.Y > 0.4f || pad.DPad.Up == ButtonState.Pressed,
-        Down: InputMap.Down(keys, _settings, GameAction.MoveDown) || pad.ThumbSticks.Left.Y < -0.4f || pad.DPad.Down == ButtonState.Pressed,
-        Left: InputMap.Down(keys, _settings, GameAction.MoveLeft) || pad.ThumbSticks.Left.X < -0.4f || pad.DPad.Left == ButtonState.Pressed,
-        Right: InputMap.Down(keys, _settings, GameAction.MoveRight) || pad.ThumbSticks.Left.X > 0.4f || pad.DPad.Right == ButtonState.Pressed,
-        Sprint: InputMap.Down(keys, _settings, GameAction.Dash) || pad.Buttons.B == ButtonState.Pressed,
-        InteractPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released),
-        ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz) || (pad.Buttons.X == ButtonState.Pressed && _prevPad.Buttons.X == ButtonState.Released),
-        DodgePressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Dash),
-        Sneak: keys.IsKeyDown(Keys.C) || keys.IsKeyDown(Keys.LeftControl) || pad.Buttons.LeftShoulder == ButtonState.Pressed);
+    private RpgInputState ReadPlayInput(GameState state, KeyboardState keys, MouseState mouse, GamePadState pad)
+    {
+        var inCombat = CombatSystem.IsInActiveCombat(state, state.LocalPlayerId);
+        var hotbar = -1;
+        if (Pressed(keys, Keys.D1)) hotbar = 0;
+        else if (Pressed(keys, Keys.D2)) hotbar = 1;
+        else if (Pressed(keys, Keys.D3)) hotbar = 2;
+        else if (Pressed(keys, Keys.D4)) hotbar = 3;
+        else if (Pressed(keys, Keys.D5)) hotbar = 4;
 
-    /// <summary>Scripted traversal across all 5 Willow Creek zones + Case Board for headless captures.</summary>
+        var leftClick = Clicked(mouse);
+        var rightClick = mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released;
+
+        return new RpgInputState(
+            Up: InputMap.Down(keys, _settings, GameAction.MoveUp) || pad.ThumbSticks.Left.Y > 0.4f || pad.DPad.Up == ButtonState.Pressed,
+            Down: InputMap.Down(keys, _settings, GameAction.MoveDown) || pad.ThumbSticks.Left.Y < -0.4f || pad.DPad.Down == ButtonState.Pressed,
+            Left: InputMap.Down(keys, _settings, GameAction.MoveLeft) || pad.ThumbSticks.Left.X < -0.4f || pad.DPad.Left == ButtonState.Pressed,
+            Right: InputMap.Down(keys, _settings, GameAction.MoveRight) || pad.ThumbSticks.Left.X > 0.4f || pad.DPad.Right == ButtonState.Pressed,
+            Sprint: InputMap.Down(keys, _settings, GameAction.Dash) || pad.Buttons.B == ButtonState.Pressed,
+            InteractPressed: !inCombat && (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released))
+                || (inCombat && Pressed(keys, Keys.E)),
+            ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz),
+            DodgePressed: (inCombat && (Pressed(keys, Keys.Space) || (pad.Buttons.B == ButtonState.Pressed && _prevPad.Buttons.B == ButtonState.Released)))
+                || Pressed(keys, Keys.LeftShift),
+            Sneak: !inCombat && (keys.IsKeyDown(Keys.C) || keys.IsKeyDown(Keys.LeftControl) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
+            LightAttackPressed: inCombat && (Pressed(keys, Keys.J) || leftClick || (pad.Buttons.X == ButtonState.Pressed && _prevPad.Buttons.X == ButtonState.Released)),
+            HeavyAttackPressed: inCombat && (Pressed(keys, Keys.K) || rightClick || (pad.Buttons.Y == ButtonState.Pressed && _prevPad.Buttons.Y == ButtonState.Released)),
+            BlockHeld: inCombat && (keys.IsKeyDown(Keys.L) || keys.IsKeyDown(Keys.Q) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
+            GadgetPressed: inCombat && (Pressed(keys, Keys.F) || (pad.Buttons.RightShoulder == ButtonState.Pressed && _prevPad.Buttons.RightShoulder == ButtonState.Released)),
+            HotbarSelect: hotbar);
+    }
+
+    /// <summary>Scripted traversal across all 5 Willow Creek zones + Case Board, or full Slice 3 Combat Showcase.</summary>
     private void RunCapture(float dt)
     {
         if (_capture == null) return;
         _capture.Time += dt;
         var t = _capture.Time;
+
+        if (_capture.CombatShowcase)
+        {
+            RunCombatShowcaseCapture(dt, t);
+            return;
+        }
 
         if (_screen == Screen.Title && t > 1.2f)
         {
@@ -729,6 +806,130 @@ public sealed class SchoolRushGame : Game
         }
 
         if (t > 18.2f) Exit();
+    }
+
+    private void RunCombatShowcaseCapture(float dt, float t)
+    {
+        if (_capture == null) return;
+        var events = new List<SimSoundEvent>();
+
+        if (_state == null)
+        {
+            StartSolo();
+            var st = _state!;
+            st.Sidekick.Recruited = true;
+            st.Sidekick.Following = true;
+            st.Npcs.First(n => n.Id == NpcId.Danny).FriendshipHearts = 3;
+            st.Npcs.First(n => n.Id == NpcId.UncleLou).FriendshipHearts = 2;
+            st.Npcs.First(n => n.Id == NpcId.Rocco).FriendshipHearts = 3;
+            st.Npcs.First(n => n.Id == NpcId.Nadia).FriendshipHearts = 2;
+            CaseBoard.CompleteMilestone(st, MilestoneId.TransferArrival, 0);
+            CaseBoard.AddClue(st, "badge_stolen", "Stolen Mayor's Star Badge", "Vanished from the trophy case.", ZoneId.ClassroomsHallway, 0);
+            CaseBoard.CompleteMilestone(st, MilestoneId.HandlerBriefing, 0);
+            CaseBoard.AddClue(st, "mercer_probation", "Front-Row Probation", "Watched by Ms. Mercer.", ZoneId.ClassroomsHallway, 0);
+            CaseBoard.CompleteMilestone(st, MilestoneId.CaughtCheating, 0);
+            CaseBoard.AddClue(st, "locker_whisper", "Locker Tip", "Rocco in Courtyard.", ZoneId.ClassroomsHallway, 0);
+            CaseBoard.CompleteMilestone(st, MilestoneId.CoverForSidekick, 0);
+            CombatSystem.StartEncounter(st, CombatEncounterId.EarlyBullyAmbush, 0, events);
+            SnapCameraToLocalPlayer();
+        }
+
+        var state = _state!;
+        RpgInputState input = default;
+
+        // Scene 1 (0..3.6s): Early Bully Clash vs Lv 4 Rocco in Courtyard
+        if (t < 3.6f)
+        {
+            input = new RpgInputState(Right: true, LightAttackPressed: ((int)(t * 5) % 2 == 0), BlockHeld: t > 1.8f && t < 2.4f);
+        }
+        // Scene 2 (3.6..7.6s): Lv 3+ Rooftop Showdown with Chalk-Cloud Stun + Heavy Smash
+        else if (t >= 3.6f && !_capture.StageTriggered(2))
+        {
+            SkillSystem.AwardXp(state, SkillId.Combat, 200);
+            SkillSystem.AwardXp(state, SkillId.Investigation, 120);
+            SkillSystem.AwardXp(state, SkillId.Charm, 80);
+            CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, 0);
+            CaseBoard.CompleteMilestone(state, MilestoneId.TrainAndLevelUp, 0);
+            CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, 0, events);
+            state.LocalPlayer.HotbarIndex = 0; // Chalk Cloud
+            SnapCameraToLocalPlayer();
+        }
+        else if (t is >= 3.6f and < 7.6f)
+        {
+            var throwChalk = t > 4.4f && !_capture.StageTriggered(21);
+            var heavy = t > 5.4f && !_capture.StageTriggered(22);
+            var dodge = t > 6.3f && !_capture.StageTriggered(23);
+            input = new RpgInputState(
+                Right: t < 5.0f,
+                Up: dodge,
+                GadgetPressed: throwChalk,
+                HeavyAttackPressed: heavy,
+                LightAttackPressed: t > 4.8f && ((int)(t * 6) % 2 == 0),
+                DodgePressed: dodge);
+        }
+        // Scene 3 (7.6..11.2s): Gang Hangout Raid vs Goons & Lieutenant + Walkie Decoy
+        else if (t >= 7.6f && !_capture.StageTriggered(3))
+        {
+            CaseBoard.AddClue(state, "viper_shed", "Rocco's Shed Key", "Unlocked shed gate.", ZoneId.Rooftop, 0);
+            CaseBoard.CompleteMilestone(state, MilestoneId.RooftopShowdown, 0);
+            state.WorldFlags.Add("shed_gate_unlocked");
+            CombatSystem.StartEncounter(state, CombatEncounterId.GangHangoutRaid, 0, events);
+            state.LocalPlayer.HotbarIndex = 1; // Walkie Decoy
+            SnapCameraToLocalPlayer();
+        }
+        else if (t is >= 7.6f and < 11.2f)
+        {
+            var throwDecoy = t > 8.4f && !_capture.StageTriggered(31);
+            var throwStink = t > 9.4f && !_capture.StageTriggered(32);
+            if (throwStink) state.LocalPlayer.HotbarIndex = 2;
+            input = new RpgInputState(
+                Right: t < 9.8f,
+                GadgetPressed: throwDecoy || throwStink,
+                LightAttackPressed: t > 8.8f && ((int)(t * 6) % 2 == 0));
+        }
+        // Scene 4 (11.2..15.2s): School Fair Maze Finale vs Viper Crane + Confetti Cannon!
+        else if (t >= 11.2f && !_capture.StageTriggered(4))
+        {
+            CaseBoard.AddClue(state, "fair_maze_map", "Viper's Ledger", "Fairground handoff.", ZoneId.GangHangout, 0);
+            CaseBoard.CompleteMilestone(state, MilestoneId.GangLeaderLead, 0);
+            CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, 0, events);
+            state.LocalPlayer.WorldX = 12.6f;
+            state.LocalPlayer.WorldY = 9.2f;
+            SnapCameraToLocalPlayer();
+        }
+        else if (t is >= 11.2f and < 15.2f)
+        {
+            if (t > 12.3f && !_capture.StageTriggered(41) && state.Combat != null)
+            {
+                SchoolFairMaze.FireConfettiCannon(state, state.Combat, events, manual: true);
+            }
+            input = new RpgInputState(
+                Up: t < 13.0f,
+                HeavyAttackPressed: t > 13.0f && !_capture.StageTriggered(42),
+                LightAttackPressed: t > 12.6f && ((int)(t * 6) % 2 == 0));
+        }
+        // Scene 5 (15.2..17.2s): Act 1 Complete Victory Dossier!
+        else if (t >= 15.2f && !_capture.StageTriggered(5))
+        {
+            if (state.Combat != null)
+            {
+                foreach (var e in state.Combat.Enemies) e.Hp = 0f;
+            }
+        }
+
+        RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input }, dt, events);
+        if (state.ZoneTransitionCounter != _lastTransitionCounter)
+        {
+            _lastTransitionCounter = state.ZoneTransitionCounter;
+            _zoneFade = 0f;
+            SnapCameraToLocalPlayer();
+        }
+        else
+        {
+            SmoothCameraToLocalPlayer(dt);
+        }
+
+        if (t > 17.2f) Exit();
     }
 
     private static float FitScaleToDisplay()
@@ -885,17 +1086,197 @@ public sealed class SchoolRushGame : Game
         if (t > 7.4f) Exit();
     }
 
-    private sealed class CaptureDirector(string dir, bool slice2)
+    private enum CaptureMode { CoreTour, Slice2, CombatShowcase, FinalShowcase }
+
+    /// <summary>Full Act 1 unified showcase tour capturing all 9 key moments + video reel.</summary>
+    private void RunCaptureFinal(float dt)
+    {
+        if (_capture == null) return;
+        _capture.Time += dt;
+        var t = _capture.Time;
+        var events = new List<SimSoundEvent>();
+
+        if (_screen == Screen.Title)
+        {
+            if (t > 1.8f)
+            {
+                StartSolo();
+                if (_state != null)
+                {
+                    _state.WorldFlags.Add("shed_gate_unlocked");
+                    _state.Money = 95;
+                }
+            }
+            return;
+        }
+
+        var state = _state;
+        if (state == null) return;
+        var p = state.LocalPlayer;
+
+        // 1.8s - 3.8s: Dorm Room (with disguised corkboard & cozy decor)
+        if (t is >= 1.8f and < 3.8f)
+        {
+            if (!_capture.StageTriggered(1))
+            {
+                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.DormRoom, 5.5f, 6.2f);
+                DormCustomization.ToggleCorkboardDisguise(state, 0, events);
+                state.Clock.SetTime(8, 15);
+            }
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Right: t < 2.5f) }, dt, events);
+        }
+        // 3.8s - 6.0s: Autumn Courtyard (weeping willows, Rocco, Tessa, Fairground Arch)
+        else if (t is >= 3.8f and < 6.0f)
+        {
+            if (!_capture.StageTriggered(2))
+            {
+                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.Courtyard, 11.5f, 10.0f);
+                state.Clock.SetTime(13, 20);
+            }
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Right: t < 4.5f) }, dt, events);
+        }
+        // 6.0s - 8.4s: Curfew Stealth after 22:00 with Warden Mr. Pembrook's yellow flashlight cone
+        else if (t is >= 6.0f and < 8.4f)
+        {
+            if (!_capture.StageTriggered(3))
+            {
+                SchoolLifeSystems.CloseSession(state, 0);
+                state.Clock.SetTime(22, 30);
+                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.ClassroomsHallway, 7.2f, 9.8f);
+                state.CurfewPatrol.Active = true;
+                state.CurfewPatrol.Zone = ZoneId.ClassroomsHallway;
+                state.CurfewPatrol.WorldX = 11.8f;
+                state.CurfewPatrol.WorldY = 9.5f;
+                state.CurfewPatrol.FacingAngle = MathF.PI;
+                p.IsSneaking = true;
+            }
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Left: t < 6.7f, Sneak: true) }, dt, events);
+        }
+        // 8.4s - 10.6s: Study-vs-Cheat Exam minigame in Homeroom
+        else if (t is >= 8.4f and < 10.6f)
+        {
+            if (!_capture.StageTriggered(4))
+            {
+                state.CurfewPatrol.Active = false;
+                p.IsSneaking = false;
+                state.Clock.SetTime(9, 15);
+                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.ClassroomsHallway, 5.5f, 5.5f);
+                SchoolLifeSystems.StartExamSession(state, 0, ExamKind.FridayQuiz, events);
+            }
+            SchoolLifeSystems.StepActiveSessions(state, dt);
+        }
+        // 10.6s - 12.8s: Tessa's School Black Market
+        else if (t is >= 10.6f and < 12.8f)
+        {
+            if (!_capture.StageTriggered(5))
+            {
+                SchoolLifeSystems.CloseSession(state, 0);
+                state.Clock.SetTime(16, 10);
+                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.Courtyard, 19.5f, 11.2f);
+                SchoolLifeSystems.OpenBlackMarket(state, 0, events);
+            }
+            SchoolLifeSystems.StepActiveSessions(state, dt);
+        }
+        // 12.8s - 16.2s: Rooftop Showdown with Rocco + Chalk Smoke Bomb
+        else if (t is >= 12.8f and < 16.2f)
+        {
+            if (!_capture.StageTriggered(6))
+            {
+                SchoolLifeSystems.CloseSession(state, 0);
+                state.Clock.SetTime(17, 30);
+                while (SkillSystem.GetLevel(state, SkillId.Combat) < 4)
+                    SkillSystem.AwardXp(state, SkillId.Combat, 60);
+                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.Rooftop, 7.5f, 7.5f);
+                CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, events);
+                p.HotbarIndex = 0;
+            }
+            var useGadget = !_capture.StageTriggered(61) && t > 13.8f;
+            var heavy = !_capture.StageTriggered(62) && t > 14.3f;
+            var light = ((int)(t * 5f)) % 2 == 0;
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState>
+            {
+                [0] = new(Right: t < 13.7f, LightAttackPressed: light && t > 13.6f, HeavyAttackPressed: heavy, GadgetPressed: useGadget)
+            }, dt, events);
+        }
+        // 16.2s - 19.6s: School Fair Maze Finale vs Viper Crane
+        else if (t is >= 16.2f and < 19.6f)
+        {
+            if (!_capture.StageTriggered(7))
+            {
+                state.Combat = null;
+                state.ActiveEncounterId = null;
+                state.Clock.SetTime(19, 45);
+                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.SchoolFairMaze, 4.5f, 11.5f);
+                CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, events);
+                p.WorldX = 13.6f;
+                p.WorldY = 8.4f;
+                p.HotbarIndex = 1;
+            }
+            var useGadget = !_capture.StageTriggered(71) && t > 17.2f;
+            var light = ((int)(t * 5f)) % 2 == 0;
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState>
+            {
+                [0] = new(Right: t < 17.0f, LightAttackPressed: light && t > 17.1f, GadgetPressed: useGadget)
+            }, dt, events);
+        }
+        // 19.6s - 22.0s: Act 1 Victory Screen (Mayor's Star Badge Recovered!)
+        else if (t >= 19.6f)
+        {
+            if (!_capture.StageTriggered(8))
+            {
+                if (state.Combat != null)
+                {
+                    foreach (var enemy in state.Combat.Enemies)
+                    {
+                        enemy.Hp = 0f;
+                        enemy.Defeated = true;
+                    }
+                }
+                RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = default }, 0.05f, events);
+            }
+        }
+
+        UpdateCamera(state, dt);
+        if (t > 21.8f) Exit();
+    }
+
+    private sealed class CaptureDirector(string dir, CaptureMode mode)
     {
         private readonly string _dir = dir;
         private readonly HashSet<string> _saved = [];
-        public bool Slice2 { get; } = slice2;
+        private readonly HashSet<int> _stages = [];
+        public CaptureMode Mode { get; } = mode;
+        public bool CombatShowcase => Mode == CaptureMode.CombatShowcase;
         public float Time { get; set; }
         public bool HasSaved(string file) => _saved.Contains(file);
+        public bool StageTriggered(int stage) => !_stages.Add(stage);
 
         public void MaybeSave(GraphicsDevice device, Screen screen, GameState? state, GameMenuState menu)
         {
-            if (Slice2)
+            if (Mode == CaptureMode.FinalShowcase)
+            {
+                if (screen == Screen.Title && Time > 0.8f)
+                    SaveOnce(device, "title-screen.png");
+                if (state == null) return;
+                if (Time > 2.6f && state.LocalPlayer.Zone == ZoneId.DormRoom)
+                    SaveOnce(device, "dorm-room.png");
+                if (Time > 4.8f && state.LocalPlayer.Zone == ZoneId.Courtyard && !SchoolLifeSystems.HasActiveSession(state, 0))
+                    SaveOnce(device, "courtyard.png");
+                if (Time > 7.2f && state.CurfewPatrol.Active)
+                    SaveOnce(device, "curfew-stealth.png");
+                if (Time > 9.4f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.Exam)
+                    SaveOnce(device, "study-vs-cheat-exam.png");
+                if (Time > 11.6f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.BlackMarket)
+                    SaveOnce(device, "tessa-black-market.png");
+                if (Time > 14.8f && state.Combat?.EncounterId == CombatEncounterId.RooftopShowdown)
+                    SaveOnce(device, "rooftop-showdown.png");
+                if (Time > 18.0f && state.Combat?.EncounterId == CombatEncounterId.SchoolFairFinale)
+                    SaveOnce(device, "fair-maze-finale.png");
+                if (Time > 20.5f && state.Act1Victory is { Showing: true })
+                    SaveOnce(device, "act1-victory.png");
+                return;
+            }
+            if (Mode == CaptureMode.Slice2)
             {
                 if (state == null) return;
                 if (Time > 0.7f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.DormEditor)
@@ -908,6 +1289,21 @@ public sealed class SchoolRushGame : Game
                     SaveOnce(device, "clubs-and-jobs.png");
                 if (Time > 6.6f && SchoolLifeSystems.GetSession(state, 0)?.Kind == ActivityKind.BlackMarket)
                     SaveOnce(device, "tessa-black-market.png");
+                return;
+            }
+            if (Mode == CaptureMode.CombatShowcase)
+            {
+                if (state == null) return;
+                if (Time > 1.8f && state.Combat?.EncounterId == CombatEncounterId.EarlyBullyAmbush)
+                    SaveOnce(device, "early-bully-clash.png");
+                if (Time > 5.0f && state.Combat?.EncounterId == CombatEncounterId.RooftopShowdown)
+                    SaveOnce(device, "rooftop-showdown-chalk.png");
+                if (Time > 9.6f && state.Combat?.EncounterId == CombatEncounterId.GangHangoutRaid)
+                    SaveOnce(device, "gang-hangout-raid.png");
+                if (Time > 13.0f && state.Combat?.EncounterId == CombatEncounterId.SchoolFairFinale)
+                    SaveOnce(device, "fair-maze-finale.png");
+                if (Time > 15.8f && state.Act1Victory is { Showing: true })
+                    SaveOnce(device, "act1-victory.png");
                 return;
             }
 

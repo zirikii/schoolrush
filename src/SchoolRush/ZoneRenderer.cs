@@ -32,7 +32,15 @@ public sealed class ZoneRenderer
         _art = art;
     }
 
-    public void DrawZone(GameState state, ZoneDefinition zone, float camX, float camY, float time, InteractablePrompt? prompt, MinigameOverlay? overlay = null)
+    public void DrawZone(
+        GameState state,
+        ZoneDefinition zone,
+        float camX,
+        float camY,
+        float time,
+        InteractablePrompt? prompt,
+        MinigameOverlay? overlay = null,
+        CombatRenderer? combatRenderer = null)
     {
         var ox = -(int)MathF.Round(camX);
         var oy = -(int)MathF.Round(camY);
@@ -41,6 +49,7 @@ public sealed class ZoneRenderer
         DrawWallDecor(zone, ox, oy);
         DrawPortals(state, zone, ox, oy, time);
         overlay?.DrawDormWorldExtras(state, zone, ox, oy, time);
+        combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
         var draws = new List<(float Y, int Order, Action Draw)>();
 
@@ -52,10 +61,15 @@ public sealed class ZoneRenderer
             draws.Add((sortY, draws.Count, () => DrawProp(state, captured, ox, oy, time)));
         }
 
+        var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
         foreach (var npc in state.Npcs)
         {
             if (npc.Zone != zone.Id) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
+                continue;
+            // Hide peaceful NPC duplicate when that boss is currently fighting in this zone
+            if (inZoneCombat && (npc.Id == NpcId.Rocco && state.Combat!.EncounterId is CombatEncounterId.EarlyBullyAmbush or CombatEncounterId.RooftopShowdown
+                || npc.Id == NpcId.ViperCrane))
                 continue;
             var captured = npc;
             var hasQuest = HasActiveMilestoneFor(state, npc.Id);
@@ -68,6 +82,8 @@ public sealed class ZoneRenderer
             draws.Add((WorldGeometry.ActorSortY(state.Sidekick.WorldY), draws.Count, () =>
                 DrawActor(3, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", false, isPlayer: false, time)));
         }
+
+        combatRenderer?.AddWorldActorDraws(state, zone.Id, ox, oy, time, draws);
 
         foreach (var p in state.Players)
         {
@@ -83,6 +99,8 @@ public sealed class ZoneRenderer
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
         foreach (var entry in draws) entry.Draw();
+
+        combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
 
         if (prompt != null && (prompt.NpcId == null || !HasActiveMilestoneFor(state, prompt.NpcId.Value)))
         {
@@ -194,6 +212,17 @@ public sealed class ZoneRenderer
                 Fill(dest.X + 4, dest.Y + 4, T - 8, T - 8, new Color(232, 184, 84) * pulse);
                 Stroke(dest.X + 4, dest.Y + 4, T - 8, T - 8, new Color(103, 42, 19));
                 break;
+            case ZoneTileKind.FairGround:
+                Fill(dest.X, dest.Y, T, T, (x + y) % 2 == 0 ? new Color(164, 128, 86) : new Color(152, 118, 78));
+                if ((x + y) % 4 == 0) Fill(dest.X + 6, dest.Y + 6, 8, 4, new Color(228, 88, 76) * 0.65f);
+                if ((x + y) % 4 == 2) Fill(dest.X + 16, dest.Y + 18, 8, 4, new Color(246, 212, 118) * 0.65f);
+                break;
+            case ZoneTileKind.MirrorWall:
+                Fill(dest.X, dest.Y, T, T, new Color(96, 142, 178));
+                Fill(dest.X + 3, dest.Y + 3, T - 6, T - 6, new Color(184, 224, 246));
+                Fill(dest.X + 6, dest.Y + 6, 8, T - 12, new Color(244, 252, 255) * 0.8f);
+                Stroke(dest.X, dest.Y, T, T, new Color(164, 112, 48));
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }
@@ -235,6 +264,13 @@ public sealed class ZoneRenderer
                 break;
             case ZoneId.Rooftop:
             case ZoneId.GangHangout:
+                break;
+            case ZoneId.SchoolFairMaze:
+                // Festive red & gold autumn fairground bunting along top brick wall
+                for (var bx = 2; bx < zone.Width - 2; bx += 2)
+                {
+                    Fill(ox + bx * T + 4, oy + T + 6, T - 8, 10, (bx / 2) % 2 == 0 ? new Color(214, 68, 58) : new Color(246, 206, 86));
+                }
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(zone.Id), zone.Id, null);
@@ -452,6 +488,36 @@ public sealed class ZoneRenderer
                 Fill(x + 14, y + 16, w - 28, 18, new Color(224, 104, 42));
                 Fill(x + 18, y + 20, w - 36, 10, new Color(255, 204, 84));
                 Stroke(x + 4, y - 16, w - 8, h + 12, new Color(42, 24, 16));
+                break;
+
+            case PropKind.CottonCandyStall:
+                Fill(x + 2, y - 14, w - 4, 22, new Color(232, 92, 118));
+                for (var sx = 4; sx < w - 6; sx += 12) Fill(x + sx, y - 14, 6, 22, new Color(255, 246, 228));
+                Fill(x + 6, y + 8, w - 12, h - 10, new Color(164, 108, 62));
+                Stroke(x + 2, y - 14, w - 4, h + 12, new Color(42, 24, 16));
+                DrawPixelText("CANDY", x + 12, y + 16, new Color(255, 246, 228));
+                break;
+
+            case PropKind.FunhouseMirror:
+                Fill(x + 2, y - 18, w - 4, h + 16, new Color(176, 126, 52));
+                Fill(x + 6, y - 14, w - 12, h + 8, new Color(184, 228, 248));
+                Fill(x + 10, y - 10, 10, h, new Color(245, 252, 255) * 0.85f);
+                Stroke(x + 2, y - 18, w - 4, h + 16, new Color(42, 24, 16));
+                break;
+
+            case PropKind.DunkTank:
+                Fill(x + 4, y - 4, w - 8, h + 4, new Color(76, 168, 212));
+                Fill(x + 8, y, w - 16, h - 4, new Color(138, 216, 242));
+                Fill(x + w - 16, y - 6, 12, 12, new Color(224, 58, 52));
+                Stroke(x + 4, y - 4, w - 8, h + 4, new Color(42, 24, 16));
+                DrawPixelText("DUNK", x + 10, y + 8, new Color(42, 24, 16));
+                break;
+
+            case PropKind.ConfettiCannon:
+                Fill(x + 8, y + 4, w - 16, 22, new Color(196, 54, 48));
+                Fill(x + 12, y + 8, w - 24, 14, new Color(246, 206, 86));
+                Stroke(x + 8, y + 4, w - 16, 22, new Color(42, 24, 16));
+                DrawPixelText("BOOM", x + 16, y + 10, new Color(42, 24, 16));
                 break;
 
             default:

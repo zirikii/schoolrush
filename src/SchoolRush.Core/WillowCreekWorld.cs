@@ -85,7 +85,8 @@ public static class WillowCreekWorld
         [ZoneId.ClassroomsHallway] = BuildClassroomsHallway(),
         [ZoneId.Courtyard] = BuildCourtyard(),
         [ZoneId.Rooftop] = BuildRooftop(),
-        [ZoneId.GangHangout] = BuildGangHangout()
+        [ZoneId.GangHangout] = BuildGangHangout(),
+        [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone()
     };
 
     public static ZoneDefinition GetZone(ZoneId id) => Zones[id];
@@ -98,7 +99,8 @@ public static class WillowCreekWorld
         ZoneTileKind.BrickWall or
         ZoneTileKind.HedgeWall or
         ZoneTileKind.RoofParapet or
-        ZoneTileKind.ShedWall => true,
+        ZoneTileKind.ShedWall or
+        ZoneTileKind.MirrorWall => true,
         ZoneTileKind.DormFloor or
         ZoneTileKind.DormRug or
         ZoneTileKind.ClassroomPlank or
@@ -111,7 +113,8 @@ public static class WillowCreekWorld
         ZoneTileKind.ShedConcrete or
         ZoneTileKind.StairsUp or
         ZoneTileKind.StairsDown or
-        ZoneTileKind.PortalMat => false,
+        ZoneTileKind.PortalMat or
+        ZoneTileKind.FairGround => false,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
