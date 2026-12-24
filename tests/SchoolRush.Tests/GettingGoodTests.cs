@@ -121,6 +121,17 @@ public sealed class GettingGoodTests
     }
 
     [Fact]
+    public void TheConfettiIsGoneByTheTimeRoccoTalks()
+    {
+        var state = TrainingMorning();
+        SceneDirector.Start(state, SceneId.WhatRoccoOwes, 0);
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s => s.Scene!.Effects.Count > 0));
+        Assert.True(player.PlayUntil(s => s.Scene!.PlayersSeated));
+        Assert.Empty(state.Scene!.Effects);
+    }
+
+    [Fact]
     public void NobodyIsStuckInALessonTheyNeverGetTheHangOf()
     {
         foreach (var lesson in new[] { SceneId.TrainWithLou, SceneId.TrainWithDanny })

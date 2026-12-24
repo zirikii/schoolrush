@@ -81,7 +81,7 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
         Leader.Facing = ActorMotion.FacingFor(actor.X - Leader.WorldX, actor.Y - Leader.WorldY);
     }
 
-    /// <summary>Moves both players to a zone, with a cut.</summary>
+    /// <summary>Moves both players to a zone, with a cut. Nothing still in the air comes along.</summary>
     public void CutTo(ZoneId zone, ScenePoint leader, ScenePoint partner, Direction facing)
     {
         foreach (var player in state.Players)
@@ -89,6 +89,7 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
             var at = player.PlayerId == scene.LeaderId ? leader : partner;
             (player.Zone, player.WorldX, player.WorldY, player.Facing) = (zone, at.X, at.Y, facing);
         }
+        scene.Effects.Clear();
         state.ZoneTransitionCounter++;
     }
 
