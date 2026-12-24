@@ -70,19 +70,19 @@ public static class PropCatalog
     private static PropDefinition Build(PropKind kind) => kind switch
     {
         PropKind.Bed => Floor(kind, false,
-            S(Block(2, 2, 56, 8, Art("bed_s"))),
-            N(Block(2, 2, 56, 8, Art("bed_n"))),
-            Sides(Block(2, 2, 62, 14, Art("bed_e")))),
+            S(Deep(2, 2, 56, Art("bed_s"))),
+            N(Deep(2, 2, 56, Art("bed_n"))),
+            Sides(Deep(2, 2, 62, Art("bed_e")))),
 
         PropKind.StudyDesk => Floor(kind, false,
             S(Block(2, 1, 58, 8, Art("study_desk_s"), Direction.S)),
             N(Block(2, 1, 58, 8, Art("study_desk_n"), Direction.N)),
-            Sides(Block(1, 2, 28, 8, Art("study_desk_e"), Direction.E))),
+            Sides(Deep(1, 2, 28, Art("study_desk_e"), Direction.E))),
 
         PropKind.TeacherPodium => Floor(kind, false,
             S(Block(2, 1, 60, 8, Art("teacher_desk_s"), Direction.S)),
             N(Block(2, 1, 58, 8, Art("teacher_desk_n"), Direction.N)),
-            Sides(Block(1, 2, 28, 8, Art("teacher_desk_e"), Direction.E))),
+            Sides(Deep(1, 2, 28, Art("teacher_desk_e"), Direction.E))),
 
         // Facing is the way the student looks, so the open tray shows when facing north.
         PropKind.HomeroomDesk => Floor(kind, false,
@@ -100,12 +100,12 @@ public static class PropCatalog
 
         PropKind.Wardrobe => Floor(kind, true,
             S(Block(2, 1, 48, 8, Art("wardrobe_s"), Direction.S)),
-            Sides(Block(1, 2, 28, 16, Art("wardrobe_e"), Direction.E))),
+            Sides(Deep(1, 2, 28, Art("wardrobe_e"), Direction.E))),
 
         PropKind.SecretStash => Floor(kind, false,
             S(Block(2, 1, 42, 10, Art("trunk_s"), Direction.S)),
             N(Block(2, 1, 42, 10, Art("trunk_n"), Direction.N)),
-            Sides(Block(1, 2, 24, 18, Art("trunk_e"), Direction.E))),
+            Sides(Deep(1, 2, 24, Art("trunk_e"), Direction.E))),
 
         PropKind.PunchingBag => Floor(kind, false,
             S(Block(1, 1, 30, 12, PropSprites.Act1["punching_bag"])),
@@ -135,18 +135,18 @@ public static class PropCatalog
 
         PropKind.TrophyCase => Floor(kind, false,
             S(Block(2, 1, 52, 8, Art("trophy_case_s"), Direction.S)),
-            Sides(Block(1, 2, 28, 14, Art("trophy_case_e"), Direction.E))),
+            Sides(Deep(1, 2, 28, Art("trophy_case_e"), Direction.E))),
 
         // Two lockers. From the side each keeps its own depth, and both back onto the wall behind them.
         PropKind.StudentLockers => Floor(kind, true,
             S(new PropView(2, 1, [Centred(2, 1, 60, 8)],
                 [new(Art("locker_s"), 1, -15), new(Art("locker_s"), 1, 15)], Direction.S)),
-            Sides(new PropView(1, 2, [new WorldRect(0, 8 * Px, 24 * Px, 56 * Px)],
+            Sides(new PropView(1, 2, [new WorldRect(0, 0, 24 * Px, 2)],
                 [new(Art("locker_e"), 1, -4, -32), new(Art("locker_e"), 2, -4)], Direction.E))),
 
         PropKind.VendingStash => Floor(kind, true,
             S(Block(2, 1, 44, 8, Art("vending_s"), Direction.S)),
-            Sides(Block(1, 2, 26, 18, Art("vending_e"), Direction.E))),
+            Sides(Deep(1, 2, 26, Art("vending_e"), Direction.E))),
 
         PropKind.FlowerPlanter => Floor(kind, false, S(Block(1, 1, 18, 14, PropSprites.Planter))),
 
@@ -155,7 +155,7 @@ public static class PropCatalog
         PropKind.TrainingBench => Floor(kind, false,
             S(Block(3, 1, 78, 8, PropSprites.Act1["bleachers_stash"], Direction.S)),
             N(Block(3, 1, 80, 8, Art("bleachers_n"))),
-            Sides(Block(1, 3, 32, 8, Art("bleachers_e"), Direction.E))),
+            Sides(Deep(1, 3, 32, Art("bleachers_e"), Direction.E))),
 
         PropKind.FairgroundArch => Floor(kind, false,
             S(new PropView(4, 1,
@@ -167,27 +167,27 @@ public static class PropCatalog
 
         PropKind.ShedGate => Floor(kind, false,
             S(Block(2, 1, 62, 8, Art("shed_gate_s"))),
-            Sides(Block(1, 2, 18, 0, Art("shed_gate_e")))),
+            Sides(Deep(1, 2, 18, Art("shed_gate_e")))),
 
-        PropKind.WaterTower => Floor(kind, true, S(Block(3, 2, 80, 30, PropSprites.Act1["water_tower_base"]))),
+        PropKind.WaterTower => Floor(kind, true, S(Deep(3, 2, 80, PropSprites.Act1["water_tower_base"]))),
 
         PropKind.AirVent => Floor(kind, false,
             S(Block(2, 1, 44, 8, Art("air_vent_s"), Direction.S)),
-            Sides(Block(1, 2, 28, 18, Art("air_vent_e"), Direction.E))),
+            Sides(Deep(1, 2, 28, Art("air_vent_e"), Direction.E))),
 
-        PropKind.BoilerConsole => Floor(kind, true, S(Block(2, 2, 54, 20, PropSprites.Act1["boiler_furnace"], Direction.S))),
+        PropKind.BoilerConsole => Floor(kind, true, S(Deep(2, 2, 54, PropSprites.Act1["boiler_furnace"], Direction.S))),
 
         PropKind.BadgeLockbox => Floor(kind, false,
             S(Block(2, 1, 38, 10, Art("lockbox_s"), Direction.S)),
-            Sides(Block(1, 2, 26, 22, Art("lockbox_e"), Direction.E))),
+            Sides(Deep(1, 2, 26, Art("lockbox_e"), Direction.E))),
 
         PropKind.CrateBarricade => Floor(kind, false, S(Block(2, 1, 42, 8, PropSprites.Act1["wooden_crates"]))),
 
-        PropKind.CottonCandyStall => Floor(kind, true, S(Block(3, 2, 80, 24, PropSprites.Act1["fair_booth_tent"]))),
+        PropKind.CottonCandyStall => Floor(kind, true, S(Deep(3, 2, 80, PropSprites.Act1["fair_booth_tent"]))),
 
         PropKind.FunhouseMirror => Floor(kind, true,
             S(Block(2, 1, 44, 10, Art("funhouse_mirror_s"))),
-            Sides(Block(1, 2, 24, 22, Art("funhouse_mirror_e")))),
+            Sides(Deep(1, 2, 24, Art("funhouse_mirror_e")))),
 
         // The bullseye hangs over open ground on the right, so only the tank itself is solid.
         PropKind.DunkTank => Floor(kind, false,
@@ -224,6 +224,13 @@ public static class PropCatalog
     /// <summary>A solid prop with one sprite and one centred box that reaches the footprint's bottom edge.</summary>
     private static PropView Block(int w, int h, int solidPx, int topPx, PropSprite sprite, Direction? useSide = null) =>
         new(w, h, [Centred(w, h, solidPx, topPx)], [new(sprite, h)], useSide);
+
+    /// <summary>
+    /// A solid prop two or more tiles deep. Its box starts where the art starts, or at the footprint's top
+    /// edge when the art rises above that, so nobody can step onto the far end of it.
+    /// </summary>
+    private static PropView Deep(int w, int h, int solidPx, PropSprite sprite, Direction? useSide = null) =>
+        Block(w, h, solidPx, Math.Max(0, h * Constants.TileSize - sprite.H), sprite, useSide);
 
     private static WorldRect Centred(int w, int h, int solidPx, int topPx) =>
         new((w * Constants.TileSize - solidPx) * 0.5f * Px, topPx * Px, solidPx * Px, h - topPx * Px);

@@ -95,6 +95,22 @@ public class PropCatalogTests
     }
 
     [Fact]
+    public void NobodyCanStandOnTheFarEndOfADeepProp()
+    {
+        foreach (var (prop, facing, view) in AllViews())
+        {
+            if (prop.Mount != PropMount.Floor || view.TileH < 2 || view.Solids.Count != 1) continue;
+            var artTop = view.Parts.Min(p => p.Anchor * Constants.TileSize + p.OffsetY - p.Sprite.H) / Constants.TileSize;
+            var solid = view.Solids[0];
+            for (var foot = 0f; foot < view.TileH; foot += 1f / 64f)
+            {
+                var clear = !WorldGeometry.FootBox(solid.X + solid.W / 2, WorldGeometry.WorldYForFoot(foot)).Intersects(solid);
+                Assert.False(clear && foot > Math.Max(0f, artTop) + 0.001f, $"{prop.Kind} {facing}: someone can stand {foot * Constants.TileSize:0} px inside its footprint");
+            }
+        }
+    }
+
+    [Fact]
     public void WestFacingIsTheEastFacingMirrored()
     {
         foreach (var kind in Kinds)
