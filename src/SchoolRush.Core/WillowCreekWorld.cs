@@ -120,14 +120,14 @@ public static class WillowCreekWorld
 
     public static List<NpcState> CreateInitialNpcs() =>
     [
-        MakeNpc(NpcId.UncleLou, "Uncle Lou", "Handler / Janitor", 13, ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),
-        MakeNpc(NpcId.MsMercer, "Ms. Mercer", "Homeroom Teacher", 12, ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
-        MakeNpc(NpcId.Danny, "Danny Okafor", "Photo Club / Sidekick", 3, ZoneId.ClassroomsHallway, 10.2f, 8.2f, Direction.S),
-        MakeNpc(NpcId.Rocco, "Rocco Kowalski", "Varsity Bully", 11, ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
-        MakeNpc(NpcId.MrPembrook, "Mr. Pembrook", "Dorm Warden", 9, ZoneId.ClassroomsHallway, 5.5f, 12.2f, Direction.E),
-        MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 8, ZoneId.Courtyard, 4.0f, 4.2f, Direction.S),
-        MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 0, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
-        MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 7, ZoneId.GangHangout, 13.5f, 6.5f, Direction.W)
+        MakeNpc(NpcId.UncleLou, "Uncle Lou", "Handler / Janitor", 2, ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),
+        MakeNpc(NpcId.MsMercer, "Ms. Mercer", "Homeroom Teacher", 3, ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
+        MakeNpc(NpcId.Danny, "Danny Okafor", "Photo Club / Sidekick", 4, ZoneId.ClassroomsHallway, 10.2f, 8.2f, Direction.S),
+        MakeNpc(NpcId.Rocco, "Rocco Kowalski", "Varsity Bully", 5, ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
+        MakeNpc(NpcId.MrPembrook, "Mr. Pembrook", "Dorm Warden", 6, ZoneId.ClassroomsHallway, 5.5f, 12.2f, Direction.E),
+        MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 4.0f, 4.2f, Direction.S),
+        MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 8, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
+        MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.GangHangout, 13.5f, 6.5f, Direction.W)
     ];
 
     public static NpcPlacement ScheduledPlacement(NpcId id, GameState state)
@@ -247,7 +247,7 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "dorm_wardrobe", Kind = PropKind.Wardrobe, Label = "Uniform Wardrobe", Hint = "Tidy uniform (-Suspicion)", TileX = 11, TileY = 2, TileW = 2, TileH = 1 },
                 new ZoneProp { Id = "dorm_bag", Kind = PropKind.PunchingBag, Label = "Punching Bag", Hint = "Train slapstick combos (+Combat)", TileX = 2, TileY = 8, TileW = 1, TileH = 1, InsetX = 4 },
                 new ZoneProp { Id = "dorm_stash", Kind = PropKind.SecretStash, Label = "Secret Stash Trunk", Hint = "Inspect undercover gear & contraband", TileX = 5, TileY = 9, TileW = 2, TileH = 1 },
-                new ZoneProp { Id = "dorm_poster", Kind = PropKind.DormPoster, Label = "Poster Slot", Hint = "Dorm customization hook (Slice 2)", TileX = 11, TileY = 9, TileW = 1, TileH = 1 }
+                new ZoneProp { Id = "dorm_poster", Kind = PropKind.DormPoster, Label = "Poster Slot", Hint = "Swap band posters & decor in Dorm Editor [B]", TileX = 11, TileY = 9, TileW = 1, TileH = 1 }
             ]
         };
     }

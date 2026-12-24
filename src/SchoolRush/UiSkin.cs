@@ -192,6 +192,26 @@ public sealed class UiSkin
         _batch.Draw(sheet, new Rectangle(x, y, w, h), src, Color.White);
     }
 
+    public void Act1Icon(Rectangle src, int x, int y, int w, int h, Color? tint = null)
+    {
+        if (_art.Act1Ui == null) return;
+        _batch.Draw(_art.Act1Ui, new Rectangle(x, y, w, h), src, tint ?? Color.White);
+    }
+
+    public void SkillIcon(SkillId skill, int x, int y, int size = 24)
+    {
+        if (_art.Act1Ui != null)
+        {
+            _batch.Draw(_art.Act1Ui, new Rectangle(x, y, size, size), Act1Atlas.SkillIcon(skill), Color.White);
+        }
+    }
+
+    public void Act1VfxIcon(int col, int row, int x, int y, int w, int h, Color? tint = null)
+    {
+        if (_art.Act1Vfx == null) return;
+        _batch.Draw(_art.Act1Vfx, new Rectangle(x, y, w, h), Act1Atlas.VfxRect(col, row), tint ?? Color.White);
+    }
+
     public void Heart(int x, int y, bool filled)
     {
         var c = filled ? new Color(216, 66, 76) : new Color(176, 144, 114);

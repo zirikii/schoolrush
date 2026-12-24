@@ -50,7 +50,7 @@ public static class RpgSimulation
         {
             PlayerId = 0,
             Name = string.IsNullOrWhiteSpace(p1Name) ? "Sam Reyes" : p1Name.Trim(),
-            SpriteRow = 1,
+            SpriteRow = 0,
             Zone = ZoneId.DormRoom,
             WorldX = dorm.DefaultSpawnX,
             WorldY = dorm.DefaultSpawnY,
@@ -63,7 +63,7 @@ public static class RpgSimulation
             {
                 PlayerId = 1,
                 Name = string.IsNullOrWhiteSpace(p2Name) ? "Jules Park" : p2Name.Trim(),
-                SpriteRow = 6,
+                SpriteRow = 1,
                 Zone = ZoneId.DormRoom,
                 WorldX = dorm.DefaultSpawnX + 1.2f,
                 WorldY = dorm.DefaultSpawnY,

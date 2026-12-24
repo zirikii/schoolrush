@@ -129,7 +129,7 @@ public sealed class SchoolLifeState
 }
 
 /// <summary>
-/// Slice 2 school-life simulation: Morning Homeroom classes, Friday Weekly Quizzes,
+/// School-life simulation: Morning Homeroom classes, Friday Weekly Quizzes,
 /// Term Exams with Study-vs-Cheat minigames (Crib Sheet Peek, Pass the Note, Partner Distraction),
 /// 4 After-School Clubs, 3 Odd Jobs, 0-5 Friendship Hearts with gameplay perks, and Tessa's Black Market.
 /// </summary>
@@ -164,13 +164,13 @@ public static class SchoolLifeSystems
         new("espresso_soda", "Fizzy Study Cola", BlackMarketCategory.SnacksAndGifts, 15, false, false, "Restores +35 Stamina & adds +8 Study Knowledge."),
         new("mint_gift_box", "Willow Mint Tin", BlackMarketCategory.SnacksAndGifts, 25, false, false, "Universally loved gift (+25 Friendship with any NPC)."),
 
-        // Undercover Gear & Combat/Stealth Gadgets (carried forward directly into Slice 3!)
-        new("walkie_talkie", "Precinct Walkie-Talkie", BlackMarketCategory.SpyGadgets, 60, true, true, "Enables remote Partner Distractions during exams & co-op pings."),
+        // Undercover Gear & Combat/Stealth Gadgets (wire directly into Combat Hotbar!)
+        new("walkie_talkie", "Precinct Walkie-Talkie", BlackMarketCategory.SpyGadgets, 60, true, true, "Enables Partner Distractions & overcharges Walkie Decoys in combat."),
         new("disguise_blazer", "Honor-Student Blazer", BlackMarketCategory.SpyGadgets, 85, false, true, "Cuts Suspicion gain by 20% while carried."),
         new("lockpick_set", "Brass Lockpick Set", BlackMarketCategory.SpyGadgets, 70, true, true, "Opens locked gates like the Red Chalk Shed at any Stealth level."),
-        new("fake_hall_pass", "Forged Hall Pass", BlackMarketCategory.SpyGadgets, 35, true, true, "Auto-excuses 1 curfew catch by Mr. Pembrook."),
-        new("chalk_smoke_bomb", "Chalk-Cloud Smoke Bomb", BlackMarketCategory.SpyGadgets, 40, true, true, "Blinding chalk cloud gadget for Slice 3 combat & quick escapes."),
-        new("stink_pellet", "Cafeteria Stink Pellet", BlackMarketCategory.SpyGadgets, 30, true, true, "Slapstick distraction pellet for Slice 3 combat & crowd clears.")
+        new("fake_hall_pass", "Forged Hall Pass", BlackMarketCategory.SpyGadgets, 35, true, true, "Excuses 1 curfew catch or boosts Hall Pass stun pulse in combat."),
+        new("chalk_smoke_bomb", "Chalk-Cloud Smoke Bomb", BlackMarketCategory.SpyGadgets, 40, true, true, "Stocks an overcharged blinding chalk cloud for combat & escapes."),
+        new("stink_pellet", "Cafeteria Stink Pellet", BlackMarketCategory.SpyGadgets, 30, true, true, "Stocks an overcharged stink pellet for crowd clears in combat.")
     ];
 
     public static void ResetForNewDay(GameState state)
@@ -832,7 +832,15 @@ public static class SchoolLifeSystems
         if (item.IsContraband) DormCustomization.MarkContrabandAcquired(state);
         if (item.IsGadget)
         {
-            state.GetPlayer(playerId).EquippedGadget = item.ItemId;
+            var buyer = state.GetPlayer(playerId);
+            buyer.EquippedGadget = item.ItemId;
+            var slot = CombatSystem.HotbarSlotForItemId(item.ItemId);
+            if (slot >= 0) buyer.HotbarIndex = slot;
+        }
+        else if (CombatSystem.HotbarSlotForItemId(item.ItemId) >= 0)
+        {
+            // Snacks also stock slot 5 (Fizz/Snack) on the combat hotbar
+            state.GetPlayer(playerId).HotbarIndex = CombatSystem.HotbarSlotForItemId(item.ItemId);
         }
         AddFriendship(state, NpcId.Tessa, 6, events);
 

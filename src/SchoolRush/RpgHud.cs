@@ -132,7 +132,8 @@ public sealed class RpgHud
         var susColor = alert
             ? (MathF.Sin(time * 8f) > 0 ? UiSkin.AlertRed : new Color(232, 108, 62))
             : new Color(84, 134, 196);
-        _skin.HudText($"Cover {(int)state.Suspicion}%", panel.X + 14, panel.Y + 70, 1, alert ? UiSkin.AlertRed : UiSkin.Ink);
+        _skin.Act1Icon(alert ? Act1Atlas.UiSuspicionAlert : Act1Atlas.UiSuspicionCalm, panel.X + 12, panel.Y + 69, 16, 16);
+        _skin.HudText($"{(int)state.Suspicion}%", panel.X + 34, panel.Y + 70, 1, alert ? UiSkin.AlertRed : UiSkin.Ink);
         _skin.ColorBar(panel.X + 106, panel.Y + 70, 138, 14, state.Suspicion / Constants.MaxSuspicion, susColor);
     }
 
@@ -141,10 +142,12 @@ public sealed class RpgHud
         var pin = HudLayout.ObjectivePin();
         _skin.TooltipCard(pin, false);
         var active = CaseBoard.ActiveMilestone(state.CaseBoard);
-        var status = state.WorldFlags.Contains("act1_complete")
+        var complete = state.WorldFlags.Contains("act1_complete");
+        _skin.Act1Icon(complete ? Act1Atlas.UiMayorsStarBadge : Act1Atlas.UiPinRed, pin.X + 10, pin.Y + 8, 16, 16);
+        var status = complete
             ? "ACT 1 COMPLETE!"
             : $"[{active.Order}/9] {active.Title}";
-        _skin.HudText(UiSkin.Trim(status, 38), pin.X + 12, pin.Y + 10, 1, UiSkin.WoodDark);
+        _skin.HudText(UiSkin.Trim(status, 34), pin.X + 30, pin.Y + 10, 1, UiSkin.WoodDark);
         _skin.Wrapped(active.ObjectiveText, pin.X + 12, pin.Y + 28, 1, UiSkin.Ink, 38);
     }
 
@@ -165,7 +168,7 @@ public sealed class RpgHud
         _skin.Window(clues);
         _skin.Glyph(UiGlyph.Coin, money.X + 8, money.Y + 7, 16);
         _skin.HudText("$" + state.Money, money.X + 28, money.Y + 8, 1, UiSkin.Ink);
-        _skin.Glyph(UiGlyph.Star, clues.X + 8, clues.Y + 7, 16);
+        _skin.Act1Icon(Act1Atlas.UiMayorsStarBadge, clues.X + 8, clues.Y + 7, 16, 16);
         _skin.HudText($"Clues {state.CaseBoard.Clues.Count}", clues.X + 28, clues.Y + 8, 1, UiSkin.Ink);
     }
 
@@ -239,9 +242,9 @@ public sealed class RpgHud
             var cy = right.Y + 34;
             foreach (var clue in state.CaseBoard.Clues.Take(6))
             {
-                _skin.Fill(right.X + 12, cy + 3, 8, 8, UiSkin.AlertRed);
-                _skin.HudText($"{clue.Title} ({WillowCreekWorld.GetZone(clue.FoundZone).DisplayName})", right.X + 26, cy, 1, UiSkin.WoodDark);
-                _skin.Wrapped(UiSkin.Trim(clue.Summary, 108), right.X + 26, cy + 16, 1, UiSkin.Ink, 44);
+                _skin.Act1Icon(Act1Atlas.UiPinRed, right.X + 10, cy, 16, 16);
+                _skin.HudText($"{clue.Title} ({WillowCreekWorld.GetZone(clue.FoundZone).DisplayName})", right.X + 30, cy, 1, UiSkin.WoodDark);
+                _skin.Wrapped(UiSkin.Trim(clue.Summary, 108), right.X + 30, cy + 16, 1, UiSkin.Ink, 44);
                 cy += 64;
             }
         }
@@ -264,10 +267,11 @@ public sealed class RpgHud
             var prog = state.Skills.TryGetValue(skill, out var found) ? found : new SkillProgress();
             var row = new UiRect(body.X, y, body.W, 70);
             _skin.ParchmentPanel(row);
-            _skin.HudText($"{SkillSystem.Label(skill)}   Lv {prog.Level}", row.X + 14, row.Y + 10, 2, UiSkin.Ink);
+            _skin.SkillIcon(skill, row.X + 14, row.Y + 10, 24);
+            _skin.HudText($"{SkillSystem.Label(skill)}   Lv {prog.Level}", row.X + 46, row.Y + 10, 2, UiSkin.Ink);
             _skin.ColorBar(row.X + 420, row.Y + 14, 300, 16, prog.ProgressRatio, colors[skill]);
             _skin.HudText($"{prog.Xp}/{prog.XpToNext} XP", row.X + 734, row.Y + 14, 1, UiSkin.Ink);
-            _skin.HudText(SkillSystem.Description(skill), row.X + 14, row.Y + 42, 1, UiSkin.WoodDark);
+            _skin.HudText(SkillSystem.Description(skill), row.X + 46, row.Y + 42, 1, UiSkin.WoodDark);
             y += 78;
         }
 

@@ -342,7 +342,7 @@ public static class CombatSystem
                 combat.EncounterTitle = "Courtyard Ambush: Rocco 'Brick' Kowalski";
                 combat.BossBannerText = "ROCCO 'BRICK' KOWALSKI - Lv.4 Varsity Bully";
                 combat.BossBannerTimer = 3.2f;
-                combat.Enemies.Add(CreateEnemy("rocco_early", "Rocco 'Brick' Kowalski", EnemyArchetype.EarlyRocco, 11, true, 12.2f, 8.2f));
+                combat.Enemies.Add(CreateEnemy("rocco_early", "Rocco 'Brick' Kowalski", EnemyArchetype.EarlyRocco, 5, true, 12.2f, 8.2f));
                 PositionForEncounter(state, ZoneId.Courtyard, 9.6f, 8.2f, initiatorPlayerId, bringPartner: false);
                 break;
 
@@ -351,7 +351,7 @@ public static class CombatSystem
                 combat.EncounterTitle = "Rooftop Showdown: Rocco Kowalski";
                 combat.BossBannerText = "ROOFTOP SHOWDOWN - Counter Rocco's Willow Suplex!";
                 combat.BossBannerTimer = 3.5f;
-                combat.Enemies.Add(CreateEnemy("rocco_roof", "Rocco 'Brick' Kowalski", EnemyArchetype.RooftopRocco, 11, true, 11.4f, 6.8f));
+                combat.Enemies.Add(CreateEnemy("rocco_roof", "Rocco 'Brick' Kowalski", EnemyArchetype.RooftopRocco, 5, true, 11.4f, 6.8f));
                 PositionForEncounter(state, ZoneId.Rooftop, 8.4f, 6.8f, initiatorPlayerId, bringPartner: false);
                 break;
 
@@ -360,9 +360,9 @@ public static class CombatSystem
                 combat.EncounterTitle = "Red Chalk Shed Raid";
                 combat.BossBannerText = "RED CHALK SYNDICATE - Clear the Boiler Shed!";
                 combat.BossBannerTimer = 3.2f;
-                combat.Enemies.Add(CreateEnemy("goon_1", "Chalk Bruiser", EnemyArchetype.RedChalkGoon, 9, false, 11.5f, 5.2f));
+                combat.Enemies.Add(CreateEnemy("goon_1", "Chalk Bruiser", EnemyArchetype.RedChalkGoon, 5, false, 11.5f, 5.2f));
                 combat.Enemies.Add(CreateEnemy("goon_2", "Hallway Enforcer", EnemyArchetype.RedChalkGoon, 4, false, 12.8f, 9.4f));
-                combat.Enemies.Add(CreateEnemy("lt_1", "Syndicate Lieutenant", EnemyArchetype.RedChalkLieutenant, 5, true, 15.2f, 7.0f));
+                combat.Enemies.Add(CreateEnemy("lt_1", "Syndicate Lieutenant", EnemyArchetype.RedChalkLieutenant, 9, true, 15.2f, 7.0f));
                 PositionForEncounter(state, ZoneId.GangHangout, 6.2f, 7.0f, initiatorPlayerId, bringPartner: false);
                 break;
 
@@ -372,8 +372,8 @@ public static class CombatSystem
                 combat.BossBannerText = "ACT 1 FINALE - Corner Viper Crane & Recover Chief Vance's Badge!";
                 combat.BossBannerTimer = 4.0f;
                 combat.FairMaze = SchoolFairMaze.CreateInitialState();
-                combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 7, true, 12.8f, 6.0f));
-                combat.Enemies.Add(CreateEnemy("fair_goon_w", "Fairground Look-Out", EnemyArchetype.RedChalkGoon, 9, false, 7.8f, 9.2f));
+                combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 9, true, 12.8f, 6.0f));
+                combat.Enemies.Add(CreateEnemy("fair_goon_w", "Fairground Look-Out", EnemyArchetype.RedChalkGoon, 5, false, 7.8f, 9.2f));
                 combat.Enemies.Add(CreateEnemy("fair_goon_e", "Red Chalk Runner", EnemyArchetype.RedChalkGoon, 4, false, 17.8f, 9.2f));
                 PositionForEncounter(state, ZoneId.SchoolFairMaze, 12.5f, 14.8f, initiatorPlayerId, bringPartner: true);
                 state.ZoneTransitionCounter++;
@@ -477,6 +477,42 @@ public static class CombatSystem
         CheckEncounterOutcome(state, combat, activePlayers, events);
     }
 
+    public static int HotbarSlotForItemId(string itemId) => itemId switch
+    {
+        "chalk_smoke_bomb" => 0,
+        "walkie_talkie" => 1,
+        "stink_pellet" => 2,
+        "fake_hall_pass" => 3,
+        "espresso_soda" or "cafeteria_bento" => 4,
+        _ => -1
+    };
+
+    public static int GetGadgetStockCount(GameState state, GadgetKind kind) => kind switch
+    {
+        GadgetKind.ChalkCloud => CountItem(state, "chalk_smoke_bomb"),
+        GadgetKind.WalkieDecoy => CountItem(state, "walkie_talkie"),
+        GadgetKind.StinkPellet => CountItem(state, "stink_pellet"),
+        GadgetKind.HallPassFlash => CountItem(state, "fake_hall_pass"),
+        GadgetKind.GingerFizz => CountItem(state, "espresso_soda") + CountItem(state, "cafeteria_bento"),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+    };
+
+    private static int CountItem(GameState state, string itemId) =>
+        state.Inventory.Where(i => i.ItemId == itemId && i.Quantity > 0).Sum(i => i.Quantity);
+
+    private static bool TryConsumeOneItem(GameState state, params string[] itemIds)
+    {
+        foreach (var id in itemIds)
+        {
+            var stack = state.Inventory.FirstOrDefault(i => i.ItemId == id && i.Quantity > 0);
+            if (stack == null) continue;
+            stack.Quantity--;
+            if (stack.Quantity <= 0) state.Inventory.Remove(stack);
+            return true;
+        }
+        return false;
+    }
+
     public static bool UseGadget(
         GameState state,
         CombatState combat,
@@ -492,7 +528,20 @@ public static class CombatSystem
             return false;
         }
 
-        pc.GadgetCooldowns[kind] = GadgetCooldownFor(kind);
+        // Black Market gear stocks overcharged charges on top of the always-usable precinct starter kit.
+        var stocked = kind switch
+        {
+            GadgetKind.ChalkCloud => TryConsumeOneItem(state, "chalk_smoke_bomb"),
+            GadgetKind.WalkieDecoy => CountItem(state, "walkie_talkie") > 0, // reusable gear
+            GadgetKind.StinkPellet => TryConsumeOneItem(state, "stink_pellet"),
+            GadgetKind.HallPassFlash => TryConsumeOneItem(state, "fake_hall_pass"),
+            GadgetKind.GingerFizz => TryConsumeOneItem(state, "cafeteria_bento", "espresso_soda"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+        };
+
+        var cdMult = stocked ? 0.7f : 1.0f;
+        var powerMult = stocked ? 1.35f : 1.0f;
+        pc.GadgetCooldowns[kind] = GadgetCooldownFor(kind) * cdMult;
         combat.TotalGadgetsUsed++;
         var (fx, fy) = DirectionVector(player.Facing);
         var throwX = player.WorldX + fx * 1.6f;
@@ -501,18 +550,20 @@ public static class CombatSystem
         switch (kind)
         {
             case GadgetKind.ChalkCloud:
+                var chalkRadius = 2.55f * powerMult;
                 combat.AreaEffects.Add(new CombatAreaEffect
                 {
                     Kind = AreaEffectKind.ChalkCloud,
                     WorldX = throwX,
                     WorldY = throwY,
-                    Radius = 2.55f,
-                    Remaining = 3.2f,
-                    Duration = 3.2f,
+                    Radius = chalkRadius,
+                    Remaining = 3.2f * powerMult,
+                    Duration = 3.2f * powerMult,
                     OwnerPlayerId = player.PlayerId
                 });
-                SpawnParticles(combat, throwX, throwY, 10, "#FFF6E4");
-                ApplyInstantChalkStun(state, combat, throwX, throwY, 2.65f, player.PlayerId, events);
+                SpawnParticles(combat, throwX, throwY, stocked ? 14 : 10, "#FFF6E4");
+                ApplyInstantChalkStun(state, combat, throwX, throwY, chalkRadius + 0.15f, player.PlayerId, events);
+                if (stocked) RpgSimulation.AddCallout(state, combat.Zone, throwX, throwY - 0.75f, "TESSA CHALK BOMB!", "#F5C95B");
                 AddTrauma(combat, 0.28f);
                 events.Add(SimSoundEvent.GadgetThrow);
                 return true;
@@ -523,12 +574,12 @@ public static class CombatSystem
                     Kind = AreaEffectKind.WalkieDecoy,
                     WorldX = throwX,
                     WorldY = throwY,
-                    Radius = 7.5f,
-                    Remaining = 5.0f,
-                    Duration = 5.0f,
+                    Radius = 7.5f * powerMult,
+                    Remaining = 5.0f * powerMult,
+                    Duration = 5.0f * powerMult,
                     OwnerPlayerId = player.PlayerId
                 });
-                RpgSimulation.AddCallout(state, combat.Zone, throwX, throwY - 0.6f, "WALKIE DECOY!", "#E8B854");
+                RpgSimulation.AddCallout(state, combat.Zone, throwX, throwY - 0.6f, stocked ? "WALKIE OVERDRIVE!" : "WALKIE DECOY!", "#E8B854");
                 events.Add(SimSoundEvent.GadgetThrow);
                 return true;
 
@@ -538,24 +589,25 @@ public static class CombatSystem
                     Kind = AreaEffectKind.StinkPellet,
                     WorldX = throwX,
                     WorldY = throwY,
-                    Radius = 2.35f,
-                    Remaining = 5.0f,
-                    Duration = 5.0f,
+                    Radius = 2.35f * powerMult,
+                    Remaining = 5.0f * powerMult,
+                    Duration = 5.0f * powerMult,
                     TickTimer = 0.1f,
                     OwnerPlayerId = player.PlayerId
                 });
-                SpawnParticles(combat, throwX, throwY, 8, "#7FD87E");
-                RpgSimulation.AddCallout(state, combat.Zone, throwX, throwY - 0.6f, "STINK CLOUD!", "#7FD87E");
+                SpawnParticles(combat, throwX, throwY, stocked ? 12 : 8, "#7FD87E");
+                RpgSimulation.AddCallout(state, combat.Zone, throwX, throwY - 0.6f, stocked ? "MEGA STINK CLOUD!" : "STINK CLOUD!", "#7FD87E");
                 events.Add(SimSoundEvent.GadgetThrow);
                 return true;
 
             case GadgetKind.HallPassFlash:
+                var passRadius = 4.4f * powerMult;
                 combat.AreaEffects.Add(new CombatAreaEffect
                 {
                     Kind = AreaEffectKind.HallPassPulse,
                     WorldX = player.WorldX,
                     WorldY = player.WorldY,
-                    Radius = 4.4f,
+                    Radius = passRadius,
                     Remaining = 0.65f,
                     Duration = 0.65f,
                     OwnerPlayerId = player.PlayerId
@@ -563,12 +615,12 @@ public static class CombatSystem
                 foreach (var enemy in combat.Enemies)
                 {
                     if (!enemy.IsAlive) continue;
-                    if (Hypot(enemy.WorldX - player.WorldX, enemy.WorldY - player.WorldY) <= 4.4f)
+                    if (Hypot(enemy.WorldX - player.WorldX, enemy.WorldY - player.WorldY) <= passRadius)
                     {
-                        var dur = enemy.IsBoss ? 1.25f : 3.0f;
+                        var dur = (enemy.IsBoss ? 1.25f : 3.0f) * powerMult;
                         enemy.StunTimer = Math.Max(enemy.StunTimer, dur);
                         enemy.AiState = EnemyAiState.Stunned;
-                        RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, "FREEZE! HALL PASS!", "#7EC8E3");
+                        RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, stocked ? "FORGED PASS STUN!" : "FREEZE! HALL PASS!", "#7EC8E3");
                     }
                 }
                 AddTrauma(combat, 0.24f);
@@ -576,10 +628,12 @@ public static class CombatSystem
                 return true;
 
             case GadgetKind.GingerFizz:
-                player.Hp = Math.Min(player.MaxHp, player.Hp + 40f);
-                player.Stamina = Math.Min(player.MaxStamina, player.Stamina + 45f);
+                var hpHeal = MathF.Round(40f * powerMult);
+                var stHeal = MathF.Round(45f * powerMult);
+                player.Hp = Math.Min(player.MaxHp, player.Hp + hpHeal);
+                player.Stamina = Math.Min(player.MaxStamina, player.Stamina + stHeal);
                 SpawnParticles(combat, player.WorldX, player.WorldY, 8, "#7FD87E");
-                RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.6f, "+40 HP / +45 ST", "#7FD87E");
+                RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.6f, $"+{hpHeal} HP / +{stHeal} ST", "#7FD87E");
                 events.Add(SimSoundEvent.SkillUp);
                 return true;
 
@@ -1469,6 +1523,16 @@ public static class CombatSystem
                 CaseBoard.AddClue(state, "badge_recovered", "Mayor's Star Badge Recovered",
                     "Defeated Victor 'Viper' Crane inside the School Fair Maze with Uncle Lou, Danny, and Rocco!",
                     ZoneId.SchoolFairMaze, leadId, events);
+                if (!state.Inventory.Any(i => i.ItemId == "mayors_star_badge"))
+                {
+                    state.Inventory.Add(new InventoryStack
+                    {
+                        ItemId = "mayors_star_badge",
+                        Label = "Mayor's Star Badge",
+                        Description = "Chief Vance's recovered golden star badge - proof Act 1 is complete!",
+                        Quantity = 1
+                    });
+                }
                 CaseBoard.CompleteMilestone(state, MilestoneId.SchoolFairFinale, leadId, events);
                 state.Money += 150;
                 SkillSystem.AwardXp(state, SkillId.Combat, 40, events);

@@ -6,7 +6,7 @@ using SchoolRush.Core;
 namespace SchoolRush;
 
 /// <summary>
-/// Renders and drives all Slice 2 interactive overlays and world-space visuals:
+/// Renders and drives interactive school-life overlays and world-space visuals:
 /// - Dorm customization decor, disguised corkboard visual, and grid placement cursor
 /// - Curfew Mr. Pembrook raycasted yellow flashlight vision cone + sneak/hidden badges
 /// - Morning Class / Quiz / Term Exam Study-vs-Cheat overlay
@@ -60,20 +60,22 @@ public sealed class MinigameOverlay
                     Stroke(x + 6, y + 2, 20, 12, new Color(42, 24, 16));
                     break;
                 case PropKind.DormPoster:
-                    Fill(x + 4, y - 6, 24, 30, new Color(46, 56, 118));
-                    Fill(x + 7, y - 3, 18, 12, new Color(242, 184, 68));
-                    Fill(x + 7, y + 12, 18, 8, new Color(216, 74, 96));
-                    Stroke(x + 4, y - 6, 24, 30, new Color(42, 24, 16));
+                    if (_art.Act1Props != null)
+                        _batch.Draw(_art.Act1Props, new Rectangle(x - 8, y - 10, 48, 36), Act1Atlas.PropClubSignboard, Color.White);
+                    else
+                        Fill(x + 4, y - 6, 24, 30, new Color(46, 56, 118));
                     break;
                 case PropKind.StudyDesk:
-                    Fill(x + 4, y + 4, 2 * T - 8, T - 6, new Color(138, 86, 42));
-                    Fill(x + 8, y + 6, 18, 10, new Color(255, 246, 228));
-                    Stroke(x + 4, y + 4, 2 * T - 8, T - 6, new Color(42, 24, 16));
+                    if (_art.Act1Props != null)
+                        _batch.Draw(_art.Act1Props, new Rectangle(x, y - 16, 64, 48), Act1Atlas.PropStudyDesk, Color.White);
+                    else
+                        Fill(x + 4, y + 4, 2 * T - 8, T - 6, new Color(138, 86, 42));
                     break;
                 case PropKind.PunchingBag:
-                    Fill(x + 15, y - 10, 2, 12, new Color(84, 88, 96));
-                    Fill(x + 8, y + 2, 16, 24, new Color(176, 52, 46));
-                    Stroke(x + 8, y + 2, 16, 24, new Color(42, 24, 16));
+                    if (_art.Act1Props != null)
+                        _batch.Draw(_art.Act1Props, new Rectangle(x, y - 32, 32, 64), Act1Atlas.PropPunchingBag, Color.White);
+                    else
+                        Fill(x + 8, y + 2, 16, 24, new Color(176, 52, 46));
                     break;
                 default:
                     break;
@@ -306,7 +308,7 @@ public sealed class MinigameOverlay
         // Ms. Mercer gaze indicator card (top-right inside modal)
         var gazeCard = new UiRect(win.Right - 360, win.Y + 22, 332, 66);
         _skin.ParchmentPanel(gazeCard);
-        _skin.Portrait(12, gazeCard.X + 8, gazeCard.Y + 4, 28, 56);
+        _skin.Portrait(3, gazeCard.X + 8, gazeCard.Y + 4, 28, 56);
         var away = exam.MercerLookingAway;
         _skin.HudText("Ms. Mercer:", gazeCard.X + 44, gazeCard.Y + 10, 1, UiSkin.WoodDark);
         _skin.HudText(
@@ -579,7 +581,7 @@ public sealed class MinigameOverlay
         var win = new UiRect(240, 130, 1120, 676);
         _skin.Window(win);
 
-        _skin.Portrait(8, win.X + 26, win.Y + 18, 38, 76);
+        _skin.Portrait(7, win.X + 26, win.Y + 18, 38, 76);
         _skin.HudText("Tessa 'Pocket' Nguyen - School Black Market", win.X + 76, win.Y + 22, 2, UiSkin.Ink);
         var disc = SchoolLifeSystems.GetTotalDiscountPercent(state);
         _skin.HudText($"Funds: ${state.Money}   |   Active Discount: {disc}% OFF (Charm + Tessa Hearts)   |   Contraband: {(DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED!" : "Safe")}", win.X + 76, win.Y + 56, 1, UiSkin.WoodDark);
@@ -621,7 +623,7 @@ public sealed class MinigameOverlay
 
         var closeBtn = new UiRect(1180, 742, 160, 40);
         _skin.Button(closeBtn, "Close", false, closeBtn.Contains(mx, my), false);
-        _skin.HudText("Space / Click Buy  |  1-3 Switch Shelf  |  Gadgets auto-equip for Slice 3 combat!  |  Esc Close", win.X + 28, win.Bottom - 46, 1, UiSkin.Ink);
+        _skin.HudText("Space / Click Buy  |  1-3 Switch Shelf  |  Gadgets auto-stock your Combat Hotbar!  |  Esc Close", win.X + 28, win.Bottom - 46, 1, UiSkin.Ink);
     }
 
     private static UiRect ShopCatBtn(int i) => new(268 + i * 316, 232, 300, 40);

@@ -5,23 +5,24 @@ using SchoolRush.Core;
 namespace SchoolRush;
 
 /// <summary>
-/// Renders any of the 5 Willow Creek zones onto the 800x480 world target on the 32px grid,
-/// with foot-line Y-sorting, warm time-of-day tinting, and clean fallbacks ready for Slice 4 art.
+/// Renders all Willow Creek Act 1 zones at 32px logical tile scale using the bespoke
+/// act1-tiles.png, act1-props.png, act1-characters.png, and act1-vfx.png atlases,
+/// with foot-line Y-sorting and warm golden-hour / curfew time-of-day tinting.
 /// </summary>
 public sealed class ZoneRenderer
 {
-    private const int T = WorldGeometry.Tile;
+    private const int T = Constants.TileSize;
 
-    private static readonly Rectangle PropDoor = new(128, 0, 32, 64);
-    private static readonly Rectangle PropNotice = new(192, 0, 32, 48);
-    private static readonly Rectangle PropTrophy = new(0, 64, 48, 36);
-    private static readonly Rectangle PropGlobe = new(48, 64, 24, 32);
-    private static readonly Rectangle PropLamp = new(72, 64, 24, 36);
-    private static readonly Rectangle PropTeacherDesk = new(96, 64, 48, 36);
-    private static readonly Rectangle PropCubby = new(176, 64, 48, 36);
-    private static readonly Rectangle PropEasel = new(0, 128, 64, 48);
-    private static readonly Rectangle TileWindow = new(32, 32, 64, 64);
-    private static Rectangle PropLocker(int idx) => new((idx % 4) * 32, 0, 32, 48);
+    // Classic indoor props from Content/props.png for homeroom desks, lockers, trophy case, etc.
+    private static readonly Rectangle PropDoor = new(0, 0, 32, 64);
+    private static readonly Rectangle PropTeacherDesk = new(64, 0, 64, 48);
+    private static readonly Rectangle PropCubby = new(0, 64, 64, 48);
+    private static readonly Rectangle PropTrophy = new(64, 64, 64, 48);
+    private static readonly Rectangle PropEasel = new(128, 64, 64, 48);
+    private static readonly Rectangle PropNotice = new(192, 64, 64, 48);
+    private static readonly Rectangle PropLamp = new(96, 112, 32, 48);
+    private static readonly Rectangle PropGlobe = new(128, 112, 32, 48);
+    private static Rectangle PropLocker(int idx) => new((idx & 1) * 32, 112, 32, 48);
 
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
@@ -74,13 +75,14 @@ public sealed class ZoneRenderer
             var captured = npc;
             var hasQuest = HasActiveMilestoneFor(state, npc.Id);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, hasQuest, isPlayer: false, time)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, hasQuest, isPlayer: false, combatPoseCol: null, time)));
         }
 
         if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id)
         {
+            // Danny Okafor is row 4 on act1-characters.png
             draws.Add((WorldGeometry.ActorSortY(state.Sidekick.WorldY), draws.Count, () =>
-                DrawActor(3, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", false, isPlayer: false, time)));
+                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", false, isPlayer: false, combatPoseCol: null, time)));
         }
 
         combatRenderer?.AddWorldActorDraws(state, zone.Id, ox, oy, time, draws);
@@ -89,8 +91,9 @@ public sealed class ZoneRenderer
         {
             if (!p.IsConnected || p.Zone != zone.Id) continue;
             var captured = p;
+            var combatPose = ResolvePlayerCombatPose(state, captured);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, false, isPlayer: true, time)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, false, isPlayer: true, combatPose, time)));
         }
 
         draws.Sort((a, b) =>
@@ -105,15 +108,34 @@ public sealed class ZoneRenderer
         if (prompt != null && (prompt.NpcId == null || !HasActiveMilestoneFor(state, prompt.NpcId.Value)))
         {
             var px = ox + (int)MathF.Round(prompt.WorldX * T);
-            var py = oy + (int)MathF.Round(prompt.WorldY * T) - 42 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
-            Fill(px - 7, py - 7, 14, 14, new Color(42, 24, 16));
-            Fill(px - 6, py - 6, 12, 12, new Color(255, 244, 196));
-            DrawPixelText(prompt.NpcId != null ? "?" : "E", px - 3, py - 5, new Color(46, 118, 62));
+            var py = oy + (int)MathF.Round(prompt.WorldY * T) - 44 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
+            if (_art.Act1Vfx != null && prompt.NpcId != null)
+            {
+                var qCol = ((int)(time * 3f) & 1) == 0 ? 2 : 3;
+                _batch.Draw(_art.Act1Vfx, new Rectangle(px - 10, py - 10, 20, 20), Act1Atlas.VfxRect(qCol, 2), Color.White);
+            }
+            else
+            {
+                Fill(px - 7, py - 7, 14, 14, new Color(42, 24, 16));
+                Fill(px - 6, py - 6, 12, 12, new Color(255, 244, 196));
+                DrawPixelText(prompt.NpcId != null ? "?" : "E", px - 3, py - 5, new Color(46, 118, 62));
+            }
         }
 
         DrawCallouts(state, zone.Id, ox, oy);
         DrawTimeOfDayTint(state, zone);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
+    }
+
+    private static int? ResolvePlayerCombatPose(GameState state, PlayerState player)
+    {
+        if (state.Combat is not { Active: true } combat || combat.Zone != player.Zone) return null;
+        var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
+        if (pc.Downed || pc.HurtFlashTimer > 0.04f) return 22;
+        if (pc.DodgeTimer > 0f) return player.Facing == Direction.W ? 21 : 20;
+        if (pc.AttackTimer > 0f) return player.Facing == Direction.W ? 17 : 16;
+        if (pc.IsBlocking) return player.Facing is Direction.W or Direction.N ? 19 : 18;
+        return null;
     }
 
     private void DrawTiles(ZoneDefinition zone, int ox, int oy, float time)
@@ -124,105 +146,188 @@ public sealed class ZoneRenderer
             {
                 var dest = new Rectangle(ox + x * T, oy + y * T, T, T);
                 var kind = zone.TileAt(x, y);
-                DrawTile(kind, x, y, dest, time);
+                DrawTile(zone, kind, x, y, dest, time);
             }
         }
     }
 
-    private void DrawTile(ZoneTileKind kind, int x, int y, Rectangle dest, float time)
+    private void DrawTile(ZoneDefinition zone, ZoneTileKind kind, int x, int y, Rectangle dest, float time)
     {
+        var hasAct1 = _art.Act1Tiles != null;
         switch (kind)
         {
             case ZoneTileKind.DormFloor:
-                BlitTile((x + y) % 4, dest, new Color(242, 224, 198));
+                if (hasAct1) BlitAct1Tile(1 + ((x + y) & 1), 0, dest);
+                else BlitTile((x + y) % 4, dest, new Color(242, 224, 198));
                 break;
+
             case ZoneTileKind.DormRug:
-                Fill(dest.X, dest.Y, T, T, new Color(156, 74, 58));
-                Fill(dest.X + 2, dest.Y + 2, T - 4, T - 4, new Color(184, 98, 72));
-                if ((x + y) % 2 == 0) Fill(dest.X + 10, dest.Y + 10, 12, 12, new Color(232, 184, 84) * 0.65f);
+                if (hasAct1)
+                {
+                    BlitAct1Tile(3, 0, dest);
+                }
+                else
+                {
+                    Fill(dest.X, dest.Y, T, T, new Color(156, 74, 58));
+                    Fill(dest.X + 2, dest.Y + 2, T - 4, T - 4, new Color(184, 98, 72));
+                }
                 break;
+
             case ZoneTileKind.DormWall:
-                BlitTile(6, dest, new Color(236, 220, 196));
+                if (hasAct1) BlitAct1Tile(y == 1 ? 5 : 4, 1, dest);
+                else BlitTile(6, dest, new Color(236, 220, 196));
                 break;
+
             case ZoneTileKind.ClassroomPlank:
-                BlitTile(y % 4 == 0 ? 1 + (x % 3) : (x + y) % 4, dest, Color.White);
+                if (hasAct1) BlitAct1Tile(1 + ((x * 3 + y) & 1), 0, dest);
+                else BlitTile(y % 4 == 0 ? 1 + (x % 3) : (x + y) % 4, dest, Color.White);
                 break;
+
             case ZoneTileKind.HallwayTile:
                 BlitTile(4 + ((x + y) & 1), dest, Color.White);
                 break;
+
             case ZoneTileKind.IndoorWall:
-                BlitTile(6, dest, Color.White);
+                if (hasAct1) BlitAct1Tile(4, 1, dest);
+                else BlitTile(6, dest, Color.White);
                 break;
+
             case ZoneTileKind.IndoorWainscot:
-                BlitTile(7, dest, Color.White);
+                if (hasAct1) BlitAct1Tile(5, 1, dest);
+                else BlitTile(7, dest, Color.White);
                 break;
+
             case ZoneTileKind.Grass:
-                DrawGrassTile(dest, x, y, autumnLeaves: false);
+                if (hasAct1) BlitAct1Tile(4 + (((x * 3 + y * 5) % 5 == 0) ? 1 : 0), 0, dest);
+                else DrawGrassTile(dest, x, y, autumnLeaves: false);
                 break;
+
             case ZoneTileKind.GrassLeaves:
-                DrawGrassTile(dest, x, y, autumnLeaves: true);
+                if (hasAct1) BlitAct1Tile(6 + ((x + y) & 1), 0, dest);
+                else DrawGrassTile(dest, x, y, autumnLeaves: true);
                 break;
+
             case ZoneTileKind.CobblePath:
-                BlitTile(4 + ((x + y) & 1), dest, new Color(216, 200, 174));
-                Fill(dest.X, dest.Y, T, 1, new Color(148, 126, 98) * 0.45f);
+                if (hasAct1) BlitAct1Tile(8 + ((x * 2 + y) % 3), 0, dest);
+                else BlitTile(4 + ((x + y) & 1), dest, new Color(216, 200, 174));
                 break;
+
             case ZoneTileKind.BrickWall:
-                BlitTile(15, dest, new Color(214, 152, 134));
-                Fill(dest.X, dest.Bottom - 3, T, 3, new Color(72, 42, 32));
+                if (hasAct1) BlitAct1Tile((x % 4 == 1 && y == 1) ? 7 : 6, 1, dest);
+                else BlitTile(15, dest, new Color(214, 152, 134));
                 break;
+
             case ZoneTileKind.HedgeWall:
-                Fill(dest.X, dest.Y, T, T, new Color(46, 84, 42));
-                Fill(dest.X + 2, dest.Y + 2, T - 4, T - 8, new Color(68, 114, 54));
-                Fill(dest.X + 5, dest.Y + 4, 10, 8, new Color(96, 146, 68));
-                Fill(dest.X + 16, dest.Y + 10, 10, 8, new Color(84, 132, 60));
+                if (hasAct1) BlitAct1Tile(14, 1, dest);
+                else Fill(dest.X, dest.Y, T, T, new Color(46, 84, 42));
                 break;
+
             case ZoneTileKind.RoofConcrete:
-                Fill(dest.X, dest.Y, T, T, (x + y) % 2 == 0 ? new Color(146, 154, 166) : new Color(138, 146, 158));
-                Fill(dest.X, dest.Y, T, 1, new Color(112, 120, 132));
-                Fill(dest.X, dest.Y, 1, T, new Color(112, 120, 132));
+                if (hasAct1) BlitAct1Tile(12 + ((x * 3 + y * 7) & 3), 0, dest);
+                else Fill(dest.X, dest.Y, T, T, new Color(146, 154, 166));
                 break;
+
             case ZoneTileKind.RoofSparringLine:
-                Fill(dest.X, dest.Y, T, T, new Color(144, 152, 164));
-                Fill(dest.X + 2, dest.Y + 2, T - 4, T - 4, new Color(238, 228, 206) * 0.55f);
-                Fill(dest.X + 6, dest.Y + 6, T - 12, T - 12, new Color(144, 152, 164));
+                if (hasAct1)
+                {
+                    var leftIsLine = x > 0 && zone.TileAt(x - 1, y) == ZoneTileKind.RoofSparringLine;
+                    var rightIsLine = x + 1 < zone.Width && zone.TileAt(x + 1, y) == ZoneTileKind.RoofSparringLine;
+                    var upIsLine = y > 0 && zone.TileAt(x, y - 1) == ZoneTileKind.RoofSparringLine;
+                    var downIsLine = y + 1 < zone.Height && zone.TileAt(x, y + 1) == ZoneTileKind.RoofSparringLine;
+                    if (leftIsLine && rightIsLine && !upIsLine && !downIsLine)
+                    {
+                        BlitAct1Tile(1, 2, dest);
+                    }
+                    else if (upIsLine && downIsLine && !leftIsLine && !rightIsLine)
+                    {
+                        BlitAct1Tile(2, 2, dest);
+                    }
+                    else if (!leftIsLine && !upIsLine && rightIsLine && downIsLine)
+                    {
+                        BlitAct1Tile(0, 2, dest);
+                    }
+                    else if (!leftIsLine && !rightIsLine && !upIsLine && !downIsLine)
+                    {
+                        BlitAct1Tile(3, 2, dest);
+                    }
+                    else
+                    {
+                        // Top-right, bottom-left, bottom-right chalk corners cleanly drawn over concrete
+                        BlitAct1Tile(12, 0, dest);
+                        var chalk = new Color(246, 238, 214);
+                        if (leftIsLine) Fill(dest.X, dest.Y + 6, 8, 2, chalk);
+                        if (rightIsLine) Fill(dest.X + 6, dest.Y + 6, T - 6, 2, chalk);
+                        if (upIsLine) Fill(dest.X + 6, dest.Y, 2, 8, chalk);
+                        if (downIsLine) Fill(dest.X + 6, dest.Y + 6, 2, T - 6, chalk);
+                    }
+                }
+                else
+                {
+                    Fill(dest.X, dest.Y, T, T, new Color(144, 152, 164));
+                    Fill(dest.X + 2, dest.Y + 2, T - 4, T - 4, new Color(238, 228, 206) * 0.55f);
+                }
                 break;
+
             case ZoneTileKind.RoofParapet:
-                Fill(dest.X, dest.Y, T, T, new Color(96, 104, 118));
-                Fill(dest.X, dest.Y + 4, T, 6, new Color(172, 180, 192));
-                for (var fx = 4; fx < T; fx += 8) Fill(dest.X + fx, dest.Y, 2, T, new Color(68, 76, 88) * 0.6f);
+                if (hasAct1) BlitAct1Tile(y == 0 ? 9 : 8, 1, dest);
+                else Fill(dest.X, dest.Y, T, T, new Color(96, 104, 118));
                 break;
+
             case ZoneTileKind.ShedConcrete:
-                Fill(dest.X, dest.Y, T, T, (x + y) % 2 == 0 ? new Color(94, 88, 86) : new Color(86, 80, 78));
-                if ((x * 7 + y * 13) % 9 == 0) Fill(dest.X + 6, dest.Y + 14, 12, 4, new Color(62, 54, 52));
+                if (hasAct1)
+                {
+                    var oil = (x * 7 + y * 13) % 11 == 0;
+                    var col = oil ? 1 : ((x + y) % 3 == 0 ? 2 : ((x + y) % 3 == 1 ? 0 : 3));
+                    BlitAct1Tile(col, 1, dest);
+                }
+                else
+                {
+                    Fill(dest.X, dest.Y, T, T, new Color(94, 88, 86));
+                }
                 break;
+
             case ZoneTileKind.ShedWall:
-                Fill(dest.X, dest.Y, T, T, new Color(64, 52, 48));
-                for (var rx = 0; rx < T; rx += 8) Fill(dest.X + rx, dest.Y, 4, T, new Color(82, 68, 62));
-                Fill(dest.X, dest.Bottom - 3, T, 3, new Color(42, 28, 24));
+                if (hasAct1) BlitAct1Tile((x % 5 == 2 && y == 1) ? 11 : 10, 1, dest);
+                else Fill(dest.X, dest.Y, T, T, new Color(64, 52, 48));
                 break;
+
             case ZoneTileKind.StairsUp:
-            case ZoneTileKind.StairsDown:
-                Fill(dest.X, dest.Y, T, T, new Color(168, 122, 76));
-                for (var sy = 2; sy < T; sy += 6) Fill(dest.X + 2, dest.Y + sy, T - 4, 3, new Color(114, 74, 42));
-                Fill(dest.X + 10, dest.Y + 10, 12, 12, new Color(246, 212, 118) * (0.45f + 0.25f * MathF.Sin(time * 4f)));
+                if (hasAct1) BlitAct1Tile(12, 1, dest);
+                else Fill(dest.X, dest.Y, T, T, new Color(168, 122, 76));
                 break;
+
+            case ZoneTileKind.StairsDown:
+                if (hasAct1) BlitAct1Tile(13, 1, dest);
+                else Fill(dest.X, dest.Y, T, T, new Color(128, 92, 56));
+                break;
+
             case ZoneTileKind.PortalMat:
-                BlitTile(4, dest, new Color(224, 198, 148));
-                var pulse = 0.45f + 0.25f * MathF.Sin(time * 4f);
-                Fill(dest.X + 4, dest.Y + 4, T - 8, T - 8, new Color(232, 184, 84) * pulse);
+                if (hasAct1) BlitAct1Tile(3, 0, dest);
+                else BlitTile(4, dest, new Color(224, 198, 148));
+                var pulse = 0.25f + 0.2f * MathF.Sin(time * 4f);
+                Fill(dest.X + 4, dest.Y + 4, T - 8, T - 8, new Color(246, 212, 118) * pulse);
                 Stroke(dest.X + 4, dest.Y + 4, T - 8, T - 8, new Color(103, 42, 19));
                 break;
+
             case ZoneTileKind.FairGround:
-                Fill(dest.X, dest.Y, T, T, (x + y) % 2 == 0 ? new Color(164, 128, 86) : new Color(152, 118, 78));
-                if ((x + y) % 4 == 0) Fill(dest.X + 6, dest.Y + 6, 8, 4, new Color(228, 88, 76) * 0.65f);
-                if ((x + y) % 4 == 2) Fill(dest.X + 16, dest.Y + 18, 8, 4, new Color(246, 212, 118) * 0.65f);
+                if (hasAct1)
+                {
+                    var fairCol = y == 2 ? 6 : (((x * 5 + y * 3) % 7 == 0) ? 5 : (((x + y) % 5 == 0) ? 7 : 4));
+                    BlitAct1Tile(fairCol, 2, dest);
+                }
+                else
+                {
+                    Fill(dest.X, dest.Y, T, T, (x + y) % 2 == 0 ? new Color(164, 128, 86) : new Color(152, 118, 78));
+                }
                 break;
+
             case ZoneTileKind.MirrorWall:
                 Fill(dest.X, dest.Y, T, T, new Color(96, 142, 178));
                 Fill(dest.X + 3, dest.Y + 3, T - 6, T - 6, new Color(184, 224, 246));
-                Fill(dest.X + 6, dest.Y + 6, 8, T - 12, new Color(244, 252, 255) * 0.8f);
+                Fill(dest.X + 6, dest.Y + 6, 8, T - 12, new Color(244, 252, 255) * 0.85f);
                 Stroke(dest.X, dest.Y, T, T, new Color(164, 112, 48));
                 break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }
@@ -231,13 +336,10 @@ public sealed class ZoneRenderer
     private void DrawGrassTile(Rectangle dest, int x, int y, bool autumnLeaves)
     {
         Fill(dest.X, dest.Y, T, T, (x + y) % 2 == 0 ? new Color(98, 144, 72) : new Color(90, 136, 66));
-        if ((x * 5 + y * 3) % 4 == 0) Fill(dest.X + 6, dest.Y + 10, 4, 2, new Color(122, 170, 86));
-        if ((x * 3 + y * 7) % 5 == 0) Fill(dest.X + 18, dest.Y + 22, 4, 2, new Color(74, 114, 54));
         if (autumnLeaves)
         {
             Fill(dest.X + 5, dest.Y + 8, 5, 4, new Color(216, 132, 54));
             Fill(dest.X + 18, dest.Y + 16, 5, 4, new Color(234, 178, 66));
-            Fill(dest.X + 11, dest.Y + 24, 4, 3, new Color(196, 86, 48));
         }
     }
 
@@ -246,12 +348,12 @@ public sealed class ZoneRenderer
         switch (zone.Id)
         {
             case ZoneId.DormRoom:
-                _batch.Draw(_art.Tiles, new Rectangle(ox + 6 * T, oy + 4, 2 * T, 2 * T), TileWindow, Color.White);
+                DrawWarmWindow(ox + 6 * T, oy + 6);
                 BlitTile(13, new Rectangle(ox + 10 * T, oy + 4, T, T), Color.White);
                 break;
             case ZoneId.ClassroomsHallway:
-                _batch.Draw(_art.Tiles, new Rectangle(ox + 2 * T, oy + 4, 2 * T, 2 * T), TileWindow, Color.White);
-                _batch.Draw(_art.Tiles, new Rectangle(ox + 8 * T, oy + 4, 2 * T, 2 * T), TileWindow, Color.White);
+                DrawWarmWindow(ox + 2 * T, oy + 6);
+                DrawWarmWindow(ox + 8 * T, oy + 6);
                 BlitTile(13, new Rectangle(ox + 16 * T, oy + 4, T, T), Color.White);
                 BlitTile(10, new Rectangle(ox + 1 * T, oy + 20, T, T), Color.White);
                 break;
@@ -259,22 +361,36 @@ public sealed class ZoneRenderer
                 for (var wx = 2; wx <= 20; wx += 4)
                 {
                     if (wx == 10) continue;
-                    _batch.Draw(_art.Tiles, new Rectangle(ox + wx * T, oy + 4, 2 * T, 2 * T), TileWindow, Color.White);
+                    DrawWarmWindow(ox + wx * T, oy + 6);
                 }
                 break;
             case ZoneId.Rooftop:
             case ZoneId.GangHangout:
                 break;
             case ZoneId.SchoolFairMaze:
-                // Festive red & gold autumn fairground bunting along top brick wall
-                for (var bx = 2; bx < zone.Width - 2; bx += 2)
+                if (_art.Act1Tiles != null)
                 {
-                    Fill(ox + bx * T + 4, oy + T + 6, T - 8, 10, (bx / 2) % 2 == 0 ? new Color(214, 68, 58) : new Color(246, 206, 86));
+                    for (var bx = 2; bx < zone.Width - 2; bx += 2)
+                        BlitAct1Tile(6, 2, new Rectangle(ox + bx * T, oy + T, T, T));
                 }
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(zone.Id), zone.Id, null);
         }
+    }
+
+    private void DrawWarmWindow(int x, int y)
+    {
+        // Framed golden-hour boarding school window (2x1.5 tiles)
+        const int w = 2 * T - 4;
+        const int h = 44;
+        Fill(x + 2, y, w, h, new Color(103, 56, 30));
+        Fill(x + 6, y + 4, w - 8, h - 8, new Color(252, 224, 152));
+        Fill(x + 6, y + 4, w - 8, 12, new Color(184, 218, 242) * 0.72f);
+        // Wood mullions
+        Fill(x + 2 + w / 2 - 2, y + 4, 4, h - 8, new Color(103, 56, 30));
+        Fill(x + 6, y + h / 2 - 2, w - 8, 4, new Color(103, 56, 30));
+        Stroke(x + 2, y, w, h, new Color(42, 24, 16));
     }
 
     private void DrawPortals(GameState state, ZoneDefinition zone, int ox, int oy, float time)
@@ -288,9 +404,9 @@ public sealed class ZoneRenderer
             {
                 _batch.Draw(_art.Props, new Rectangle(x, y - 8, 32, 64), PropDoor, Color.White);
             }
-            var tagColor = locked ? new Color(196, 56, 48) : new Color(255, 244, 196);
+            var tagColor = locked ? new Color(255, 130, 118) : new Color(255, 244, 196);
             var bounce = (int)MathF.Round(MathF.Sin(time * 3.5f) * 1.5f);
-            Fill(x + 4, y + 6 + bounce, portal.TileW * T - 8, 12, new Color(42, 24, 16) * 0.72f);
+            Fill(x + 4, y + 6 + bounce, portal.TileW * T - 8, 12, new Color(42, 24, 16) * 0.78f);
             DrawPixelText(locked ? "LOCK" : "GO", x + 8, y + 8 + bounce, tagColor);
         }
     }
@@ -301,6 +417,7 @@ public sealed class ZoneRenderer
         var y = oy + prop.TileY * T;
         var w = prop.TileW * T;
         var h = prop.TileH * T;
+        var act1Props = _art.Act1Props;
 
         // Soft floor shadow
         Fill(x + 4, y + h - 6, w - 8, 6, new Color(30, 18, 12) * 0.25f);
@@ -308,57 +425,57 @@ public sealed class ZoneRenderer
         switch (prop.Kind)
         {
             case PropKind.Bed:
-                Fill(x + 2, y + 4, w - 4, h - 6, new Color(103, 42, 19));
-                Fill(x + 6, y + 8, w - 12, 14, new Color(255, 246, 228));
-                Fill(x + 6, y + 22, w - 12, h - 30, new Color(72, 114, 158));
-                Fill(x + 6, y + 22, w - 12, 6, new Color(232, 184, 84));
-                Stroke(x + 2, y + 4, w - 4, h - 6, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x, y + h - 64, 64, 64), Act1Atlas.PropDormBed, Color.White);
+                else
+                    Fill(x + 2, y + 4, w - 4, h - 6, new Color(103, 42, 19));
                 break;
 
             case PropKind.StudyDesk:
-                _batch.Draw(_art.Props, new Rectangle(x + 8, y - 6, 48, 36), PropTeacherDesk, Color.White);
-                _batch.Draw(_art.Props, new Rectangle(x + 4, y - 10, 20, 28), PropLamp, Color.White);
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x, y + h - 48, 64, 48), Act1Atlas.PropStudyDesk, Color.White);
+                else
+                    _batch.Draw(_art.Props, new Rectangle(x + 8, y - 6, 48, 36), PropTeacherDesk, Color.White);
                 break;
 
             case PropKind.PunchingBag:
-                Fill(x + 15, y - 14, 2, 16, new Color(84, 88, 96));
-                Fill(x + 8, y, 16, 26, new Color(176, 52, 46));
-                Fill(x + 11, y + 3, 5, 18, new Color(216, 86, 72));
-                Stroke(x + 8, y, 16, 26, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 32) / 2, y + h - 60, 32, 64), Act1Atlas.PropPunchingBag, Color.White);
+                else
+                    Fill(x + 8, y, 16, 26, new Color(176, 52, 46));
                 break;
 
             case PropKind.ClueCorkboard:
-                Fill(x + 2, y - 14, w - 4, 40, new Color(103, 42, 19));
                 if (state.Dorm.CorkboardDisguised)
                 {
-                    // Disguised as colorful indie rock band poster!
-                    Fill(x + 6, y - 10, w - 12, 32, new Color(46, 84, 134));
-                    Fill(x + 8, y - 8, w - 16, 12, new Color(242, 184, 68));
-                    DrawPixelText("BAND", x + 16, y - 6, new Color(42, 24, 16));
-                    DrawPixelText("LIVE!", x + 12, y + 8, new Color(255, 246, 228));
+                    // Disguised as indie rock band poster! Clearly distinct from detective clue board.
+                    if (act1Props != null)
+                        _batch.Draw(act1Props, new Rectangle(x, y - 16, 64, 48), Act1Atlas.PropClubSignboard, new Color(214, 232, 255));
+                    Fill(x + 8, y - 10, w - 16, 12, new Color(46, 84, 134) * 0.92f);
+                    DrawPixelText("BAND!", x + 15, y - 9, new Color(255, 236, 138));
+                }
+                else if (act1Props != null)
+                {
+                    _batch.Draw(act1Props, new Rectangle(x, y - 16, 64, 48), Act1Atlas.PropClueCorkboard, Color.White);
                 }
                 else
                 {
-                    Fill(x + 6, y - 10, w - 12, 32, new Color(198, 152, 98));
-                    // Polaroids & red detective string
-                    Fill(x + 10, y - 6, 12, 10, new Color(255, 246, 228));
-                    Fill(x + 38, y - 4, 14, 11, new Color(255, 246, 228));
-                    Fill(x + 22, y + 6, 14, 10, new Color(255, 246, 228));
-                    Fill(x + 15, y - 2, 24, 2, new Color(204, 48, 44));
-                    Fill(x + 24, y - 2, 2, 12, new Color(204, 48, 44));
+                    Fill(x + 2, y - 14, w - 4, 40, new Color(198, 152, 98));
                 }
-                Stroke(x + 2, y - 14, w - 4, 40, new Color(42, 24, 16));
                 break;
 
             case PropKind.SecretStash:
-                Fill(x + 6, y + 4, w - 12, 24, new Color(118, 64, 34));
-                Fill(x + 6, y + 12, w - 12, 4, new Color(232, 184, 84));
-                Fill(x + w / 2 - 4, y + 10, 8, 8, new Color(246, 212, 118));
-                Stroke(x + 6, y + 4, w - 12, 24, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 32, 48, 32), Act1Atlas.PropSecretStash, Color.White);
+                else
+                    Fill(x + 6, y + 4, w - 12, 24, new Color(118, 64, 34));
                 break;
 
             case PropKind.DormPoster:
-                _batch.Draw(_art.Props, new Rectangle(x, y - 10, 32, 40), PropNotice, Color.White);
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x - 8, y - 16, 48, 36), Act1Atlas.PropClubSignboard, Color.White);
+                else
+                    _batch.Draw(_art.Props, new Rectangle(x, y - 10, 32, 40), PropNotice, Color.White);
                 break;
 
             case PropKind.Wardrobe:
@@ -370,8 +487,11 @@ public sealed class ZoneRenderer
                 break;
 
             case PropKind.TeacherPodium:
-                _batch.Draw(_art.Props, new Rectangle(x + 8, y - 6, 48, 36), PropTeacherDesk, Color.White);
-                _batch.Draw(_art.Props, new Rectangle(x + 36, y - 14, 24, 32), PropGlobe, Color.White);
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x, y + h - 48, 64, 48), Act1Atlas.PropStudyDesk, Color.White);
+                else
+                    _batch.Draw(_art.Props, new Rectangle(x + 8, y - 6, 48, 36), PropTeacherDesk, Color.White);
+                _batch.Draw(_art.Props, new Rectangle(x + 38, y - 18, 22, 30), PropGlobe, Color.White);
                 break;
 
             case PropKind.StudentLockers:
@@ -380,60 +500,72 @@ public sealed class ZoneRenderer
                 break;
 
             case PropKind.JanitorCloset:
-                _batch.Draw(_art.Props, new Rectangle(x + 4, y - 24, 32, 56), PropDoor, Color.White);
-                // Mop bucket beside the door
-                Fill(x + 38, y + 10, 18, 16, new Color(92, 134, 176));
-                Fill(x + 46, y - 8, 3, 22, new Color(188, 146, 92));
-                Stroke(x + 38, y + 10, 18, 16, new Color(42, 24, 16));
+                if (act1Props != null)
+                {
+                    _batch.Draw(act1Props, new Rectangle(x, y + h - 62, 48, 64), Act1Atlas.PropJanitorDoor, Color.White);
+                    _batch.Draw(act1Props, new Rectangle(x + 38, y + h - 30, 32, 32), Act1Atlas.PropMopBucket, Color.White);
+                }
+                else
+                {
+                    _batch.Draw(_art.Props, new Rectangle(x + 4, y - 24, 32, 56), PropDoor, Color.White);
+                }
                 break;
 
             case PropKind.ClubSignboard:
             case PropKind.NoticeBoard:
-                _batch.Draw(_art.Props, new Rectangle(x + 12, y - 12, 40, 44), PropNotice, Color.White);
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y + h - 46, 64, 48), Act1Atlas.PropClubSignboard, Color.White);
+                else
+                    _batch.Draw(_art.Props, new Rectangle(x + 12, y - 12, 40, 44), PropNotice, Color.White);
                 break;
 
             case PropKind.TrophyCase:
                 _batch.Draw(_art.Props, new Rectangle(x + 8, y - 8, 48, 36), PropTrophy, Color.White);
-                if (!CaseBoard.HasClue(state.CaseBoard, "chalk_dust_case"))
+                if (!CaseBoard.HasClue(state.CaseBoard, "chalk_dust_case") && _art.Act1Vfx != null)
                 {
-                    var glint = 0.5f + 0.5f * MathF.Sin(time * 6f);
-                    Fill(x + 28, y + 2, 6, 6, new Color(255, 110, 96) * glint);
+                    var spCol = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
+                    _batch.Draw(_art.Act1Vfx, new Rectangle(x + 22, y - 12, 20, 20), Act1Atlas.VfxRect(spCol, 2), Color.White);
                 }
                 break;
 
             case PropKind.VendingStash:
-                _batch.Draw(_art.Furniture, new Rectangle(x + 4, y - 16, 32, 48), new Rectangle(2 * 32, 4 * 48, 32, 48), Color.White);
-                _batch.Draw(_art.Furniture, new Rectangle(x + 32, y - 16, 32, 48), new Rectangle(2 * 32, 2 * 48, 32, 48), Color.White);
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 62, 48, 64), Act1Atlas.PropVendingMachine, Color.White);
+                else
+                    _batch.Draw(_art.Furniture, new Rectangle(x + 4, y - 16, 32, 48), new Rectangle(2 * 32, 4 * 48, 32, 48), Color.White);
                 break;
 
             case PropKind.FairgroundArch:
-                Fill(x + 4, y - 24, 10, 56, new Color(156, 68, 44));
-                Fill(x + w - 14, y - 24, 10, 56, new Color(156, 68, 44));
-                Fill(x + 2, y - 28, w - 4, 16, new Color(206, 64, 56));
-                Fill(x + 6, y - 24, w - 12, 8, new Color(246, 212, 118));
-                Stroke(x + 2, y - 28, w - 4, 16, new Color(42, 24, 16));
-                DrawPixelText("FAIR", x + w / 2 - 14, y - 24, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 128) / 2, y + h - 76, 128, 80), Act1Atlas.PropFairgroundArch, Color.White);
+                else
+                    Fill(x + 2, y - 28, w - 4, 16, new Color(206, 64, 56));
                 break;
 
             case PropKind.TrainingBench:
-                _batch.Draw(_art.Furniture, new Rectangle(x, y - 16, 32, 48), new Rectangle(2 * 32, 7 * 48, 32, 48), Color.White);
-                _batch.Draw(_art.Furniture, new Rectangle(x + 32, y - 16, 32, 48), new Rectangle(2 * 32, 7 * 48, 32, 48), Color.White);
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 60, 96, 64), Act1Atlas.PropBleachersStash, Color.White);
+                else
+                    _batch.Draw(_art.Furniture, new Rectangle(x, y - 16, 32, 48), new Rectangle(2 * 32, 7 * 48, 32, 48), Color.White);
                 break;
 
             case PropKind.WillowTree:
-                // Trunk + golden-autumn willow canopy
-                Fill(x + w / 2 - 7, y - 4, 14, 34, new Color(103, 56, 30));
-                Fill(x - 6, y - 38, w + 12, 40, new Color(196, 134, 48));
-                Fill(x, y - 44, w, 28, new Color(232, 178, 66));
-                Fill(x + 10, y - 40, w - 20, 14, new Color(248, 208, 96));
-                Stroke(x - 6, y - 38, w + 12, 40, new Color(62, 34, 18));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 106, 96, 112), Act1Atlas.PropWillowTree, Color.White);
+                else
+                    Fill(x - 6, y - 38, w + 12, 40, new Color(196, 134, 48));
                 break;
 
             case PropKind.ShedGate:
-                Fill(x + 8, y - 6, 16, h + 4, new Color(76, 82, 92));
-                for (var gy = 0; gy < h; gy += 10) Fill(x + 6, y + gy, 20, 3, new Color(52, 56, 64));
-                Fill(x + 12, y + h / 2 - 4, 8, 8, new Color(216, 66, 56));
-                Stroke(x + 8, y - 6, 16, h + 4, new Color(42, 24, 16));
+                if (_art.Act1Tiles != null)
+                {
+                    for (var gy = 0; gy < prop.TileH; gy++)
+                        BlitAct1Tile(15, 1, new Rectangle(x, y + gy * T, T, T));
+                }
+                else
+                {
+                    Fill(x + 8, y - 6, 16, h + 4, new Color(76, 82, 92));
+                }
                 break;
 
             case PropKind.FlowerPlanter:
@@ -443,59 +575,73 @@ public sealed class ZoneRenderer
             case PropKind.SparringMat:
                 Fill(x + 2, y + 2, w - 4, h - 4, new Color(196, 74, 58) * 0.85f);
                 Stroke(x + 2, y + 2, w - 4, h - 4, new Color(255, 246, 228));
-                DrawPixelText("SPAR", x + 16, y + 11, new Color(255, 246, 228));
+                DrawPixelText("SPAR", x + w / 2 - 14, y + h / 2 - 5, new Color(255, 246, 228));
                 break;
 
             case PropKind.LookoutRail:
-                Fill(x, y + 8, w, 12, new Color(118, 128, 142));
-                Stroke(x, y + 8, w, 12, new Color(42, 24, 16));
+                if (_art.Act1Tiles != null)
+                {
+                    for (var rx = 0; rx < prop.TileW; rx++)
+                        BlitAct1Tile(9, 1, new Rectangle(x + rx * T, y, T, T));
+                }
+                else
+                {
+                    Fill(x, y + 8, w, 12, new Color(118, 128, 142));
+                }
                 break;
 
             case PropKind.AirVent:
-                Fill(x + 6, y - 4, w - 12, 32, new Color(128, 138, 150));
-                for (var vy = 4; vy < 24; vy += 6) Fill(x + 12, y + vy, w - 24, 3, new Color(56, 62, 72));
-                Stroke(x + 6, y - 4, w - 12, 32, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 46, 48, 48), Act1Atlas.PropAirVent, Color.White);
+                else
+                    Fill(x + 6, y - 4, w - 12, 32, new Color(128, 138, 150));
                 break;
 
             case PropKind.WaterTower:
-                Fill(x + 8, y - 24, w - 16, h + 20, new Color(138, 92, 56));
-                Fill(x + 8, y - 6, w - 16, 6, new Color(72, 78, 88));
-                Fill(x + 8, y + 16, w - 16, 6, new Color(72, 78, 88));
-                Stroke(x + 8, y - 24, w - 16, h + 20, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 92, 96, 96), Act1Atlas.PropWaterTower, Color.White);
+                else
+                    Fill(x + 8, y - 24, w - 16, h + 20, new Color(138, 92, 56));
                 break;
 
             case PropKind.BadgeLockbox:
-                Fill(x + 8, y, w - 16, 28, new Color(56, 62, 74));
-                Fill(x + 8, y + 10, w - 16, 4, new Color(232, 184, 84));
-                Fill(x + w / 2 - 4, y + 8, 8, 8, new Color(255, 224, 108));
-                Stroke(x + 8, y, w - 16, 28, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 48) / 2, y + h - 44, 48, 48), Act1Atlas.PropBadgeLockbox, Color.White);
+                else
+                    Fill(x + 8, y, w - 16, 28, new Color(56, 62, 74));
+                if (_art.Act1Vfx != null)
+                {
+                    var starCol = ((int)(time * 5f)) % 4;
+                    _batch.Draw(_art.Act1Vfx, new Rectangle(x + w / 2 - 10, y - 24, 20, 20), Act1Atlas.VfxRect(starCol, 3), Color.White);
+                }
                 break;
 
             case PropKind.RedChalkGraffiti:
-                Fill(x + 4, y - 10, w - 8, 34, new Color(56, 44, 42));
-                Stroke(x + 4, y - 10, w - 8, 34, new Color(206, 56, 52));
-                DrawPixelText("RED CHALK", x + 14, y + 2, new Color(232, 86, 76));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y - 14, 64, 48), Act1Atlas.PropRedChalkBanner, Color.White);
+                else
+                    Fill(x + 4, y - 10, w - 8, 34, new Color(56, 44, 42));
                 break;
 
             case PropKind.CrateBarricade:
-                Fill(x + 4, y - 4, w - 8, 32, new Color(148, 96, 52));
-                Fill(x + 4, y + 10, w - 8, 4, new Color(103, 58, 28));
-                Stroke(x + 4, y - 4, w - 8, 32, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y + h - 46, 64, 48), Act1Atlas.PropWoodenCrates, Color.White);
+                else
+                    Fill(x + 4, y - 4, w - 8, 32, new Color(148, 96, 52));
                 break;
 
             case PropKind.BoilerConsole:
-                Fill(x + 4, y - 16, w - 8, h + 12, new Color(82, 88, 96));
-                Fill(x + 14, y + 16, w - 28, 18, new Color(224, 104, 42));
-                Fill(x + 18, y + 20, w - 36, 10, new Color(255, 204, 84));
-                Stroke(x + 4, y - 16, w - 8, h + 12, new Color(42, 24, 16));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 64) / 2, y + h - 76, 64, 80), Act1Atlas.PropBoilerFurnace, Color.White);
+                else
+                    Fill(x + 4, y - 16, w - 8, h + 12, new Color(82, 88, 96));
                 break;
 
             case PropKind.CottonCandyStall:
-                Fill(x + 2, y - 14, w - 4, 22, new Color(232, 92, 118));
-                for (var sx = 4; sx < w - 6; sx += 12) Fill(x + sx, y - 14, 6, 22, new Color(255, 246, 228));
-                Fill(x + 6, y + 8, w - 12, h - 10, new Color(164, 108, 62));
-                Stroke(x + 2, y - 14, w - 4, h + 12, new Color(42, 24, 16));
-                DrawPixelText("CANDY", x + 12, y + 16, new Color(255, 246, 228));
+                if (act1Props != null)
+                    _batch.Draw(act1Props, new Rectangle(x + (w - 96) / 2, y + h - 74, 96, 80), Act1Atlas.PropFairBoothTent, Color.White);
+                else
+                    Fill(x + 2, y - 14, w - 4, 22, new Color(232, 92, 118));
                 break;
 
             case PropKind.FunhouseMirror:
@@ -517,7 +663,11 @@ public sealed class ZoneRenderer
                 Fill(x + 8, y + 4, w - 16, 22, new Color(196, 54, 48));
                 Fill(x + 12, y + 8, w - 24, 14, new Color(246, 206, 86));
                 Stroke(x + 8, y + 4, w - 16, 22, new Color(42, 24, 16));
-                DrawPixelText("BOOM", x + 16, y + 10, new Color(42, 24, 16));
+                if (_art.Act1Vfx != null)
+                {
+                    var sp = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
+                    _batch.Draw(_art.Act1Vfx, new Rectangle(x + w / 2 - 10, y - 16, 20, 20), Act1Atlas.VfxRect(sp, 2), Color.White);
+                }
                 break;
 
             default:
@@ -537,6 +687,7 @@ public sealed class ZoneRenderer
         string name,
         bool hasQuest,
         bool isPlayer,
+        int? combatPoseCol,
         float time)
     {
         var rect = WorldGeometry.ActorRect(worldX, worldY);
@@ -545,27 +696,54 @@ public sealed class ZoneRenderer
         // Ground shadow under feet
         Fill(dest.X + 7, dest.Bottom - 6, 18, 5, new Color(30, 18, 12) * 0.30f);
 
-        var dir = facing switch
-        {
-            Direction.N => 0,
-            Direction.E => 1,
-            Direction.S => 2,
-            Direction.W => 3,
-            _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, null)
-        };
-        var moving = walkPhase > 0.01f;
-        var frame = moving ? 2 + ((int)walkPhase % 4) : (((int)(time * 1.5f) + row) % 2);
         var sheet = _art.Act1Characters ?? _art.Characters;
-        var safeRow = Math.Clamp(row, 0, Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
-        var src = new Rectangle((dir * 7 + frame) * WorldGeometry.ActorWidth, safeRow * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
+        var hasAct1Chars = _art.Act1Characters != null;
+        var safeRow = Math.Clamp(row, 0, hasAct1Chars ? 9 : Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
+
+        Rectangle src;
+        if (hasAct1Chars && combatPoseCol.HasValue)
+        {
+            src = new Rectangle(
+                combatPoseCol.Value * WorldGeometry.ActorWidth,
+                (20 + safeRow) * WorldGeometry.ActorHeight,
+                WorldGeometry.ActorWidth,
+                WorldGeometry.ActorHeight);
+        }
+        else
+        {
+            var dir = facing switch
+            {
+                Direction.N => 0,
+                Direction.E => 1,
+                Direction.S => 2,
+                Direction.W => 3,
+                _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, null)
+            };
+            var moving = walkPhase > 0.01f;
+            var frame = moving ? 2 + ((int)walkPhase % 4) : (((int)(time * 1.5f) + safeRow) % 2);
+            src = new Rectangle(
+                (dir * 7 + frame) * WorldGeometry.ActorWidth,
+                safeRow * WorldGeometry.ActorHeight,
+                WorldGeometry.ActorWidth,
+                WorldGeometry.ActorHeight);
+        }
+
         _batch.Draw(sheet, dest, src, Color.White);
 
         if (hasQuest)
         {
-            var by = dest.Y - 12 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
-            Fill(dest.X + 9, by, 14, 14, new Color(42, 24, 16));
-            Fill(dest.X + 10, by + 1, 12, 12, new Color(246, 212, 118));
-            DrawPixelText("!", dest.X + 13, by + 2, new Color(180, 48, 38));
+            var by = dest.Y - 14 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
+            if (_art.Act1Vfx != null)
+            {
+                var qCol = ((int)(time * 3f) & 1) == 0 ? 1 : 0;
+                _batch.Draw(_art.Act1Vfx, new Rectangle(dest.X + 6, by - 4, 20, 20), Act1Atlas.VfxRect(qCol, 2), Color.White);
+            }
+            else
+            {
+                Fill(dest.X + 9, by, 14, 14, new Color(42, 24, 16));
+                Fill(dest.X + 10, by + 1, 12, 12, new Color(246, 212, 118));
+                DrawPixelText("!", dest.X + 13, by + 2, new Color(180, 48, 38));
+            }
         }
 
         // Crisp miniature nameplate under character
@@ -573,7 +751,7 @@ public sealed class ZoneRenderer
         var lw = label.Length * 7;
         var lx = dest.X + dest.Width / 2 - lw / 2;
         var ly = dest.Bottom + 1;
-        Fill(lx - 3, ly - 1, lw + 6, 11, new Color(42, 24, 16) * 0.65f);
+        Fill(lx - 3, ly - 1, lw + 6, 11, new Color(42, 24, 16) * 0.68f);
         DrawPixelText(label, lx, ly, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210));
     }
 
@@ -596,13 +774,24 @@ public sealed class ZoneRenderer
 
     private void DrawCallouts(GameState state, ZoneId zoneId, int ox, int oy)
     {
+        // Stagger nearby callouts vertically so labels like BONK / CONFETTI STUN never overlap!
+        var placed = new List<(int X, int Y, int W)>();
         foreach (var fx in state.Callouts)
         {
             if (fx.Zone != zoneId) continue;
             var fade = Math.Clamp(1f - fx.Age / Math.Max(0.2f, fx.Duration), 0f, 1f);
-            var px = ox + (int)MathF.Round(fx.WorldX * T) - fx.Text.Length * 7 / 2;
-            var py = oy + (int)MathF.Round((fx.WorldY - 0.8f - fx.Age * 0.6f) * T);
+            var w = fx.Text.Length * 7;
+            var px = Math.Clamp(ox + (int)MathF.Round(fx.WorldX * T) - w / 2, 8, Constants.LogicalWidth - w - 8);
+            var py = Math.Clamp(oy + (int)MathF.Round((fx.WorldY - 1.15f - fx.Age * 0.65f) * T), 12, Constants.LogicalHeight - 20);
+            for (var tries = 0; tries < 5; tries++)
+            {
+                if (!placed.Any(p => Math.Abs(p.Y - py) < 12 && px < p.X + p.W + 4 && px + w + 4 > p.X)) break;
+                py = Math.Max(10, py - 12);
+            }
+            placed.Add((px, py, w));
+
             var color = ParseColor(fx.ColorHex) * fade;
+            Fill(px - 2, py - 1, w + 4, 11, new Color(42, 24, 16) * (0.55f * fade));
             DrawPixelText(fx.Text, px + 1, py + 1, new Color(42, 24, 16) * fade);
             DrawPixelText(fx.Text, px, py, color);
         }
@@ -639,6 +828,9 @@ public sealed class ZoneRenderer
 
     private void BlitTile(int index, Rectangle dest, Color tint) =>
         _batch.Draw(_art.Tiles, dest, new Rectangle((index % 16) * T, (index / 16) * T, T, T), tint);
+
+    private void BlitAct1Tile(int col, int row, Rectangle dest) =>
+        _batch.Draw(_art.Act1Tiles!, dest, Act1Atlas.TileRect(col, row), Color.White);
 
     private void Fill(int x, int y, int w, int h, Color color) =>
         _batch.Draw(_art.Pixel, new Rectangle(x, y, w, h), color);

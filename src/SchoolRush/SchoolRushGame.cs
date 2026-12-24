@@ -442,17 +442,19 @@ public sealed class SchoolRushGame : Game
     {
         var titleTex = _art.Act1Title ?? _art.Title;
         _batch.Draw(titleTex, new Rectangle(0, 0, WindowW, WindowH), Color.White);
-        _skin.Dim(WindowW, WindowH, 0.24f);
+        _skin.Dim(WindowW, WindowH, 0.10f);
 
         const string logo = "SCHOOL RUSH";
         var logoX = (WindowW - UiSkin.TextWidth(logo, 5)) / 2;
-        _skin.Text(logo, logoX + 5, 42, 5, UiSkin.Ink * 0.6f);
+        _skin.Text(logo, logoX + 5, 42, 5, UiSkin.Ink * 0.65f);
         _skin.Text(logo, logoX, 36, 5, UiSkin.Cream, outline: true);
 
         const string sub = "Act 1: Willow Creek Boarding High  |  Undercover Boarding-School RPG";
-        var subBox = new UiRect(WindowW / 2 - 330, 108, 660, 34);
+        var subBox = new UiRect(WindowW / 2 - 350, 108, 700, 38);
         _skin.TooltipCard(subBox, false);
-        _skin.HudText(sub, subBox.CenterX - UiSkin.TextWidth(sub, 1) / 2, subBox.Y + 10, 1, UiSkin.Ink);
+        _skin.Act1Icon(Act1Atlas.UiMayorsStarBadge, subBox.X + 14, subBox.Y + 9, 20, 20);
+        _skin.Act1Icon(Act1Atlas.UiMayorsStarBadge, subBox.Right - 34, subBox.Y + 9, 20, 20);
+        _skin.HudText(sub, subBox.CenterX - UiSkin.TextWidth(sub, 1) / 2, subBox.Y + 11, 1, UiSkin.Ink);
 
         if (_screen == Screen.Lobby)
         {
@@ -1119,9 +1121,16 @@ public sealed class SchoolRushGame : Game
         {
             if (!_capture.StageTriggered(1))
             {
-                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.DormRoom, 5.5f, 6.2f);
+                p.Zone = ZoneId.DormRoom;
+                p.WorldX = 5.5f;
+                p.WorldY = 6.2f;
+                p.Facing = Direction.S;
+                DormCustomization.UpgradeStudyDesk(state);
+                DormCustomization.TryPlaceItem(state, PropKind.DormLamp, 4, 3, out _);
+                DormCustomization.TryPlaceItem(state, PropKind.DormRug, 9, 6, out _);
                 DormCustomization.ToggleCorkboardDisguise(state, 0, events);
-                state.Clock.SetTime(8, 15);
+                state.Clock.MinuteOfDay = 8 * 60 + 15;
+                SnapCameraToLocalPlayer();
             }
             RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Right: t < 2.5f) }, dt, events);
         }
@@ -1130,8 +1139,13 @@ public sealed class SchoolRushGame : Game
         {
             if (!_capture.StageTriggered(2))
             {
-                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.Courtyard, 11.5f, 10.0f);
-                state.Clock.SetTime(13, 20);
+                p.Zone = ZoneId.Courtyard;
+                p.WorldX = 11.5f;
+                p.WorldY = 10.0f;
+                p.Facing = Direction.S;
+                state.Clock.MinuteOfDay = 13 * 60 + 20;
+                RpgSimulation.RefreshNpcSchedules(state);
+                SnapCameraToLocalPlayer();
             }
             RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Right: t < 4.5f) }, dt, events);
         }
@@ -1141,16 +1155,25 @@ public sealed class SchoolRushGame : Game
             if (!_capture.StageTriggered(3))
             {
                 SchoolLifeSystems.CloseSession(state, 0);
-                state.Clock.SetTime(22, 30);
-                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.ClassroomsHallway, 7.2f, 9.8f);
+                state.Clock.MinuteOfDay = Constants.CurfewMinute + 20;
+                p.Zone = ZoneId.ClassroomsHallway;
+                p.WorldX = 14.2f;
+                p.WorldY = 9.4f;
+                p.Facing = Direction.S;
+                p.IsSneaking = true;
                 state.CurfewPatrol.Active = true;
                 state.CurfewPatrol.Zone = ZoneId.ClassroomsHallway;
-                state.CurfewPatrol.WorldX = 11.8f;
-                state.CurfewPatrol.WorldY = 9.5f;
-                state.CurfewPatrol.FacingAngle = MathF.PI;
-                p.IsSneaking = true;
+                state.CurfewPatrol.WorldX = 11.2f;
+                state.CurfewPatrol.WorldY = 12.6f;
+                state.CurfewPatrol.FacingAngleRad = -0.10f;
+                state.CurfewPatrol.PauseTimer = 0f;
+                var pem = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
+                if (pem != null) { pem.Zone = ZoneId.ClassroomsHallway; pem.WorldX = 11.2f; pem.WorldY = 12.6f; pem.Facing = Direction.E; }
+                state.ToastMessage = "22:20 Curfew! Sneak past Mr. Pembrook's yellow flashlight beam!";
+                state.ToastTimer = 5f;
+                SnapCameraToLocalPlayer();
             }
-            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Left: t < 6.7f, Sneak: true) }, dt, events);
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Left: t < 6.6f, Sneak: true) }, dt, events);
         }
         // 8.4s - 10.6s: Study-vs-Cheat Exam minigame in Homeroom
         else if (t is >= 8.4f and < 10.6f)
@@ -1159,9 +1182,15 @@ public sealed class SchoolRushGame : Game
             {
                 state.CurfewPatrol.Active = false;
                 p.IsSneaking = false;
-                state.Clock.SetTime(9, 15);
-                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.ClassroomsHallway, 5.5f, 5.5f);
-                SchoolLifeSystems.StartExamSession(state, 0, ExamKind.FridayQuiz, events);
+                state.ToastMessage = null;
+                state.Clock.MinuteOfDay = 9 * 60 + 15;
+                state.SchoolLife.Knowledge = 45;
+                p.Zone = ZoneId.ClassroomsHallway;
+                p.WorldX = 5.5f;
+                p.WorldY = 5.5f;
+                SnapCameraToLocalPlayer();
+                var exam = SchoolLifeSystems.StartExam(state, 0, ExamKind.WeeklyQuiz);
+                exam.PeekMeterPos = 0.52f;
             }
             SchoolLifeSystems.StepActiveSessions(state, dt);
         }
@@ -1171,27 +1200,46 @@ public sealed class SchoolRushGame : Game
             if (!_capture.StageTriggered(5))
             {
                 SchoolLifeSystems.CloseSession(state, 0);
-                state.Clock.SetTime(16, 10);
-                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.Courtyard, 19.5f, 11.2f);
-                SchoolLifeSystems.OpenBlackMarket(state, 0, events);
+                state.Clock.MinuteOfDay = 16 * 60 + 10;
+                p.Zone = ZoneId.Courtyard;
+                p.WorldX = 7.0f;
+                p.WorldY = 5.5f;
+                SnapCameraToLocalPlayer();
+                SchoolLifeSystems.OpenBlackMarket(state, 0);
+                var shop = SchoolLifeSystems.GetSession(state, 0);
+                if (shop != null) shop.ShopCategory = BlackMarketCategory.SpyGadgets;
             }
             SchoolLifeSystems.StepActiveSessions(state, dt);
         }
-        // 12.8s - 16.2s: Rooftop Showdown with Rocco + Chalk Smoke Bomb
+        // 12.8s - 16.2s: Rooftop Showdown with Rocco + Tessa's Chalk Smoke Bomb
         else if (t is >= 12.8f and < 16.2f)
         {
             if (!_capture.StageTriggered(6))
             {
                 SchoolLifeSystems.CloseSession(state, 0);
-                state.Clock.SetTime(17, 30);
+                state.Money = 160;
+                SchoolLifeSystems.TryBuyBlackMarketItem(state, 0, "chalk_smoke_bomb", out _, events);
+                SchoolLifeSystems.TryBuyBlackMarketItem(state, 0, "stink_pellet", out _, events);
+                state.Clock.MinuteOfDay = 17 * 60 + 30;
                 while (SkillSystem.GetLevel(state, SkillId.Combat) < 4)
                     SkillSystem.AwardXp(state, SkillId.Combat, 60);
-                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.Rooftop, 7.5f, 7.5f);
-                CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, events);
+                CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, 0);
+                CaseBoard.AddClue(state, "badge_stolen", "Uncle Lou's Badge Dossier", "Red Chalk clue.", ZoneId.ClassroomsHallway, 0);
+                CaseBoard.CompleteMilestone(state, MilestoneId.HandlerBriefing, 0);
+                CaseBoard.AddClue(state, "mercer_probation", "Ms. Mercer's Warning", "Keep grades up.", ZoneId.ClassroomsHallway, 0);
+                CaseBoard.CompleteMilestone(state, MilestoneId.CaughtCheating, 0);
+                CaseBoard.AddClue(state, "locker_whisper", "Danny's Locker Tip", "Rocco's turf.", ZoneId.ClassroomsHallway, 0);
+                CaseBoard.CompleteMilestone(state, MilestoneId.CoverForSidekick, 0);
+                CaseBoard.AddClue(state, "rocco_turf", "Rocco's Varsity Jacket Patch", "Red Chalk mark.", ZoneId.Courtyard, 0);
+                CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, 0);
+                SkillSystem.AwardXp(state, SkillId.Investigation, 120);
+                CaseBoard.CompleteMilestone(state, MilestoneId.TrainAndLevelUp, 0);
+                CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, 0, events);
                 p.HotbarIndex = 0;
+                SnapCameraToLocalPlayer();
             }
-            var useGadget = !_capture.StageTriggered(61) && t > 13.8f;
-            var heavy = !_capture.StageTriggered(62) && t > 14.3f;
+            var useGadget = !_capture.StageTriggered(61) && t > 14.3f;
+            var heavy = !_capture.StageTriggered(62) && t > 14.6f;
             var light = ((int)(t * 5f)) % 2 == 0;
             RpgSimulation.Step(state, new Dictionary<int, RpgInputState>
             {
@@ -1203,20 +1251,28 @@ public sealed class SchoolRushGame : Game
         {
             if (!_capture.StageTriggered(7))
             {
-                state.Combat = null;
-                state.ActiveEncounterId = null;
-                state.Clock.SetTime(19, 45);
-                RpgSimulation.TransferPlayerToZone(state, p, ZoneId.SchoolFairMaze, 4.5f, 11.5f);
-                CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, events);
-                p.WorldX = 13.6f;
-                p.WorldY = 8.4f;
-                p.HotbarIndex = 1;
+                if (state.Combat != null) state.Combat.TotalEnemiesDefeated += 4;
+                SchoolLifeSystems.AddFriendship(state, NpcId.Danny, 70);
+                SchoolLifeSystems.AddFriendship(state, NpcId.UncleLou, 65);
+                SchoolLifeSystems.AddFriendship(state, NpcId.Tessa, 50);
+                state.Clock.MinuteOfDay = 19 * 60 + 45;
+                CaseBoard.AddClue(state, "viper_shed", "Rocco's Shed Key", "Unlocked shed gate.", ZoneId.Rooftop, 0);
+                CaseBoard.CompleteMilestone(state, MilestoneId.RooftopShowdown, 0);
+                CaseBoard.AddClue(state, "fair_maze_map", "Viper's Ledger", "Fairground handoff.", ZoneId.GangHangout, 0);
+                CaseBoard.CompleteMilestone(state, MilestoneId.GangLeaderLead, 0);
+                CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, 0, events);
+                p.WorldX = 12.6f;
+                p.WorldY = 9.2f;
+                SnapCameraToLocalPlayer();
             }
-            var useGadget = !_capture.StageTriggered(71) && t > 17.2f;
+            if (t > 17.2f && !_capture.StageTriggered(71) && state.Combat != null)
+            {
+                SchoolFairMaze.FireConfettiCannon(state, state.Combat, events, manual: true);
+            }
             var light = ((int)(t * 5f)) % 2 == 0;
             RpgSimulation.Step(state, new Dictionary<int, RpgInputState>
             {
-                [0] = new(Right: t < 17.0f, LightAttackPressed: light && t > 17.1f, GadgetPressed: useGadget)
+                [0] = new(Up: t < 17.0f, LightAttackPressed: light && t > 17.1f, HeavyAttackPressed: t > 17.6f && !_capture.StageTriggered(72))
             }, dt, events);
         }
         // 19.6s - 22.0s: Act 1 Victory Screen (Mayor's Star Badge Recovered!)
@@ -1226,17 +1282,17 @@ public sealed class SchoolRushGame : Game
             {
                 if (state.Combat != null)
                 {
+                    state.Combat.HitStopTimer = 0f;
                     foreach (var enemy in state.Combat.Enemies)
                     {
                         enemy.Hp = 0f;
-                        enemy.Defeated = true;
                     }
                 }
                 RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = default }, 0.05f, events);
             }
         }
 
-        UpdateCamera(state, dt);
+        SmoothCameraToLocalPlayer(dt);
         if (t > 21.8f) Exit();
     }
 

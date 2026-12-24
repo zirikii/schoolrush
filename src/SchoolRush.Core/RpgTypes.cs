@@ -178,7 +178,7 @@ public sealed class PlayerState
 {
     public int PlayerId { get; set; }
     public string Name { get; set; } = "Sam Reyes";
-    public int SpriteRow { get; set; } = 1;
+    public int SpriteRow { get; set; } = 0;
     public ZoneId Zone { get; set; } = ZoneId.DormRoom;
     public float WorldX { get; set; } = 4.5f;
     public float WorldY { get; set; } = 6.5f;
@@ -255,7 +255,7 @@ public sealed class InventoryStack
     public bool IsContraband { get; set; }
 }
 
-/// <summary>Extension hook for Slice 2 dorm customization placements.</summary>
+/// <summary>Dorm room furniture and decor placement record.</summary>
 public sealed class DormPlacement
 {
     public string Id { get; set; } = "";
