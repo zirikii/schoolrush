@@ -134,6 +134,8 @@ public static class SceneDirector
             case TalkTo talk:
                 MovePlayers(stage, inputs, talk.Pace, dt);
                 talk.EachTick?.Invoke(stage, dt);
+                // The press that closed the last line must not also start this, when the player is already standing in reach.
+                if (scene.BeatTime < MinimumLineSeconds) return false;
                 foreach (var player in stage.Players)
                 {
                     if (!inputs.GetValueOrDefault(player.PlayerId).InteractPressed || Prompt(state, player.PlayerId) == null) continue;

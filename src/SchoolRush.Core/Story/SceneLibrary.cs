@@ -559,8 +559,9 @@ public static class SceneLibrary
             new Say(You, "(Day one. I've got a desk, a room, and someone who'd lie to a teacher for me. The station never gave me a desk.)"),
             new Act(s =>
             {
+                // Up and out of reach of the bed, or one press too many on the last line would sleep through Tuesday as well.
+                s.CutTo(ZoneId.DormRoom, s.OpenFloor(ZoneId.DormRoom, 8.2f, 6.1f), s.OpenFloor(ZoneId.DormRoom, 7.0f, 7.0f), Direction.S);
                 RpgSimulation.Sleep(s.State, s.Leader.PlayerId, s.Events);
-                s.State.ZoneTransitionCounter++;
             })
         ]);
     }

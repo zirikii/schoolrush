@@ -122,6 +122,31 @@ public sealed class FirstDayTests
     }
 
     [Fact]
+    public void ClosingALineNextToTheWindowDoesNotAlsoLookOutOfIt()
+    {
+        var state = AfterTheLockers();
+        GoToBed(state);
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s => RpgSimulation.GetDialogue(s, 0)?.CurrentText.Contains("band poster", StringComparison.Ordinal) == true));
+        (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (8f, 2.8f);
+        Assert.True(player.PlayUntil(s => RpgSimulation.GetDialogue(s, 0)?.CurrentText.Contains("band poster", StringComparison.Ordinal) != true));
+        Assert.True(SceneDirector.Prompt(state, 0) != null, "the window should be in reach, still waiting for its own press");
+        Step(state, Idle);
+        Assert.True(SceneDirector.TalkTarget(state) != null);
+        Assert.True(player.PlayUntil(s => s.Scene == null));
+    }
+
+    [Fact]
+    public void TappingOnThroughTheLastLineDoesNotSleepThroughTuesday()
+    {
+        var state = AfterTheLockers();
+        GoToBed(state);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+        for (var i = 0; i < 120; i++) Step(state, Idle with { InteractPressed = i % 12 == 0 });
+        Assert.Equal(2, state.Clock.DayNumber);
+    }
+
+    [Fact]
     public void StayingOutPastMidnightDoesNotLoseTheFirstNight()
     {
         var state = AfterTheLockers();
