@@ -114,6 +114,7 @@ public static class RpgSimulation
             state.CurfewWarnedToday = true;
             state.ToastMessage = "22:00 Curfew! Return to Dorm Room 204 or Mr. Pembrook's patrols raise Suspicion.";
             state.ToastTimer = 5f;
+            events.Add(SimSoundEvent.SuspicionUp);
         }
 
         if (state.Clock.IsPassOut && !inCombat)

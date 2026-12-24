@@ -39,6 +39,7 @@ public sealed class SchoolRushGame : Game
 
     private RpgInputState _guestInput = new(HotbarSelect: -1);
     private readonly GuestInputSender _guestSender = new();
+    private readonly HashSet<SimSoundEvent> _guestSounds = [];
     private float _netTick;
     private float _time;
     private float _camX;
@@ -149,6 +150,7 @@ public sealed class SchoolRushGame : Game
         {
             UpdatePlay(dt, keys, mouse, pad);
         }
+        _audio.Update((float)gameTime.ElapsedGameTime.TotalSeconds, _screen == Screen.Play ? _state : null);
 
         _prevKeys = keys;
         _prevMouse = mouse;
@@ -218,6 +220,7 @@ public sealed class SchoolRushGame : Game
             if (_lobbyMode == MultiplayerMode.Host && msg.Type == "hello")
             {
                 _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, _playerName, msg.Name ?? "Jules Park");
+                _audio.BeginCampaign(_state, isNew: true);
                 _lan.Send(new NetMessage
                 {
                     Type = "welcome",
@@ -231,6 +234,7 @@ public sealed class SchoolRushGame : Game
             {
                 _state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, msg.HostName ?? "Sam Reyes", _playerName);
                 msg.Snapshot.ApplyToGuest(_state);
+                _audio.BeginCampaign(_state, isNew: true);
                 _screen = Screen.Play;
                 SnapCameraToLocalPlayer();
             }
@@ -256,14 +260,14 @@ public sealed class SchoolRushGame : Game
         {
             if (_menu.ListeningFor != null) _menu.CancelRebind();
             else _menu.Toggle();
-            _audio.Play("click", 0.4f);
+            _audio.Play(SfxClip.UiClick);
             return;
         }
         if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Bell) && (_menu.Open || !_overlay.Claims(state, keys)))
         {
             if (_menu.Open && _menu.Tab == MenuTab.CaseBoard) _menu.Close();
             else _menu.OpenAt(MenuTab.CaseBoard);
-            _audio.Play("click", 0.4f);
+            _audio.Play(SfxClip.UiClick);
             return;
         }
 
@@ -289,7 +293,7 @@ public sealed class SchoolRushGame : Game
         if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.B))
         {
             _overlay.RequestDorm(state, state.LocalPlayerId, new DormRequest { Action = DormAction.OpenEditor }, events);
-            _audio.Play("click", 0.4f);
+            _audio.Play(SfxClip.UiClick);
             return;
         }
         if (state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.G))
@@ -302,7 +306,7 @@ public sealed class SchoolRushGame : Game
         if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Rotate))
         {
             RpgSimulation.ToggleSidekickFollow(state);
-            _audio.Play("click", 0.4f);
+            _audio.Play(SfxClip.UiClick);
         }
 
         if (state.Act1Victory is { Showing: true })
@@ -311,7 +315,7 @@ public sealed class SchoolRushGame : Game
                 (Clicked(mouse) && CombatRenderer.Act1VictoryContinueButton().Contains(mouse.X, mouse.Y)))
             {
                 RpgSimulation.DismissAct1Victory(state);
-                _audio.Play("click", 0.5f);
+                _audio.Play(SfxClip.MenuConfirm);
             }
             return;
         }
@@ -332,12 +336,8 @@ public sealed class SchoolRushGame : Game
             };
             RpgSimulation.Step(state, inputs, dt, events);
             _guestInput = GuestInput.WithoutPresses(_guestInput);
-            _netTick += dt;
-            if (_netTick >= 0.05f && _lan?.Connected == true)
-            {
-                _netTick = 0f;
-                _lan.Send(new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(state) });
-            }
+            _guestSounds.UnionWith(events);
+            SendSnapshotIfDue(state, dt);
         }
         else
         {
@@ -370,7 +370,7 @@ public sealed class SchoolRushGame : Game
                 _settings.TryBind(_menu.ListeningFor.Value, pressed);
                 _settings.Save();
                 _menu.CancelRebind();
-                _audio.Play("click", 0.4f);
+                _audio.Play(SfxClip.UiClick);
             }
             return;
         }
@@ -396,13 +396,13 @@ public sealed class SchoolRushGame : Game
             if (HudLayout.MenuTab(i).Contains(p.X, p.Y))
             {
                 _menu.SelectTab(GameMenuState.Tabs[i]);
-                _audio.Play("click", 0.4f);
+                _audio.Play(SfxClip.UiClick);
                 return;
             }
         }
 
         if (HudLayout.MenuSave().Contains(p.X, p.Y)) { QuickSave(state); return; }
-        if (HudLayout.MenuClose().Contains(p.X, p.Y)) { _menu.Close(); _audio.Play("click", 0.4f); return; }
+        if (HudLayout.MenuClose().Contains(p.X, p.Y)) { _menu.Close(); _audio.Play(SfxClip.UiClick); return; }
         if (HudLayout.MenuTitle().Contains(p.X, p.Y))
         {
             _lan?.Dispose();
@@ -539,7 +539,8 @@ public sealed class SchoolRushGame : Game
         _lastTransitionCounter = _state.ZoneTransitionCounter;
         _screen = Screen.Play;
         SnapCameraToLocalPlayer();
-        _audio.Play("bell", 0.5f);
+        _audio.BeginCampaign(_state, isNew: true);
+        _audio.Play(SfxClip.SchoolBell);
     }
 
     private void ContinueSolo()
@@ -550,7 +551,8 @@ public sealed class SchoolRushGame : Game
         _lastTransitionCounter = _state.ZoneTransitionCounter;
         _screen = Screen.Play;
         SnapCameraToLocalPlayer();
-        _audio.Play("click", 0.5f);
+        _audio.BeginCampaign(_state, isNew: false);
+        _audio.Play(SfxClip.MenuConfirm);
     }
 
     private void StartHost()
@@ -561,6 +563,7 @@ public sealed class SchoolRushGame : Game
         _lan = new LanLink(host: true, _roomCode);
         _lan.Start();
         _screen = Screen.Lobby;
+        _audio.Play(SfxClip.MenuConfirm);
     }
 
     private void StartJoin()
@@ -571,6 +574,7 @@ public sealed class SchoolRushGame : Game
         _lan = new LanLink(host: false, _joinCode);
         _lan.Start();
         _screen = Screen.Lobby;
+        _audio.Play(SfxClip.MenuConfirm);
     }
 
     private void QuickSave(GameState state)
@@ -578,7 +582,7 @@ public sealed class SchoolRushGame : Game
         var ok = SaveSystem.Save(state);
         state.ToastMessage = ok ? "Campaign saved to slot 1!" : "Save failed - check write permissions.";
         state.ToastTimer = 3f;
-        _audio.Play(ok ? "success" : "dash", 0.5f);
+        _audio.Play(ok ? SfxClip.MenuConfirm : SfxClip.QuizWrong);
     }
 
     /// <summary>Keeps the two rooms in step while a player has a full-screen activity such as the dorm editor open.</summary>
@@ -593,10 +597,18 @@ public sealed class SchoolRushGame : Game
         DrainHostMessages();
         // The world is paused here, so a guest's press must not fire late when it starts again.
         _guestInput = GuestInput.WithoutPresses(_guestInput);
+        SendSnapshotIfDue(state, dt);
+    }
+
+    private void SendSnapshotIfDue(GameState state, float dt)
+    {
         _netTick += dt;
         if (_lan?.Connected != true || _netTick < 0.05f) return;
         _netTick = 0f;
-        _lan.Send(new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(state) });
+        var snapshot = RpgSnapshot.Pack(state);
+        snapshot.Sounds = [.. _guestSounds];
+        _guestSounds.Clear();
+        _lan.Send(new NetMessage { Type = "state_snapshot", Snapshot = snapshot });
     }
 
     private void DrainHostMessages()
@@ -610,7 +622,9 @@ public sealed class SchoolRushGame : Game
             }
             else if (msg.Type == "dorm_request" && msg.Dorm != null && _state != null)
             {
-                DormCustomization.Apply(_state, 1, msg.Dorm);
+                var sounds = new List<SimSoundEvent>();
+                DormCustomization.Apply(_state, 1, msg.Dorm, sounds);
+                _guestSounds.UnionWith(sounds);
             }
         }
     }
@@ -623,6 +637,7 @@ public sealed class SchoolRushGame : Game
             if (msg.Type == "state_snapshot" && msg.Snapshot != null)
             {
                 msg.Snapshot.ApplyToGuest(state);
+                _audio.PlayEvents(msg.Snapshot.Sounds);
             }
         }
     }
@@ -674,6 +689,7 @@ public sealed class SchoolRushGame : Game
         else if (_menu.FocusIndex == 3) _settings.Fullscreen = !_settings.Fullscreen;
         _settings.Save();
         ApplySettings();
+        _audio.Play(SfxClip.UiClick);
     }
 
     private void ActivateSettingsRow()
@@ -938,6 +954,7 @@ public sealed class SchoolRushGame : Game
         }
 
         RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input }, dt, events);
+        _audio.PlayEvents(events);
         if (state.ZoneTransitionCounter != _lastTransitionCounter)
         {
             _lastTransitionCounter = state.ZoneTransitionCounter;

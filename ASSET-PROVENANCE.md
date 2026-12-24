@@ -14,7 +14,8 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | Title exterior | `src/SchoolRush/Content/title.png` | AI-generated source sheet, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
 | Heading font | `src/SchoolRush/Content/font.png` | Existing project bitmap font | Original work for this project |
 | HUD body font | `src/SchoolRush/Content/body-font.png` | JetBrains Mono Bold rasterized per pixel size by `tools/build_body_font.py` | SIL Open Font License 1.1 (JetBrains) |
-| Audio | `src/SchoolRush/Content/audio/*.wav` | Existing project synthesis | Original work for this project |
+| Act 1 music, effects and voices | `src/SchoolRush/Content/audio/elevenlabs/**` | AI-generated with ElevenLabs; clip list and spoken lines in `audio-manifest.json` | Under the terms of the ElevenLabs account that generated them |
+| Fallback audio | `src/SchoolRush/Content/audio/*.wav` | Existing project synthesis, played only when an ElevenLabs clip is missing | Original work for this project |
 
 Reference screenshots and sprite crops used only for the style study are kept outside this repository. They are not shipped.
 

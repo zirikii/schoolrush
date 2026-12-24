@@ -57,6 +57,12 @@ Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 2
 
 World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. Provenance is in `ASSET-PROVENANCE.md`.
 
+## Audio
+
+`src/SchoolRush/Content/audio/elevenlabs/` holds the Act 1 music, effects and voices, listed in `audio-manifest.json`. `AudioCatalog` in `SchoolRush.Core` maps each clip to its file and each `SimSoundEvent` to its clip, and `AudioMix` holds the levels. `AudioDirector` picks the music, voice lines and effects for each frame, and `AudioBank` plays them.
+
+To check the output on a machine with no speakers, point OpenAL Soft at a config with `drivers=wave` through the `ALSOFT_CONF` environment variable. It records what the game plays to a WAV file.
+
 ## Tests
 
 Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates.

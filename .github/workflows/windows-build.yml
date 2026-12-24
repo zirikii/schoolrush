@@ -61,6 +61,17 @@ jobs:
               throw "Missing $path"
             }
           }
+          $audio = Join-Path $dir 'Content/audio/elevenlabs'
+          $manifest = Get-Content (Join-Path $audio 'audio-manifest.json') -Raw | ConvertFrom-Json
+          if ($manifest.assets.Count -ne 31) {
+            throw "Expected 31 audio clips in the manifest, found $($manifest.assets.Count)"
+          }
+          foreach ($asset in $manifest.assets) {
+            $path = Join-Path $dir ($asset.file -replace '^src/SchoolRush/', '')
+            if (-not (Test-Path $path) -or (Get-Item $path).Length -ne $asset.bytes) {
+              throw "Missing or damaged $path"
+            }
+          }
           $mesa = @('opengl32.dll', 'libgallium_wgl.dll')
           foreach ($name in $mesa) {
             $path = Join-Path $dir $name

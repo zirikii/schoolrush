@@ -385,7 +385,7 @@ public static partial class DormCustomization
     {
         state.ToastMessage = message;
         state.ToastTimer = 3f;
-        events?.Add(ok ? SimSoundEvent.Interact : SimSoundEvent.Error);
+        events?.Add(ok ? SimSoundEvent.FurniturePlaced : SimSoundEvent.Error);
         return ok;
     }
 
