@@ -87,6 +87,21 @@ public sealed class MinigameOverlay
         Stroke(x + 1, y + 1, prop.TileW * T - 2, prop.TileH * T - 2, color);
     }
 
+    private void FillFlashlightWedge(List<(float X, float Y)> pts, float originX, float originY, int ox, int oy, Color color)
+    {
+        for (var i = 1; i < pts.Count; i++)
+        {
+            var dx = ox + pts[i].X * T - originX;
+            var dy = oy + pts[i].Y * T - 8f - originY;
+            var len = MathF.Sqrt(dx * dx + dy * dy);
+            if (len < 1f) continue;
+            var ang = MathF.Atan2(dy, dx);
+            // Thick tapered wedge slices
+            _batch.Draw(_art.Pixel, new Vector2(originX, originY), null, color * 0.24f, ang, new Vector2(0f, 0.5f), new Vector2(len, 10f), SpriteEffects.None, 0f);
+            _batch.Draw(_art.Pixel, new Vector2(originX, originY), null, color * 0.14f, ang, new Vector2(0f, 0.5f), new Vector2(len * 0.72f, 18f), SpriteEffects.None, 0f);
+        }
+    }
+
     public void DrawCurfewWorldExtras(GameState state, ZoneDefinition zone, int ox, int oy, float time)
     {
         var patrol = state.CurfewPatrol;
@@ -99,23 +114,18 @@ public sealed class MinigameOverlay
             // Render translucent golden-yellow flashlight beam via dense radial strips (safe on all GL backends)
             var alertBlend = Math.Clamp(patrol.AlertLevel / 100f, 0f, 1f);
             var beamColor = Color.Lerp(new Color(255, 232, 108), new Color(255, 92, 68), alertBlend);
-            for (var i = 1; i < pts.Count; i++)
+            // Dim spill shows how far the torch reaches; the bright part is where this player is actually seen
+            FillFlashlightWedge(pts, originX, originY, ox, oy, beamColor * 0.30f);
+            if (!patrol.IsExcused(state.LocalPlayerId))
             {
-                var tx = ox + pts[i].X * T;
-                var ty = oy + pts[i].Y * T - 8f;
-                var dx = tx - originX;
-                var dy = ty - originY;
-                var len = MathF.Sqrt(dx * dx + dy * dy);
-                if (len < 1f) continue;
-                var ang = MathF.Atan2(dy, dx);
-                // Thick tapered wedge slices
-                _batch.Draw(_art.Pixel, new Vector2(originX, originY), null, beamColor * 0.24f, ang, new Vector2(0f, 0.5f), new Vector2(len, 10f), SpriteEffects.None, 0f);
-                _batch.Draw(_art.Pixel, new Vector2(originX, originY), null, beamColor * 0.14f, ang, new Vector2(0f, 0.5f), new Vector2(len * 0.72f, 18f), SpriteEffects.None, 0f);
+                var seenRange = CurfewStealth.EffectiveDetectionRange(state, state.LocalPlayer);
+                var seen = CurfewStealth.ComputeFlashlightConePoints(patrol, zone, state, rays: 24, range: seenRange);
+                FillFlashlightWedge(seen, originX, originY, ox, oy, beamColor);
+                for (var i = 2; i < seen.Count; i++)
+                    DrawLine(ox + seen[i - 1].X * T, oy + seen[i - 1].Y * T - 8f, ox + seen[i].X * T, oy + seen[i].Y * T - 8f, beamColor * 0.80f, 2f);
+                DrawLine(originX, originY, ox + seen[1].X * T, oy + seen[1].Y * T - 8f, beamColor * 0.80f, 2f);
+                DrawLine(originX, originY, ox + seen[^1].X * T, oy + seen[^1].Y * T - 8f, beamColor * 0.80f, 2f);
             }
-
-            // Crisp outer edge rays of the flashlight cone
-            DrawLine(originX, originY, ox + pts[1].X * T, oy + pts[1].Y * T - 8f, beamColor * 0.70f, 2f);
-            DrawLine(originX, originY, ox + pts[^1].X * T, oy + pts[^1].Y * T - 8f, beamColor * 0.70f, 2f);
 
             // Bright flashlight bulb glow at Mr. Pembrook's hand
             Fill((int)originX - 5, (int)originY - 5, 10, 10, new Color(255, 248, 192) * 0.85f);

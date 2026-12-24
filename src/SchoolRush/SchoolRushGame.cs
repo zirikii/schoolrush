@@ -37,7 +37,8 @@ public sealed class SchoolRushGame : Game
     private LanLink? _lan;
     private GameState? _state;
 
-    private RpgInputState _guestInput;
+    private RpgInputState _guestInput = new(HotbarSelect: -1);
+    private readonly GuestInputSender _guestSender = new();
     private float _netTick;
     private float _time;
     private float _camX;
@@ -329,16 +330,7 @@ public sealed class SchoolRushGame : Game
                 [1] = _guestInput
             };
             RpgSimulation.Step(state, inputs, dt, events);
-            _guestInput = _guestInput with
-            {
-                InteractPressed = false,
-                ActionPressed = false,
-                DodgePressed = false,
-                LightAttackPressed = false,
-                HeavyAttackPressed = false,
-                GadgetPressed = false,
-                HotbarSelect = -1
-            };
+            _guestInput = GuestInput.WithoutPresses(_guestInput);
             _netTick += dt;
             if (_netTick >= 0.05f && _lan?.Connected == true)
             {
@@ -348,12 +340,8 @@ public sealed class SchoolRushGame : Game
         }
         else
         {
-            _netTick += dt;
-            if (_lan?.Connected == true && (_netTick >= 0.05f || localInput.InteractPressed))
-            {
-                _netTick = 0f;
-                _lan.Send(NetMessage.FromInput(1, localInput));
-            }
+            if (_guestSender.Next(localInput, dt, _lan?.Connected == true) is { } toSend)
+                _lan?.Send(NetMessage.FromInput(1, toSend));
             DrainGuestMessages(state);
         }
 
@@ -602,6 +590,8 @@ public sealed class SchoolRushGame : Game
         }
         if (state.Mode != MultiplayerMode.Host) return;
         DrainHostMessages();
+        // The world is paused here, so a guest's press must not fire late when it starts again.
+        _guestInput = GuestInput.WithoutPresses(_guestInput);
         _netTick += dt;
         if (_lan?.Connected != true || _netTick < 0.05f) return;
         _netTick = 0f;
@@ -615,7 +605,7 @@ public sealed class SchoolRushGame : Game
         {
             if (msg.Type == "player_input" && msg.PlayerId == 1)
             {
-                _guestInput = msg.ToInput();
+                _guestInput = GuestInput.Merge(_guestInput, msg.ToInput());
             }
             else if (msg.Type == "dorm_request" && msg.Dorm != null && _state != null)
             {

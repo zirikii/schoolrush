@@ -284,17 +284,16 @@ public static class RpgSimulation
         var player = state.GetPlayer(playerId);
         var zone = WillowCreekWorld.GetZone(player.Zone);
         InteractablePrompt? best = null;
-        var bestDist = Constants.InteractRadius;
+        var bestScore = float.MaxValue;
 
         foreach (var npc in state.Npcs)
         {
             if (npc.Zone != player.Zone) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
                 continue;
-            var d = Dist(player.WorldX, player.WorldY, npc.WorldX, npc.WorldY);
-            if (d < bestDist)
+            if (PromptScore(player, npc.WorldX, npc.WorldY, isPerson: true) is { } score && score < bestScore)
             {
-                bestDist = d;
+                bestScore = score;
                 best = new InteractablePrompt
                 {
                     Label = $"[Space] Talk to {npc.Name}",
@@ -308,10 +307,9 @@ public static class RpgSimulation
 
         if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == player.Zone)
         {
-            var d = Dist(player.WorldX, player.WorldY, state.Sidekick.WorldX, state.Sidekick.WorldY);
-            if (d < bestDist)
+            if (PromptScore(player, state.Sidekick.WorldX, state.Sidekick.WorldY, isPerson: true) is { } score && score < bestScore)
             {
-                bestDist = d;
+                bestScore = score;
                 best = new InteractablePrompt
                 {
                     Label = "[Space] Chat with Danny (Sidekick)",
@@ -326,10 +324,9 @@ public static class RpgSimulation
         foreach (var prop in PropLayout.For(zone, state))
         {
             if (!prop.Interactive) continue;
-            var d = Dist(player.WorldX, player.WorldY, prop.CenterX, prop.CenterY);
-            if (d < bestDist + 0.35f)
+            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore)
             {
-                bestDist = d;
+                bestScore = score;
                 best = new InteractablePrompt
                 {
                     Label = $"[Space] {prop.Label}",
@@ -341,6 +338,22 @@ public static class RpgSimulation
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// Ranks something the player could talk to or use; lower wins, null is out of reach. Facing a person
+    /// settles it. Otherwise nearer wins, with a small allowance for props because their centres sit
+    /// further back than anyone can stand.
+    /// </summary>
+    private static float? PromptScore(PlayerState player, float x, float y, bool isPerson)
+    {
+        const float propAllowance = 0.35f;
+        var dist = Dist(player.WorldX, player.WorldY, x, y);
+        if (dist >= Constants.InteractRadius + (isPerson ? 0f : propAllowance)) return null;
+        var (fx, fy) = CombatSystem.DirectionVector(player.Facing);
+        var facing = (x - player.WorldX) * fx + (y - player.WorldY) * fy >= 0.7f * dist;
+        if (!isPerson) return dist - propAllowance;
+        return facing ? dist - 10f : dist;
     }
 
     public static void Interact(GameState state, int playerId, List<SimSoundEvent> events)
@@ -404,6 +417,8 @@ public static class RpgSimulation
 
     private static void StepPlayer(GameState state, PlayerState player, RpgInputState input, float dt, List<SimSoundEvent> events)
     {
+        var walkPhase = player.WalkPhase;
+        player.WalkPhase = 0f;
         if (SchoolLifeSystems.HasActiveSession(state, player.PlayerId)) return;
 
         if (input.InteractPressed)
@@ -418,6 +433,8 @@ public static class RpgSimulation
         var dx = (input.Right ? 1f : 0f) - (input.Left ? 1f : 0f);
         var dy = (input.Down ? 1f : 0f) - (input.Up ? 1f : 0f);
         var moving = dx != 0f || dy != 0f;
+        var zone = WillowCreekWorld.GetZone(player.Zone);
+        var colliders = ZoneCollision.GetColliders(zone, state);
 
         if (moving)
         {
@@ -431,10 +448,10 @@ public static class RpgSimulation
             if (sprinting) player.Stamina = Math.Max(0f, player.Stamina - Constants.SprintStaminaPerSec * dt);
             else player.Stamina = Math.Min(player.MaxStamina, player.Stamina + Constants.StaminaRegenPerSec * 0.45f * dt);
 
-            var zone = WillowCreekWorld.GetZone(player.Zone);
-            var colliders = ZoneCollision.GetColliders(zone, state);
+            var (fromX, fromY) = (player.WorldX, player.WorldY);
             (player.WorldX, player.WorldY) = ZoneCollision.Move(zone, player.WorldX, player.WorldY, dx * speed * dt, dy * speed * dt, colliders);
-            player.WalkPhase += dt * (sprinting ? 12f : 8.5f);
+            ActorBodies.NudgeExplorer(state, player, zone, colliders, dx, dy, speed, dt);
+            player.WalkPhase = ActorMotion.AdvanceWalk(walkPhase, fromX, fromY, player.WorldX, player.WorldY);
             player.Facing = Math.Abs(dx) >= Math.Abs(dy)
                 ? (dx > 0 ? Direction.E : Direction.W)
                 : (dy > 0 ? Direction.S : Direction.N);
@@ -454,6 +471,7 @@ public static class RpgSimulation
         }
         else
         {
+            ActorBodies.NudgeExplorer(state, player, zone, colliders, 0f, 0f, 0f, dt);
             player.Stamina = Math.Min(player.MaxStamina, player.Stamina + Constants.StaminaRegenPerSec * dt);
         }
     }
@@ -468,23 +486,47 @@ public static class RpgSimulation
             return;
         }
         var d = Dist(state.Sidekick.WorldX, state.Sidekick.WorldY, p1.WorldX, p1.WorldY);
-        if (d <= 1.35f) return;
-
         var zone = WillowCreekWorld.GetZone(state.Sidekick.Zone);
         var colliders = ZoneCollision.GetColliders(zone, state);
+        if (d <= 1.35f)
+        {
+            if (d < ActorBodies.ContactDistance) StepSidekickAside(state, p1, zone, colliders, dt);
+            // Keeping pace with a walking player means pausing for odd ticks; hold the stride through those
+            else if (p1.WalkPhase == 0f) state.Sidekick.WalkPhase = 0f;
+            return;
+        }
+
         var nav = ZoneCollision.NavGrid(zone, colliders);
         var (wx, wy) = ZoneCollision.NextWaypoint(zone, nav, state.Sidekick.WorldX, state.Sidekick.WorldY, p1.WorldX, p1.WorldY);
-        var dx = wx - state.Sidekick.WorldX;
-        var dy = wy - state.Sidekick.WorldY;
+        WalkSidekick(state.Sidekick, zone, colliders, wx - state.Sidekick.WorldX, wy - state.Sidekick.WorldY, dt);
+    }
+
+    /// <summary>Danny never blocks anyone: when the player walks into him he moves to the freer side.</summary>
+    private static void StepSidekickAside(GameState state, PlayerState player, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float dt)
+    {
+        var danny = state.Sidekick;
+        var (fx, fy) = CombatSystem.DirectionVector(player.Facing);
+        var side = (danny.WorldX - player.WorldX) * -fy + (danny.WorldY - player.WorldY) * fx >= 0f ? 1f : -1f;
+        var reach = ActorBodies.ContactDistance;
+        if (!ZoneSweeps.CanWalkStraight(zone, danny.WorldX, danny.WorldY, danny.WorldX - fy * side * reach, danny.WorldY + fx * side * reach, colliders))
+            side = -side;
+        WalkSidekick(danny, zone, colliders, -fy * side, fx * side, dt);
+    }
+
+    private static void WalkSidekick(SidekickState danny, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float dx, float dy, float dt)
+    {
         var len = MathF.Sqrt(dx * dx + dy * dy);
-        if (len < 0.001f) return;
+        if (len < 0.001f)
+        {
+            danny.WalkPhase = 0f;
+            return;
+        }
         var step = Math.Min(len, Constants.SidekickSpeed * dt);
-        (state.Sidekick.WorldX, state.Sidekick.WorldY) = ZoneCollision.Move(
-            zone, state.Sidekick.WorldX, state.Sidekick.WorldY, dx / len * step, dy / len * step, colliders);
-        state.Sidekick.WalkPhase += dt * 8.5f;
-        state.Sidekick.Facing = Math.Abs(dx) >= Math.Abs(dy)
-            ? (dx > 0 ? Direction.E : Direction.W)
-            : (dy > 0 ? Direction.S : Direction.N);
+        var (nx, ny) = ZoneCollision.Move(zone, danny.WorldX, danny.WorldY, dx / len * step, dy / len * step, colliders);
+        danny.WalkPhase = ActorMotion.AdvanceWalk(danny.WalkPhase, danny.WorldX, danny.WorldY, nx, ny);
+        danny.WorldX = nx;
+        danny.WorldY = ny;
+        danny.Facing = ActorMotion.FacingFor(dx, dy);
     }
 
     private static void WarpSidekickNearPlayer(GameState state, PlayerState player)

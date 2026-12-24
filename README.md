@@ -60,3 +60,5 @@ World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `sr
 ## Tests
 
 Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates.
+
+`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots; `.cursor/skills/physics-tuning/SKILL.md` has the commands.

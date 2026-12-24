@@ -181,4 +181,168 @@ public class ZoneLayoutTests
         var zone = WillowCreekWorld.GetZone(player.Zone);
         Assert.False(ZoneCollision.FeetBlocked(zone, player.WorldX, player.WorldY, ZoneCollision.GetColliders(zone, state)));
     }
+
+    [Fact]
+    public void NobodyIsSealedInByAPersonAndFurniture()
+    {
+        foreach (var steps in new[] { 0, 1, Story.Length - 1, Story.Length })
+        {
+            foreach (var hour in new[] { 9, 14, 18, 21 })
+            {
+                var layout = At(steps, DayOfWeekId.Mon, hour);
+                foreach (var npc in layout.Npcs)
+                {
+                    var zone = WillowCreekWorld.GetZone(npc.Zone);
+                    var colliders = ZoneCollision.GetColliders(zone, layout);
+                    var grid = ZoneCollision.NavGrid(zone, colliders);
+                    var spawn = ZoneCollision.FootTile(zone, zone.DefaultSpawnX, zone.DefaultSpawnY);
+                    var reach = ZoneCollision.Distances(zone, grid, spawn);
+                    var clear = (bool[,])grid.Clone();
+                    for (var y = 0; y < zone.Height; y++)
+                    {
+                        for (var x = 0; x < zone.Width; x++)
+                        {
+                            if (CombatSystem.Hypot(x + 0.5f - npc.WorldX, WorldGeometry.WorldYForFoot(y + 0.5f) - npc.WorldY) < 1.2f) clear[x, y] = false;
+                        }
+                    }
+                    var free = ZoneCollision.Distances(zone, clear, spawn);
+                    for (var y = 0; y < zone.Height; y++)
+                    {
+                        for (var x = 0; x < zone.Width; x++)
+                        {
+                            var startY = WorldGeometry.WorldYForFoot(y + 0.5f);
+                            if (reach[x, y] < 0 || free[x, y] >= 0) continue;
+                            Assert.True(SqueezesOut(zone, colliders, free, x + 0.5f, startY, npc), $"{npc.Zone} at {hour}:00: {npc.Name} and the furniture trap a player at ({x},{y})");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void SomeoneAtTheFarEndOfAPropCanAlwaysBeReached()
+    {
+        var stuck = new List<string>();
+        foreach (var id in Enum.GetValues<ZoneId>())
+        {
+            var zone = WillowCreekWorld.GetZone(id);
+            var layout = At(0, DayOfWeekId.Mon, 9);
+            var colliders = ZoneCollision.GetColliders(zone, layout);
+            var grid = ZoneCollision.NavGrid(zone, colliders);
+            var reach = ZoneCollision.Distances(zone, grid, ZoneCollision.FootTile(zone, zone.DefaultSpawnX, zone.DefaultSpawnY));
+            for (var y = 0; y < zone.Height; y++)
+            {
+                for (var x = 0; x + 1 < zone.Width; x++)
+                {
+                    if (reach[x, y] < 0 || reach[x + 1, y] < 0) continue;
+                    foreach (var foot in new[] { y + 0.02f, y + 0.98f })
+                    {
+                        var atY = WorldGeometry.WorldYForFoot(foot);
+                        float left = x + 0.05f, right = x + 1.95f;
+                        if (ZoneCollision.FeetBlocked(zone, left, atY, colliders) || ZoneCollision.FeetBlocked(zone, right, atY, colliders)) continue;
+                        if (!Reaches(zone, colliders, grid, right, atY, left, atY) || !Reaches(zone, colliders, grid, left, atY, right, atY)) stuck.Add($"{id} ({x},{foot:0.00})");
+                    }
+                }
+            }
+        }
+        Assert.True(stuck.Count == 0, "Nobody can get round to " + string.Join(", ", stuck));
+    }
+
+    private static bool Reaches(ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, bool[,] grid, float x, float y, float targetX, float targetY)
+    {
+        const float step = 2.4f / 60f;
+        for (var i = 0; i < 60 * 6; i++)
+        {
+            if (CombatSystem.Hypot(targetX - x, targetY - y) < 1f && ZoneSweeps.HasClearLine(zone, x, y, targetX, targetY, colliders)) return true;
+            var (wx, wy) = ZoneCollision.NextWaypoint(zone, grid, x, y, targetX, targetY);
+            var length = Math.Max(0.001f, CombatSystem.Hypot(wx - x, wy - y));
+            (x, y) = ZoneCollision.Move(zone, x, y, (wx - x) / length * step, (wy - y) / length * step, colliders);
+        }
+        return false;
+    }
+
+    /// <summary>Tries every way a player could walk until one gets clear of the person.</summary>
+    private static bool SqueezesOut(ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, int[,] free, float startX, float startY, NpcState npc)
+    {
+        const float tick = 1f / 60f;
+        const float speed = Constants.PlayerWalkSpeed;
+        var seen = new HashSet<(int, int)>();
+        var open = new Queue<(float X, float Y)>([(startX, startY)]);
+        while (open.TryDequeue(out var from))
+        {
+            var tile = ZoneCollision.FootTile(zone, from.X, from.Y);
+            if (free[tile.X, tile.Y] >= 0) return true;
+            for (var direction = 0; direction < 8; direction++)
+            {
+                var angle = direction * MathF.PI / 4f;
+                float dx = MathF.Cos(angle), dy = MathF.Sin(angle);
+                var (x, y) = from;
+                for (var i = 0; i < 6; i++)
+                {
+                    (x, y) = ZoneCollision.Move(zone, x, y, dx * speed * tick, dy * speed * tick, colliders);
+                    (x, y) = ActorBodies.NudgePast(zone, colliders, x, y, dx, dy, speed, npc.WorldX, npc.WorldY, tick);
+                }
+                if (seen.Add(((int)MathF.Round(x * 20f), (int)MathF.Round(y * 20f)))) open.Enqueue((x, y));
+            }
+        }
+        return false;
+    }
+
+    [Fact]
+    public void ADodgeAlwaysGetsOutBetweenEnemiesAndFurniture()
+    {
+        foreach (var id in new[] { CombatEncounterId.RooftopShowdown, CombatEncounterId.GangHangoutRaid, CombatEncounterId.SchoolFairFinale })
+        {
+            var layout = NewFight(id);
+            var zone = WillowCreekWorld.GetZone(layout.Combat!.Zone);
+            var colliders = ZoneCollision.GetColliders(zone, layout);
+            var grid = ZoneCollision.NavGrid(zone, colliders);
+            for (var y = 0; y < zone.Height; y++)
+            {
+                for (var x = 0; x < zone.Width; x++)
+                {
+                    if (!grid[x, y]) continue;
+                    float startX = x + 0.5f, startY = WorldGeometry.WorldYForFoot(y + 0.5f);
+                    var escaped = Enumerable.Range(0, 8).Any(direction => DodgeDistance(id, zone, colliders, startX, startY, direction) > 1.2f);
+                    Assert.True(escaped, $"{id}: enemies and furniture trap a player at ({x},{y})");
+                }
+            }
+        }
+    }
+
+    private static float DodgeDistance(CombatEncounterId id, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float x, float y, int direction)
+    {
+        var state = NewFight(id);
+        var player = state.LocalPlayer;
+        (player.WorldX, player.WorldY) = (x, y);
+        state.Combat!.FairMaze = null;
+        // Crowd every open side with enemies that hold their ground.
+        var crowd = state.Combat.Enemies.ToList();
+        var sides = new[] { (0.62f, 0f), (-0.62f, 0f), (0f, 0.62f), (0f, -0.62f) }
+            .Where(s => !ZoneCollision.FeetBlocked(zone, x + s.Item1, y + s.Item2, colliders)).ToList();
+        for (var i = 0; i < crowd.Count; i++)
+        {
+            crowd[i].StunTimer = 10f;
+            if (i >= sides.Count) state.Combat.Enemies.Remove(crowd[i]);
+            else (crowd[i].WorldX, crowd[i].WorldY) = (x + sides[i].Item1, y + sides[i].Item2);
+        }
+
+        var angle = direction * MathF.PI / 4f;
+        var input = new RpgInputState(
+            Right: MathF.Cos(angle) > 0.4f, Left: MathF.Cos(angle) < -0.4f, Down: MathF.Sin(angle) > 0.4f, Up: MathF.Sin(angle) < -0.4f,
+            DodgePressed: true, HotbarSelect: -1);
+        for (var i = 0; i < 40; i++)
+        {
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input with { DodgePressed = i == 0 } }, 1f / 60f, [], 0f);
+        }
+        return CombatSystem.Hypot(player.WorldX - x, player.WorldY - y);
+    }
+
+    private static GameState NewFight(CombatEncounterId id)
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo);
+        CombatSystem.StartEncounter(state, id, 0);
+        return state;
+    }
 }

@@ -26,6 +26,8 @@ public sealed class FairMazeState
     public float DunkTankX { get; set; } = 13.0f;
     public float DunkTankY { get; set; } = 5.0f;
     public float DunkTankCooldown { get; set; }
+    /// <summary>The tank ignores passers-by until this runs out, so nobody is soaked before the fight starts.</summary>
+    public float DunkTankHoldTimer { get; set; }
     public float DunkSplashTimer { get; set; }
     public float ConfettiCannonX { get; set; } = 13.0f;
     public float ConfettiCannonY { get; set; } = 11.5f;
@@ -209,6 +211,7 @@ public static class SchoolFairMaze
             new ShortcutBeacon { WorldX = 16.0f, WorldY = 12.2f, PointDir = Direction.N },
             new ShortcutBeacon { WorldX = 12.8f, WorldY = 7.4f, PointDir = Direction.N }
         ],
+        DunkTankHoldTimer = 3.0f,
         ConfettiTimer = 5.5f,
         RoccoHoldTimer = 4.5f,
         CameoBanner = "Danny: Shortcut lanes lit! Uncle Lou: Don't touch that red cannon button!",
@@ -221,6 +224,7 @@ public static class SchoolFairMaze
         if (maze == null) return;
 
         if (maze.DunkTankCooldown > 0f) maze.DunkTankCooldown = Math.Max(0f, maze.DunkTankCooldown - dt);
+        if (maze.DunkTankHoldTimer > 0f) maze.DunkTankHoldTimer = Math.Max(0f, maze.DunkTankHoldTimer - dt);
         if (maze.DunkSplashTimer > 0f) maze.DunkSplashTimer = Math.Max(0f, maze.DunkSplashTimer - dt);
         if (maze.ConfettiBurstTimer > 0f) maze.ConfettiBurstTimer = Math.Max(0f, maze.ConfettiBurstTimer - dt);
         if (maze.ViperVulnerableTimer > 0f) maze.ViperVulnerableTimer = Math.Max(0f, maze.ViperVulnerableTimer - dt);
@@ -280,7 +284,7 @@ public static class SchoolFairMaze
         }
 
         // 2. Dunk tank hazard splashes any enemy lured onto the central target pad
-        if (maze.DunkTankCooldown <= 0f)
+        if (maze.DunkTankCooldown <= 0f && maze.DunkTankHoldTimer <= 0f)
         {
             foreach (var enemy in combat.Enemies)
             {

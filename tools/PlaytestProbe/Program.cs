@@ -1,0 +1,18 @@
+using SchoolRush.PlaytestProbe;
+
+switch (args)
+{
+    case ["fights"]:
+        FightProbe.Run(rounds: 300);
+        return 0;
+    case ["fights", var rounds] when int.TryParse(rounds, out var count) && count > 0:
+        FightProbe.Run(count);
+        return 0;
+    case ["shots", var folder]:
+        Directory.CreateDirectory(folder);
+        using (var shots = new ShotProbe(folder)) shots.Run();
+        return 0;
+    default:
+        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | shots <folder>");
+        return 1;
+}

@@ -412,7 +412,8 @@ public sealed class ZoneRenderer
         {
             var x = ox + portal.TileX * T;
             var y = oy + portal.TileY * T;
-            var locked = portal.RequiredFlag != null && !state.WorldFlags.Contains(portal.RequiredFlag);
+            var locked = CombatSystem.ExitsClosed(state, zone.Id) ||
+                         portal.RequiredFlag != null && !state.WorldFlags.Contains(portal.RequiredFlag);
             var tagColor = locked ? new Color(255, 130, 118) : new Color(255, 244, 196);
             var bounce = (int)MathF.Round(MathF.Sin(time * 3.5f) * 1.5f);
             Fill(x + 4, y + 6 + bounce, portal.TileW * T - 8, 12, new Color(42, 24, 16) * 0.78f);

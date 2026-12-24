@@ -190,8 +190,32 @@ public static class ZoneCollision
             }
             if (!moved) break;
         }
-        if (step == FootTile(zone, targetX, targetY)) return (targetX, targetY);
+        if (step == FootTile(zone, targetX, targetY)) return AroundCorner(zone, grid, x, y, from, step) ?? (targetX, targetY);
         return (step.X + 0.5f, WorldGeometry.WorldYForFoot(step.Y + 0.5f));
+    }
+
+    /// <summary>
+    /// Two people can stand in neighbouring open tiles with their feet against the ends of the same prop,
+    /// where a straight line only pushes into it. Whoever hugs that edge steps to the middle of the tile first.
+    /// </summary>
+    private static (float X, float Y)? AroundCorner(ZoneDefinition zone, bool[,] grid, float x, float y, (int X, int Y) from, (int X, int Y) to)
+    {
+        const float edge = 0.3f;
+        var offX = x - (from.X + 0.5f);
+        var offY = WorldGeometry.FootY(y) - (from.Y + 0.5f);
+        if (from.Y == to.Y && MathF.Abs(offY) > edge)
+        {
+            var side = from.Y + MathF.Sign(offY);
+            if (!Open(from.X, side) || !Open(to.X, side)) return (x, WorldGeometry.WorldYForFoot(from.Y + 0.5f));
+        }
+        if (from.X == to.X && MathF.Abs(offX) > edge)
+        {
+            var side = from.X + MathF.Sign(offX);
+            if (!Open(side, from.Y) || !Open(side, to.Y)) return (from.X + 0.5f, y);
+        }
+        return null;
+
+        bool Open(int tx, int ty) => tx >= 0 && ty >= 0 && tx < zone.Width && ty < zone.Height && grid[tx, ty];
     }
 
     /// <summary>Steps from a tile to every other tile, or -1 where feet can't get to.</summary>
