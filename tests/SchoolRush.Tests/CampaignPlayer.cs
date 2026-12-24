@@ -84,7 +84,8 @@ public sealed class CampaignPlayer(GameState state)
         for (var i = 0; i < 6000 && !arrived(); i++)
         {
             var player = state.LocalPlayer;
-            var nav = ZoneCollision.NavGrid(Here, ZoneCollision.GetColliders(Here, state));
+            var bystanders = state.Npcs.Where(n => n.Zone == player.Zone && (n.WorldX, n.WorldY) != (x, y)).Select(n => WorldGeometry.FootBox(n.WorldX, n.WorldY));
+            var nav = ZoneCollision.NavGrid(Here, [.. ZoneCollision.GetColliders(Here, state), .. bystanders]);
             var (toX, toY) = ZoneCollision.NextWaypoint(Here, nav, player.WorldX, player.WorldY, x, y);
             var (dx, dy) = (toX - player.WorldX, toY - player.WorldY);
             if (MathF.Abs(dx) + MathF.Abs(dy) < 0.06f) (dx, dy) = (x - player.WorldX, y - player.WorldY);

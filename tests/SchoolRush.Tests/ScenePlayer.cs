@@ -14,6 +14,9 @@ public sealed class ScenePlayer(GameState state)
     /// <summary>Which answer to give. Past the end means the last one.</summary>
     public Func<DialogueState, int> Pick { get; init; } = _ => 0;
 
+    /// <summary>Keeps reading the crib sheet even when the teacher looks.</summary>
+    public bool Careless { get; init; }
+
     /// <summary>What everyone who is not leading holds down.</summary>
     public RpgInputState Follower { get; init; }
 
@@ -62,16 +65,18 @@ public sealed class ScenePlayer(GameState state)
 
     private RpgInputState Walk(SceneState scene)
     {
-        if (scene.GoalProgress != null) return default;
+        if (scene.GoalProgress != null)
+            return new RpgInputState(Down: scene.Id == SceneId.PopQuiz && (Careless || scene.Find(SceneCast.Mercer)!.Facing == Direction.N));
         var player = state.GetPlayer(scene.LeaderId);
         var (x, y) = scene.Id switch
         {
             SceneId.CivicDay when scene.Find(SceneCast.Thief) == null => (9.5f, 7.8f),
             SceneId.CivicDay => (50f, SlalomLane(player.WorldX)),
             SceneId.TheGate => player.WorldX < 12.8f ? (13.2f, 13.9f) : (13.2f, 13.4f),
+            _ when SceneDirector.TalkTarget(state) is { } target && SceneDirector.Prompt(state, player.PlayerId) == null => NextStepTo(player, target),
             _ => (player.WorldX, player.WorldY)
         };
-        const float near = 0.15f;
+        const float near = 0.05f;
         return new RpgInputState(
             Up: player.WorldY > y + near,
             Down: player.WorldY < y - near,
@@ -79,6 +84,12 @@ public sealed class ScenePlayer(GameState state)
             Right: player.WorldX < x - near,
             Sprint: scene.Id == SceneId.CivicDay,
             InteractPressed: SceneDirector.Prompt(state, player.PlayerId) != null && _ticks % 12 == 0);
+    }
+
+    private (float X, float Y) NextStepTo(PlayerState player, SceneActor target)
+    {
+        var zone = WillowCreekWorld.GetZone(player.Zone);
+        return ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, ZoneCollision.GetColliders(zone, state)), player.WorldX, player.WorldY, target.X, target.Y);
     }
 
     /// <summary>The clear side of the path on Civic Day, given the stalls and crates ahead.</summary>

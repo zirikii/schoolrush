@@ -43,20 +43,38 @@ internal sealed class StoryProbe : Game
     protected override void Update(GameTime gameTime)
     {
         foreach (var scene in Enum.GetValues<SceneId>()) _settings.SeenScenes.Add(scene);
-        var state = RpgSimulation.CreateNewCampaign();
-        SceneDirector.StartOpening(state);
-        Play("1-opening", state);
-
-        var lou = state.Npcs.First(n => n.Id == NpcId.UncleLou);
-        (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (lou.Zone, lou.WorldX - 1.2f, lou.WorldY + 0.3f);
-        SceneDirector.Start(state, SceneId.PelicanBriefing, 0);
-        Play("2-pelican", state);
+        for (var pick = 0; pick < 3; pick++) PlayFirstDay($"answer{pick + 1}", MultiplayerMode.Solo, pick);
+        PlayFirstDay("coop-caught", MultiplayerMode.Host, 1, careless: true);
         Exit();
     }
 
-    private void Play(string name, GameState state)
+    /// <summary>Every scene from Civic Day to the first night. Walking between them is left to the playthrough test.</summary>
+    private void PlayFirstDay(string name, MultiplayerMode mode, int pick, bool careless = false)
     {
-        var player = new ScenePlayer(state);
+        var state = RpgSimulation.CreateNewCampaign(mode, "Sam", "Jules");
+        SceneDirector.StartOpening(state);
+        Play($"{name}-1-opening", state, pick);
+        CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, 0);
+        StandBy(state, NpcId.UncleLou);
+        SceneDirector.Start(state, SceneId.PelicanBriefing, 0);
+        Play($"{name}-2-pelican", state, pick);
+        StandBy(state, NpcId.MsMercer);
+        SceneDirector.Start(state, SceneId.PopQuiz, 0);
+        Play($"{name}-3-school", state, pick, careless);
+        SceneDirector.Start(state, SceneId.FirstNight, 0);
+        Play($"{name}-4-night", state, pick);
+        Save($"{name}-5-morning", state);
+    }
+
+    private static void StandBy(GameState state, NpcId id)
+    {
+        var npc = state.Npcs.First(n => n.Id == id);
+        (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (npc.Zone, npc.WorldX + 1.2f, npc.WorldY + 0.3f);
+    }
+
+    private void Play(string name, GameState state, int pick, bool careless = false)
+    {
+        var player = new ScenePlayer(state) { Pick = _ => pick, Careless = careless };
         var shot = 0;
         string? shown = null;
         while (state.Scene is { } scene)

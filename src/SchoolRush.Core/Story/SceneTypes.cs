@@ -7,7 +7,10 @@ public enum SceneId
     CivicDay,
     StudentId,
     TheGate,
-    PelicanBriefing
+    PelicanBriefing,
+    PopQuiz,
+    TakeTheHeat,
+    FirstNight
 }
 
 /// <summary>What fills the screen behind a scene: the zone the players stand in, or the Chief's video call.</summary>
@@ -18,8 +21,11 @@ public enum SceneCostume { None, Mascot }
 
 public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars }
 
-/// <summary>Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear.</summary>
-public enum CastSheet { Act1, School, Story, SetPiece }
+/// <summary>
+/// Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear. Unseen is for
+/// a spot in the room to go to, which only gets a marker.
+/// </summary>
+public enum CastSheet { Act1, School, Story, SetPiece, Unseen }
 
 public readonly record struct CastLook(CastSheet Sheet, int Row);
 
@@ -41,6 +47,7 @@ public sealed class SceneActor
     public List<ScenePoint> Path { get; set; } = [];
     /// <summary>Whether players walk around it, like they do around any bystander.</summary>
     public bool InTheWay { get; set; } = true;
+    public bool Seated { get; set; }
 }
 
 public readonly record struct ScenePoint(float X, float Y);
@@ -63,6 +70,8 @@ public sealed class SceneState
     public SceneId Id { get; set; }
     /// <summary>Whoever started the talk. They turn the pages and make the choices.</summary>
     public int LeaderId { get; set; }
+    /// <summary>The day the scene began on. A scene can end on the next one.</summary>
+    public int Day { get; set; }
     public int Beat { get; set; }
     public bool BeatEntered { get; set; }
     public float BeatTime { get; set; }
@@ -71,6 +80,8 @@ public sealed class SceneState
     public SceneBackdrop Backdrop { get; set; }
     public SceneCostume Costume { get; set; }
     public bool PlayersFallen { get; set; }
+    /// <summary>Class is on: the players sit at homeroom desks, and so does everyone else.</summary>
+    public bool PlayersSeated { get; set; }
     public bool ShowsSuspicion { get; set; }
     public string? Goal { get; set; }
     /// <summary>How far along a timed goal is, from 0 to 1, or null when it has no timer.</summary>
@@ -81,6 +92,10 @@ public sealed class SceneState
 
     [JsonIgnore]
     public int HeldVertical { get; set; }
+
+    /// <summary>Whether this look at the crib sheet has already been noticed, so one slip costs one scare.</summary>
+    [JsonIgnore]
+    public bool PeekNoticed { get; set; }
 
     public SceneActor? Find(string key) => Actors.FirstOrDefault(a => a.Key == key);
 
@@ -136,6 +151,12 @@ public sealed record TalkTo(string Goal, string Who) : SceneBeat
 
 /// <summary>Everyone has to let go of the movement keys for a while. Fidgeting starts the wait again.</summary>
 public sealed record HoldStill(string Goal, float Seconds) : SceneBeat;
+
+/// <summary>
+/// The leader reads a crib sheet by holding the down key while someone is turned away. Reading on while they look costs
+/// Suspicion and some progress, but never the scene. It is remembered as a flag.
+/// </summary>
+public sealed record Peek(string Goal, string Watcher, float Seconds, string CaughtFlag) : SceneBeat;
 
 /// <summary>Opens the student ID form for every player and waits until all of them have filled it in.</summary>
 public sealed record FillInStudentId : SceneBeat;

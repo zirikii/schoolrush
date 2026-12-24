@@ -10,6 +10,11 @@ public static class SceneDirector
     public const float MinimumChoiceSeconds = 0.4f;
     private const float LetGoSeconds = 0.6f;
 
+    /// <summary>How long someone faces the board, turns, and watches the class. The turn is the warning to let go.</summary>
+    private const float AwaySeconds = 2.6f;
+    private const float TurningSeconds = 0.7f;
+    private const float WatchingSeconds = 1.5f;
+
     /// <summary>Opens a new campaign on Civic Day. The scenes end in the dorm on Monday morning, where the campaign starts without them.</summary>
     public static void StartOpening(GameState state) => Start(state, SceneId.CivicDay, leaderId: 0);
 
@@ -21,7 +26,7 @@ public static class SceneDirector
         state.ActiveDialogueByPlayer.Clear();
         state.SchoolLife.ActiveByPlayer.Clear();
         (state.ToastMessage, state.ToastTimer) = (null, 0f);
-        state.Scene = new SceneState { Id = id, LeaderId = leaderId };
+        state.Scene = new SceneState { Id = id, LeaderId = leaderId, Day = state.Clock.DayNumber };
     }
 
     public static MusicTrack MusicFor(SceneState scene) => SceneLibrary.Get(scene.Id).Music;
@@ -82,7 +87,9 @@ public static class SceneDirector
     public static InteractablePrompt? Prompt(GameState state, int playerId)
     {
         if (TalkTarget(state) is not { } actor) return null;
-        if (SceneStage.Distance(state.GetPlayer(playerId), actor.X, actor.Y) > Constants.InteractRadius) return null;
+        const float spotAllowance = 0.35f;
+        var reach = Constants.InteractRadius + (actor.Look.Sheet == CastSheet.Unseen ? spotAllowance : 0f);
+        if (SceneStage.Distance(state.GetPlayer(playerId), actor.X, actor.Y) > reach) return null;
         return new InteractablePrompt { Label = $"[Space] Talk to {actor.Name}", WorldX = actor.X, WorldY = actor.Y, IsNpc = true, NpcId = actor.Npc };
     }
 
@@ -127,6 +134,8 @@ public static class SceneDirector
             case TalkTo talk:
                 MovePlayers(stage, inputs, talk.Pace, dt);
                 talk.EachTick?.Invoke(stage, dt);
+                // The press that closed the last line must not also start this, when the player is already standing in reach.
+                if (scene.BeatTime < MinimumLineSeconds) return false;
                 foreach (var player in stage.Players)
                 {
                     if (!inputs.GetValueOrDefault(player.PlayerId).InteractPressed || Prompt(state, player.PlayerId) == null) continue;
@@ -138,6 +147,9 @@ public static class SceneDirector
 
             case HoldStill hold:
                 return StepHoldStill(stage, hold, inputs, dt);
+
+            case Peek peek:
+                return StepPeek(stage, peek, lead.Down, dt);
 
             case FillInStudentId:
                 return stage.Players.All(p => !SchoolLifeSystems.HasActiveSession(state, p.PlayerId));
@@ -176,6 +188,9 @@ public static class SceneDirector
             case HoldStill hold:
                 (scene.Goal, scene.GoalProgress) = (hold.Goal, 0f);
                 return;
+            case Peek peek:
+                (scene.Goal, scene.GoalProgress, scene.PeekNoticed) = (peek.Goal, 0f, false);
+                return;
             case FillInStudentId:
                 foreach (var player in stage.Players) CharacterCustomization.Open(state, player.PlayerId);
                 return;
@@ -197,6 +212,7 @@ public static class SceneDirector
         if (scene.Beat < script.Beats.Count) return;
 
         foreach (var player in state.Players) player.Stamina = player.MaxStamina;
+        state.SceneDays[scene.Id] = scene.Day;
         if (script.Next is { } next) Start(state, next, scene.LeaderId);
         else state.Scene = null;
         RpgSimulation.RefreshNpcSchedules(state);
@@ -279,6 +295,33 @@ public static class SceneDirector
         }
         scene.GoalProgress = Math.Min(1f, (scene.GoalProgress ?? 0f) + dt / hold.Seconds);
         return scene.GoalProgress >= 1f;
+    }
+
+    private static bool StepPeek(SceneStage stage, Peek peek, bool looking, float dt)
+    {
+        var scene = stage.Scene;
+        var watcher = stage.Actor(peek.Watcher);
+        var moment = scene.BeatTime % (AwaySeconds + TurningSeconds + WatchingSeconds);
+        var facing = moment < AwaySeconds ? Direction.N : moment < AwaySeconds + TurningSeconds ? Direction.E : Direction.S;
+        if (facing == Direction.E && watcher.Facing != facing) stage.Effect(SceneEffectKind.Alert, watcher.X, watcher.Y - 1.8f, TurningSeconds);
+        watcher.Facing = facing;
+
+        if (!looking || facing != Direction.S) scene.PeekNoticed = false;
+        if (!looking) return false;
+        if (facing != Direction.S)
+        {
+            scene.GoalProgress = Math.Min(1f, (scene.GoalProgress ?? 0f) + dt / peek.Seconds);
+            if (scene.GoalProgress < 1f) return false;
+            watcher.Facing = Direction.S;
+            return true;
+        }
+        if (scene.PeekNoticed) return false;
+        scene.PeekNoticed = true;
+        scene.GoalProgress = Math.Max(0f, (scene.GoalProgress ?? 0f) - 0.25f);
+        stage.State.WorldFlags.Add(peek.CaughtFlag);
+        stage.RaiseSuspicion(6f);
+        stage.Effect(SceneEffectKind.Alert, stage.Leader.WorldX, stage.Leader.WorldY - 1.7f, 0.7f);
+        return false;
     }
 
     private static void MovePlayers(SceneStage stage, IReadOnlyDictionary<int, RpgInputState> inputs, float pace, float dt)

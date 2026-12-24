@@ -48,19 +48,16 @@ public class CaseBoardAndCoopTests
         p.WorldX = mercer.WorldX;
         p.WorldY = mercer.WorldY + 0.8f;
         RpgSimulation.Interact(state, 0, events);
-        ClearDialogue(state, 0);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.PopQuiz));
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CaughtCheating));
-        Assert.True(state.Suspicion > 0f);
 
-        // 4. CoverForSidekick: talk to Danny -> Danny joins as Solo Sidekick!
-        var danny = state.Npcs.First(n => n.Id == NpcId.Danny);
-        p.WorldX = danny.WorldX;
-        p.WorldY = danny.WorldY + 0.8f;
-        RpgSimulation.Interact(state, 0, events);
-        ClearDialogue(state, 0);
+        // 4. CoverForSidekick: Danny takes the blame straight after class -> he joins as Solo Sidekick!
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.TakeTheHeat));
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CoverForSidekick));
         Assert.True(state.Sidekick.Recruited);
         Assert.True(state.Sidekick.Following);
+        SceneDirector.Start(state, SceneId.FirstNight, 0);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.FirstNight));
 
         // 5. EarlyBullyBeatdown: confront Rocco in Courtyard (launches real-time Courtyard Ambush!)
         p.Zone = ZoneId.Courtyard;
@@ -78,6 +75,8 @@ public class CaseBoardAndCoopTests
         RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), 0.05f, events);
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp));
 
+        RpgSimulation.Sleep(state, 0, events);
+
         // 7. RooftopShowdown: rematch Rocco on Rooftop (launches real-time boss duel!)
         p.Zone = ZoneId.Rooftop;
         p.WorldX = 11.0f;
@@ -88,6 +87,8 @@ public class CaseBoardAndCoopTests
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown));
         Assert.Contains("shed_gate_unlocked", state.WorldFlags);
 
+        RpgSimulation.Sleep(state, 0, events);
+
         // 8. GangLeaderLead: raid Red Chalk Shed & inspect Viper's Lockbox in GangHangout
         p.Zone = ZoneId.GangHangout;
         p.WorldX = 15.8f;
@@ -97,6 +98,8 @@ public class CaseBoardAndCoopTests
         ClearDialogue(state, 0);
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead));
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "fair_maze_map"));
+
+        RpgSimulation.Sleep(state, 0, events);
 
         // 9. SchoolFairFinale: enter School Fair Maze at Courtyard Fairground Arch & defeat Viper!
         p.Zone = ZoneId.Courtyard;

@@ -35,12 +35,12 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
 
         var onTop = SceneLayout.TalksOnTop(state);
         if (RpgSimulation.GetDialogue(state, state.LocalPlayerId) is { } line) DrawTalk(state, scene, settings, line, onTop, ChoiceAt(state, mouseX, mouseY));
-        else if (scene.Goal != null) DrawGoal(scene, settings);
-        else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal, "Waiting for the other student ID...");
+        else if (scene.Goal != null) DrawGoal(scene, settings, SceneLayout.GoalSitsLow(state));
+        else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
         if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption, onTop);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
-        if (state.ToastMessage is { } toast) DrawCard(SceneLayout.Toast(scene.Backdrop), UiSkin.Trim(toast, SceneLayout.ToastChars));
+        if (state.ToastMessage is { } toast) DrawCard(SceneLayout.Toast(scene.Backdrop, onTop), UiSkin.Trim(toast, SceneLayout.ToastChars));
         if (CanSkip(state, settings)) DrawCard(SceneLayout.SkipHint, SceneLayout.SkipText);
     }
 
@@ -74,9 +74,9 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
         }
     }
 
-    private void DrawGoal(SceneState scene, GameSettings settings)
+    private void DrawGoal(SceneState scene, GameSettings settings, bool low)
     {
-        var card = SceneLayout.Goal;
+        var card = SceneLayout.Goal(low);
         DrawCard(card, WithKeys(scene.Goal!, settings));
         if (scene.GoalProgress is { } progress) skin.ColorBar(card.X + 10, card.Bottom + 4, card.W - 20, 12, progress, UiSkin.Confirm);
     }
@@ -144,7 +144,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
     {
         var walk = string.Concat(new[] { GameAction.MoveUp, GameAction.MoveLeft, GameAction.MoveDown, GameAction.MoveRight }
             .Select(a => Short(settings.KeyName(a))));
-        return goal.Replace("{walk}", walk).Replace("{run}", Short(settings.KeyName(GameAction.Dash))).Replace("{talk}", Short(settings.KeyName(GameAction.Interact)));
+        return goal.Replace("{walk}", walk).Replace("{run}", Short(settings.KeyName(GameAction.Dash))).Replace("{down}", Short(settings.KeyName(GameAction.MoveDown))).Replace("{talk}", Short(settings.KeyName(GameAction.Interact)));
     }
 
     private static string Short(string key) => key is "LeftShift" or "RightShift" ? "Shift" : key;

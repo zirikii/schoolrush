@@ -421,6 +421,15 @@ public static class SchoolLifeSystems
         return other.Zone == ZoneId.ClassroomsHallway || hasWalkie;
     }
 
+    /// <summary>The grade for a paper of three questions.</summary>
+    public static string GradeFor(int correct) => correct switch
+    {
+        3 => "A",
+        2 => "B",
+        1 => "D",
+        _ => "F"
+    };
+
     private static void AdvanceExamQuestion(GameState state, ExamSession exam, List<SimSoundEvent>? events)
     {
         exam.QuestionIndex++;
@@ -430,13 +439,7 @@ public static class SchoolLifeSystems
         exam.Completed = true;
         state.SchoolLife.ClassAttendedToday = true;
         var passed = exam.CorrectCount >= 2;
-        exam.FinalGrade = exam.CorrectCount switch
-        {
-            3 => "A",
-            2 => "B",
-            1 => "D",
-            _ => "F"
-        };
+        exam.FinalGrade = GradeFor(exam.CorrectCount);
         state.SchoolLife.LastGrade = exam.FinalGrade;
 
         if (passed)
@@ -671,7 +674,7 @@ public static class SchoolLifeSystems
         var gained = npc.FriendshipHearts - oldHearts;
         if (gained > 0)
         {
-            state.ToastMessage = $"{SceneCast.KnownAs(state, npc).Name} reached {npc.FriendshipHearts}/5 Friendship Hearts! ({GetPerkLabel(state, id)})";
+            state.ToastMessage = $"{SceneCast.KnownAs(state, npc).Name} reached {npc.FriendshipHearts}/5 Friendship Hearts!";
             state.ToastTimer = 4f;
             events?.Add(SimSoundEvent.SkillUp);
         }

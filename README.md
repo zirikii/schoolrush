@@ -18,7 +18,7 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 - Settings covers volume, mute, window size, full screen, and key bindings
 - M toggles audio
 - Customize on the title screen, the Dorm Room wardrobe, or the pause menu opens the character customizer: arrows or WASD choose, Tab changes page, Q and E turn the preview, Space walks, N edits the alias, R randomizes, X resets, Z undoes, Enter keeps the look, Esc goes back
-- Story scenes: Space turns the page, W/S and Space or 1 to 3 or a click answers, Backspace skips a scene you have already seen once. The scene still stops for its questions. In co-op both players watch, and whoever started the talk answers
+- Story scenes: Space turns the page, W/S and Space or 1 to 3 or a click answers, Backspace skips a scene you have already seen once. The scene still stops for its questions. Some goals ask you to hold a key, such as S to read a crib sheet. In co-op both players watch, and whoever started the talk answers
 - Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs
 
 ## Run from source
@@ -59,7 +59,7 @@ Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 2
 
 ## Story
 
-A new campaign opens on Civic Day, then the Chief's video call with the student ID form, the school gate and Monday morning in the dorm. The scenes live in `src/SchoolRush.Core/Story`: `SceneLibrary` holds the scripts as lists of beats (lines, choices, walks, goals), `SceneDirector` runs them, and `SceneLayout` places their HUD. Every answer is kept as a world flag so later scenes can bring it up. Each script names its music track, so swapping a track is one word.
+A new campaign opens on Civic Day, then the Chief's video call with the student ID form, the school gate and Monday morning in the dorm. Monday itself is Uncle Lou's briefing, Ms. Mercer's pop quiz and Danny at the lockers, and ends when you go to bed in the dorm, or are home from 20:00. `StoryPlan` decides what is ready: big moments wait until the players have slept, and once ready they wait for as long as the players like. The scenes live in `src/SchoolRush.Core/Story`: `SceneLibrary` holds the scripts as lists of beats (lines, choices, walks, goals), `SceneDirector` runs them, and `SceneLayout` places their HUD. Every answer is kept as a world flag so later scenes can bring it up. Each script names its music track, so swapping a track is one word.
 
 ## Art
 

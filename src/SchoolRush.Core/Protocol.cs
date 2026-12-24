@@ -131,6 +131,7 @@ public sealed class RpgSnapshot
     public int Money { get; set; }
     public CaseBoardState CaseBoard { get; set; } = new();
     public HashSet<string> WorldFlags { get; set; } = [];
+    public Dictionary<SceneId, int> SceneDays { get; set; } = [];
     public List<InventoryStack> Inventory { get; set; } = [];
     public List<DormPlacement> DormDecor { get; set; } = [];
     public DormState Dorm { get; set; } = new();
@@ -162,6 +163,7 @@ public sealed class RpgSnapshot
         Money = state.Money,
         CaseBoard = state.CaseBoard,
         WorldFlags = state.WorldFlags,
+        SceneDays = state.SceneDays,
         Inventory = state.Inventory,
         DormDecor = state.DormDecor,
         Dorm = state.Dorm,
@@ -192,6 +194,7 @@ public sealed class RpgSnapshot
         state.Money = Money;
         state.CaseBoard = CaseBoard;
         state.WorldFlags = WorldFlags;
+        state.SceneDays = SceneDays;
         state.Inventory = Inventory;
         state.DormDecor = DormDecor;
         state.Dorm = Dorm;

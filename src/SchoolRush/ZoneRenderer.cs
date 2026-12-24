@@ -12,6 +12,7 @@ namespace SchoolRush;
 public sealed class ZoneRenderer
 {
     private const int T = Constants.TileSize;
+    private const int NightHour = 20;
 
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
@@ -40,7 +41,7 @@ public sealed class ZoneRenderer
 
         if (zone.Id == ZoneId.SchoolGate) _batch.Draw(_art.Act1Title ?? _art.Title, new Rectangle(ox, oy, zone.Width * T, zone.Height * T), Color.White);
         DrawTiles(zone, ox, oy, time);
-        DrawWallDecor(zone, ox, oy);
+        DrawWallDecor(zone, ox, oy, state.Clock.Hour >= NightHour);
         DrawPortals(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
@@ -70,11 +71,12 @@ public sealed class ZoneRenderer
                 draws.Add((prop.SortY(part), draws.Count, () => DrawPropPart(state, captured, part, ox, oy, time, alpha)));
         }
 
-        foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state.Clock))
+        foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state))
         {
             draws.Add((WorldGeometry.ActorSortY(student.WorldY), draws.Count, () => DrawClassmate(student, ox, oy, time)));
         }
 
+        var wanted = StoryPlan.Next(state).Who;
         var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
         foreach (var npc in state.Npcs)
         {
@@ -86,7 +88,7 @@ public sealed class ZoneRenderer
                 || npc.Id == NpcId.ViperCrane))
                 continue;
             var captured = npc;
-            var hasQuest = HasActiveMilestoneFor(state, npc.Id);
+            var hasQuest = npc.Id == wanted;
             var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
                 DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
@@ -97,10 +99,11 @@ public sealed class ZoneRenderer
         foreach (var actor in scene?.Actors ?? [])
         {
             var captured = actor;
+            if (actor.Look.Sheet == CastSheet.Unseen) continue;
             draws.Add((WorldGeometry.ActorSortY(actor.Y), draws.Count, () =>
             {
                 if (captured.Look.Sheet == CastSheet.SetPiece) DrawSetPiece((SetPiece)captured.Look.Row, captured.X, captured.Y, ox, oy);
-                else DrawActor(captured.Look.Row, captured.Facing, captured.WalkPhase, captured.X, captured.Y, ox, oy, captured.Npc == null ? captured.Name : ShortNpcName(captured.Name), captured == target, isPlayer: false, combatPoseCol: null, time, sheet: _players.SheetOf(captured.Look));
+                else DrawActor(captured.Look.Row, captured.Facing, captured.WalkPhase, captured.X, captured.Y, ox, oy, captured.Npc == null ? captured.Name : ShortNpcName(captured.Name), captured == target, isPlayer: false, combatPoseCol: null, time, captured.Seated, _players.SheetOf(captured.Look));
             }));
         }
 
@@ -122,6 +125,11 @@ public sealed class ZoneRenderer
                 draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawSetPiece(SetPiece.FallenMascot, captured.WorldX, captured.WorldY, ox, oy)));
                 continue;
             }
+            if (scene is { PlayersSeated: true })
+            {
+                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawSeatedPlayer(captured, ox, oy, time)));
+                continue;
+            }
             var combatPose = ResolvePlayerCombatPose(state, captured);
             var sheet = scene is { Costume: SceneCostume.Mascot } ? _players.SheetOf(SceneCast.Mascot) : _players.Sheet(p.PlayerId);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
@@ -139,8 +147,12 @@ public sealed class ZoneRenderer
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
 
-        if (scene != null) DrawSceneEffects(scene, ox, oy);
-        else if (prompt != null && (prompt.NpcId == null || !HasActiveMilestoneFor(state, prompt.NpcId.Value)))
+        if (scene != null)
+        {
+            if (target is { Look.Sheet: CastSheet.Unseen }) DrawQuestMark(ox + (int)MathF.Round(target.X * T), oy + (int)MathF.Round(target.Y * T) - 26, time);
+            DrawSceneEffects(scene, ox, oy);
+        }
+        else if (prompt != null && (prompt.NpcId == null || prompt.NpcId != wanted))
         {
             var px = ox + (int)MathF.Round(prompt.WorldX * T);
             var py = oy + (int)MathF.Round(prompt.WorldY * T) - 44 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
@@ -383,17 +395,17 @@ public sealed class ZoneRenderer
         }
     }
 
-    private void DrawWallDecor(ZoneDefinition zone, int ox, int oy)
+    private void DrawWallDecor(ZoneDefinition zone, int ox, int oy, bool night)
     {
         switch (zone.Id)
         {
             case ZoneId.DormRoom:
-                DrawWarmWindow(ox + 6 * T, oy + 6);
+                DrawWindow(ox + 6 * T, oy + 6, night);
                 BlitTile(13, new Rectangle(ox + 10 * T, oy + 4, T, T), Color.White);
                 break;
             case ZoneId.ClassroomsHallway:
-                DrawWarmWindow(ox + 2 * T, oy + 6);
-                DrawWarmWindow(ox + 8 * T, oy + 6);
+                DrawWindow(ox + 2 * T, oy + 6, night);
+                DrawWindow(ox + 8 * T, oy + 6, night);
                 BlitTile(13, new Rectangle(ox + 16 * T, oy + 4, T, T), Color.White);
                 BlitTile(10, new Rectangle(ox + 1 * T, oy + 20, T, T), Color.White);
                 break;
@@ -402,7 +414,7 @@ public sealed class ZoneRenderer
                 {
                     // The stair door and the notice board take these stretches of wall.
                     if (wx is 6 or 10) continue;
-                    DrawWarmWindow(ox + wx * T, oy + 6);
+                    DrawWindow(ox + wx * T, oy + 6, night);
                 }
                 break;
             case ZoneId.Rooftop:
@@ -416,7 +428,7 @@ public sealed class ZoneRenderer
                 }
                 break;
             case ZoneId.CivicDay:
-                for (var wx = 3; wx < zone.Width - 3; wx += 5) DrawWarmWindow(ox + wx * T, oy - 14);
+                for (var wx = 3; wx < zone.Width - 3; wx += 5) DrawWindow(ox + wx * T, oy - 14, night);
                 if (_art.Act1Tiles != null)
                 {
                     for (var bx = 1; bx < zone.Width - 1; bx++)
@@ -430,14 +442,23 @@ public sealed class ZoneRenderer
         }
     }
 
-    private void DrawWarmWindow(int x, int y)
+    /// <summary>A framed boarding school window, 2x1.5 tiles, golden by day and starry at night.</summary>
+    private void DrawWindow(int x, int y, bool night)
     {
-        // Framed golden-hour boarding school window (2x1.5 tiles)
         const int w = 2 * T - 4;
         const int h = 44;
         Fill(x + 2, y, w, h, new Color(103, 56, 30));
-        Fill(x + 6, y + 4, w - 8, h - 8, new Color(252, 224, 152));
-        Fill(x + 6, y + 4, w - 8, 12, new Color(184, 218, 242) * 0.72f);
+        if (night)
+        {
+            Fill(x + 6, y + 4, w - 8, h - 8, new Color(34, 44, 88));
+            Fill(x + 6, y + h - 14, w - 8, 10, new Color(58, 66, 116));
+            foreach (var (starX, starY) in new[] { (12, 9), (23, 15), (40, 8), (49, 18), (17, 26), (44, 28) }) Fill(x + starX, y + starY, 2, 2, new Color(248, 240, 204));
+        }
+        else
+        {
+            Fill(x + 6, y + 4, w - 8, h - 8, new Color(252, 224, 152));
+            Fill(x + 6, y + 4, w - 8, 12, new Color(184, 218, 242) * 0.72f);
+        }
         // Wood mullions
         Fill(x + 2 + w / 2 - 2, y + 4, 4, h - 8, new Color(103, 56, 30));
         Fill(x + 6, y + h / 2 - 2, w - 8, 4, new Color(103, 56, 30));
@@ -473,7 +494,7 @@ public sealed class ZoneRenderer
     private static List<(float X, float Y)> PeopleIn(GameState state, ZoneId zone)
     {
         var people = state.Players.Where(p => p.IsConnected && p.Zone == zone).Select(p => (p.WorldX, p.WorldY)).ToList();
-        if (state.Scene is { } scene) people.AddRange(scene.Actors.Where(a => a.Look.Sheet != CastSheet.SetPiece).Select(a => (a.X, a.Y)));
+        if (state.Scene is { } scene) people.AddRange(scene.Actors.Where(a => a.Look.Sheet is not (CastSheet.SetPiece or CastSheet.Unseen)).Select(a => (a.X, a.Y)));
         people.AddRange(state.Npcs.Where(n => n.Zone == zone && state.Scene?.Has(n.Id) != true).Select(n => (n.WorldX, n.WorldY)));
         if (state.Sidekick is { Recruited: true, Following: true } sidekick && sidekick.Zone == zone) people.Add((sidekick.WorldX, sidekick.WorldY));
         if (state.Combat is { Active: true } combat && combat.Zone == zone) people.AddRange(combat.Enemies.Select(e => (e.WorldX, e.WorldY)));
@@ -620,24 +641,40 @@ public sealed class ZoneRenderer
 
         _batch.Draw(texture, dest, src, Color.White);
 
-        if (hasQuest)
-        {
-            var by = dest.Y - 14 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
-            if (_art.Act1Vfx != null)
-            {
-                var qCol = ((int)(time * 3f) & 1) == 0 ? 1 : 0;
-                _batch.Draw(_art.Act1Vfx, new Rectangle(dest.X + 6, by - 4, 20, 20), Act1Atlas.VfxRect(qCol, 2), Color.White);
-            }
-            else
-            {
-                Fill(dest.X + 9, by, 14, 14, new Color(42, 24, 16));
-                Fill(dest.X + 10, by + 1, 12, 12, new Color(246, 212, 118));
-                DrawPixelText("!", dest.X + 13, by + 2, new Color(180, 48, 38));
-            }
-        }
+        if (hasQuest) DrawQuestMark(dest.Center.X, dest.Y - 8, time);
 
         // Drawn after everyone and everything, so furniture never cuts a name in half.
         if (name.Length > 0) _nameplates.Add((name, dest.Center.X, dest.Bottom + 1, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210)));
+    }
+
+    /// <summary>The bobbing exclamation mark over whoever or whatever comes next.</summary>
+    private void DrawQuestMark(int centerX, int centerY, float time)
+    {
+        var y = centerY + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
+        if (_art.Act1Vfx != null)
+        {
+            var frame = ((int)(time * 3f) & 1) == 0 ? 1 : 0;
+            _batch.Draw(_art.Act1Vfx, new Rectangle(centerX - 10, y - 10, 20, 20), Act1Atlas.VfxRect(frame, 2), Color.White);
+            return;
+        }
+        Fill(centerX - 7, y - 6, 14, 14, new Color(42, 24, 16));
+        Fill(centerX - 6, y - 5, 12, 12, new Color(246, 212, 118));
+        DrawPixelText("!", centerX - 3, y - 4, new Color(180, 48, 38));
+    }
+
+    /// <summary>
+    /// A player at a desk, from behind. Painted players have no seated frames, so this is their back view, lowered to
+    /// chair height and cut off where the chair hides the rest.
+    /// </summary>
+    private void DrawSeatedPlayer(PlayerState player, int ox, int oy, float time)
+    {
+        const int drop = WorldGeometry.StandingBodyHeight - WorldGeometry.SeatedBodyHeight;
+        const int shown = WorldGeometry.ActorHeight - WorldGeometry.SeatedBodyBottom - drop;
+        var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
+        var sheet = _players.Sheet(player.PlayerId);
+        var frame = sheet.WalkFrame(Direction.N, (int)(time * 1.2f + player.PlayerId) % 2);
+        _batch.Draw(sheet.Texture, new Rectangle(ox + rect.X, oy + rect.Y + drop, rect.W, shown), new Rectangle(frame.X, frame.Y, frame.Width, shown), Color.White);
+        _nameplates.Add((player.Name, ox + rect.CenterX, oy + rect.Bottom + 1, new Color(255, 244, 196)));
     }
 
     /// <summary>Draws one of the 64x64 pictures in the last row of the story sheet, standing on its point like a person.</summary>
@@ -723,31 +760,14 @@ public sealed class ZoneRenderer
 
     private void DrawTimeOfDayTint(GameState state, ZoneDefinition zone)
     {
-        if (state.Clock.IsCurfew)
+        if (state.Clock.Hour >= NightHour)
         {
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(24, 34, 72) * (zone.IsIndoor ? 0.16f : 0.28f));
+            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(24, 34, 72) * (zone.IsIndoor ? 0.3f : 0.36f));
         }
         else if (state.Clock.Hour >= 17)
         {
             Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(224, 128, 56) * (zone.IsIndoor ? 0.06f : 0.13f));
         }
-    }
-
-    private static bool HasActiveMilestoneFor(GameState state, NpcId id)
-    {
-        var active = CaseBoard.ActiveMilestone(state.CaseBoard);
-        if (active.Completed) return false;
-        return active.Id switch
-        {
-            MilestoneId.HandlerBriefing => id == NpcId.UncleLou,
-            MilestoneId.CaughtCheating => id == NpcId.MsMercer,
-            MilestoneId.CoverForSidekick => id == NpcId.Danny,
-            MilestoneId.EarlyBullyBeatdown => id == NpcId.Rocco,
-            MilestoneId.RooftopShowdown => id == NpcId.Rocco,
-            MilestoneId.SchoolFairFinale => id == NpcId.ViperCrane,
-            MilestoneId.TransferArrival or MilestoneId.TrainAndLevelUp or MilestoneId.GangLeaderLead => false,
-            _ => throw new ArgumentOutOfRangeException(nameof(active.Id), active.Id, null)
-        };
     }
 
     private void BlitTile(int index, Rectangle dest, Color tint) =>
