@@ -105,6 +105,8 @@ public sealed class CombatEnemy
     public string Name { get; set; } = "";
     public EnemyArchetype Archetype { get; set; }
     public int SpriteRow { get; set; }
+    /// <summary>The sheet the row is on: the cast, or Viper's crew.</summary>
+    public CastSheet Sheet { get; set; } = CastSheet.Act1;
     public bool IsBoss { get; set; }
     public float WorldX { get; set; }
     public float WorldY { get; set; }
@@ -385,11 +387,14 @@ public static class CombatSystem
             case CombatEncounterId.GangHangoutRaid:
                 combat.Zone = ZoneId.GangHangout;
                 combat.EncounterTitle = "Red Chalk Shed Raid";
-                combat.BossBannerText = "RED CHALK SYNDICATE - Clear the Boiler Shed!";
+                // Whoever walked in with Rocco has one fewer to deal with. He has taken Boulder outside.
+                var boulderIsOutside = state.WorldFlags.Contains(SceneLibrary.ShedFrontDoorFlag);
+                combat.BossBannerText = $"VIPER'S CREW - {(boulderIsOutside ? "Two" : "Three")} of them, and they're all in the book!";
                 combat.BossBannerTimer = 3.2f;
-                combat.Enemies.Add(CreateEnemy("goon_1", "Chalk Bruiser", EnemyArchetype.RedChalkGoon, 5, false, 11.5f, 5.2f));
-                combat.Enemies.Add(CreateEnemy("goon_2", "Hallway Enforcer", EnemyArchetype.RedChalkGoon, 4, false, 12.8f, 9.4f));
-                combat.Enemies.Add(CreateEnemy("lt_1", "Syndicate Lieutenant", EnemyArchetype.RedChalkLieutenant, 9, true, 15.2f, 7.0f));
+                if (!boulderIsOutside)
+                    combat.Enemies.Add(CreateCrew("goon_1", SceneCast.Boulder, EnemyArchetype.RedChalkGoon, isBoss: false, 11.5f, 5.2f));
+                combat.Enemies.Add(CreateCrew("goon_2", SceneCast.Flash, EnemyArchetype.RedChalkGoon, isBoss: false, 12.8f, 9.4f));
+                combat.Enemies.Add(CreateCrew("lt_1", SceneCast.Ledger, EnemyArchetype.RedChalkLieutenant, isBoss: true, 15.2f, 7.0f));
                 PositionForEncounter(state, ZoneId.GangHangout, 6.2f, 7.0f, initiatorPlayerId, bringPartner: false);
                 break;
 
@@ -425,7 +430,7 @@ public static class CombatSystem
         state.ActiveEncounterId = encounterId.ToString();
         state.ToastMessage = combat.EncounterTitle;
         state.ToastTimer = 3.5f;
-        if (combat.Rounds != null) RpgSimulation.RefreshNpcSchedules(state);
+        RpgSimulation.RefreshNpcSchedules(state);
         events.Add(SimSoundEvent.SuspicionUp);
         return combat;
     }
@@ -1665,17 +1670,13 @@ public static class CombatSystem
             case CombatEncounterId.GangHangoutRaid:
                 state.WorldFlags.Add("gang_shed_cleared");
                 CaseBoard.AddClue(state, "fair_maze_map", "Viper's Fairground Ledger",
-                    "Cleared the Red Chalk Shed and grabbed Viper's ledger marking a badge handoff inside the Autumn School Fair Maze!",
+                    "Viper's crew gave up his book: everyone who owes him, and a map of the School Fair with his way out marked in red.",
                     ZoneId.GangHangout, leadId, events);
                 SkillSystem.AwardXp(state, SkillId.Combat, 30, events);
                 SkillSystem.AwardXp(state, SkillId.Investigation, 20, events);
                 CaseBoard.CompleteMilestone(state, MilestoneId.GangLeaderLead, leadId, events);
                 RpgSimulation.RefreshNpcSchedules(state);
-                RpgSimulation.OpenDialogue(state, leadId, "Viper's Lockbox", "Breakthrough Lead", state.GetPlayer(leadId).SpriteRow,
-                [
-                    "Red Chalk crew down! Inside Viper's lockbox sits an empty velvet badge case and a red-chalk map of the Autumn School Fair Maze!",
-                    "The fair opens tomorrow. Sleep on it, then head for the Courtyard Fairground Arch (or talk to Uncle Lou) whenever you're ready!"
-                ]);
+                SceneDirector.Start(state, SceneId.ViperGetsAway, leadId);
                 break;
 
             case CombatEncounterId.SchoolFairFinale:
@@ -1757,10 +1758,26 @@ public static class CombatSystem
             state.ZoneTransitionCounter++;
         }
 
-        state.ToastMessage = "Knocked out! Catch your breath, train up, and retry whenever you're ready.";
+        if (combat.EncounterId == CombatEncounterId.GangHangoutRaid)
+        {
+            PositionForEncounter(state, ZoneId.Courtyard, 17.8f, 8.2f, leadId, bringPartner: false);
+            foreach (var p in activePlayers.Where(p => p.PlayerId != leadId))
+                (p.Zone, p.WorldX, p.WorldY) = (ZoneId.Courtyard, 16.8f, 8.8f);
+            state.ZoneTransitionCounter++;
+            state.ToastMessage = "Rocco carried you out! Talk to him when you want another go.";
+        }
+        else state.ToastMessage = "Knocked out! Catch your breath, train up, and retry whenever you're ready.";
         state.ToastTimer = 4.5f;
         events.Add(SimSoundEvent.Sleep);
-        if (combat.Rounds != null) RpgSimulation.RefreshNpcSchedules(state);
+        RpgSimulation.RefreshNpcSchedules(state);
+    }
+
+    private static CombatEnemy CreateCrew(string id, string key, EnemyArchetype archetype, bool isBoss, float x, float y)
+    {
+        var member = SceneCast.Get(key);
+        var enemy = CreateEnemy(id, member.Name, archetype, member.Look.Row, isBoss, x, y);
+        enemy.Sheet = member.Look.Sheet;
+        return enemy;
     }
 
     private static CombatEnemy CreateEnemy(

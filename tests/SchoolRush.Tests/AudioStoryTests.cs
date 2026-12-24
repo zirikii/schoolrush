@@ -50,18 +50,18 @@ public class AudioStoryTests
     [Fact]
     public void RoccoAndViperTauntAtTheStartOfTheirFights()
     {
-        foreach (var (encounter, line) in new[]
+        foreach (var (encounter, taunt) in new (CombatEncounterId, VoiceLine[])[]
         {
-            (CombatEncounterId.EarlyBullyAmbush, VoiceLine.RoccoTaunt),
-            (CombatEncounterId.RooftopShowdown, VoiceLine.RoccoTaunt),
-            (CombatEncounterId.GangHangoutRaid, VoiceLine.ViperTaunt),
-            (CombatEncounterId.SchoolFairFinale, VoiceLine.ViperTaunt)
+            (CombatEncounterId.EarlyBullyAmbush, [VoiceLine.RoccoTaunt]),
+            (CombatEncounterId.RooftopShowdown, [VoiceLine.RoccoTaunt]),
+            (CombatEncounterId.GangHangoutRaid, []),
+            (CombatEncounterId.SchoolFairFinale, [VoiceLine.ViperTaunt])
         })
         {
             var state = Campaign();
             var ear = new Listener(state, isNew: false);
             CombatSystem.StartEncounter(state, encounter, 0, []);
-            Assert.Equal([line], ear.Wait(5f));
+            Assert.Equal(taunt, ear.Wait(5f));
         }
     }
 

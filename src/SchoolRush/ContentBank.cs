@@ -34,6 +34,7 @@ public static class Act1Atlas
     public static readonly Rectangle UiRedChalkEmblem = new(240, 0, 16, 16);
 
     public static readonly Rectangle UiMayorsStarBadgeLg = new(0, 16, 32, 32);
+    public static readonly Rectangle UiCork = new(96, 48, 48, 48);
     public static readonly Rectangle UiMagnifyingGlassLg = new(32, 16, 32, 32);
     public static readonly Rectangle UiPinRedLg = new(64, 16, 32, 32);
     public static readonly Rectangle UiPinGoldLg = new(96, 16, 32, 32);
@@ -77,6 +78,8 @@ public sealed class ContentBank : IDisposable
     public Texture2D? Act1Title { get; }
     /// <summary>People who only appear in story scenes, in the cast layout, with the set pieces in the last row.</summary>
     public Texture2D Act1Story { get; }
+    /// <summary>Viper's crew in the cast layout: everyone's walk rows, then everyone's fighting rows.</summary>
+    public Texture2D Act1Crew { get; }
 
     public ContentBank(GraphicsDevice device)
     {
@@ -101,6 +104,7 @@ public sealed class ContentBank : IDisposable
         Act1Ui = TryLoad(device, "act1-ui.png");
         Act1Title = TryLoad(device, "title-act1.png");
         Act1Story = Load(device, "act1-story.png");
+        Act1Crew = Load(device, "act1-crew.png");
     }
 
     public static string ContentRoot
@@ -165,5 +169,6 @@ public sealed class ContentBank : IDisposable
         Act1Ui?.Dispose();
         Act1Title?.Dispose();
         Act1Story.Dispose();
+        Act1Crew.Dispose();
     }
 }
