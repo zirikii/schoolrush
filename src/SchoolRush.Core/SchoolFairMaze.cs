@@ -87,7 +87,7 @@ public static class SchoolFairMaze
                 }
                 else
                 {
-                    tiles[y * Width + x] = (x + y) % 3 == 0 ? ZoneTileKind.FairGround : ZoneTileKind.Grass;
+                    tiles[y * Width + x] = IsTrodden(x, y) ? ZoneTileKind.FairGround : ZoneTileKind.Grass;
                 }
             }
         }
@@ -196,6 +196,15 @@ public static class SchoolFairMaze
                 }
             ]
         };
+    }
+
+    /// <summary>Grass that a day of visitors has worn away: round the stalls, and along both sides of the mirrors.</summary>
+    private static bool IsTrodden(int x, int y)
+    {
+        var fromEdge = Math.Min(x, Width - 1 - x);
+        return fromEdge <= 5 && y is >= 2 and <= 5
+               || fromEdge is >= 4 and <= 9 && y is >= 5 and <= 7
+               || fromEdge is >= 2 and <= 8 && y is >= 11 and <= 13;
     }
 
     public static FairMazeState CreateInitialState() => new()

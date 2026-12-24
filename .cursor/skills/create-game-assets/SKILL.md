@@ -13,6 +13,23 @@ description: >
 Turn a game's visual intent into a consistent, engine-ready asset set. Treat image generation as
 one production tool inside a controlled pipeline, never as proof that an asset is shippable.
 
+## In School Rush
+
+The technical frame and art direction are set. Follow them unless the user asks for a change.
+
+- **Look:** original HD pixel art on a 32 px grid with a warm autumn palette and a 1 px `#2A1810`
+  outline. It has the comfort of Stardew Valley and Sun Haven, but no pixels, characters or layouts
+  from them. Show the undercover story in small, believable details.
+- **Real objects.** `world-simulation` owns scale, footprints and depth. Before drawing, take the
+  height from its scale table. Draw the object standing on a flat base line at the bottom of its
+  sprite, seen from slightly above, with no shadow or ground painted in. The game draws the shadow.
+- **One definition.** Add the region to `PropSprites` and the footprint to `PropCatalog`. The solid is
+  the base of the art, not its full height.
+- **Repeatable.** Build sheets with a script in `tools/`, list them in `act1-art-manifest.md` and
+  record where they came from in `ASSET-PROVENANCE.md`. Save soft pixels premultiplied.
+- **Check it on film.** Walk Sam in front of, behind and into the new object, as in the
+  `world-simulation` video checklist. A contact sheet alone is not approval.
+
 ## When to use
 
 - Defining or refreshing an art direction, or writing a style guide other contributors follow.
@@ -200,6 +217,7 @@ technical checks plus an in-engine or native-scale visual inspection.
 ## Related skills
 
 - `game-visuals` can help match the lighting and surface response of imported art to the scene.
+- `world-simulation`: scale, footprint, depth and shadow rules that every world sprite must fit.
 - `game-ui-ux` for layout, navigation, readability, and accessible interaction.
 - `game-feel`, `shader-programming`, and `audio-design` for presentation after the source art fits.
 - Engine import/rendering skills such as `godot-tilemap`, `unity-tilemap-2d`,
@@ -217,3 +235,8 @@ Last verified: 2026-11-30.
   needs a description of guardrails); AI tools used only for efficiency are not its focus
   (https://partner.steamgames.com/doc/gettingstarted/contentsurvey).
 - Engine import settings in `references/raster-pipeline.md` target Godot 4.7 and Unity 6.3 LTS.
+
+---
+
+From awesome-gamedev-agent-skills v3.1.0, Apache-2.0. School Rush added the "In School Rush" section and
+the `world-simulation` link. See `../LICENSE`, `../NOTICE` and `../SOURCE.txt`.

@@ -10,6 +10,7 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | `act1-tiles.png` | `512 x 256` | `16 x 8` grid of `32 x 32` tiles (Section 4.3 A) |
 | `act1-props.png` | `512 x 384` | 19 props packed on 16px grid (Section 4.3 B) |
 | `act1-prop-facings.png` | `512 x 384` | 56 straight front, back and side views; west views are the east views flipped |
+| `act1-fixtures.png` | `512 x 256` | Wall tops and faces, doors, stairs, chalkboard, mirrors, leaves, soft shadows and the water tower; regions in `Act1Fixtures.cs` |
 | `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |
 | `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |
 | `act1-ui.png` | `256 x 128` | Case Board pushpins, polaroid, clue card, 5 skill icons, suspicion eye, dorm grid icons |

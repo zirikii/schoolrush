@@ -125,6 +125,7 @@ public sealed class RpgSnapshot
     public List<PlayerState> Players { get; set; } = [];
     public SidekickState Sidekick { get; set; } = new();
     public List<NpcState> Npcs { get; set; } = [];
+    public List<Passerby> Passersby { get; set; } = [];
     public Dictionary<SkillId, SkillProgress> Skills { get; set; } = [];
     public float Suspicion { get; set; }
     public int CoverBlownCount { get; set; }
@@ -157,6 +158,7 @@ public sealed class RpgSnapshot
         Players = state.Players,
         Sidekick = state.Sidekick,
         Npcs = state.Npcs,
+        Passersby = state.Passersby,
         Skills = state.Skills,
         Suspicion = state.Suspicion,
         CoverBlownCount = state.CoverBlownCount,
@@ -188,6 +190,7 @@ public sealed class RpgSnapshot
         state.Players = Players;
         state.Sidekick = Sidekick;
         state.Npcs = Npcs;
+        state.Passersby = Passersby;
         state.Skills = Skills;
         state.Suspicion = Suspicion;
         state.CoverBlownCount = CoverBlownCount;

@@ -520,8 +520,7 @@ public sealed class CombatRenderer
         var rect = WorldGeometry.ActorRect(enemy.WorldX, enemy.WorldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
 
-        // Ground shadow
-        Fill(dest.X + 6, dest.Bottom - 6, 20, 5, new Color(30, 18, 12) * 0.35f);
+        Act1Fixtures.DrawActorShadow(_batch, _art, dest);
 
         if (finisher != null)
         {
@@ -669,7 +668,7 @@ public sealed class CombatRenderer
     {
         var rect = WorldGeometry.ActorRect(wx, wy);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
-        Fill(dest.X + 7, dest.Bottom - 6, 18, 5, new Color(30, 18, 12) * 0.28f);
+        Act1Fixtures.DrawActorShadow(_batch, _art, dest);
         var sheet = _art.Act1Characters ?? _art.Characters;
         var safeRow = Math.Clamp(row, 0, _art.Act1Characters != null ? 9 : Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
         var dir = facing switch

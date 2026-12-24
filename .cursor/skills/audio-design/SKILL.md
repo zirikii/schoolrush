@@ -14,6 +14,21 @@ that the settings sliders and ducking act on, and music reacts to play through l
 segments instead of one loop. This skill owns those decisions; `godot-audio`, Unity's
 AudioMixer or FMOD/Wwise supply the API.
 
+## In School Rush
+
+The game is C# MonoGame, so the engine snippets below are background. These decisions are made:
+
+- `AudioCatalog` maps files and events, `AudioMix` holds every level, `MusicDucker` lowers the music
+  under voices, `AudioDirector` picks what plays and `AudioBank` plays it. Tune levels in `AudioMix`.
+- **Tone:** warm and homely, like an afternoon in Stardew Valley or Sun Haven. Talking sounds are soft
+  and voice-like, never typewriter clicks. Tense moments get quieter before they get louder.
+- **The world makes the sound.** A sound needs a source you can see or explain: footsteps match the
+  floor, a door sounds when someone uses it, and nothing carries through a wall at full level.
+  `world-simulation` says what is where.
+- **Check it on film.** Record the playtest video with sound and check that each sound lands on the
+  frame that causes it. The README's Audio section shows how to capture sound without speakers. The
+  `walk` film is silent, so say so if that is all you checked.
+
 ## When to use
 
 - Design a bus layout, volume sliders, group effects and a loudness target.
@@ -200,6 +215,7 @@ for sample-accurate starts.
 ## Related skills
 
 - `godot-audio`: Godot players, buses, effects and import settings.
+- `world-simulation`: which places, surfaces and doors a sound belongs to.
 - `game-feel`: the feedback bundles that trigger impact sounds.
 - `game-ui-ux`: the settings screen that holds the volume sliders.
 
@@ -220,3 +236,8 @@ Last verified: 2026-11-30.
   `AudioSettings.dspTime` with `AudioSource.PlayScheduled`.
 - ffmpeg `ebur128` filter with `peak=true` reports BS.1770 integrated loudness and true peak
   (https://ffmpeg.org/ffmpeg-filters.html#ebur128); tested with ffmpeg 6.1.
+
+---
+
+From awesome-gamedev-agent-skills v3.1.0, Apache-2.0. School Rush added the "In School Rush" section and
+the `world-simulation` link. See `../LICENSE`, `../NOTICE` and `../SOURCE.txt`.

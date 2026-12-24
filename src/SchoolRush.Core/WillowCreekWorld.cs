@@ -127,7 +127,9 @@ public static class WillowCreekWorld
 
     private static readonly (float X, float Y) DannySeat = ChairSeat(9, 8);
 
-    private static readonly SeatedStudent[] MorningClassmates =
+    public const int ClassEndsHour = 13;
+
+    public static readonly IReadOnlyList<SeatedStudent> Homeroom =
     [
         Classmate(6, 3, 6), Classmate(0, 6, 6), Classmate(7, 9, 6), Classmate(5, 3, 8), Classmate(1, 6, 8)
     ];
@@ -146,8 +148,8 @@ public static class WillowCreekWorld
     {
         if (zone != ZoneId.ClassroomsHallway) return [];
         if (state.Scene is { PlayersSeated: true })
-            return MorningClassmates.Where(c => !state.Players.Any(p => SceneStage.Distance(p, c.WorldX, c.WorldY) < 0.5f)).ToList();
-        return !state.Clock.IsWeekend && state.Clock.Hour < 13 ? MorningClassmates : [];
+            return Homeroom.Where(c => !state.Players.Any(p => SceneStage.Distance(p, c.WorldX, c.WorldY) < 0.5f)).ToList();
+        return !state.Clock.IsWeekend && state.Clock.Hour < ClassEndsHour ? Homeroom : [];
     }
 
     /// <summary>The two seats left of Danny, for the player leading a class scene and for their partner.</summary>
@@ -163,8 +165,8 @@ public static class WillowCreekWorld
     /// <summary>Where Victor's fair posters go up in the hallway: the flag that shows one, its middle on the wall, and where to stand.</summary>
     public static readonly IReadOnlyList<FairPoster> FairPosters =
     [
-        new("fair_poster_homeroom", 4.5f, 10.4f, 4.5f, 11.6f),
-        new("fair_poster_door", 11.5f, 10.4f, 11.5f, 11.6f),
+        new("fair_poster_homeroom", 4.5f, 10.0f, 4.5f, 11.6f),
+        new("fair_poster_door", 11.5f, 10.0f, 11.5f, 11.6f),
         new("fair_poster_stairs", 21.4f, 1.0f, 21.4f, 2.7f)
     ];
 
@@ -249,7 +251,7 @@ public static class WillowCreekWorld
                 ? new(ZoneId.Rooftop, 11.0f, 5.6f, Direction.S)
                 : new(ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
             NpcId.MrPembrook => hour >= 20
-                ? new(ZoneId.ClassroomsHallway, 3.8f, 12.4f, Direction.E)
+                ? new(ZoneId.ClassroomsHallway, CurfewStealth.PatrolWaypoints[0].X, CurfewStealth.PatrolWaypoints[0].Y, Direction.E)
                 : new(ZoneId.ClassroomsHallway, 7.2f, 12.2f, Direction.S),
             NpcId.Tessa => hour >= 21 && StoryPlan.LeadWith(state, id) == null
                 ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
@@ -355,11 +357,12 @@ public static class WillowCreekWorld
         const int w = 26, h = 16;
         var tiles = FillGrid(w, h, ZoneTileKind.HallwayTile, ZoneTileKind.IndoorWall, ZoneTileKind.IndoorWainscot);
         PaintRect(tiles, w, 1, 2, 11, 8, ZoneTileKind.ClassroomPlank);
-        // Partition walls around Homeroom 2B with two wide 2-tile doors.
+        // Partition walls around Homeroom 2B with two wide 2-tile doors. Like the back wall, the one along the hallway
+        // is two tiles tall, so the notice board fits on it.
         PaintRect(tiles, w, 12, 2, 1, 9, ZoneTileKind.IndoorWainscot);
         PaintRect(tiles, w, 12, 5, 1, 2, ZoneTileKind.HallwayTile);
-        PaintRect(tiles, w, 1, 10, 12, 1, ZoneTileKind.IndoorWainscot);
-        PaintRect(tiles, w, 6, 10, 2, 1, ZoneTileKind.HallwayTile);
+        PaintRect(tiles, w, 1, 9, 12, 2, ZoneTileKind.IndoorWainscot);
+        PaintRect(tiles, w, 6, 9, 2, 2, ZoneTileKind.HallwayTile);
 
         PaintRect(tiles, w, 1, 12, 1, 2, ZoneTileKind.PortalMat);
         PaintRect(tiles, w, 22, 2, 2, 2, ZoneTileKind.StairsUp);
@@ -453,13 +456,17 @@ public static class WillowCreekWorld
         for (var x = 0; x < w; x++) tiles[x] = ZoneTileKind.BrickWall;
         PaintRect(tiles, w, 10, 2, 4, 13, ZoneTileKind.CobblePath);
         PaintRect(tiles, w, 2, 7, 21, 3, ZoneTileKind.CobblePath);
-        PaintRect(tiles, w, 2, 4, 3, 2, ZoneTileKind.GrassLeaves);
-        PaintRect(tiles, w, 16, 4, 4, 2, ZoneTileKind.GrassLeaves);
+        // Paving along the school wall, under the doors, the notice board and the vending machine.
+        PaintRect(tiles, w, 3, 2, 14, 2, ZoneTileKind.CobblePath);
+        // Leaves lie where they fall, round the foot of each willow.
+        PaintRect(tiles, w, 1, 5, 4, 2, ZoneTileKind.GrassLeaves);
+        PaintRect(tiles, w, 17, 4, 4, 2, ZoneTileKind.GrassLeaves);
+        PaintRect(tiles, w, 2, 12, 4, 2, ZoneTileKind.GrassLeaves);
         PaintRect(tiles, w, 11, 2, 2, 1, ZoneTileKind.PortalMat);
         // Hedge on both sides of the shed gate, so the padlocked gate is the only way through.
         PaintRect(tiles, w, 21, 2, 2, 5, ZoneTileKind.HedgeWall);
         PaintRect(tiles, w, 21, 9, 2, 6, ZoneTileKind.HedgeWall);
-        PaintRect(tiles, w, 22, 7, 1, 2, ZoneTileKind.PortalMat);
+        PaintRect(tiles, w, 22, 7, 1, 2, ZoneTileKind.CobblePath);
 
         return new ZoneDefinition
         {
@@ -572,7 +579,6 @@ public static class WillowCreekWorld
     {
         const int w = 20, h = 14;
         var tiles = FillGrid(w, h, ZoneTileKind.ShedConcrete, ZoneTileKind.ShedWall, ZoneTileKind.ShedWall);
-        PaintRect(tiles, w, 1, 6, 1, 2, ZoneTileKind.PortalMat);
 
         return new ZoneDefinition
         {
@@ -622,7 +628,8 @@ public static class WillowCreekWorld
         var tiles = FillGrid(w, h, ZoneTileKind.Grass, ZoneTileKind.HedgeWall, ZoneTileKind.BrickWall);
         for (var x = 0; x < w; x++) tiles[x] = ZoneTileKind.BrickWall;
         PaintRect(tiles, w, 1, 6, w - 2, 4, ZoneTileKind.CobblePath);
-        for (var x = 4; x < w - 6; x += 9) PaintRect(tiles, w, x, 11, 4, 2, ZoneTileKind.GrassLeaves);
+        foreach (var x in new[] { 6, 24, 42 }) PaintRect(tiles, w, x, 11, 4, 3, ZoneTileKind.GrassLeaves);
+        foreach (var x in new[] { 18, 30 }) PaintRect(tiles, w, x, 3, 4, 2, ZoneTileKind.GrassLeaves);
 
         return new ZoneDefinition
         {
