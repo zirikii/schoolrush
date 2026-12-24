@@ -66,13 +66,36 @@ public sealed class CampaignPlaythroughTests
             player.Talk(NpcId.Rocco);
             player.Fight(CombatEncounterId.RooftopShowdown);
 
-            SleepOnIt(player, state, MilestoneId.GangLeaderLead);
+            GoToBed(player, state);
+            player.Talk(NpcId.Nadia);
             player.Go(ZoneId.Courtyard);
-            player.Go(ZoneId.GangHangout);
-            player.Use("gang_lockbox");
+            player.Talk(NpcId.Tessa);
+            player.Go(ZoneId.ClassroomsHallway);
+            player.Go(ZoneId.Rooftop);
+            player.TalkToFollower();
+            player.Go(ZoneId.ClassroomsHallway);
+            player.Go(ZoneId.DormRoom);
+            player.Use("dorm_corkboard");
+            if (pick == 2)
+            {
+                Assert.True(StoryPlan.PinIsDue(state), "asking for more proof leaves the board open");
+                new CampaignPlayer(state).Use("dorm_corkboard");
+            }
+            GoToBed(player, state);
+            Assert.True(StoryPlan.MercerIsDue(state));
+            player.Talk(NpcId.MsMercer);
+            GoToBed(player, state);
+            player.Go(ZoneId.Courtyard);
+            var raider = new CampaignPlayer(state) { Pick = line => line.Choices[^1].Contains("a minute", StringComparison.Ordinal) ? Math.Min(pick, 1) : pick };
+            raider.Talk(NpcId.Rocco);
             player.Fight(CombatEncounterId.GangHangoutRaid);
 
             player.Go(ZoneId.Courtyard);
+            GoToBed(player, state);
+            Assert.True(StoryPlan.DannyIsAway(state));
+            player.Talk(NpcId.MsMercer);
+            player.Go(ZoneId.Courtyard);
+            player.Talk(NpcId.Danny);
             SleepOnIt(player, state, MilestoneId.SchoolFairFinale);
             player.Go(ZoneId.Courtyard);
             player.Use("courtyard_fair_arch");

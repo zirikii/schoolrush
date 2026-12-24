@@ -201,7 +201,7 @@ public sealed class StorySceneTests
             var state = ReadyFor(id);
             Step(state, Idle);
             Assert.Equal(id, state.Scene!.Id);
-            Assert.Equal(id is SceneId.PelicanBriefing or SceneId.AfterCurfew ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
+            Assert.Equal(id is SceneId.PelicanBriefing or SceneId.AfterCurfew or SceneId.PinTheSuspect or SceneId.InsideTheShed || StoryPlan.Leads.Any(l => l.Scene == id) ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
         }
     }
 
@@ -321,9 +321,8 @@ public sealed class StorySceneTests
         Assert.Equal("Victor Crane", SceneCast.KnownAs(state, viper).Name);
         Assert.DoesNotContain("Boss", SchoolLifeSystems.GetPerkLabel(state, NpcId.ViperCrane), StringComparison.Ordinal);
 
-        state.WorldFlags.Add("shed_gate_unlocked");
-        var gate = WillowCreekWorld.GetZone(ZoneId.Courtyard).Portals.First(p => p.TargetZone == ZoneId.GangHangout);
-        Assert.True(RpgSimulation.TryTransferZone(state, state.LocalPlayer, gate, []));
+        SceneDirector.Start(state, SceneId.InsideTheShed, 0);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.InsideTheShed));
         Assert.Equal(viper.Name, SceneCast.KnownAs(state, viper).Name);
     }
 
@@ -409,7 +408,11 @@ public sealed class StorySceneTests
             StandBy(state, NpcId.UncleLou);
             RpgSimulation.Interact(state, 0, []);
         }
-        else SceneDirector.Start(state, id, 0);
+        else
+        {
+            if (StoryPlan.Leads.Any(l => l.Scene == id)) StandBy(state, StoryPlan.Leads.First(l => l.Scene == id).Friend);
+            SceneDirector.Start(state, id, 0);
+        }
         return state;
     }
 

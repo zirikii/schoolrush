@@ -52,6 +52,7 @@ public sealed class AudioDirector(Func<MusicTrack, string?> musicFile, Func<Voic
 {
     private readonly VoiceDirector _voices = new();
     private readonly MusicDucker _ducker = new();
+    private float _hush = 1f;
 
     public MusicCrossfader Music { get; } = new();
     public VoiceChannel Voice { get; } = new(voiceSeconds);
@@ -59,7 +60,7 @@ public sealed class AudioDirector(Func<MusicTrack, string?> musicFile, Func<Voic
 
     public float MusicDuck => _ducker.Level;
     public float VoiceGain => Voice.Current is { } line ? AudioMix.VoiceLevel(line) * Voice.Gain : 0f;
-    public float MusicGain(string file) => AudioMix.MusicLevel * Music.Gain(file) * _ducker.Level;
+    public float MusicGain(string file) => AudioMix.MusicLevel * Music.Gain(file) * _ducker.Level * _hush;
 
     public void BeginCampaign(GameState state, bool isNew)
     {
@@ -76,6 +77,9 @@ public sealed class AudioDirector(Func<MusicTrack, string?> musicFile, Func<Voic
 
         var speaking = Voice.Current != null;
         _ducker.Update(dt, speaking);
+
+        var hushTo = state?.Scene is { } scene && SceneDirector.IsHushed(scene) ? AudioMix.HushedMusic : 1f;
+        _hush += Math.Clamp(hushTo - _hush, -dt / AudioMix.HushSeconds, dt / AudioMix.HushSeconds);
 
         var track = MusicSelector.Select(state);
         Music.Update(dt, musicFile(track), track == MusicTrack.CombatBrawl ? MusicCrossfader.CombatFadeSeconds : MusicCrossfader.FadeSeconds);

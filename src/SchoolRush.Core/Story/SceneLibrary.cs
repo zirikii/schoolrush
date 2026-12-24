@@ -40,7 +40,17 @@ public static partial class SceneLibrary
         [SceneId.AfterCurfew] = AfterCurfew(),
         [SceneId.TheHaiku] = TheHaiku(),
         [SceneId.OnTheRoof] = OnTheRoof(),
-        [SceneId.WhatRoccoOwes] = WhatRoccoOwes()
+        [SceneId.WhatRoccoOwes] = WhatRoccoOwes(),
+        [SceneId.FairKeyLead] = FairKeyLead(),
+        [SceneId.TubaCaseLead] = TubaCaseLead(),
+        [SceneId.ChalkCuffLead] = ChalkCuffLead(),
+        [SceneId.PinTheSuspect] = PinTheSuspect(),
+        [SceneId.MercerKnows] = MercerKnows(),
+        [SceneId.InsideTheShed] = InsideTheShed(),
+        [SceneId.ViperGetsAway] = ViperGetsAway(),
+        [SceneId.DannyFindsTheBadge] = DannyFindsTheBadge(),
+        [SceneId.EmptySeat] = EmptySeat(),
+        [SceneId.FullBench] = FullBench()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];

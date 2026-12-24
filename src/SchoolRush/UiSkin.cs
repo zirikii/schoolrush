@@ -208,6 +208,14 @@ public sealed class UiSkin
     public void Image(Texture2D texture, Rectangle src, int x, int y, int scale, Color? tint = null) =>
         _batch.Draw(texture, new Rectangle(x, y, src.Width * scale, src.Height * scale), src, tint ?? Color.White);
 
+    /// <summary>A straight line of small squares, for string and chalk.</summary>
+    public void Line(int x0, int y0, int x1, int y1, int thickness, Color color)
+    {
+        var steps = Math.Max(1, Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)) / Math.Max(1, thickness / 2));
+        for (var i = 0; i <= steps; i++)
+            Fill(x0 + (x1 - x0) * i / steps - thickness / 2, y0 + (y1 - y0) * i / steps - thickness / 2, thickness, thickness, color);
+    }
+
     public void Act1Icon(Rectangle src, int x, int y, int w, int h, Color? tint = null)
     {
         if (_art.Act1Ui == null) return;

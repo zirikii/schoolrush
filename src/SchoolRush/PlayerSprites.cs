@@ -28,6 +28,8 @@ public readonly record struct PlayerSheet(Texture2D Texture, int WalkRow, int Co
 public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDisposable
 {
     public const int DraftSlot = 2;
+    /// <summary>How many of Viper's crew walk in the first rows of their sheet, before the rows where they fight.</summary>
+    public const int CrewSize = 3;
 
     private readonly PlayerAppearance[] _worn = [PlayerAppearance.Sam, PlayerAppearance.Jules, PlayerAppearance.Sam];
     private readonly PlayerAppearance?[] _painted = new PlayerAppearance?[DraftSlot + 1];
@@ -58,6 +60,7 @@ public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDis
         CastSheet.Act1 when look.Row is 0 or 1 => Sheet(look.Row),
         CastSheet.Act1 => new PlayerSheet(art.Act1Characters ?? art.Characters, look.Row, 20 + look.Row),
         CastSheet.School => new PlayerSheet(art.Characters, look.Row, look.Row),
+        CastSheet.Crew => new PlayerSheet(art.Act1Crew, look.Row, CrewSize + look.Row),
         CastSheet.Story => new PlayerSheet(art.Act1Story, look.Row, look.Row),
         _ => throw new ArgumentOutOfRangeException(nameof(look), look, null)
     };

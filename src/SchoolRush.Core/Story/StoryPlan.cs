@@ -23,6 +23,14 @@ public static class StoryPlan
         (SceneId.TrainWithDanny, NpcId.Danny)
     ];
 
+    /// <summary>The loose ends after the roof, in any order. Each one belongs to a different friend.</summary>
+    public static readonly IReadOnlyList<(SceneId Scene, NpcId Friend, ZoneId Zone)> Leads =
+    [
+        (SceneId.FairKeyLead, NpcId.Nadia, ZoneId.ClassroomsHallway),
+        (SceneId.TubaCaseLead, NpcId.Tessa, ZoneId.Courtyard),
+        (SceneId.ChalkCuffLead, NpcId.Danny, ZoneId.Rooftop)
+    ];
+
     public static bool Played(GameState state, SceneId id) => state.SceneDays.ContainsKey(id);
 
     /// <summary>Whether a milestone can be played right now, today.</summary>
@@ -33,7 +41,9 @@ public static class StoryPlan
     public static bool WaitsForTomorrow(GameState state, MilestoneId id) => id switch
     {
         MilestoneId.EarlyBullyBeatdown => FirstNightIsDue(state) || LunchIsDue(state) || BandPracticeIsDue(state) || PlayedToday(state, SceneId.BandPractice),
-        MilestoneId.RooftopShowdown or MilestoneId.GangLeaderLead or MilestoneId.SchoolFairFinale => ReachedToday(state, id),
+        MilestoneId.RooftopShowdown => ReachedToday(state, id),
+        MilestoneId.GangLeaderLead => IsOnTheCase(state) && !ShedIsDue(state),
+        MilestoneId.SchoolFairFinale => ReachedToday(state, id) || Played(state, SceneId.ViperGetsAway) && !Played(state, SceneId.FullBench) || PlayedToday(state, SceneId.FullBench),
         MilestoneId.TransferArrival or MilestoneId.HandlerBriefing or MilestoneId.CaughtCheating
             or MilestoneId.CoverForSidekick or MilestoneId.TrainAndLevelUp => false,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
@@ -65,12 +75,54 @@ public static class StoryPlan
     public static bool LateNightIsDue(GameState state) =>
         IsTraining(state) && SessionsDone(state) >= SessionsNeeded && !Played(state, SceneId.TheHaiku);
 
+    /// <summary>The morning after the roof, there are three things to look into before anyone goes near the shed.</summary>
+    public static bool LeadsAreDue(GameState state) =>
+        IsOnTheCase(state) && !ReachedToday(state, MilestoneId.GangLeaderLead) && Leads.Any(l => !Played(state, l.Scene));
+
+    /// <summary>What this friend has found, if nobody has asked them yet.</summary>
+    public static SceneId? LeadWith(GameState state, NpcId friend)
+    {
+        if (!LeadsAreDue(state)) return null;
+        foreach (var (scene, who, _) in Leads)
+            if (who == friend && !Played(state, scene)) return scene;
+        return null;
+    }
+
+    /// <summary>With all three leads in, the corkboard is waiting for a name.</summary>
+    public static bool PinIsDue(GameState state) =>
+        IsOnTheCase(state) && !Played(state, SceneId.PinTheSuspect) && Leads.All(l => Played(state, l.Scene));
+
+    public static bool MercerIsDue(GameState state) =>
+        IsOnTheCase(state) && Played(state, SceneId.PinTheSuspect) && !PlayedToday(state, SceneId.PinTheSuspect) && !Played(state, SceneId.MercerKnows);
+
+    /// <summary>The day after Ms. Mercer's talk, Rocco waits at the shed gate, for as many tries as it takes.</summary>
+    public static bool ShedIsDue(GameState state) =>
+        IsOnTheCase(state) && Played(state, SceneId.MercerKnows) && !PlayedToday(state, SceneId.MercerKnows);
+
+    /// <summary>Danny is hurt that evening, and goes looking for a plaster.</summary>
+    public static bool BadgeNightIsDue(GameState state) =>
+        Played(state, SceneId.ViperGetsAway) && !Played(state, SceneId.DannyFindsTheBadge);
+
+    public static bool TermExamIsDue(GameState state) =>
+        Played(state, SceneId.DannyFindsTheBadge) && !Played(state, SceneId.EmptySeat);
+
+    public static bool BenchIsDue(GameState state) =>
+        Played(state, SceneId.EmptySeat) && !Played(state, SceneId.FullBench);
+
+    /// <summary>Danny knows, and nobody has talked to him about it yet. He follows nobody, and helps nobody.</summary>
+    public static bool DannyIsAway(GameState state) =>
+        Played(state, SceneId.DannyFindsTheBadge) && !Played(state, SceneId.FullBench);
+
+    /// <summary>Pinning it on Tessa shuts her shop for the rest of the day.</summary>
+    public static bool TessaIsCross(GameState state) =>
+        state.WorldFlags.Contains(SceneLibrary.SuspectTessaFlag) && PlayedToday(state, SceneId.PinTheSuspect);
+
     /// <summary>The scene that going to bed, or being home in the evening, starts instead of sleeping.</summary>
     public static SceneId? EveningScene(GameState state) =>
-        FirstNightIsDue(state) ? SceneId.FirstNight : LateNightIsDue(state) ? SceneId.AfterCurfew : null;
+        FirstNightIsDue(state) ? SceneId.FirstNight : LateNightIsDue(state) ? SceneId.AfterCurfew : BadgeNightIsDue(state) ? SceneId.DannyFindsTheBadge : null;
 
     /// <summary>Whether someone gets the mark over their head, because the story goes on with them.</summary>
-    public static bool IsWaitingToTalk(GameState state, NpcId id) => Next(state).Who == id || TrainingWith(state, id) != null;
+    public static bool IsWaitingToTalk(GameState state, NpcId id) => Next(state).Who == id || TrainingWith(state, id) != null || LeadWith(state, id) != null;
 
     public static StoryGoal Next(GameState state)
     {
@@ -91,6 +143,25 @@ public static class StoryPlan
                 ? new("Training Days", $"Spend the afternoon with a friend ({done} done): {FriendsLeft(state)}.", ZoneId.Courtyard)
                 : new("Training Days", $"That's enough for today ({done} done). Sleep in Dorm Room 204, then find another friend.", ZoneId.DormRoom);
         }
+        if (LeadsAreDue(state))
+        {
+            var left = Leads.Where(l => !Played(state, l.Scene)).ToList();
+            return new("Follow the Chalk", $"Loose ends ({Leads.Count - left.Count} of {Leads.Count} done): {string.Join(", ", left.Select(l => WhereToAsk(l.Friend)))}.", left[0].Zone);
+        }
+        if (PinIsDue(state))
+            return new("Who Is Viper?", "Three clues and four faces. Pin your suspect on the corkboard in Dorm Room 204.", ZoneId.DormRoom);
+        if (MercerIsDue(state))
+            return new("A Word After Class", "Ms. Mercer wants to see you in Homeroom 2B, after class. She didn't say why.", ZoneId.ClassroomsHallway, NpcId.MsMercer);
+        if (ShedIsDue(state))
+            return new(active.Title, Played(state, SceneId.InsideTheShed)
+                ? "Viper's crew are still in the shed. Talk to Rocco at the gate when you want another go."
+                : "Rocco is waiting at the shed gate, on the east side of the Courtyard. Time to go in.", ZoneId.Courtyard, NpcId.Rocco);
+        if (BadgeNightIsDue(state))
+            return new("Plasters", "The rest of the day is yours. Danny needs a plaster, so go home to Dorm Room 204 tonight.", ZoneId.DormRoom);
+        if (TermExamIsDue(state))
+            return new("The Term Exam", "It's exam day, and there's no sign of Danny. See Ms. Mercer in Homeroom 2B.", ZoneId.ClassroomsHallway, NpcId.MsMercer);
+        if (BenchIsDue(state))
+            return new("An Empty Seat", "Find Danny at the Courtyard bleachers, and tell him the truth.", ZoneId.Courtyard, NpcId.Danny);
         if (WaitsForTomorrow(state, active.Id))
             return new(active.Title, "That's for tomorrow. Enjoy the rest of the day, then sleep in Dorm Room 204.", ZoneId.DormRoom);
         return new(active.Title, active.ObjectiveText, active.TargetZone, active.Id switch
@@ -113,6 +184,10 @@ public static class StoryPlan
         CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown)
         && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp);
 
+    private static bool IsOnTheCase(GameState state) =>
+        CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown)
+        && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead);
+
     private static bool CanTrainNow(GameState state) =>
         IsTraining(state) && SessionsDone(state) < SessionsNeeded && state.Clock.Hour < EveningHour
         && !PlayedToday(state, SceneId.IcePack) && !Training.Any(t => PlayedToday(state, t.Scene));
@@ -122,6 +197,14 @@ public static class StoryPlan
         var names = Training.Where(t => !Played(state, t.Scene)).Select(t => FirstName(t.Friend)).ToList();
         return $"{string.Join(", ", names[..^1])} or {names[^1]}";
     }
+
+    private static string WhereToAsk(NpcId friend) => friend switch
+    {
+        NpcId.Nadia => "Nadia in the Hallway",
+        NpcId.Tessa => "Tessa in the Courtyard",
+        NpcId.Danny => "Danny on the Rooftop",
+        _ => throw new ArgumentOutOfRangeException(nameof(friend), friend, null)
+    };
 
     private static string FirstName(NpcId friend) => friend switch
     {

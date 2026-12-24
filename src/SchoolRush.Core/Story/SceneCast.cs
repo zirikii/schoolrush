@@ -26,9 +26,16 @@ public static class SceneCast
     public const string Trunk = "trunk";
     public const string Rocco = "rocco";
     public const string FirstYear = "first_year";
+    public const string Viper = "viper";
+    public const string Boulder = "boulder";
+    public const string Flash = "flash";
+    public const string Ledger = "ledger";
 
     public static readonly CastLook Mascot = new(CastSheet.Story, 0);
     public static readonly CastLook VictorLook = new(CastSheet.Story, 6);
+    public static readonly CastLook BoulderLook = new(CastSheet.Crew, 0);
+    public static readonly CastLook FlashLook = new(CastSheet.Crew, 1);
+    public static readonly CastLook LedgerLook = new(CastSheet.Crew, 2);
 
     public sealed record Member(string Name, string Role, CastLook Look, NpcId? Npc = null);
 
@@ -47,6 +54,10 @@ public static class SceneCast
         Rocco => new("Rocco Kowalski", "Varsity Bully", new(CastSheet.Act1, 5), NpcId.Rocco),
         FirstYear => new("Pip", "First-year", new(CastSheet.Story, 8)),
         Victor => new("Victor Crane", "Senior", VictorLook, NpcId.ViperCrane),
+        Viper => new("Viper Crane", "Used to be Victor", new(CastSheet.Act1, 9), NpcId.ViperCrane),
+        Boulder => new("Boulder", "Viper's crew", BoulderLook),
+        Flash => new("Flash", "Viper's crew", FlashLook),
+        Ledger => new("Ledger", "Viper's crew. Keeps the book.", LedgerLook),
         Vance => new("Chief Vance", "Chief of Police", new(CastSheet.Story, 5)),
         Kid => new("Small Visitor", "Age seven", new(CastSheet.Story, 7)),
         TubaPlayer => new("Tuba Player", "Marching band", new(CastSheet.Story, 2)),
@@ -69,8 +80,12 @@ public static class SceneCast
         return (victor.Name, victor.Role, victor.Look);
     }
 
-    public const string ViperUnmaskedFlag = "viper_unmasked";
-
     public static bool IsViperUnmasked(GameState state) =>
-        state.WorldFlags.Contains(ViperUnmaskedFlag) || CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead);
+        StoryPlan.Played(state, SceneId.InsideTheShed) || CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead);
+
+    /// <summary>Where the cast page says someone is. Nobody can be looked up while the story keeps them out of sight.</summary>
+    public static string WhereIs(GameState state, NpcState npc) =>
+        npc.Zone != WillowCreekWorld.OutOfSight.Zone ? WillowCreekWorld.GetZone(npc.Zone).DisplayName
+        : npc.Id == NpcId.ViperCrane && !IsViperUnmasked(state) ? "Around campus"
+        : "Nobody has seen them";
 }

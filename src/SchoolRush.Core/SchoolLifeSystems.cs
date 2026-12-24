@@ -414,7 +414,7 @@ public static class SchoolLifeSystems
     {
         if (state.Mode == MultiplayerMode.Solo)
         {
-            return state.Sidekick.Recruited || hasWalkie;
+            return state.Sidekick.Recruited && !StoryPlan.DannyIsAway(state) || hasWalkie;
         }
         var other = state.Players.FirstOrDefault(p => p.PlayerId != playerId && p.IsConnected);
         if (other == null) return false;

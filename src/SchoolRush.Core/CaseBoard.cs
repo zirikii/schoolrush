@@ -124,7 +124,7 @@ public static class CaseBoard
                 Id = MilestoneId.GangLeaderLead,
                 Order = 8,
                 Title = "Inside the Red Chalk Shed",
-                ObjectiveText = "Enter the Gang Hangout behind the Courtyard hedge and inspect the Badge Lockbox.",
+                ObjectiveText = "Find out who Viper is, then get into the shed behind the Courtyard hedge.",
                 TargetZone = ZoneId.GangHangout,
                 RequiredPrevious = MilestoneId.RooftopShowdown,
                 RequiredClues = ["viper_shed"]
