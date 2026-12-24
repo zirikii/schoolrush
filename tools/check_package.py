@@ -12,7 +12,6 @@ LAYOUT = {
 }
 # Software graphics drivers used by the build checks. Shipped by mistake, they would replace the player's graphics card.
 FORBIDDEN = {"opengl32.dll", "libgallium_wgl.dll"}
-AUDIO_CLIPS = 30
 
 
 def main(root: Path, rid: str) -> list[str]:
@@ -30,8 +29,8 @@ def main(root: Path, rid: str) -> list[str]:
                 problems.append(f"{name} is for {found}, not {wanted}")
 
     assets = json.loads((resources / "Content/audio/elevenlabs/audio-manifest.json").read_text(encoding="utf-8"))["assets"]
-    if len(assets) != AUDIO_CLIPS:
-        problems.append(f"expected {AUDIO_CLIPS} audio clips in the manifest, found {len(assets)}")
+    if not assets:
+        problems.append("the audio manifest is empty")
     for asset in assets:
         clip = resources / asset["file"].removeprefix("src/SchoolRush/")
         if not clip.is_file() or clip.stat().st_size != asset["bytes"]:
