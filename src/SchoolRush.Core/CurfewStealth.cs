@@ -15,6 +15,10 @@ public sealed class WardenPatrolState
     public int CaughtCount { get; set; }
     public int SlipsPastCount { get; set; }
     public HashSet<int> SlippedPlayerIdsTonight { get; set; } = [];
+    /// <summary>Seconds left in which Mr. Pembrook ignores each player who has just shown a hall pass.</summary>
+    public Dictionary<int, float> ExcusedSeconds { get; set; } = [];
+
+    public bool IsExcused(int playerId) => ExcusedSeconds.TryGetValue(playerId, out var left) && left > 0f;
 }
 
 /// <summary>
@@ -26,6 +30,7 @@ public sealed class WardenPatrolState
 public static class CurfewStealth
 {
     private const float PatrolSpeed = 2.15f;
+    public const float HallPassExcuseSeconds = 6f;
 
     public static readonly (float X, float Y)[] PatrolWaypoints =
     [
@@ -48,6 +53,7 @@ public static class CurfewStealth
         p.WorldY = PatrolWaypoints[0].Y;
         p.FacingAngleRad = 0f;
         p.SlippedPlayerIdsTonight.Clear();
+        p.ExcusedSeconds.Clear();
     }
 
     public static void Step(GameState state, float dt, List<SimSoundEvent> events)
@@ -71,8 +77,15 @@ public static class CurfewStealth
             patrol.PauseTimer = 0.4f;
         }
 
+        foreach (var id in patrol.ExcusedSeconds.Keys.ToList())
+        {
+            patrol.ExcusedSeconds[id] -= dt;
+            if (patrol.ExcusedSeconds[id] <= 0f) patrol.ExcusedSeconds.Remove(id);
+        }
+
+        var (fromX, fromY) = (patrol.WorldX, patrol.WorldY);
         AdvancePatrol(patrol, dt);
-        SyncPembrookNpc(state, patrol);
+        SyncPembrookNpc(state, patrol, fromX, fromY);
 
         var zone = WillowCreekWorld.GetZone(patrol.Zone);
         var colliders = ZoneCollision.GetColliders(zone, state);
@@ -91,6 +104,7 @@ public static class CurfewStealth
             }
 
             player.IsHidden = IsBehindCover(zone, player, patrol, colliders);
+            if (patrol.IsExcused(player.PlayerId)) continue;
             if (IsPlayerInsideCone(state, zone, patrol, player, colliders))
             {
                 anySeen = true;
@@ -188,7 +202,8 @@ public static class CurfewStealth
         WardenPatrolState patrol,
         ZoneDefinition zone,
         GameState state,
-        int rays = 18)
+        int rays = 18,
+        float? range = null)
     {
         var pts = new List<(float X, float Y)>(rays + 2) { (patrol.WorldX, patrol.WorldY) };
         var colliders = ZoneCollision.GetColliders(zone, state);
@@ -196,7 +211,7 @@ public static class CurfewStealth
         {
             var t = i / (float)rays;
             var angle = patrol.FacingAngleRad - patrol.ConeHalfAngleRad + t * patrol.ConeHalfAngleRad * 2f;
-            var hitDist = RaycastDistance(zone, patrol.WorldX, patrol.WorldY, angle, patrol.ConeRange, colliders);
+            var hitDist = RaycastDistance(zone, patrol.WorldX, patrol.WorldY, angle, range ?? patrol.ConeRange, colliders);
             pts.Add((patrol.WorldX + MathF.Cos(angle) * hitDist, patrol.WorldY + MathF.Sin(angle) * hitDist));
         }
         return pts;
@@ -229,14 +244,14 @@ public static class CurfewStealth
         patrol.FacingAngleRad = MathF.Atan2(dy, dx);
     }
 
-    private static void SyncPembrookNpc(GameState state, WardenPatrolState patrol)
+    private static void SyncPembrookNpc(GameState state, WardenPatrolState patrol, float fromX, float fromY)
     {
         var npc = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
         if (npc == null) return;
         npc.Zone = patrol.Zone;
         npc.WorldX = patrol.WorldX;
         npc.WorldY = patrol.WorldY;
-        npc.WalkPhase = patrol.PauseTimer > 0f ? 0f : (npc.WalkPhase + 0.15f) % 4f;
+        npc.WalkPhase = ActorMotion.AdvanceWalk(npc.WalkPhase, fromX, fromY, patrol.WorldX, patrol.WorldY);
         var a = patrol.FacingAngleRad;
         npc.Facing = MathF.Abs(MathF.Cos(a)) >= MathF.Abs(MathF.Sin(a))
             ? (MathF.Cos(a) >= 0f ? Direction.E : Direction.W)
@@ -271,7 +286,8 @@ public static class CurfewStealth
         {
             hallPass.Quantity--;
             if (hallPass.Quantity <= 0) state.Inventory.Remove(hallPass);
-            state.ToastMessage = "Flashed your Forged Hall Pass! Mr. Pembrook grumbles and lets you pass.";
+            state.CurfewPatrol.ExcusedSeconds[player.PlayerId] = HallPassExcuseSeconds;
+            state.ToastMessage = "Flashed your Forged Hall Pass! Mr. Pembrook grumbles and looks away. Get moving!";
             state.ToastTimer = 4f;
             state.Callouts.Add(new FloatingCallout
             {

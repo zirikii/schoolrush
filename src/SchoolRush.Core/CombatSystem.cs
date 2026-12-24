@@ -40,7 +40,8 @@ public enum EnemyAiState
     Chase,
     Windup,
     Recover,
-    Stunned
+    Stunned,
+    Dash
 }
 
 public enum EnemyMoveKind
@@ -87,6 +88,15 @@ public sealed class PlayerCombatState
     public bool Downed { get; set; }
     public float ReviveProgress { get; set; }
     public Dictionary<GadgetKind, float> GadgetCooldowns { get; set; } = new();
+
+    // Seconds each remembered press stays usable. See CombatInputBuffer.
+    public float BufferedLight { get; set; }
+    public float BufferedHeavy { get; set; }
+    public float BufferedDodge { get; set; }
+    public float BufferedDodgeX { get; set; }
+    public float BufferedDodgeY { get; set; }
+    public float BufferedGadget { get; set; }
+    public float BufferedInteract { get; set; }
 }
 
 public sealed class CombatEnemy
@@ -113,6 +123,12 @@ public sealed class CombatEnemy
     public float WindupDuration { get; set; } = 0.55f;
     public float TargetX { get; set; }
     public float TargetY { get; set; }
+    public float DashFromX { get; set; }
+    public float DashFromY { get; set; }
+    public float DashToX { get; set; }
+    public float DashToY { get; set; }
+    /// <summary>Players this charge has already met, so one charge is one hit or one dodge.</summary>
+    public List<int> DashMetPlayerIds { get; set; } = [];
     public float StunTimer { get; set; }
     public float SlowTimer { get; set; }
     public float VulnerableTimer { get; set; }
@@ -218,6 +234,9 @@ public static class CombatSystem
     public const float DodgeStaminaCost = 16f;
     public const float HeavyStaminaCost = 20f;
     public const float TraumaDecayPerSec = 2.4f;
+    public const float EnemyDashSeconds = 0.18f;
+    /// <summary>Enemies follow their target while winding up, then commit for this long before the hit.</summary>
+    public const float EnemyAimLockSeconds = 0.20f;
 
     public static readonly GadgetKind[] HotbarGadgets =
     [
@@ -260,6 +279,9 @@ public static class CombatSystem
 
     public static bool IsInActiveCombat(GameState state, int playerId) =>
         state.Combat is { Active: true } c && state.GetPlayer(playerId).Zone == c.Zone;
+
+    /// <summary>Doors and paths out of a zone do nothing while a fight is on there.</summary>
+    public static bool ExitsClosed(GameState state, ZoneId zone) => state.Combat is { Active: true } c && c.Zone == zone;
 
     public static float ComputeLightDamage(GameState state, int comboStep)
     {
@@ -372,7 +394,7 @@ public static class CombatSystem
                 combat.BossBannerText = "ACT 1 FINALE - Corner Viper Crane & Recover Chief Vance's Badge!";
                 combat.BossBannerTimer = 4.0f;
                 combat.FairMaze = SchoolFairMaze.CreateInitialState();
-                combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 9, true, 12.8f, 6.0f));
+                combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 9, true, 12.8f, 7.5f));
                 combat.Enemies.Add(CreateEnemy("fair_goon_w", "Fairground Look-Out", EnemyArchetype.RedChalkGoon, 5, false, 7.8f, 9.2f));
                 combat.Enemies.Add(CreateEnemy("fair_goon_e", "Red Chalk Runner", EnemyArchetype.RedChalkGoon, 4, false, 17.8f, 9.2f));
                 PositionForEncounter(state, ZoneId.SchoolFairMaze, 12.5f, 14.8f, initiatorPlayerId, bringPartner: true);
@@ -424,6 +446,13 @@ public static class CombatSystem
             if (combat.BossBannerTimer <= 0f) combat.BossBannerText = null;
         }
 
+        // Presses count even while the picture is frozen on a hit
+        foreach (var player in state.Players)
+        {
+            if (player.Zone == combat.Zone && inputs.TryGetValue(player.PlayerId, out var pressed))
+                CombatInputBuffer.Record(combat.GetOrCreatePlayerCombat(player.PlayerId), player, pressed);
+        }
+
         if (combat.HitStopTimer > 0f)
         {
             combat.HitStopTimer = Math.Max(0f, combat.HitStopTimer - clampedDt);
@@ -443,6 +472,7 @@ public static class CombatSystem
         {
             inputs.TryGetValue(player.PlayerId, out var input);
             StepCombatPlayer(state, combat, zone, colliders, player, input, clampedDt, events);
+            CombatInputBuffer.Decay(combat.GetOrCreatePlayerCombat(player.PlayerId), clampedDt);
         }
 
         // Handle 2P co-op downed partner revival
@@ -467,11 +497,14 @@ public static class CombatSystem
         }
 
         // Step Enemy AI
+        var nav = new Lazy<bool[,]>(() => ZoneCollision.NavGrid(zone, colliders));
         foreach (var enemy in combat.Enemies)
         {
             if (!enemy.IsAlive) continue;
-            StepEnemy(state, combat, zone, colliders, enemy, activePlayers, clampedDt, events);
+            StepEnemy(state, combat, zone, colliders, nav, enemy, activePlayers, clampedDt, events);
         }
+
+        ActorBodies.SeparateFighters(combat, activePlayers, zone, colliders);
 
         // Check Victory or Defeat
         CheckEncounterOutcome(state, combat, activePlayers, events);
@@ -654,11 +687,6 @@ public static class CombatSystem
     {
         var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
 
-        if (input.HotbarSelect is >= 0 and < 5)
-        {
-            player.HotbarIndex = input.HotbarSelect;
-        }
-
         // Tick cooldowns
         if (pc.ComboWindowTimer > 0f)
         {
@@ -685,15 +713,8 @@ public static class CombatSystem
         }
 
         // Apply decaying knockback velocity safely through ZoneCollision
-        if (MathF.Abs(pc.KnockbackVx) > 0.05f || MathF.Abs(pc.KnockbackVy) > 0.05f)
-        {
-            var (kx, ky) = ZoneCollision.Move(zone, player.WorldX, player.WorldY, pc.KnockbackVx * dt, pc.KnockbackVy * dt, colliders);
-            player.WorldX = kx;
-            player.WorldY = ky;
-            var damp = MathF.Exp(-10f * dt);
-            pc.KnockbackVx *= damp;
-            pc.KnockbackVy *= damp;
-        }
+        (player.WorldX, player.WorldY, pc.KnockbackVx, pc.KnockbackVy) = ActorMotion.StepKnockback(
+            zone, colliders, player.WorldX, player.WorldY, pc.KnockbackVx, pc.KnockbackVy, 10f, dt);
 
         if (pc.Downed)
         {
@@ -709,9 +730,7 @@ public static class CombatSystem
             var len = Hypot(dx, dy);
             dx /= len;
             dy /= len;
-            player.Facing = MathF.Abs(dx) > MathF.Abs(dy)
-                ? (dx > 0 ? Direction.E : Direction.W)
-                : (dy > 0 ? Direction.S : Direction.N);
+            player.Facing = ActorMotion.FacingFor(dx, dy);
         }
 
         // Ongoing dodge roll
@@ -719,18 +738,21 @@ public static class CombatSystem
         {
             pc.DodgeTimer = Math.Max(0f, pc.DodgeTimer - dt);
             var (nx, ny) = ZoneCollision.Move(zone, player.WorldX, player.WorldY, pc.DodgeDirX * DodgeSpeedTilesPerSec * dt, pc.DodgeDirY * DodgeSpeedTilesPerSec * dt, colliders);
+            player.WalkPhase = ActorMotion.AdvanceWalk(player.WalkPhase, player.WorldX, player.WorldY, nx, ny);
             player.WorldX = nx;
             player.WorldY = ny;
-            player.WalkPhase = (player.WalkPhase + dt * 16f) % 4f;
             return;
         }
 
         // Start dodge roll (Space / LShift burst)
-        var wantsDodge = input.DodgePressed;
-        if (wantsDodge && pc.DodgeCooldown <= 0f && player.Stamina >= DodgeStaminaCost)
+        if (pc.BufferedDodge > 0f && pc.DodgeCooldown <= 0f && player.Stamina >= DodgeStaminaCost)
         {
             player.Stamina -= DodgeStaminaCost;
-            var (fx, fy) = dx != 0f || dy != 0f ? (dx, dy) : DirectionVector(player.Facing);
+            var pressLen = Hypot(pc.BufferedDodgeX, pc.BufferedDodgeY);
+            var (fx, fy) = dx != 0f || dy != 0f ? (dx, dy)
+                : pressLen > 0f ? (pc.BufferedDodgeX / pressLen, pc.BufferedDodgeY / pressLen)
+                : DirectionVector(player.Facing);
+            pc.BufferedDodge = 0f;
             pc.DodgeDirX = fx;
             pc.DodgeDirY = fy;
             pc.DodgeTimer = DodgeDurationSeconds;
@@ -763,15 +785,17 @@ public static class CombatSystem
         }
 
         // Gadget throw (F / ActionPressed)
-        if (input.GadgetPressed)
+        if (pc.BufferedGadget > 0f)
         {
+            pc.BufferedGadget = 0f;
             var gadget = HotbarGadgets[Math.Clamp(player.HotbarIndex, 0, HotbarGadgets.Length - 1)];
             UseGadget(state, combat, player, gadget, events);
         }
 
         // Fair Maze interactive props (Dunk Tank / Confetti Cannon) via InteractPressed
-        if (input.InteractPressed && combat.EncounterId == CombatEncounterId.SchoolFairFinale && combat.FairMaze != null)
+        if (pc.BufferedInteract > 0f && combat.EncounterId == CombatEncounterId.SchoolFairFinale && combat.FairMaze != null)
         {
+            pc.BufferedInteract = 0f;
             if (Hypot(player.WorldX - combat.FairMaze.ConfettiCannonX, player.WorldY - combat.FairMaze.ConfettiCannonY) < 2.2f)
             {
                 SchoolFairMaze.FireConfettiCannon(state, combat, events, manual: true);
@@ -783,21 +807,24 @@ public static class CombatSystem
         }
 
         // Heavy Attack (K / RMB) - Lunch-Tray Smash
-        if (input.HeavyAttackPressed && pc.AttackCooldown <= 0f && player.Stamina >= HeavyStaminaCost)
+        if (pc.BufferedHeavy > 0f && pc.AttackCooldown <= 0f && player.Stamina >= HeavyStaminaCost)
         {
+            pc.BufferedHeavy = 0f;
             player.Stamina -= HeavyStaminaCost;
             pc.IsBlocking = false;
             pc.ActiveAttack = AttackKind.Heavy;
             pc.AttackTimer = 0.28f;
             pc.AttackCooldown = 0.44f;
             pc.ComboStep = 0;
-            ExecutePlayerAttack(state, combat, player, AttackKind.Heavy, ComputeHeavyDamage(state), 2.15f, 9.5f, events);
+            if (dx == 0f && dy == 0f) FaceNearestEnemy(combat, zone, colliders, player, AttackKind.Heavy);
+            ExecutePlayerAttack(state, combat, zone, colliders, player, AttackKind.Heavy, ComputeHeavyDamage(state), 9.5f, events);
             return;
         }
 
         // Light Attack (J / LMB) - 3-hit slapstick combo
-        if ((input.LightAttackPressed || input.ActionPressed) && pc.AttackCooldown <= 0f)
+        if (pc.BufferedLight > 0f && pc.AttackCooldown <= 0f)
         {
+            pc.BufferedLight = 0f;
             pc.IsBlocking = false;
             pc.ComboStep = (pc.ComboStep % 3) + 1;
             pc.ComboWindowTimer = 0.78f;
@@ -810,9 +837,9 @@ public static class CombatSystem
             pc.ActiveAttack = kind;
             pc.AttackTimer = kind == AttackKind.Light3 ? 0.24f : 0.16f;
             pc.AttackCooldown = kind == AttackKind.Light3 ? 0.34f : 0.20f;
-            var range = kind == AttackKind.Light3 ? 2.0f : 1.75f;
             var kb = kind == AttackKind.Light3 ? 6.5f : 3.8f;
-            ExecutePlayerAttack(state, combat, player, kind, ComputeLightDamage(state, pc.ComboStep), range, kb, events);
+            if (dx == 0f && dy == 0f) FaceNearestEnemy(combat, zone, colliders, player, kind);
+            ExecutePlayerAttack(state, combat, zone, colliders, player, kind, ComputeLightDamage(state, pc.ComboStep), kb, events);
             return;
         }
 
@@ -822,9 +849,9 @@ public static class CombatSystem
         if (dx != 0f || dy != 0f)
         {
             var (nx, ny) = ZoneCollision.Move(zone, player.WorldX, player.WorldY, dx * speed * dt, dy * speed * dt, colliders);
+            player.WalkPhase = ActorMotion.AdvanceWalk(player.WalkPhase, player.WorldX, player.WorldY, nx, ny);
             player.WorldX = nx;
             player.WorldY = ny;
-            player.WalkPhase = (player.WalkPhase + dt * 9f * moveMult) % 4f;
         }
         else
         {
@@ -835,30 +862,45 @@ public static class CombatSystem
         player.Stamina = Math.Min(player.MaxStamina, player.Stamina + regenRate * dt);
     }
 
+    /// <summary>Someone attacking without holding a direction turns toward the closest enemy they could hit.</summary>
+    private static void FaceNearestEnemy(CombatState combat, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, PlayerState player, AttackKind kind)
+    {
+        var bestDist = CombatShapes.ForPlayer(kind, player.WorldX, player.WorldY, player.Facing).Reach;
+        CombatEnemy? best = null;
+        foreach (var enemy in combat.Enemies)
+        {
+            if (!enemy.IsAlive) continue;
+            var dist = Hypot(enemy.WorldX - player.WorldX, enemy.WorldY - player.WorldY);
+            if (dist > bestDist || !ZoneSweeps.HasClearLine(zone, player.WorldX, player.WorldY, enemy.WorldX, enemy.WorldY, colliders)) continue;
+            bestDist = dist;
+            best = enemy;
+        }
+        if (best != null) player.Facing = ActorMotion.FacingFor(best.WorldX - player.WorldX, best.WorldY - player.WorldY);
+    }
+
     private static void ExecutePlayerAttack(
         GameState state,
         CombatState combat,
+        ZoneDefinition zone,
+        IReadOnlyList<WorldRect> colliders,
         PlayerState player,
         AttackKind kind,
         float rawDamage,
-        float range,
         float knockback,
         List<SimSoundEvent> events)
     {
-        var (fx, fy) = DirectionVector(player.Facing);
-        var centerX = player.WorldX + fx * (range * 0.58f);
-        var centerY = player.WorldY + fy * (range * 0.58f);
-        var hitRadius = range * 0.72f;
+        var strike = CombatShapes.ForPlayer(kind, player.WorldX, player.WorldY, player.Facing);
 
+        // The swoosh is centred half way out and spans the full reach
         combat.SlashArcs.Add(new CombatSlashArc
         {
-            WorldX = centerX,
-            WorldY = centerY,
+            WorldX = strike.X + strike.DirX * strike.Reach * 0.5f,
+            WorldY = strike.Y + strike.DirY * strike.Reach * 0.5f,
             Facing = player.Facing,
             Kind = kind,
             Remaining = kind == AttackKind.Heavy ? 0.24f : 0.16f,
             Duration = kind == AttackKind.Heavy ? 0.24f : 0.16f,
-            Radius = hitRadius
+            Radius = strike.Reach * 0.5f
         });
         events.Add(kind == AttackKind.Heavy ? SimSoundEvent.AttackHeavy : SimSoundEvent.AttackLight);
 
@@ -866,8 +908,8 @@ public static class CombatSystem
         foreach (var enemy in combat.Enemies)
         {
             if (!enemy.IsAlive) continue;
-            var dist = Hypot(enemy.WorldX - centerX, enemy.WorldY - centerY);
-            if (dist > hitRadius + 0.55f) continue;
+            if (!strike.Contains(enemy.WorldX, enemy.WorldY)) continue;
+            if (!ZoneSweeps.HasClearLine(zone, player.WorldX, player.WorldY, enemy.WorldX, enemy.WorldY, colliders)) continue;
 
             anyHit = true;
             var damage = rawDamage;
@@ -948,6 +990,7 @@ public static class CombatSystem
         CombatState combat,
         ZoneDefinition zone,
         IReadOnlyList<WorldRect> colliders,
+        Lazy<bool[,]> nav,
         CombatEnemy enemy,
         List<PlayerState> activePlayers,
         float dt,
@@ -960,15 +1003,8 @@ public static class CombatSystem
         if (enemy.AttackCooldown > 0f) enemy.AttackCooldown = Math.Max(0f, enemy.AttackCooldown - dt);
 
         // Apply decaying knockback
-        if (MathF.Abs(enemy.KnockbackVx) > 0.05f || MathF.Abs(enemy.KnockbackVy) > 0.05f)
-        {
-            var (kx, ky) = ZoneCollision.Move(zone, enemy.WorldX, enemy.WorldY, enemy.KnockbackVx * dt, enemy.KnockbackVy * dt, colliders);
-            enemy.WorldX = kx;
-            enemy.WorldY = ky;
-            var damp = MathF.Exp(-9f * dt);
-            enemy.KnockbackVx *= damp;
-            enemy.KnockbackVy *= damp;
-        }
+        (enemy.WorldX, enemy.WorldY, enemy.KnockbackVx, enemy.KnockbackVy) = ActorMotion.StepKnockback(
+            zone, colliders, enemy.WorldX, enemy.WorldY, enemy.KnockbackVx, enemy.KnockbackVy, 9f, dt);
 
         // Stunned
         if (enemy.StunTimer > 0f)
@@ -1008,25 +1044,21 @@ public static class CombatSystem
         switch (enemy.AiState)
         {
             case EnemyAiState.Chase:
+                var inSight = ZoneSweeps.HasClearLine(zone, enemy.WorldX, enemy.WorldY, tx, ty, colliders);
                 if (distToTarget > 0.1f)
                 {
-                    var nx = (tx - enemy.WorldX) / distToTarget;
-                    var ny = (ty - enemy.WorldY) / distToTarget;
-                    enemy.Facing = MathF.Abs(nx) > MathF.Abs(ny)
-                        ? (nx > 0 ? Direction.E : Direction.W)
-                        : (ny > 0 ? Direction.S : Direction.N);
-
-                    if (distToTarget > enemy.AttackRange * 0.85f)
+                    enemy.Facing = ActorMotion.FacingFor(tx - enemy.WorldX, ty - enemy.WorldY);
+                    if (distToTarget > enemy.AttackRange * 0.85f || !inSight)
                     {
-                        var spd = enemy.MoveSpeed * slowMult;
-                        var (mx, my) = ZoneCollision.Move(zone, enemy.WorldX, enemy.WorldY, nx * spd * dt, ny * spd * dt, colliders);
-                        enemy.WorldX = mx;
-                        enemy.WorldY = my;
-                        enemy.WalkPhase = (enemy.WalkPhase + dt * 8f * slowMult) % 4f;
+                        WalkEnemyToward(zone, colliders, nav, enemy, tx, ty, enemy.MoveSpeed * slowMult * dt);
+                    }
+                    else
+                    {
+                        enemy.WalkPhase = 0f;
                     }
                 }
 
-                if (enemy.AttackCooldown <= 0f && distToTarget <= AttackTriggerRange(enemy))
+                if (enemy.AttackCooldown <= 0f && inSight && distToTarget <= AttackTriggerRange(enemy))
                 {
                     BeginEnemyWindup(state, combat, enemy, tx, ty);
                 }
@@ -1035,13 +1067,23 @@ public static class CombatSystem
             case EnemyAiState.Windup:
                 enemy.StateTimer -= dt;
                 enemy.WalkPhase = 0f;
-                if (enemy.StateTimer <= 0f)
+                if (enemy.StateTimer > EnemyAimLockSeconds && enemy.PendingMove != EnemyMoveKind.ChalkBombToss)
+                {
+                    enemy.TargetX = tx;
+                    enemy.TargetY = ty;
+                    if (distToTarget > 0.1f) enemy.Facing = ActorMotion.FacingFor(tx - enemy.WorldX, ty - enemy.WorldY);
+                }
+                if (enemy.StateTimer > 0f) break;
+                if (CombatShapes.IsDash(enemy.PendingMove)) BeginEnemyDash(combat, zone, colliders, enemy);
+                else
                 {
                     ExecuteEnemyMove(state, combat, zone, colliders, enemy, activePlayers, events);
-                    enemy.AiState = EnemyAiState.Recover;
-                    enemy.StateTimer = enemy.Archetype == EnemyArchetype.EarlyRocco ? 0.25f : 0.48f;
-                    enemy.AttackCooldown = enemy.Archetype == EnemyArchetype.EarlyRocco ? 0.42f : 0.85f;
+                    BeginEnemyRecovery(enemy);
                 }
+                break;
+
+            case EnemyAiState.Dash:
+                StepEnemyDash(state, combat, zone, colliders, enemy, activePlayers, dt, events);
                 break;
 
             case EnemyAiState.Recover:
@@ -1057,6 +1099,102 @@ public static class CombatSystem
                 throw new ArgumentOutOfRangeException(nameof(enemy.AiState), enemy.AiState, null);
         }
     }
+
+    private static void WalkEnemyToward(
+        ZoneDefinition zone,
+        IReadOnlyList<WorldRect> colliders,
+        Lazy<bool[,]> nav,
+        CombatEnemy enemy,
+        float tx,
+        float ty,
+        float step)
+    {
+        var (wx, wy) = ZoneSweeps.CanWalkStraight(zone, enemy.WorldX, enemy.WorldY, tx, ty, colliders)
+            ? (tx, ty)
+            : ZoneCollision.NextWaypoint(zone, nav.Value, enemy.WorldX, enemy.WorldY, tx, ty);
+        var dx = wx - enemy.WorldX;
+        var dy = wy - enemy.WorldY;
+        var len = Hypot(dx, dy);
+        if (len < 0.001f)
+        {
+            enemy.WalkPhase = 0f;
+            return;
+        }
+        step = Math.Min(step, len);
+        var (mx, my) = ZoneCollision.Move(zone, enemy.WorldX, enemy.WorldY, dx / len * step, dy / len * step, colliders);
+        enemy.WalkPhase = ActorMotion.AdvanceWalk(enemy.WalkPhase, enemy.WorldX, enemy.WorldY, mx, my);
+        enemy.WorldX = mx;
+        enemy.WorldY = my;
+    }
+
+    private static void BeginEnemyRecovery(CombatEnemy enemy)
+    {
+        enemy.AiState = EnemyAiState.Recover;
+        enemy.StateTimer = enemy.Archetype == EnemyArchetype.EarlyRocco ? 0.25f : 0.48f;
+        enemy.AttackCooldown = enemy.Archetype == EnemyArchetype.EarlyRocco ? 0.42f : 0.85f;
+    }
+
+    private static void BeginEnemyDash(CombatState combat, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, CombatEnemy enemy)
+    {
+        var lane = CombatShapes.ForEnemy(enemy, zone, colliders);
+        enemy.DashFromX = lane.X;
+        enemy.DashFromY = lane.Y;
+        enemy.DashToX = lane.X + lane.DirX * lane.Reach;
+        enemy.DashToY = lane.Y + lane.DirY * lane.Reach;
+        enemy.DashMetPlayerIds.Clear();
+        enemy.AiState = EnemyAiState.Dash;
+        enemy.StateTimer = EnemyDashSeconds;
+        enemy.KnockbackVx = 0f;
+        enemy.KnockbackVy = 0f;
+        SpawnParticles(combat, enemy.WorldX, enemy.WorldY, 6, "#E6D2B5");
+    }
+
+    /// <summary>Carries a charge along its lane and hits the first unprotected player it runs into.</summary>
+    private static void StepEnemyDash(
+        GameState state,
+        CombatState combat,
+        ZoneDefinition zone,
+        IReadOnlyList<WorldRect> colliders,
+        CombatEnemy enemy,
+        List<PlayerState> activePlayers,
+        float dt,
+        List<SimSoundEvent> events)
+    {
+        enemy.StateTimer = Math.Max(0f, enemy.StateTimer - dt);
+        var progress = 1f - enemy.StateTimer / EnemyDashSeconds;
+        var x = enemy.DashFromX + (enemy.DashToX - enemy.DashFromX) * progress;
+        var y = enemy.DashFromY + (enemy.DashToY - enemy.DashFromY) * progress;
+        var swept = CombatShapes.Lane(enemy.WorldX, enemy.WorldY, x, y);
+        enemy.WalkPhase = ActorMotion.AdvanceWalk(enemy.WalkPhase, enemy.WorldX, enemy.WorldY, x, y);
+        enemy.WorldX = x;
+        enemy.WorldY = y;
+
+        var lane = CombatShapes.ForEnemy(enemy, zone, colliders);
+        var stopped = false;
+        foreach (var player in activePlayers)
+        {
+            var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
+            if (pc.Downed || enemy.DashMetPlayerIds.Contains(player.PlayerId)) continue;
+            if (!swept.Contains(player.WorldX, player.WorldY)) continue;
+            if (!ZoneSweeps.HasClearLine(zone, x, y, player.WorldX, player.WorldY, colliders)) continue;
+
+            enemy.DashMetPlayerIds.Add(player.PlayerId);
+            stopped |= pc.InvulnTimer <= 0f;
+            ApplyDamageToPlayer(state, combat, player, enemy, EnemyDamage(enemy), lane.DirX, lane.DirY, events);
+        }
+
+        // A parry has already stunned the enemy; do not overwrite that with an ordinary recovery
+        if (enemy.AiState == EnemyAiState.Dash && (stopped || enemy.StateTimer <= 0f)) BeginEnemyRecovery(enemy);
+    }
+
+    private static float EnemyDamage(CombatEnemy enemy) => enemy.PendingMove switch
+    {
+        EnemyMoveKind.WillowSuplex => enemy.BaseDamage * 1.55f,
+        EnemyMoveKind.ShieldBash or EnemyMoveKind.CaneWhip => enemy.BaseDamage * 1.25f,
+        EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash => enemy.BaseDamage * 1.15f,
+        EnemyMoveKind.BasicSwing or EnemyMoveKind.ChalkBombToss => enemy.BaseDamage,
+        _ => throw new ArgumentOutOfRangeException(nameof(enemy.PendingMove), enemy.PendingMove, null)
+    };
 
     private static float AttackTriggerRange(CombatEnemy enemy) => enemy.Archetype switch
     {
@@ -1137,22 +1275,7 @@ public static class CombatSystem
         List<PlayerState> activePlayers,
         List<SimSoundEvent> events)
     {
-        var dx = enemy.TargetX - enemy.WorldX;
-        var dy = enemy.TargetY - enemy.WorldY;
-        var len = MathF.Max(0.01f, Hypot(dx, dy));
-        var nx = dx / len;
-        var ny = dy / len;
-
-        // Dash moves advance enemy position along target vector
-        if (enemy.PendingMove is EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash)
-        {
-            var dashDist = enemy.PendingMove == EnemyMoveKind.MirrorDash ? 3.2f : 2.3f;
-            var (mx, my) = ZoneCollision.Move(zone, enemy.WorldX, enemy.WorldY, nx * dashDist, ny * dashDist, colliders);
-            enemy.WorldX = mx;
-            enemy.WorldY = my;
-            SpawnParticles(combat, enemy.WorldX, enemy.WorldY, 6, "#E6D2B5");
-        }
-
+        var strike = CombatShapes.ForEnemy(enemy, zone, colliders);
         if (enemy.PendingMove == EnemyMoveKind.ChalkBombToss)
         {
             combat.AreaEffects.Add(new CombatAreaEffect
@@ -1160,7 +1283,7 @@ public static class CombatSystem
                 Kind = AreaEffectKind.EnemyChalkBomb,
                 WorldX = enemy.TargetX,
                 WorldY = enemy.TargetY,
-                Radius = 2.1f,
+                Radius = strike.Reach,
                 Remaining = 1.6f,
                 Duration = 1.6f,
                 TickTimer = 0.05f
@@ -1171,33 +1294,13 @@ public static class CombatSystem
             return;
         }
 
-        var hitRadius = enemy.PendingMove switch
-        {
-            EnemyMoveKind.WillowSuplex => 2.55f,
-            EnemyMoveKind.CaneWhip => 2.35f,
-            EnemyMoveKind.ShieldBash => 2.0f,
-            EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash => 1.85f,
-            EnemyMoveKind.BasicSwing => 1.65f,
-            EnemyMoveKind.ChalkBombToss => 2.0f,
-            _ => throw new ArgumentOutOfRangeException(nameof(enemy.PendingMove), enemy.PendingMove, null)
-        };
-
-        var dmg = enemy.PendingMove switch
-        {
-            EnemyMoveKind.WillowSuplex => enemy.BaseDamage * 1.55f,
-            EnemyMoveKind.ShieldBash or EnemyMoveKind.CaneWhip => enemy.BaseDamage * 1.25f,
-            EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash => enemy.BaseDamage * 1.15f,
-            EnemyMoveKind.BasicSwing or EnemyMoveKind.ChalkBombToss => enemy.BaseDamage,
-            _ => throw new ArgumentOutOfRangeException(nameof(enemy.PendingMove), enemy.PendingMove, null)
-        };
-
+        var damage = EnemyDamage(enemy);
         foreach (var player in activePlayers)
         {
             var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
-            if (pc.Downed) continue;
-            if (Hypot(player.WorldX - enemy.WorldX, player.WorldY - enemy.WorldY) > hitRadius) continue;
-
-            ApplyDamageToPlayer(state, combat, player, enemy, dmg, nx, ny, events);
+            if (pc.Downed || !strike.Contains(player.WorldX, player.WorldY)) continue;
+            if (!ZoneSweeps.HasClearLine(zone, enemy.WorldX, enemy.WorldY, player.WorldX, player.WorldY, colliders)) continue;
+            ApplyDamageToPlayer(state, combat, player, enemy, damage, strike.DirX, strike.DirY, events);
         }
     }
 
@@ -1616,11 +1719,11 @@ public static class CombatSystem
     {
         var (hp, speed, dmg, range) = archetype switch
         {
-            EnemyArchetype.EarlyRocco => (170f, 4.1f, 28f, 1.7f),
-            EnemyArchetype.RooftopRocco => (210f, 3.25f, 18f, 1.65f),
+            EnemyArchetype.EarlyRocco => (255f, 4.1f, 28f, 1.7f),
+            EnemyArchetype.RooftopRocco => (265f, 3.25f, 18f, 1.65f),
             EnemyArchetype.RedChalkGoon => (72f, 2.9f, 11f, 1.45f),
             EnemyArchetype.RedChalkLieutenant => (135f, 2.65f, 16f, 1.6f),
-            EnemyArchetype.ViperCraneBoss => (320f, 3.4f, 19f, 1.85f),
+            EnemyArchetype.ViperCraneBoss => (410f, 3.4f, 19f, 1.85f),
             _ => throw new ArgumentOutOfRangeException(nameof(archetype), archetype, null)
         };
 
