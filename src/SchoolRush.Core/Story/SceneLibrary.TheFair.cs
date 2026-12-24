@@ -203,7 +203,7 @@ public static partial class SceneLibrary
     {
         (NpcId Id, string Key, ScenePoint At)[] friends =
         [
-            (NpcId.Danny, Danny, new(8.4f, 4.4f)), (NpcId.Nadia, Nadia, new(12.4f, 4.8f)), (NpcId.Rocco, Rocco, new(6.0f, 6.6f)), (NpcId.Tessa, Tessa, new(14.4f, 6.6f))
+            (NpcId.Danny, Danny, new(8.4f, 5.4f)), (NpcId.Nadia, Nadia, new(12.4f, 5.6f)), (NpcId.Rocco, Rocco, new(6.0f, 6.8f)), (NpcId.Tessa, Tessa, new(14.4f, 6.8f))
         ];
 
         void With(NpcId friend, SceneStage s)
@@ -224,7 +224,7 @@ public static partial class SceneLibrary
                 s.SkipTo(21, 0);
                 s.State.WorldFlags.Add(LanternStrings.LitFlag);
                 s.State.Sidekick.Zone = WillowCreekWorld.OutOfSight.Zone;
-                s.CutTo(ZoneId.Rooftop, new(10.2f, 6.4f), new(10.2f, 7.4f), Direction.N);
+                s.CutTo(ZoneId.Rooftop, new(10.2f, 7.0f), new(11.2f, 7.4f), Direction.N);
                 foreach (var (_, key, at) in friends) s.Place(key, at.X, at.Y);
                 s.Caption("Lantern night", "The roof. Tessa charged nobody for the lanterns. Nobody mentioned it.");
             }),
@@ -297,11 +297,11 @@ public static partial class SceneLibrary
 
             new Act(s =>
             {
-                s.CutTo(ZoneId.Rooftop, new(9.6f, 6.8f), new(8.6f, 7.4f), Direction.N);
-                s.Place(Rocco, 10.4f, 4.6f);
-                s.Place(Danny, 8.2f, 5.6f, Direction.E);
-                s.Place(Nadia, 12.6f, 5.6f, Direction.W);
-                s.Place(Tessa, 13.4f, 7.0f, Direction.W);
+                s.CutTo(ZoneId.Rooftop, new(9.8f, 7.6f), new(8.8f, 7.8f), Direction.N);
+                s.Place(Rocco, 10.4f, 5.4f);
+                s.Place(Danny, 8.2f, 6.4f, Direction.E);
+                s.Place(Nadia, 12.6f, 6.4f, Direction.W);
+                s.Place(Tessa, 13.4f, 7.6f, Direction.W);
                 s.Caption("Later", "Rocco has unfolded the bit of paper.");
             }),
             new Pause(0.8f),

@@ -365,7 +365,7 @@ public sealed class CombatRenderer
                 : new Color(204, 58, 52);
             _skin.ColorBar(barBox.X + 18, barBox.Y + 38, barBox.W - 36, 20, ratio, fillCol);
             if (combat.Fair != null)
-                for (var i = 1; i < FairRounds.Count; i++) _skin.Fill(barBox.X + 18 + (barBox.W - 36) * i / FairRounds.Count - 1, barBox.Y + 38, 3, 20, UiSkin.Ink);
+                foreach (var mark in FairRounds.BarMarks) _skin.Fill(barBox.X + 17 + (int)((barBox.W - 36) * mark), barBox.Y + 38, 3, 20, UiSkin.Ink);
         }
 
         // What people shout is at the bottom, where they talk in every other part of the game

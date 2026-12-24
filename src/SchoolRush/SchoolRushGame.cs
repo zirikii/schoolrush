@@ -766,33 +766,16 @@ public sealed class SchoolRushGame : Game
     private void SnapCameraToLocalPlayer()
     {
         if (_state == null) return;
-        (_camX, _camY) = TargetCamera(_state);
+        (_camX, _camY) = ZoneCamera.Target(_state);
     }
 
     private void SmoothCameraToLocalPlayer(float dt)
     {
         if (_state == null) return;
-        var (tx, ty) = TargetCamera(_state);
+        var (tx, ty) = ZoneCamera.Target(_state);
         var lerp = Math.Clamp(dt * 10f, 0f, 1f);
         _camX += (tx - _camX) * lerp;
         _camY += (ty - _camY) * lerp;
-    }
-
-    private static (float X, float Y) TargetCamera(GameState state)
-    {
-        var player = state.LocalPlayer;
-        var zone = WillowCreekWorld.GetZone(player.Zone);
-        var mapW = zone.Width * WorldGeometry.Tile;
-        var mapH = zone.Height * WorldGeometry.Tile;
-        var cx = mapW <= Constants.LogicalWidth
-            ? -(Constants.LogicalWidth - mapW) * 0.5f
-            : Math.Clamp(player.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
-        var cy = mapH <= Constants.LogicalHeight
-            ? -(Constants.LogicalHeight - mapH) * 0.5f
-            : Math.Clamp(player.WorldY * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
-        // Lifts the room so its bottom row clears the editor bar.
-        if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) cy = -18f;
-        return (cx, cy + SceneLayout.Lift(state, cy));
     }
 
     private void ToggleMute()
@@ -865,8 +848,8 @@ public sealed class SchoolRushGame : Game
             Left: InputMap.Down(keys, _settings, GameAction.MoveLeft) || pad.ThumbSticks.Left.X < -0.4f || pad.DPad.Left == ButtonState.Pressed,
             Right: InputMap.Down(keys, _settings, GameAction.MoveRight) || pad.ThumbSticks.Left.X > 0.4f || pad.DPad.Right == ButtonState.Pressed,
             Sprint: InputMap.Down(keys, _settings, GameAction.Dash) || pad.Buttons.B == ButtonState.Pressed,
-            InteractPressed: !inCombat && (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released))
-                || (inCombat && Pressed(keys, Keys.E)),
+            InteractPressed: (inCombat ? Pressed(keys, Keys.E) : InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact))
+                || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released),
             ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz),
             DodgePressed: (inCombat && (Pressed(keys, Keys.Space) || (pad.Buttons.B == ButtonState.Pressed && _prevPad.Buttons.B == ButtonState.Released)))
                 || Pressed(keys, Keys.LeftShift),
@@ -1079,10 +1062,7 @@ public sealed class SchoolRushGame : Game
         // Scene 5 (15.2..17.2s): Act 1 Complete Victory Dossier!
         else if (t >= 15.2f && !_capture.StageTriggered(5))
         {
-            if (state.Combat != null)
-            {
-                foreach (var e in state.Combat.Enemies) e.Hp = 0f;
-            }
+            WinAndSkipTheGoodbyes(state, events);
         }
 
         RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input }, dt, events);
@@ -1423,20 +1403,21 @@ public sealed class SchoolRushGame : Game
         {
             if (!_capture.StageTriggered(8))
             {
-                if (state.Combat != null)
-                {
-                    state.Combat.HitStopTimer = 0f;
-                    foreach (var enemy in state.Combat.Enemies)
-                    {
-                        enemy.Hp = 0f;
-                    }
-                }
-                RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = default }, 0.05f, events);
+                WinAndSkipTheGoodbyes(state, events);
             }
         }
 
         SmoothCameraToLocalPlayer(dt);
         if (t > 21.8f) Exit();
+    }
+
+    private static void WinAndSkipTheGoodbyes(GameState state, List<SimSoundEvent> events)
+    {
+        if (state.Combat is not { } combat) return;
+        combat.HitStopTimer = 0f;
+        foreach (var enemy in combat.Enemies) enemy.Hp = 0f;
+        do RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(SkipPressed: true, HotbarSelect: RpgSimulation.GetDialogue(state, 0) is { Choices.Count: > 0 } ? 0 : -1) }, 0.05f, events);
+        while (state.Scene != null);
     }
 
     private sealed class CaptureDirector(string dir, CaptureMode mode)

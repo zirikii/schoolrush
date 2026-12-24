@@ -1779,7 +1779,7 @@ public static class CombatSystem
             EnemyArchetype.RooftopRocco => (780f, 3.25f, 18f, 1.65f),
             EnemyArchetype.RedChalkGoon => (72f, 2.9f, 11f, 1.45f),
             EnemyArchetype.RedChalkLieutenant => (135f, 2.65f, 16f, 1.6f),
-            EnemyArchetype.ViperCraneBoss => (600f, 3.4f, 19f, 1.85f),
+            EnemyArchetype.ViperCraneBoss => (1150f, 3.4f, 19f, 1.85f),
             _ => throw new ArgumentOutOfRangeException(nameof(archetype), archetype, null)
         };
 

@@ -132,6 +132,28 @@ internal sealed class StoryProbe : Game
             Play($"{name}-{part}", state, pick);
         }
         Save($"{name}-o-after", state);
+        PlayTheFair(name, state, pick);
+    }
+
+    /// <summary>The evening before the fair, the fair, all three rounds with Viper, and the goodbyes.</summary>
+    private void PlayTheFair(string name, GameState state, int pick)
+    {
+        SceneDirector.Start(state, SceneId.SettingUp, 0);
+        Play($"{name}-p-lanterns", state, pick);
+        SceneDirector.Start(state, SceneId.FairOpens, 0);
+        Play($"{name}-q-fair", state, pick);
+        for (var i = 0; state.Combat is { Active: true, Fair: { } fair } combat; i++)
+        {
+            var viper = combat.Enemies.First(e => e.IsBoss);
+            state.LocalPlayer.Hp = state.LocalPlayer.MaxHp;
+            if (i % 600 == 599) viper.Hp = MathF.Max(0f, FairRounds.MinimumHealth(combat, viper));
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Up: i < 60, Left: i % 180 is > 20 and < 30, Right: i % 180 is > 110 and < 120, InteractPressed: i % 200 == 150, LightAttackPressed: i % 14 == 0, HotbarSelect: -1) }, ScenePlayer.TickSeconds, []);
+            if (i % 60 == 40) Save($"{name}-r-rounds-{i / 60:000}-round{fair.Round + 1}", state);
+        }
+        Play($"{name}-s-goodbyes", state, pick);
+        Save($"{name}-t-summary", state);
+        RpgSimulation.DismissAct1Victory(state);
+        Save($"{name}-u-after", state);
     }
 
     /// <summary>Plays a scene that can be put off, and if this answer does, plays it again with the first one.</summary>
@@ -197,15 +219,12 @@ internal sealed class StoryProbe : Game
     {
         foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
         var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
-        var mapW = zone.Width * WorldGeometry.Tile;
-        var camX = mapW <= Constants.LogicalWidth
-            ? -(Constants.LogicalWidth - mapW) * 0.5f
-            : Math.Clamp(state.LocalPlayer.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
+        var (camX, camY) = ZoneCamera.Target(state);
 
         GraphicsDevice.SetRenderTarget(_world);
-        GraphicsDevice.Clear(Color.Black);
+        GraphicsDevice.Clear(new Color(44, 28, 18));
         _batch.Begin(samplerState: SamplerState.PointClamp);
-        _zones.DrawZone(state, zone, camX, 0f, 1f, null, _overlay, _combat);
+        _zones.DrawZone(state, zone, camX, camY, 1f, null, _overlay, _combat);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(_window);

@@ -32,7 +32,7 @@ public static class LanternStrings
 
     private static readonly LanternString[] Roof =
     [
-        new(4.6f, 1.9f, 10.6f, 1.2f, 5, 0.7f, true), new(10.6f, 1.2f, 16.6f, 3.0f, 5, 0.7f, true), new(4.6f, 3.2f, 16.6f, 3.0f, 9, 1.5f, true)
+        new(4.6f, 1.9f, 10.6f, 1.2f, 5, 0.7f, true), new(10.6f, 1.2f, 16.6f, 3.0f, 5, 0.7f, true), new(4.6f, 2.6f, 16.6f, 2.6f, 9, 0.7f, true)
     ];
 
     public static IEnumerable<LanternString> For(ZoneId zone, GameState state)

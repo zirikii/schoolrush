@@ -89,7 +89,9 @@ public static class SchoolFairMaze
                 }
                 else
                 {
-                    tiles[y * Width + x] = (x + y) % 3 == 0 ? ZoneTileKind.FairGround : ZoneTileKind.Grass;
+                    // Sawdust where people queue: in front of both stalls, and around the mirrors
+                    var sawdust = y is 5 && x is <= 5 or >= 20 || y is >= 11 and <= 13 && x is >= 2 and <= 5 or >= 20 and <= 23;
+                    tiles[y * Width + x] = sawdust ? ZoneTileKind.FairGround : (x * 7 + y * 11) % 13 == 0 ? ZoneTileKind.GrassLeaves : ZoneTileKind.Grass;
                 }
             }
         }
@@ -380,7 +382,7 @@ public static class SchoolFairMaze
             else if (enemy.Archetype == EnemyArchetype.ViperCraneBoss)
             {
                 enemy.StunTimer = Math.Max(enemy.StunTimer, 2.2f);
-                enemy.VulnerableTimer = Math.Max(enemy.VulnerableTimer, 5.0f);
+                enemy.VulnerableTimer = Math.Max(enemy.VulnerableTimer, 3.0f);
                 RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, enemy.WorldX, enemy.WorldY - 0.9f, manual ? "BOOM! WIDE OPEN!" : "BOOM! HIT HIM!", "#F5C95B");
             }
             else

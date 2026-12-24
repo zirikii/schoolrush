@@ -263,7 +263,8 @@ public sealed class ZoneRenderer
                 break;
 
             case ZoneTileKind.CobblePath:
-                if (hasAct1) BlitAct1Tile(8 + ((x * 2 + y) % 3), 0, dest);
+                // The fair keeps to the two warm kinds, so four crossing paths read as paths and not as patchwork
+                if (hasAct1) BlitAct1Tile(8 + (zone.Id == ZoneId.SchoolFairMaze ? (x * 3 + y * 5) % 7 == 0 ? 1 : 0 : (x * 2 + y) % 3), 0, dest);
                 else BlitTile(4 + ((x + y) & 1), dest, new Color(216, 200, 174));
                 break;
 
@@ -367,8 +368,7 @@ public sealed class ZoneRenderer
             case ZoneTileKind.FairGround:
                 if (hasAct1)
                 {
-                    var fairCol = y == 2 ? 6 : (((x * 5 + y * 3) % 7 == 0) ? 5 : (((x + y) % 5 == 0) ? 7 : 4));
-                    BlitAct1Tile(fairCol, 2, dest);
+                    BlitAct1Tile((x * 5 + y * 3) % 7 == 0 ? 5 : 4, 2, dest);
                 }
                 else
                 {
@@ -377,10 +377,15 @@ public sealed class ZoneRenderer
                 break;
 
             case ZoneTileKind.MirrorWall:
-                Fill(dest.X, dest.Y, T, T, new Color(96, 142, 178));
-                Fill(dest.X + 3, dest.Y + 3, T - 6, T - 6, new Color(184, 224, 246));
-                Fill(dest.X + 6, dest.Y + 6, 8, T - 12, new Color(244, 252, 255) * 0.85f);
-                Stroke(dest.X, dest.Y, T, T, new Color(164, 112, 48));
+                // Glass in a painted frame, standing on a skirting board
+                Fill(dest.X, dest.Y, T, T, new Color(74, 38, 28));
+                Fill(dest.X + 1, dest.Y + 1, T - 2, T - 8, new Color(196, 142, 58));
+                Fill(dest.X + 1, dest.Y + 1, T - 2, 1, new Color(240, 196, 104));
+                Fill(dest.X + 4, dest.Y + 4, T - 8, T - 14, new Color(120, 168, 198));
+                Fill(dest.X + 5, dest.Y + 5, T - 10, T - 16, new Color(172, 212, 232));
+                for (var i = 0; i < T - 16; i++) Fill(dest.X + 20 - i * 10 / (T - 16), dest.Y + 5 + i, 5, 1, new Color(236, 250, 255));
+                Fill(dest.X, dest.Bottom - 7, T, 6, new Color(150, 52, 44));
+                Fill(dest.X, dest.Bottom - 7, T, 1, new Color(206, 88, 66));
                 break;
 
             case ZoneTileKind.PaintedGround:
@@ -751,9 +756,9 @@ public sealed class ZoneRenderer
                 if (line.Lit)
                 {
                     var flicker = 0.92f + 0.08f * MathF.Sin(time * 3.1f + number * 2.3f);
-                    var light = rose ? new Color(255, 128, 92, 0) : new Color(255, 178, 84, 0);
-                    Glow(x, y + 12, 104, 104, light * (0.42f * strength * flicker));
-                    Glow(x, y + 62, 150, 62, light * (0.30f * strength * flicker));
+                    var light = rose ? new Color(255, 104, 62, 0) : new Color(255, 146, 52, 0);
+                    Glow(x, y + 12, 104, 104, light * (0.36f * strength * flicker));
+                    Glow(x, y + 62, 150, 62, light * (0.20f * strength * flicker));
                 }
                 var piece = !line.Lit ? SetPiece.LanternDark : rose ? SetPiece.LanternRose : SetPiece.LanternAmber;
                 _batch.Draw(_art.Act1Story, new Rectangle(x - cell / 2, y - 40, cell, cell), new Rectangle((int)piece * cell, SetPieceRow * WorldGeometry.ActorHeight, cell, cell), Color.White);

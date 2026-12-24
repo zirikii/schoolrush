@@ -60,6 +60,9 @@ public static class FairRounds
     public const float BreakSeconds = 4f;
     public const float DecoyHealth = 1f;
 
+    /// <summary>What is left of him when each round ends. The last one is the longest, because it is the last one.</summary>
+    private static readonly float[] LeftAfter = [0.7f, 0.42f, 0f];
+
     private const float GuardedScale = 0.3f;
     private const float GuardLostPerDefeat = 0.15f;
     private const float WrongTrickScale = 0.55f;
@@ -161,7 +164,7 @@ public static class FairRounds
             Losses = lost == null ? 0 : lost.Losses + 1
         };
         var viper = combat.Enemies[0];
-        viper.Hp = viper.MaxHp * (Count - combat.Fair.Round) / Count;
+        viper.Hp = viper.MaxHp * (combat.Fair.Round == 0 ? 1f : LeftAfter[combat.Fair.Round - 1]);
         StartRound(state, combat, combat.Fair, viper);
         if (lost != null) Say(combat, $"VIPER: \"Back again? I do admire that. Round {combat.Fair.Round + 1}, wasn't it?\"");
     }
@@ -192,7 +195,10 @@ public static class FairRounds
 
     /// <summary>One round cannot run into the next, however hard the last hit was.</summary>
     public static float MinimumHealth(CombatState combat, CombatEnemy enemy) =>
-        combat.Fair is { } fair && enemy.IsBoss ? enemy.MaxHp * (Count - 1 - fair.Round) / Count : 0f;
+        combat.Fair is { } fair && enemy.IsBoss ? enemy.MaxHp * LeftAfter[fair.Round] : 0f;
+
+    /// <summary>Where the round marks go along his health bar.</summary>
+    public static IEnumerable<float> BarMarks => LeftAfter[..^1];
 
     public static float DamageScale(CombatState combat) =>
         combat.Fair is { } fair ? Math.Max(LeastDamage, 1f - fair.Losses * DamageLostPerDefeat) : 1f;
