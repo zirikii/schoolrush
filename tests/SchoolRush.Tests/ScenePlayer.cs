@@ -7,6 +7,8 @@ public sealed class ScenePlayer(GameState state)
 {
     public const float TickSeconds = 1f / 60f;
 
+    private const float FormSeconds = 0.2f;
+
     private int _ticks;
 
     /// <summary>Which answer to give. Past the end means the last one.</summary>
@@ -40,7 +42,7 @@ public sealed class ScenePlayer(GameState state)
         if (state.Scene is not { } scene) throw new InvalidOperationException("No scene is on.");
         foreach (var player in state.Players)
         {
-            if (SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
+            if (scene.BeatTime > FormSeconds && SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
                 CharacterCustomization.Apply(state, player.PlayerId, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = player.Appearance, Alias = player.Name });
         }
         var line = RpgSimulation.GetDialogue(state, scene.LeaderId);
