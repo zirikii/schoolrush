@@ -750,7 +750,8 @@ public static class RpgSimulation
 
             case PropKind.TeacherPodium:
             case PropKind.HomeroomDesk:
-                SchoolLifeSystems.StartExam(state, player.PlayerId);
+                if (CaseBoard.CanComplete(state, MilestoneId.CaughtCheating)) SceneDirector.Start(state, SceneId.PopQuiz, player.PlayerId);
+                else SchoolLifeSystems.StartExam(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
 

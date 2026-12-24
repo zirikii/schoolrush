@@ -31,6 +31,17 @@ public sealed class FirstDayTests
     }
 
     [Fact]
+    public void SittingDownForClassOnTheFirstMorningIsTheStoryQuiz()
+    {
+        var state = AfterTheBriefing();
+        (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (ZoneId.ClassroomsHallway, 7.7f, 5.2f);
+        Assert.Equal(PropKind.HomeroomDesk, PropLayout.For(WillowCreekWorld.GetZone(ZoneId.ClassroomsHallway), state).First(p => p.Id == RpgSimulation.FindNearbyInteractable(state, 0)?.PropId).Kind);
+        RpgSimulation.Interact(state, 0, []);
+        Assert.Equal(SceneId.PopQuiz, state.Scene?.Id);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+    }
+
+    [Fact]
     public void AnyScorePassesTheQuizAndTheGradeFollowsTheAnswers()
     {
         foreach (var right in Enumerable.Range(0, 4))
