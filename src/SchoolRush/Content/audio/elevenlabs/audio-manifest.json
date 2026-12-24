@@ -1,0 +1,691 @@
+{
+  "pack": "School Rush — Act 1 Audio Pack",
+  "generator": "ElevenLabs via MCP (music eleven_music_v2_5, sfx eleven_text_to_sound_v3, speech eleven_v4)",
+  "elevenlabs_flow_id": "fNTpD8r64FFFBphPJCkl",
+  "elevenlabs_canvas_url": "https://elevenlabs.io/app/flows/fNTpD8r64FFFBphPJCkl",
+  "generated": "2026-12-24",
+  "credits_total": 1547.68,
+  "format_note": "All files are WAV PCM 16-bit 44.1 kHz so AudioBank can load them with SoundEffect.FromStream exactly like the existing Content/audio/*.wav files. Music is stereo; SFX and voice are mono. Silence trimmed, peaks normalized to -1 dBFS (-1.5 dBFS for voice). Music loops use a 0.75 s equal-power crossfade of the tail into the head.",
+  "wiring_note": "Nothing in the game loads these yet. AudioBank.cs currently loads bell, click, place, dash, quiz, success, fanfare, music from Content/audio/<name>.wav and maps SimSoundEvent -> those 8 files. To adopt this pack, load the files listed here (e.g. by relative path under Content/audio/elevenlabs/) and remap PlayEvents using each sfx entry's 'events'/'replaces'. Existing audio files are untouched.",
+  "assets": [
+    {
+      "id": "music_campus_day",
+      "type": "music",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_campus_day.wav",
+      "duration_seconds": 39.25,
+      "bytes": 6923740,
+      "sample_rate": 44100,
+      "channels": 2,
+      "format": "WAV PCM 16-bit",
+      "loop": true,
+      "elevenlabs": {
+        "generation_id": "rYUSCQfNiqeEbXIaSVjV",
+        "model_id": "eleven_music_v2_5",
+        "credits": 300,
+        "prompt": "Upbeat cozy campus daytime theme for a pixel-art school game. Bright acoustic guitar strumming, light shaker and hand percussion, warm bouncy bass, playful glockenspiel and whistle-like synth melody, "
+      },
+      "title": "Campus Daytime / Dorm & Free-Roam",
+      "use": "Dorm Room 204, Classrooms & Hallway daytime free-roam, Courtyard (outside combat)",
+      "zones": [
+        "DormRoom",
+        "ClassroomsHallway",
+        "Courtyard"
+      ]
+    },
+    {
+      "id": "music_classroom_study",
+      "type": "music",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_classroom_study.wav",
+      "duration_seconds": 36.25,
+      "bytes": 6394544,
+      "sample_rate": 44100,
+      "channels": 2,
+      "format": "WAV PCM 16-bit",
+      "loop": true,
+      "elevenlabs": {
+        "generation_id": "4yC6KA8Gv5RNQ9C20GMV",
+        "model_id": "eleven_music_v2_5",
+        "credits": 300,
+        "prompt": "Chill classroom study theme, lo-fi hip hop with soft Rhodes electric piano chords, mellow jazzy bass, brushed lo-fi drums, gentle vinyl texture, slow relaxed tempo around 80 BPM, calm and focused, ins"
+      },
+      "title": "Classroom / Study / Homeroom",
+      "use": "Homeroom 2B exams & quizzes, study desk, clubs, dorm decorating",
+      "zones": [
+        "ClassroomsHallway"
+      ]
+    },
+    {
+      "id": "music_stealth_investigation",
+      "type": "music",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_stealth_investigation.wav",
+      "duration_seconds": 39.25,
+      "bytes": 6923740,
+      "sample_rate": 44100,
+      "channels": 2,
+      "format": "WAV PCM 16-bit",
+      "loop": true,
+      "elevenlabs": {
+        "generation_id": "np4sZjb5zOn341R66VMU",
+        "model_id": "eleven_music_v2_5",
+        "credits": 300,
+        "prompt": "Tense stealth and investigation theme, sneaky pizzicato strings, muted upright bass walking line, soft ticking percussion, low suspenseful synth pad, mysterious detective mood, moderate tempo around 9"
+      },
+      "title": "Stealth / Investigation / Red Chalk turf",
+      "use": "22:00 curfew stealth, Mr. Pembrook patrols, Red Chalk Hangout, clue hunting",
+      "zones": [
+        "GangHangout",
+        "Rooftop"
+      ]
+    },
+    {
+      "id": "music_combat_brawl",
+      "type": "music",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/music/music_combat_brawl.wav",
+      "duration_seconds": 38.511,
+      "bytes": 6793340,
+      "sample_rate": 44100,
+      "channels": 2,
+      "format": "WAV PCM 16-bit",
+      "loop": true,
+      "elevenlabs": {
+        "generation_id": "V4CDU6JRMy80GQT8uTam",
+        "model_id": "eleven_music_v2_5",
+        "credits": 300,
+        "prompt": "Energetic top-down schoolyard brawl battle theme, driving chiptune-flavored rock with distorted electric guitar riffs, punchy fast drums, aggressive bass, fast tempo around 150 BPM, exciting and adren"
+      },
+      "title": "Combat / Boss Brawl",
+      "use": "EarlyBullyAmbush, RooftopShowdown, GangHangoutRaid, SchoolFairFinale",
+      "encounters": [
+        "EarlyBullyAmbush",
+        "RooftopShowdown",
+        "GangHangoutRaid",
+        "SchoolFairFinale"
+      ]
+    },
+    {
+      "id": "sfx_ui_click",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_ui_click.wav",
+      "duration_seconds": 0.143,
+      "bytes": 12666,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "rBfvS2A4ILua8Dq375iq",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1,
+        "prompt": "UI button click, soft crisp wooden tap with a tiny bright blip, very short, dry and close"
+      },
+      "replaces": "click",
+      "events": [
+        "Interact",
+        "DialogueAdvance"
+      ]
+    },
+    {
+      "id": "sfx_menu_confirm",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_menu_confirm.wav",
+      "duration_seconds": 0.687,
+      "bytes": 60636,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "PfIEmLfKZwfaP6PIds3a",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.33,
+        "prompt": "Menu confirm sound, two quick rising cheerful digital chime notes, short, clean, dry"
+      },
+      "replaces": null,
+      "events": [],
+      "note": "Menu confirm / selection"
+    },
+    {
+      "id": "sfx_fanfare_quest",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_fanfare_quest.wav",
+      "duration_seconds": 2.12,
+      "bytes": 186996,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "hTEMxAmhjgYVYC2aFVIQ",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 4.17,
+        "prompt": "Quest complete fanfare, bright brass and glockenspiel triumphant short jingle, uplifting, dry"
+      },
+      "replaces": "fanfare",
+      "events": [
+        "MilestoneComplete",
+        "BossVictory"
+      ]
+    },
+    {
+      "id": "sfx_school_bell",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_school_bell.wav",
+      "duration_seconds": 2.232,
+      "bytes": 196884,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "XYgeyDWkJhljpbwTdRe6",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 4.17,
+        "prompt": "Classic school electric bell ringing loudly, metallic clang repeated, in a school hallway with slight echo"
+      },
+      "replaces": "bell",
+      "events": [
+        "CoverBlown",
+        "Sleep"
+      ]
+    },
+    {
+      "id": "sfx_dash",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_dash.wav",
+      "duration_seconds": 0.563,
+      "bytes": 49690,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "VzBMXdnSYLnRWdOH3bji",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.17,
+        "prompt": "Quick footstep dash, fast sneaker squeak and short whoosh on a school floor, short"
+      },
+      "replaces": "dash",
+      "events": [
+        "DodgeRoll"
+      ]
+    },
+    {
+      "id": "sfx_punch_hit",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_punch_hit.wav",
+      "duration_seconds": 0.63,
+      "bytes": 55592,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "Uivt4YHBjGJklKVB1wFd",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.17,
+        "prompt": "Punch impact, solid fist hitting a body, meaty thud with a short smack, close and dry"
+      },
+      "replaces": "click",
+      "events": [
+        "AttackLight",
+        "EnemyHit"
+      ]
+    },
+    {
+      "id": "sfx_heavy_hit",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_heavy_hit.wav",
+      "duration_seconds": 0.454,
+      "bytes": 40046,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "6KrnOuV7iHURlpgf728T",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.67,
+        "prompt": "Heavy punch impact, deep powerful body blow with bass thump and crack, short, dry"
+      },
+      "replaces": "place",
+      "events": [
+        "AttackHeavy",
+        "PlayerHurt"
+      ]
+    },
+    {
+      "id": "sfx_dodge_whoosh",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_dodge_whoosh.wav",
+      "duration_seconds": 0.527,
+      "bytes": 46496,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "ylVNYx7gQQhgf8MEcTKV",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1,
+        "prompt": "Fast dodge roll whoosh, quick air swish of fabric movement, short, dry"
+      },
+      "replaces": "dash",
+      "events": [
+        "DodgeRoll"
+      ]
+    },
+    {
+      "id": "sfx_block_parry",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_block_parry.wav",
+      "duration_seconds": 0.358,
+      "bytes": 31598,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "RQkRwkMoOoDIpOTcvUOj",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.33,
+        "prompt": "Block and parry, sharp metallic clang with a short ring, defensive impact, dry"
+      },
+      "replaces": "bell",
+      "events": [
+        "BlockParry"
+      ]
+    },
+    {
+      "id": "sfx_enemy_ko",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_enemy_ko.wav",
+      "duration_seconds": 1.368,
+      "bytes": 120706,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "zgwkC3NHDpjnCoHiZDI7",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 2.5,
+        "prompt": "Cartoon enemy knockout, comedic bonk followed by a descending slide whistle and body flop, short"
+      },
+      "replaces": null,
+      "events": [],
+      "note": "Play when an enemy reaches KO (combat callout 'KO!')"
+    },
+    {
+      "id": "sfx_clue_found",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_clue_found.wav",
+      "duration_seconds": 1.145,
+      "bytes": 101020,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "86ZogiNBL7kJScAwnQHD",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 2.5,
+        "prompt": "Clue discovered chime, sparkly magical detective ding with a small shimmer, short, bright"
+      },
+      "replaces": "quiz",
+      "events": [
+        "ClueFound",
+        "SkillUp"
+      ]
+    },
+    {
+      "id": "sfx_suspicion_alert",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_suspicion_alert.wav",
+      "duration_seconds": 0.615,
+      "bytes": 54276,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "Iws6U8PtQEvNvLMfSuy0",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 2,
+        "prompt": "Stealth alert sting, short tense two-note warning buzz with a suspenseful low pulse, dry"
+      },
+      "replaces": "dash",
+      "events": [
+        "SuspicionUp",
+        "Error"
+      ]
+    },
+    {
+      "id": "sfx_furniture_place",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_furniture_place.wav",
+      "duration_seconds": 0.401,
+      "bytes": 35456,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "UOx5XBZtCpJXE7A3HOX5",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.33,
+        "prompt": "Wooden furniture being set down on a dorm floor, soft wooden thunk and small scrape, short"
+      },
+      "replaces": "place",
+      "events": [
+        "DoorTransition"
+      ],
+      "note": "Also dorm furniture placement in the dorm editor"
+    },
+    {
+      "id": "sfx_quiz_correct",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_quiz_correct.wav",
+      "duration_seconds": 0.8,
+      "bytes": 70632,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "zC9Q4zb74UIg3Xc9mqGE",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.67,
+        "prompt": "Quiz correct answer, cheerful bright ascending two-note ding, short, clean"
+      },
+      "replaces": "success",
+      "events": [
+        "SkillUp"
+      ],
+      "note": "Homeroom exam correct answer"
+    },
+    {
+      "id": "sfx_quiz_wrong",
+      "type": "sfx",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/sfx/sfx_quiz_wrong.wav",
+      "duration_seconds": 0.596,
+      "bytes": 52596,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "GcO29GIFg1pP47GuyhAT",
+        "model_id": "eleven_text_to_sound_v3",
+        "credits": 1.67,
+        "prompt": "Quiz wrong answer buzzer, short harsh low game-show error buzz"
+      },
+      "replaces": null,
+      "events": [],
+      "note": "Homeroom exam wrong answer"
+    },
+    {
+      "id": "voice_sam_intro",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_sam_intro.wav",
+      "duration_seconds": 3.988,
+      "bytes": 351808,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "FUEELInJsQwfp3sN6XcL",
+        "model_id": "eleven_v4",
+        "credits": 30,
+        "prompt": "New school, new name. Just gotta act like a normal teenager."
+      },
+      "character": "Sam Reyes (undercover cop, player 1)",
+      "voice": "Liam - Energetic, Social Media Creator",
+      "voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+      "trigger": "Act 1 start / Day 1 in Dorm 204",
+      "line": "New school, new name. Just gotta act like a normal teenager."
+    },
+    {
+      "id": "voice_sam_combat",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_sam_combat.wav",
+      "duration_seconds": 1.965,
+      "bytes": 173368,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "iqZn3flsV1YcpHMeXLyD",
+        "model_id": "eleven_v4",
+        "credits": 23.5,
+        "prompt": "[confident] Alright, let's see what you've got!"
+      },
+      "character": "Sam Reyes",
+      "voice": "Liam - Energetic, Social Media Creator",
+      "voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+      "trigger": "Combat encounter start / heavy attack",
+      "line": "Alright, let's see what you've got!"
+    },
+    {
+      "id": "voice_sam_clue",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_sam_clue.wav",
+      "duration_seconds": 3.235,
+      "bytes": 285414,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "PzIhBcJggYGCZdlw8XaV",
+        "model_id": "eleven_v4",
+        "credits": 23,
+        "prompt": "[curious] Red chalk dust... now that's a lead."
+      },
+      "character": "Sam Reyes",
+      "voice": "Liam - Energetic, Social Media Creator",
+      "voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+      "trigger": "SimSoundEvent.ClueFound",
+      "line": "Red chalk dust... now that's a lead."
+    },
+    {
+      "id": "voice_sam_cover",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_sam_cover.wav",
+      "duration_seconds": 2.017,
+      "bytes": 177952,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "RsXWAaR4VNKf4VYVMjaL",
+        "model_id": "eleven_v4",
+        "credits": 16.5,
+        "prompt": "[relieved] Phew. Cover's holding."
+      },
+      "character": "Sam Reyes",
+      "voice": "Liam - Energetic, Social Media Creator",
+      "voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+      "trigger": "Suspicion drops / wardrobe tie fix / Uncle Lou alibi",
+      "line": "Phew. Cover's holding."
+    },
+    {
+      "id": "voice_lou_briefing",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_lou_briefing.wav",
+      "duration_seconds": 3.356,
+      "bytes": 296032,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "WCTyrFK4PgadPtGPSeBS",
+        "model_id": "eleven_v4",
+        "credits": 33,
+        "prompt": "[whispering] Psst! Over here, kid. Don't look directly at the mop."
+      },
+      "character": "Uncle Lou (handler / janitor)",
+      "voice": "Roger - Laid-Back, Casual, Resonant",
+      "voice_id": "CwhRBWXzGAHq8TQ4Fs17",
+      "trigger": "Milestone Mop Bucket Briefing dialogue, page 1",
+      "line": "Psst! Over here, kid. Don't look directly at the mop."
+    },
+    {
+      "id": "voice_lou_case",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_lou_case.wav",
+      "duration_seconds": 4.738,
+      "bytes": 417914,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "1jkWgyUxLxNZbzfjxbF9",
+        "model_id": "eleven_v4",
+        "credits": 35.5,
+        "prompt": "Chief Vance's badge is gone. Follow the red chalk, and keep your cover."
+      },
+      "character": "Uncle Lou (handler / janitor)",
+      "voice": "Roger - Laid-Back, Casual, Resonant",
+      "voice_id": "CwhRBWXzGAHq8TQ4Fs17",
+      "trigger": "Milestone Mop Bucket Briefing dialogue, page 2",
+      "line": "Chief Vance's badge is gone. Follow the red chalk, and keep your cover."
+    },
+    {
+      "id": "voice_rocco_taunt",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_rocco_taunt.wav",
+      "duration_seconds": 2.943,
+      "bytes": 259606,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "fY1HHZvOxrEr5YgvyR9w",
+        "model_id": "eleven_v4",
+        "credits": 27.5,
+        "prompt": "[mocking] Transfer kid, huh? Let's see what you've got!"
+      },
+      "character": "Rocco Kowalski (varsity bully)",
+      "voice": "Harry - Fierce Warrior",
+      "voice_id": "SOYHLrjzK2X1ezoPC6cr",
+      "trigger": "EarlyBullyAmbush / RooftopShowdown start",
+      "line": "Transfer kid, huh? Let's see what you've got!"
+    },
+    {
+      "id": "voice_rocco_defeat",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_rocco_defeat.wav",
+      "duration_seconds": 5.419,
+      "bytes": 478036,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "dda33CeMywuSKDNYHsTj",
+        "model_id": "eleven_v4",
+        "credits": 29.5,
+        "prompt": "[groaning] Ugh... fine. You've earned my respect, transfer."
+      },
+      "character": "Rocco Kowalski (varsity bully)",
+      "voice": "Harry - Fierce Warrior",
+      "voice_id": "SOYHLrjzK2X1ezoPC6cr",
+      "trigger": "RooftopShowdown victory",
+      "line": "Ugh... fine. You've earned my respect, transfer."
+    },
+    {
+      "id": "voice_viper_taunt",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_viper_taunt.wav",
+      "duration_seconds": 3.084,
+      "bytes": 272018,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "mmrkqxVtzwxwf12nKyyh",
+        "model_id": "eleven_v4",
+        "credits": 25,
+        "prompt": "[menacing] Stay out of Red Chalk business, rookie."
+      },
+      "character": "Victor 'Viper' Crane (Act 1 syndicate boss)",
+      "voice": "Callum - Husky Trickster",
+      "voice_id": "N2lVS1w4EtoT3dr4eOWO",
+      "trigger": "GangHangoutRaid / SchoolFairFinale start",
+      "line": "Stay out of Red Chalk business, rookie."
+    },
+    {
+      "id": "voice_viper_defeat",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_viper_defeat.wav",
+      "duration_seconds": 4.033,
+      "bytes": 355742,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "KEPwZxtT6N72XCYpj2I4",
+        "model_id": "eleven_v4",
+        "credits": 31.5,
+        "prompt": "[angry] This isn't over! The Red Chalk syndicate never forgets!"
+      },
+      "character": "Victor 'Viper' Crane (Act 1 syndicate boss)",
+      "voice": "Callum - Husky Trickster",
+      "voice_id": "N2lVS1w4EtoT3dr4eOWO",
+      "trigger": "SchoolFairFinale victory",
+      "line": "This isn't over! The Red Chalk syndicate never forgets!"
+    },
+    {
+      "id": "voice_mercer_popquiz",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_mercer_popquiz.wav",
+      "duration_seconds": 2.569,
+      "bytes": 226620,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "yONd9Tczuj865IWQ33lH",
+        "model_id": "eleven_v4",
+        "credits": 20,
+        "prompt": "[stern] Pop quiz! Pencils out, everyone."
+      },
+      "character": "Ms. Evelyn Mercer (Homeroom 2B teacher)",
+      "voice": "Matilda - Knowledgable, Professional",
+      "voice_id": "XrExE9yKIg1WjnnlVkGX",
+      "trigger": "Homeroom exam / pop quiz start",
+      "line": "Pop quiz! Pencils out, everyone."
+    },
+    {
+      "id": "voice_mercer_backtoclass",
+      "type": "voice",
+      "file": "src/SchoolRush/Content/audio/elevenlabs/voice/voice_mercer_backtoclass.wav",
+      "duration_seconds": 2.941,
+      "bytes": 259454,
+      "sample_rate": 44100,
+      "channels": 1,
+      "format": "WAV PCM 16-bit",
+      "loop": false,
+      "elevenlabs": {
+        "generation_id": "Boqt7BodWMdqNAWyM1TA",
+        "model_id": "eleven_v4",
+        "credits": 24,
+        "prompt": "[firm] That's enough. Back to class, all of you!"
+      },
+      "character": "Ms. Evelyn Mercer (Homeroom 2B teacher)",
+      "voice": "Matilda - Knowledgable, Professional",
+      "voice_id": "XrExE9yKIg1WjnnlVkGX",
+      "trigger": "Exam end / hallway bell",
+      "line": "That's enough. Back to class, all of you!"
+    }
+  ]
+}

@@ -143,6 +143,8 @@ public sealed class RpgSnapshot
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
     public Act1VictorySummary? Act1Victory { get; set; }
+    /// <summary>Sounds since the last snapshot. The guest runs no simulation, so this is how it hears one.</summary>
+    public List<SimSoundEvent> Sounds { get; set; } = [];
 
     public static RpgSnapshot Pack(GameState state) => new()
     {

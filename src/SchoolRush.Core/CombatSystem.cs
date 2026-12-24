@@ -988,6 +988,7 @@ public static class CombatSystem
                 combat.TotalEnemiesDefeated++;
                 SpawnParticles(combat, enemy.WorldX, enemy.WorldY, 18, "#E8B854");
                 RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.9f, "KO!", "#7FD87E");
+                events.Add(SimSoundEvent.EnemyKo);
             }
             else if (enemy.Archetype == EnemyArchetype.ViperCraneBoss)
             {
@@ -1093,7 +1094,11 @@ public static class CombatSystem
                     if (distToTarget > 0.1f) enemy.Facing = ActorMotion.FacingFor(tx - enemy.WorldX, ty - enemy.WorldY);
                 }
                 if (enemy.StateTimer > 0f) break;
-                if (CombatShapes.IsDash(enemy.PendingMove)) BeginEnemyDash(combat, zone, colliders, enemy);
+                if (CombatShapes.IsDash(enemy.PendingMove))
+                {
+                    BeginEnemyDash(combat, zone, colliders, enemy);
+                    events.Add(SimSoundEvent.EnemyDash);
+                }
                 else
                 {
                     ExecuteEnemyMove(state, combat, zone, colliders, enemy, activePlayers, events);
@@ -1428,7 +1433,11 @@ public static class CombatSystem
                             enemy.SlowTimer = Math.Max(enemy.SlowTimer, 1.2f);
                             DamageEnemy(enemy, 7f);
                             RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.6f, "-7 STINK", "#7FD87E");
-                            if (!enemy.IsAlive) combat.TotalEnemiesDefeated++;
+                            if (!enemy.IsAlive)
+                            {
+                                combat.TotalEnemiesDefeated++;
+                                events.Add(SimSoundEvent.EnemyKo);
+                            }
                         }
                     }
                 }

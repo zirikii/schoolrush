@@ -9,10 +9,15 @@ public static class SuspicionSystem
     public static bool Add(GameState state, float rawAmount, string reason, List<SimSoundEvent>? events = null)
     {
         if (rawAmount <= 0f) return false;
+        events?.Add(SimSoundEvent.SuspicionUp);
+        return Raise(state, rawAmount, reason, events);
+    }
+
+    private static bool Raise(GameState state, float rawAmount, string reason, List<SimSoundEvent>? events)
+    {
         var blazerMult = SchoolLifeSystems.HasItem(state, "disguise_blazer") ? 0.80f : 1.0f;
         var scaled = rawAmount * SkillSystem.SuspicionGainMultiplier(SkillSystem.GetLevel(state, SkillId.Stealth)) * blazerMult;
         state.Suspicion = Math.Clamp(state.Suspicion + scaled, 0f, Constants.MaxSuspicion);
-        events?.Add(SimSoundEvent.SuspicionUp);
         if (state.Suspicion >= Constants.MaxSuspicion)
         {
             HandleCoverBlown(state, reason, events);
@@ -37,7 +42,8 @@ public static class SuspicionSystem
         if (dt <= 0f) return false;
         if (anyPlayerOutPastCurfew)
         {
-            return Add(state, Constants.CurfewSuspicionPerSec * dt, "Caught wandering past 22:00 curfew", events);
+            // Runs every tick, so it stays quiet; the curfew warning has already sounded the alert.
+            return Raise(state, Constants.CurfewSuspicionPerSec * dt, "Caught wandering past 22:00 curfew", events);
         }
 
         var decay = allPlayersInSafeZone ? Constants.SafeZoneSuspicionDecayPerSec : Constants.BaseSuspicionDecayPerSec;

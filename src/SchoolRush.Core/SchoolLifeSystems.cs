@@ -300,12 +300,12 @@ public static class SchoolLifeSystems
             exam.Feedback = "Correct! Ms. Mercer gives an approving nod.";
             SkillSystem.AwardXp(state, SkillId.Academics, 14, events);
             SuspicionSystem.Reduce(state, 2f);
-            events?.Add(SimSoundEvent.Interact);
+            events?.Add(SimSoundEvent.QuizCorrect);
         }
         else
         {
             exam.Feedback = $"Oops! Correct answer was '{exam.CurrentQuestion.Choices[exam.CurrentQuestion.CorrectIndex]}'.";
-            events?.Add(SimSoundEvent.Error);
+            events?.Add(SimSoundEvent.QuizWrong);
         }
 
         AdvanceExamQuestion(state, exam, events);
@@ -340,6 +340,7 @@ public static class SchoolLifeSystems
                     exam.CheatsSucceeded++;
                     exam.Feedback = "Slick sleeve-peek while Ms. Mercer faced the chalkboard! (+10 Stealth)";
                     SkillSystem.AwardXp(state, SkillId.Stealth, 10, events);
+                    events?.Add(SimSoundEvent.QuizCorrect);
                     AdvanceExamQuestion(state, exam, events);
                     return true;
                 }
@@ -368,6 +369,7 @@ public static class SchoolLifeSystems
                     exam.Feedback = "Note passed cleanly via paper airplane! (+10 Stealth, +8 Charm)";
                     SkillSystem.AwardXp(state, SkillId.Stealth, 10, events);
                     SkillSystem.AwardXp(state, SkillId.Charm, 8, events);
+                    events?.Add(SimSoundEvent.QuizCorrect);
                     AdvanceExamQuestion(state, exam, events);
                     return true;
                 }
@@ -523,12 +525,12 @@ public static class SchoolLifeSystems
         {
             drill.Hits++;
             drill.Feedback = $"Great timing! ({drill.Hits}/3)";
-            events?.Add(SimSoundEvent.Interact);
+            events?.Add(SimSoundEvent.QuizCorrect);
         }
         else
         {
             drill.Feedback = "Just off beat - keep going!";
-            events?.Add(SimSoundEvent.Error);
+            events?.Add(SimSoundEvent.QuizWrong);
         }
 
         drill.StepIndex++;

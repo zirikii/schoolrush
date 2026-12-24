@@ -158,7 +158,12 @@ public enum SimSoundEvent
     GadgetThrow,
     EnemyHit,
     PlayerHurt,
-    BossVictory
+    BossVictory,
+    EnemyKo,
+    EnemyDash,
+    FurniturePlaced,
+    QuizCorrect,
+    QuizWrong
 }
 
 public readonly record struct RpgInputState(
