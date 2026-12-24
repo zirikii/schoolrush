@@ -36,6 +36,8 @@ public static class SaveSystem
                 // Saves from before the customizer always showed the two drawn characters.
                 foreach (var player in loaded.Players) player.Appearance = PlayerAppearance.DefaultFor(player.PlayerId);
             }
+            // Half a scene cannot be picked up again, because its people and lines are not all in the save.
+            if (loaded.Scene is { } scene) SceneDirector.Start(loaded, scene.Id, scene.LeaderId);
             loaded.SaveVersion = Math.Max(loaded.SaveVersion, Constants.SaveSchemaVersion);
             return loaded;
         }

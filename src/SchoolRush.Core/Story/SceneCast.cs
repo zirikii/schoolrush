@@ -1,0 +1,66 @@
+namespace SchoolRush.Core;
+
+/// <summary>Who can speak or stand in a scene, by the short key the scripts use.</summary>
+public static class SceneCast
+{
+    /// <summary>The player who leads the scene, and their co-op partner.</summary>
+    public const string You = "you";
+    public const string Partner = "partner";
+
+    public const string Lou = "lou";
+    public const string LouRadio = "lou_radio";
+    public const string Mercer = "mercer";
+    public const string Pembrook = "pembrook";
+    public const string Nadia = "nadia";
+    public const string Victor = "victor";
+    public const string Vance = "vance";
+    public const string Kid = "kid";
+    public const string TubaPlayer = "tuba_player";
+    public const string Drummer = "drummer";
+    public const string Trumpeter = "trumpeter";
+    public const string Thief = "thief";
+    public const string Stand = "stand";
+    public const string Trunk = "trunk";
+
+    public static readonly CastLook Mascot = new(CastSheet.Story, 0);
+    public static readonly CastLook VictorLook = new(CastSheet.Story, 6);
+
+    public sealed record Member(string Name, string Role, CastLook Look, NpcId? Npc = null);
+
+    public static CastLook LookOf(SetPiece piece) => new(CastSheet.SetPiece, (int)piece);
+
+    public static Member Get(string key) => key switch
+    {
+        Lou => new("Uncle Lou", "Handler / Janitor", new(CastSheet.Act1, 2), NpcId.UncleLou),
+        LouRadio => new("Uncle Lou", "On the radio", new(CastSheet.Act1, 2)),
+        Mercer => new("Ms. Mercer", "Homeroom Teacher", new(CastSheet.Act1, 3), NpcId.MsMercer),
+        Pembrook => new("Mr. Pembrook", "Dorm Warden", new(CastSheet.Act1, 6), NpcId.MrPembrook),
+        Nadia => new("Nadia Al-Mansoor", "Welcome Committee (all of it)", new(CastSheet.Act1, 8), NpcId.Nadia),
+        Victor => new("Victor Crane", "Senior", VictorLook, NpcId.ViperCrane),
+        Vance => new("Chief Vance", "Chief of Police", new(CastSheet.Story, 5)),
+        Kid => new("Small Visitor", "Age seven", new(CastSheet.Story, 7)),
+        TubaPlayer => new("Tuba Player", "Marching band", new(CastSheet.Story, 2)),
+        Drummer => new("Drummer", "Marching band", new(CastSheet.Story, 3)),
+        Trumpeter => new("Trumpeter", "Marching band", new(CastSheet.Story, 4)),
+        Thief => new("???", "", new(CastSheet.Story, 1)),
+        Stand => new("", "", LookOf(SetPiece.BadgeStand)),
+        Trunk => new("", "", LookOf(SetPiece.Trunk)),
+        _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+    };
+
+    /// <summary>
+    /// How the players know someone so far. Everyone thinks Victor Crane is a helpful senior until they find him in
+    /// the Red Chalk shed.
+    /// </summary>
+    public static (string Name, string Role, CastLook Look) KnownAs(GameState state, NpcState npc)
+    {
+        if (npc.Id != NpcId.ViperCrane || IsViperUnmasked(state)) return (npc.Name, npc.Role, new(CastSheet.Act1, npc.SpriteRow));
+        var victor = Get(Victor);
+        return (victor.Name, victor.Role, victor.Look);
+    }
+
+    public const string ViperUnmaskedFlag = "viper_unmasked";
+
+    public static bool IsViperUnmasked(GameState state) =>
+        state.WorldFlags.Contains(ViperUnmaskedFlag) || CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead);
+}

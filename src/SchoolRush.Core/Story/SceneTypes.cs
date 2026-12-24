@@ -1,0 +1,143 @@
+using System.Text.Json.Serialization;
+
+namespace SchoolRush.Core;
+
+public enum SceneId
+{
+    CivicDay,
+    StudentId,
+    TheGate,
+    PelicanBriefing
+}
+
+/// <summary>What fills the screen behind a scene: the zone the players stand in, or the Chief's video call.</summary>
+public enum SceneBackdrop { World, VideoCall }
+
+/// <summary>What every player wears for a scene instead of their own clothes.</summary>
+public enum SceneCostume { None, Mascot }
+
+public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars }
+
+/// <summary>Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear.</summary>
+public enum CastSheet { Act1, School, Story, SetPiece }
+
+public readonly record struct CastLook(CastSheet Sheet, int Row);
+
+/// <summary>The order of the 64x64 pictures in the last row of Content/act1-story.png.</summary>
+public enum SetPiece { BadgeStand, EmptyStand, FallenMascot, Trunk }
+
+/// <summary>Someone or something on stage for a scene. A regular on stage hides their everyday self.</summary>
+public sealed class SceneActor
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public CastLook Look { get; set; }
+    public NpcId? Npc { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public Direction Facing { get; set; } = Direction.S;
+    public float WalkPhase { get; set; }
+    public float Speed { get; set; }
+    public List<ScenePoint> Path { get; set; } = [];
+    /// <summary>Whether players walk around it, like they do around any bystander.</summary>
+    public bool InTheWay { get; set; } = true;
+}
+
+public readonly record struct ScenePoint(float X, float Y);
+
+public sealed class SceneEffect
+{
+    public SceneEffectKind Kind { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Age { get; set; }
+    public float Duration { get; set; } = 1f;
+}
+
+/// <summary>
+/// The story scene being played, shared by both players. It holds everything needed to draw it, because a
+/// co-op guest only sees snapshots. A save made mid-scene starts that scene again.
+/// </summary>
+public sealed class SceneState
+{
+    public SceneId Id { get; set; }
+    /// <summary>Whoever started the talk. They turn the pages and make the choices.</summary>
+    public int LeaderId { get; set; }
+    public int Beat { get; set; }
+    public bool BeatEntered { get; set; }
+    public float BeatTime { get; set; }
+    public List<SceneActor> Actors { get; set; } = [];
+    public List<SceneEffect> Effects { get; set; } = [];
+    public SceneBackdrop Backdrop { get; set; }
+    public SceneCostume Costume { get; set; }
+    public bool PlayersFallen { get; set; }
+    public bool ShowsSuspicion { get; set; }
+    public string? Goal { get; set; }
+    /// <summary>How far along a timed goal is, from 0 to 1, or null when it has no timer.</summary>
+    public float? GoalProgress { get; set; }
+    public string? Caption { get; set; }
+    public string? CaptionDetail { get; set; }
+    public float CaptionTime { get; set; }
+
+    [JsonIgnore]
+    public int HeldVertical { get; set; }
+
+    public SceneActor? Find(string key) => Actors.FirstOrDefault(a => a.Key == key);
+
+    /// <summary>Whether one of the regulars is on stage, so their everyday self should not be seen as well.</summary>
+    public bool Has(NpcId id) => Actors.Any(a => a.Npc == id);
+}
+
+/// <summary>One step of a scene. <see cref="When"/> leaves the step out for players who chose differently.</summary>
+public abstract record SceneBeat
+{
+    public Func<GameState, bool>? When { get; init; }
+}
+
+/// <summary>One line of dialogue. {name} and {first} become the leader's name, and {partner} the other player's.</summary>
+public sealed record Say(string Who, string Text) : SceneBeat
+{
+    public VoiceLine? Voice { get; init; }
+}
+
+public sealed record SceneChoice(string Text, string Flag);
+
+/// <summary>A line the leader answers. The answer is kept as a world flag, so later scenes can bring it up.</summary>
+public sealed record Choose(string Who, string Text, params SceneChoice[] Options) : SceneBeat;
+
+/// <summary>Changes the stage at once. It also runs when the scene is skipped, so consequences belong here.</summary>
+public sealed record Act(Action<SceneStage> Do) : SceneBeat;
+
+/// <summary>
+/// Sends someone along a path. The scene carries on meanwhile unless <see cref="Wait"/> is set. With no path it
+/// only waits for a walk that has already started.
+/// </summary>
+public sealed record Walk(string Who, params ScenePoint[] Path) : SceneBeat
+{
+    public float Speed { get; init; } = 3.4f;
+    public bool Wait { get; init; }
+}
+
+public sealed record Pause(float Seconds) : SceneBeat;
+
+/// <summary>Gives the players control until the goal is met.</summary>
+public sealed record Explore(string Goal, Func<SceneStage, bool> Done) : SceneBeat
+{
+    public float Pace { get; init; } = 1f;
+    public Action<SceneStage, float>? EachTick { get; init; }
+}
+
+/// <summary>Gives the players control until one of them talks to someone. That player leads from then on.</summary>
+public sealed record TalkTo(string Goal, string Who) : SceneBeat
+{
+    public float Pace { get; init; } = 1f;
+    public Action<SceneStage, float>? EachTick { get; init; }
+}
+
+/// <summary>Everyone has to let go of the movement keys for a while. Fidgeting starts the wait again.</summary>
+public sealed record HoldStill(string Goal, float Seconds) : SceneBeat;
+
+/// <summary>Opens the student ID form for every player and waits until all of them have filled it in.</summary>
+public sealed record FillInStudentId : SceneBeat;
+
+public sealed record SceneScript(MusicTrack Music, SceneId? Next, IReadOnlyList<SceneBeat> Beats);

@@ -1,0 +1,315 @@
+namespace SchoolRush.Core;
+
+/// <summary>Runs story scenes. While one is on, it replaces the ordinary world step, so the clock and patrols wait.</summary>
+public static class SceneDirector
+{
+    public const float CaptionSeconds = 4f;
+    /// <summary>A line stays up at least this long, so one press never turns two pages.</summary>
+    private const float MinimumLineSeconds = 0.12f;
+    /// <summary>Longer for choices, so mashing through the talk cannot pick an answer.</summary>
+    public const float MinimumChoiceSeconds = 0.4f;
+    private const float LetGoSeconds = 0.6f;
+
+    /// <summary>Opens a new campaign on Civic Day. The scenes end in the dorm on Monday morning, where the campaign starts without them.</summary>
+    public static void StartOpening(GameState state) => Start(state, SceneId.CivicDay, leaderId: 0);
+
+    /// <summary>World flag for a campaign whose opening has been played.</summary>
+    public const string OpeningDoneFlag = "opening_done";
+
+    public static void Start(GameState state, SceneId id, int leaderId)
+    {
+        state.ActiveDialogueByPlayer.Clear();
+        state.SchoolLife.ActiveByPlayer.Clear();
+        state.Scene = new SceneState { Id = id, LeaderId = leaderId };
+    }
+
+    public static MusicTrack MusicFor(SceneState scene) => SceneLibrary.Get(scene.Id).Music;
+
+    public static void Step(GameState state, IReadOnlyDictionary<int, RpgInputState> inputs, float dt, List<SimSoundEvent> events)
+    {
+        if (state.Scene is not { } scene) return;
+        if (inputs.GetValueOrDefault(scene.LeaderId).SkipPressed)
+        {
+            events.Add(SimSoundEvent.DialogueAdvance);
+            Skip(state);
+            return;
+        }
+        var stage = new SceneStage(state, scene, events);
+        scene.CaptionTime = Math.Max(0f, scene.CaptionTime - dt);
+        foreach (var effect in scene.Effects) effect.Age += dt;
+        scene.Effects.RemoveAll(e => e.Age >= e.Duration);
+        foreach (var actor in scene.Actors) StepActor(actor, dt);
+
+        scene.BeatTime += dt;
+        while (state.Scene == scene && RunBeat(stage, inputs, dt)) Advance(stage);
+    }
+
+    /// <summary>
+    /// Fast-forwards to the next choice, the ID form or the end of the scene. Everything the scene changes still happens.
+    /// </summary>
+    public static void Skip(GameState state)
+    {
+        if (state.Scene is not { } scene) return;
+        // The sounds of a whole scene at once would only be noise.
+        var stage = new SceneStage(state, scene, []);
+        while (state.Scene == scene)
+        {
+            var beat = Current(scene);
+            if (Applies(state, beat))
+            {
+                if (!scene.BeatEntered) Enter(stage, beat);
+                if (beat is Choose or FillInStudentId) return;
+                if (beat is Walk walk) FinishWalk(stage, walk.Who);
+            }
+            Advance(stage);
+        }
+    }
+
+    /// <summary>Lets the host carry on alone when the co-op partner's connection drops mid-scene.</summary>
+    public static void PartnerLeft(GameState state)
+    {
+        if (state.Scene is not { } scene) return;
+        scene.LeaderId = 0;
+        if (state.SchoolLife.ActiveByPlayer.ContainsKey(1)) SchoolLifeSystems.CloseSession(state, 1);
+    }
+
+    /// <summary>The person a player can talk to right now, while a scene is waiting for that.</summary>
+    public static InteractablePrompt? Prompt(GameState state, int playerId)
+    {
+        if (state.Scene is not { } scene || Current(scene) is not TalkTo talk || scene.Find(talk.Who) is not { } actor) return null;
+        if (SceneStage.Distance(state.GetPlayer(playerId), actor.X, actor.Y) > Constants.InteractRadius) return null;
+        return new InteractablePrompt { Label = $"[Space] Talk to {actor.Name}", WorldX = actor.X, WorldY = actor.Y, IsNpc = true, NpcId = actor.Npc };
+    }
+
+    private static SceneBeat Current(SceneState scene) => SceneLibrary.Get(scene.Id).Beats[scene.Beat];
+
+    private static bool Applies(GameState state, SceneBeat beat) => beat.When == null || beat.When(state);
+
+    /// <summary>Returns true once the beat is over.</summary>
+    private static bool RunBeat(SceneStage stage, IReadOnlyDictionary<int, RpgInputState> inputs, float dt)
+    {
+        var (state, scene) = (stage.State, stage.Scene);
+        var beat = Current(scene);
+        if (!Applies(state, beat)) return true;
+        if (!scene.BeatEntered) Enter(stage, beat);
+        var lead = inputs.GetValueOrDefault(scene.LeaderId);
+
+        switch (beat)
+        {
+            case Say:
+                if (!lead.InteractPressed || scene.BeatTime < MinimumLineSeconds) return false;
+                stage.Events.Add(SimSoundEvent.DialogueAdvance);
+                return true;
+
+            case Choose choose:
+                return StepChoice(stage, choose, lead);
+
+            case Act:
+                return true;
+
+            case Walk walk:
+                return !walk.Wait || stage.Actor(walk.Who).Path.Count == 0;
+
+            case Pause pause:
+                return scene.BeatTime >= pause.Seconds;
+
+            case Explore explore:
+                MovePlayers(stage, inputs, explore.Pace, dt);
+                explore.EachTick?.Invoke(stage, dt);
+                return explore.Done(stage);
+
+            case TalkTo talk:
+                MovePlayers(stage, inputs, talk.Pace, dt);
+                talk.EachTick?.Invoke(stage, dt);
+                foreach (var player in stage.Players)
+                {
+                    if (!inputs.GetValueOrDefault(player.PlayerId).InteractPressed || Prompt(state, player.PlayerId) == null) continue;
+                    scene.LeaderId = player.PlayerId;
+                    stage.Events.Add(SimSoundEvent.Interact);
+                    return true;
+                }
+                return false;
+
+            case HoldStill hold:
+                return StepHoldStill(stage, hold, inputs, dt);
+
+            case FillInStudentId:
+                return stage.Players.All(p => !SchoolLifeSystems.HasActiveSession(state, p.PlayerId));
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(stage), beat, null);
+        }
+    }
+
+    private static void Enter(SceneStage stage, SceneBeat beat)
+    {
+        var (state, scene) = (stage.State, stage.Scene);
+        scene.BeatEntered = true;
+        switch (beat)
+        {
+            case Say say:
+                Speak(stage, say.Who, say.Text, say.Voice, []);
+                return;
+            case Choose choose:
+                Speak(stage, choose.Who, choose.Text, null, choose.Options.Select(o => WithNames(state, scene, o.Text)).ToList());
+                return;
+            case Act act:
+                act.Do(stage);
+                return;
+            case Walk walk:
+                if (walk.Path.Length == 0) return;
+                var walker = stage.Actor(walk.Who);
+                (walker.Path, walker.Speed) = ([.. walk.Path], walk.Speed);
+                return;
+            case Explore explore:
+                scene.Goal = explore.Goal;
+                return;
+            case TalkTo talk:
+                scene.Goal = talk.Goal;
+                return;
+            case HoldStill hold:
+                (scene.Goal, scene.GoalProgress) = (hold.Goal, 0f);
+                return;
+            case FillInStudentId:
+                foreach (var player in stage.Players) CharacterCustomization.Open(state, player.PlayerId);
+                return;
+            case Pause:
+                return;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(beat), beat, null);
+        }
+    }
+
+    private static void Advance(SceneStage stage)
+    {
+        var (state, scene) = (stage.State, stage.Scene);
+        state.ActiveDialogueByPlayer.Clear();
+        foreach (var player in state.Players) player.WalkPhase = 0f;
+        (scene.BeatEntered, scene.BeatTime, scene.Goal, scene.GoalProgress) = (false, 0f, null, null);
+        scene.Beat++;
+        var script = SceneLibrary.Get(scene.Id);
+        if (scene.Beat < script.Beats.Count) return;
+
+        foreach (var player in state.Players) player.Stamina = player.MaxStamina;
+        if (script.Next is { } next) Start(state, next, scene.LeaderId);
+        else state.Scene = null;
+        RpgSimulation.RefreshNpcSchedules(state);
+    }
+
+    private static void Speak(SceneStage stage, string who, string text, VoiceLine? voice, List<string> choices)
+    {
+        var (state, scene) = (stage.State, stage.Scene);
+        var member = who switch
+        {
+            SceneCast.You => PlayerAsMember(stage.Leader, scene),
+            SceneCast.Partner => PlayerAsMember(stage.Players.First(p => p.PlayerId != scene.LeaderId), scene),
+            _ => SceneCast.Get(who)
+        };
+        var line = new DialogueState
+        {
+            Speaker = member.Name,
+            Role = member.Role,
+            Look = member.Look,
+            Pages = [WithNames(state, scene, text)],
+            Voice = voice,
+            LeaderId = scene.LeaderId,
+            Choices = choices
+        };
+        foreach (var player in stage.Players) state.ActiveDialogueByPlayer[player.PlayerId] = line;
+    }
+
+    private static SceneCast.Member PlayerAsMember(PlayerState player, SceneState scene) => scene switch
+    {
+        { Costume: SceneCostume.Mascot } => new(player.Name, "Inside the police mascot", SceneCast.Mascot),
+        { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, "Junior officer", new(CastSheet.Act1, player.PlayerId)),
+        _ => new(player.Name, "New student", new(CastSheet.Act1, player.PlayerId))
+    };
+
+    private static string WithNames(GameState state, SceneState scene, string text)
+    {
+        var name = state.GetPlayer(scene.LeaderId).Name;
+        var partner = state.Players.FirstOrDefault(p => p.PlayerId != scene.LeaderId)?.Name;
+        return text.Replace("{partner}", partner).Replace("{name}", name).Replace("{first}", name.Split(' ')[0]);
+    }
+
+    private static bool StepChoice(SceneStage stage, Choose choose, RpgInputState lead)
+    {
+        var (state, scene) = (stage.State, stage.Scene);
+        if (RpgSimulation.GetDialogue(state, scene.LeaderId) is not { } line) return true;
+
+        var vertical = (lead.Down ? 1 : 0) - (lead.Up ? 1 : 0);
+        if (vertical != 0 && vertical != scene.HeldVertical)
+        {
+            line.ChoiceIndex = (line.ChoiceIndex + vertical + choose.Options.Length) % choose.Options.Length;
+            stage.Events.Add(SimSoundEvent.DialogueAdvance);
+        }
+        scene.HeldVertical = vertical;
+
+        if (scene.BeatTime < MinimumChoiceSeconds) return false;
+        var picked = lead.HotbarSelect >= 0 && lead.HotbarSelect < choose.Options.Length ? lead.HotbarSelect
+            : lead.InteractPressed ? line.ChoiceIndex
+            : -1;
+        if (picked < 0) return false;
+        foreach (var option in choose.Options) state.WorldFlags.Remove(option.Flag);
+        state.WorldFlags.Add(choose.Options[picked].Flag);
+        stage.Events.Add(SimSoundEvent.Interact);
+        return true;
+    }
+
+    private static bool StepHoldStill(SceneStage stage, HoldStill hold, IReadOnlyDictionary<int, RpgInputState> inputs, float dt)
+    {
+        var scene = stage.Scene;
+        // Whoever was still walking when the teacher looked over gets a moment to stop.
+        if (scene.BeatTime < LetGoSeconds) return false;
+        if (stage.Players.Any(p => inputs.GetValueOrDefault(p.PlayerId) is { Up: true } or { Down: true } or { Left: true } or { Right: true }))
+        {
+            if (scene.GoalProgress > 0f)
+            {
+                stage.RaiseSuspicion(4f);
+                stage.Effect(SceneEffectKind.Alert, stage.Leader.WorldX, stage.Leader.WorldY - 1.7f, 0.7f);
+            }
+            scene.GoalProgress = 0f;
+            return false;
+        }
+        scene.GoalProgress = Math.Min(1f, (scene.GoalProgress ?? 0f) + dt / hold.Seconds);
+        return scene.GoalProgress >= 1f;
+    }
+
+    private static void MovePlayers(SceneStage stage, IReadOnlyDictionary<int, RpgInputState> inputs, float pace, float dt)
+    {
+        foreach (var player in stage.Players)
+            RpgSimulation.WalkPlayer(stage.State, player, inputs.GetValueOrDefault(player.PlayerId), dt, pace);
+    }
+
+    private static void StepActor(SceneActor actor, float dt)
+    {
+        var left = actor.Speed * dt;
+        var (fromX, fromY) = (actor.X, actor.Y);
+        while (actor.Path.Count > 0 && left > 0f)
+        {
+            var to = actor.Path[0];
+            var (dx, dy) = (to.X - actor.X, to.Y - actor.Y);
+            var distance = CombatSystem.Hypot(dx, dy);
+            if (distance > 0.001f) actor.Facing = ActorMotion.FacingFor(dx, dy);
+            if (distance <= left)
+            {
+                (actor.X, actor.Y) = (to.X, to.Y);
+                actor.Path.RemoveAt(0);
+                left -= distance;
+                continue;
+            }
+            actor.X += dx / distance * left;
+            actor.Y += dy / distance * left;
+            left = 0f;
+        }
+        actor.WalkPhase = ActorMotion.AdvanceWalk(actor.WalkPhase, fromX, fromY, actor.X, actor.Y);
+    }
+
+    private static void FinishWalk(SceneStage stage, string who)
+    {
+        var actor = stage.Actor(who);
+        if (actor.Path.Count == 0) return;
+        (actor.X, actor.Y) = (actor.Path[^1].X, actor.Path[^1].Y);
+        actor.Path.Clear();
+    }
+}

@@ -1625,7 +1625,7 @@ public static class CombatSystem
 
             case CombatEncounterId.RooftopShowdown:
                 CaseBoard.AddClue(state, "viper_shed", "Rocco's Shed Key",
-                    "After a clean Rooftop Showdown, Rocco handed over the hedge-gate key to Viper Crane's Red Chalk Hangout.",
+                    "After a clean Rooftop Showdown, Rocco handed over the hedge-gate key to Viper's Red Chalk Hangout.",
                     ZoneId.Rooftop, leadId, events);
                 state.WorldFlags.Add("shed_gate_unlocked");
                 state.WorldFlags.Add("rocco_ally");
@@ -1637,7 +1637,7 @@ public static class CombatSystem
                 RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Rooftop Ally", 11,
                 [
                     "You actually countered my Willow Suplex?! *Bows dramatically* Respect! Nobody's stood toe-to-toe with me since sophomore year!",
-                    "Take this rusty iron key - Victor 'Viper' Crane and the Red Chalk Syndicate are hiding in the boiler shed behind the Courtyard east hedge.",
+                    "Take this rusty iron key - somebody called Viper and his Red Chalk Syndicate are hiding in the boiler shed behind the Courtyard east hedge.",
                     "From now on, Brick Kowalski has your back! (+20% Combat training XP & Courtyard Shed Gate unlocked!)"
                 ]);
                 break;

@@ -47,6 +47,8 @@ public sealed class GameSettings
     public bool Maximized { get; set; }
     public bool Fullscreen { get; set; }
     public Dictionary<GameAction, string> Bindings { get; set; } = DefaultBindings();
+    /// <summary>Story scenes played to the end on this computer. Only these offer to be skipped.</summary>
+    public HashSet<SceneId> SeenScenes { get; set; } = [];
 
     public static Dictionary<GameAction, string> DefaultBindings() => new()
     {
@@ -115,6 +117,7 @@ public sealed class GameSettings
     {
         var loaded = JsonSerializer.Deserialize<GameSettings>(json, JsonOptions) ?? new GameSettings();
         loaded.Bindings ??= DefaultBindings();
+        loaded.SeenScenes ??= [];
         loaded.Clamp();
         return loaded;
     }

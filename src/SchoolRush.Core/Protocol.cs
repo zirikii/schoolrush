@@ -71,6 +71,7 @@ public sealed class NetMessage
     public bool? Block { get; set; }
     public bool? Gadget { get; set; }
     public int? HotbarSelect { get; set; }
+    public bool? Skip { get; set; }
     public RpgSnapshot? Snapshot { get; set; }
     public DormRequest? Dorm { get; set; }
     public AppearanceRequest? Look { get; set; }
@@ -89,7 +90,8 @@ public sealed class NetMessage
         HeavyAttack == true,
         Block == true,
         Gadget == true,
-        HotbarSelect ?? -1);
+        HotbarSelect ?? -1,
+        Skip == true);
 
     public static NetMessage FromInput(int playerId, RpgInputState input) => new()
     {
@@ -108,7 +110,8 @@ public sealed class NetMessage
         HeavyAttack = input.HeavyAttackPressed,
         Block = input.BlockHeld,
         Gadget = input.GadgetPressed,
-        HotbarSelect = input.HotbarSelect >= 0 ? input.HotbarSelect : null
+        HotbarSelect = input.HotbarSelect >= 0 ? input.HotbarSelect : null,
+        Skip = input.SkipPressed
     };
 }
 
@@ -142,6 +145,7 @@ public sealed class RpgSnapshot
     public bool GuestCustomizing { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
+    public SceneState? Scene { get; set; }
     public Act1VictorySummary? Act1Victory { get; set; }
     /// <summary>Sounds since the last snapshot. The guest runs no simulation, so this is how it hears one.</summary>
     public List<SimSoundEvent> Sounds { get; set; } = [];
@@ -172,6 +176,7 @@ public sealed class RpgSnapshot
         GuestCustomizing = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.Customizer },
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
+        Scene = state.Scene,
         Act1Victory = state.Act1Victory
     };
 
@@ -211,6 +216,7 @@ public sealed class RpgSnapshot
         state.ActiveDialogueByPlayer[1] = GuestDialogue;
         state.ActiveEncounterId = ActiveEncounterId;
         state.Combat = Combat;
+        state.Scene = Scene;
         state.Act1Victory = Act1Victory;
     }
 }

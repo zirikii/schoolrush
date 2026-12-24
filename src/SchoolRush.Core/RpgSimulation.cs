@@ -105,6 +105,12 @@ public static class RpgSimulation
             return;
         }
 
+        if (state.Scene != null)
+        {
+            SceneDirector.Step(state, inputs, dt, events);
+            return;
+        }
+
         var prevHour = state.Clock.Hour;
         var soloTalking = state.Mode == MultiplayerMode.Solo && HasActiveDialogue(state, 0);
         var inCombat = state.Combat is { Active: true };
@@ -267,6 +273,8 @@ public static class RpgSimulation
             CurfewStealth.OnPlayerExitedHallwayAtCurfew(state, player, portal.TargetZone, events);
         }
 
+        if (portal.TargetZone == ZoneId.GangHangout) state.WorldFlags.Add(SceneCast.ViperUnmaskedFlag);
+
         if (portal.TargetZone == ZoneId.DormRoom && DormCustomization.ShouldTriggerSurpriseInspection(state))
         {
             DormCustomization.RunSurpriseInspection(state, player.PlayerId, attemptCharmTalk: true, events);
@@ -286,6 +294,7 @@ public static class RpgSimulation
 
     public static InteractablePrompt? FindNearbyInteractable(GameState state, int playerId)
     {
+        if (state.Scene != null) return SceneDirector.Prompt(state, playerId);
         var player = state.GetPlayer(playerId);
         var zone = WillowCreekWorld.GetZone(player.Zone);
         InteractablePrompt? best = null;
@@ -422,18 +431,29 @@ public static class RpgSimulation
 
     private static void StepPlayer(GameState state, PlayerState player, RpgInputState input, float dt, List<SimSoundEvent> events)
     {
-        var walkPhase = player.WalkPhase;
-        player.WalkPhase = 0f;
-        if (SchoolLifeSystems.HasActiveSession(state, player.PlayerId)) return;
-
-        if (input.InteractPressed)
+        var busy = SchoolLifeSystems.HasActiveSession(state, player.PlayerId);
+        if (busy || input.InteractPressed || HasActiveDialogue(state, player.PlayerId))
         {
-            Interact(state, player.PlayerId, events);
+            player.WalkPhase = 0f;
+            if (!busy && input.InteractPressed) Interact(state, player.PlayerId, events);
             return;
         }
 
-        if (HasActiveDialogue(state, player.PlayerId)) return;
+        if (!WalkPlayer(state, player, input, dt) || player.PortalCooldown > 0f) return;
+        var footBox = WorldGeometry.FootBox(player.WorldX, player.WorldY);
+        foreach (var portal in WillowCreekWorld.GetZone(player.Zone).Portals)
+        {
+            if (!footBox.Intersects(portal.TriggerRect)) continue;
+            TryTransferZone(state, player, portal, events);
+            return;
+        }
+    }
 
+    /// <summary>Moves one player by their movement keys and returns whether any were held. Pace scales their speed.</summary>
+    public static bool WalkPlayer(GameState state, PlayerState player, RpgInputState input, float dt, float pace = 1f)
+    {
+        var walkPhase = player.WalkPhase;
+        player.WalkPhase = 0f;
         player.IsSneaking = input.Sneak;
         var dx = (input.Right ? 1f : 0f) - (input.Left ? 1f : 0f);
         var dy = (input.Down ? 1f : 0f) - (input.Up ? 1f : 0f);
@@ -447,9 +467,9 @@ public static class RpgSimulation
             dx /= len;
             dy /= len;
             var sprinting = !player.IsSneaking && input.Sprint && player.Stamina > 2f;
-            var speed = player.IsSneaking
+            var speed = pace * (player.IsSneaking
                 ? Constants.PlayerWalkSpeed * 0.62f
-                : (sprinting ? Constants.PlayerSprintSpeed : Constants.PlayerWalkSpeed);
+                : (sprinting ? Constants.PlayerSprintSpeed : Constants.PlayerWalkSpeed));
             if (sprinting) player.Stamina = Math.Max(0f, player.Stamina - Constants.SprintStaminaPerSec * dt);
             else player.Stamina = Math.Min(player.MaxStamina, player.Stamina + Constants.StaminaRegenPerSec * 0.45f * dt);
 
@@ -460,25 +480,13 @@ public static class RpgSimulation
             player.Facing = Math.Abs(dx) >= Math.Abs(dy)
                 ? (dx > 0 ? Direction.E : Direction.W)
                 : (dy > 0 ? Direction.S : Direction.N);
-
-            if (player.PortalCooldown <= 0f)
-            {
-                var footBox = WorldGeometry.FootBox(player.WorldX, player.WorldY);
-                foreach (var portal in zone.Portals)
-                {
-                    if (footBox.Intersects(portal.TriggerRect))
-                    {
-                        TryTransferZone(state, player, portal, events);
-                        break;
-                    }
-                }
-            }
         }
         else
         {
             ActorBodies.NudgeExplorer(state, player, zone, colliders, 0f, 0f, 0f, dt);
             player.Stamina = Math.Min(player.MaxStamina, player.Stamina + Constants.StaminaRegenPerSec * dt);
         }
+        return moving;
     }
 
     private static void StepSidekick(GameState state, float dt)
@@ -561,13 +569,9 @@ public static class RpgSimulation
             case NpcId.UncleLou:
                 if (CaseBoard.CanComplete(state, MilestoneId.HandlerBriefing))
                 {
-                    CaseBoard.AddClue(state, "badge_stolen", "Stolen Mayor's Star Badge",
-                        "Chief Vance's solid-brass badge vanished from the trophy case during Civic Day. Red chalk dust was left behind.",
-                        player.Zone, player.PlayerId, events);
-                    CaseBoard.CompleteMilestone(state, MilestoneId.HandlerBriefing, player.PlayerId, events);
-                    pages.Add("Psst! Over here, kid - don't look directly at the mop! Code phrase: The Pelican Sweeps at Noon.");
-                    pages.Add("Chief Vance is losing her mind. Whoever swiped her Mayor's Star Badge left red chalk dust in the hallway trophy case.");
-                    pages.Add("Keep your Suspicion under 100, attend Ms. Mercer's Homeroom 2B so you blend in, and pin every lead to your Dorm corkboard!");
+                    SceneDirector.Start(state, SceneId.PelicanBriefing, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
                 else if (CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale))
                 {
@@ -797,7 +801,7 @@ public static class RpgSimulation
                 {
                     AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, "Clue Found!", "#E8B854");
                     OpenDialogue(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene", player.SpriteRow,
-                        ["The velvet cushion for Chief Vance's Mayor's Star Badge is empty - but there's bright red chalk dust on the latch! Clue pinned."]);
+                        ["The Mayor's Star Badge lived in here until Civic Day. The velvet cushion is empty, but there's bright red chalk dust on the latch. Somebody tried here first! Clue pinned."]);
                 }
                 else
                 {
