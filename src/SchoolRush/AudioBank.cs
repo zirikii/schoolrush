@@ -14,7 +14,10 @@ public sealed class AudioBank : IDisposable
     private readonly Dictionary<MusicTrack, string> _music = [];
     private readonly Dictionary<SfxClip, SoundEffect> _sfx = [];
     private readonly Dictionary<VoiceLine, SoundEffect> _voices = [];
+    private readonly Dictionary<string, SoundEffect> _talk = [];
     private readonly Dictionary<string, SoundEffectInstance> _playingMusic = [];
+    private readonly List<TalkSound> _syllables = [];
+    private bool _isTalking;
     private readonly AudioDirector _director;
     private readonly Random _random = new();
     private SoundEffectInstance? _playingVoice;
@@ -55,16 +58,30 @@ public sealed class AudioBank : IDisposable
 
     public void PlayEvents(IEnumerable<SimSoundEvent> events) => _director.Sfx.Add(events);
 
+    /// <summary>The voice of the line on screen, once for each step it takes.</summary>
+    public void Talk(Conversation conversation)
+    {
+        _isTalking = conversation.IsTalking;
+        _syllables.AddRange(conversation.Sounds);
+    }
+
     /// <summary>Call once a frame, after the frame's sounds are in. Pass null while no campaign is on screen.</summary>
     public void Update(float dt, GameState? state)
     {
-        var cues = _director.Update(dt, state);
+        var cues = _director.Update(dt, state, _isTalking);
+        var syllables = _syllables.ToList();
+        _syllables.Clear();
+        _isTalking = false;
         if (!_hasDevice) return;
         try
         {
             UpdateMusic();
             UpdateVoice();
             foreach (var cue in cues) PlayEffect(cue);
+            foreach (var sound in syllables)
+            {
+                if (_talk.TryGetValue(sound.File, out var effect)) effect.Play(sound.Volume * _director.TalkGain, sound.Pitch, 0f);
+            }
         }
         catch (Exception ex) when (ex is ExternalException or InvalidOperationException)
         {
@@ -151,6 +168,10 @@ public sealed class AudioBank : IDisposable
         {
             if (Load(root, AudioCatalog.AssetFor(clip)) is { } path) _sfx[clip] = _effects[path];
         }
+        foreach (var file in TalkVoice.AllFiles)
+        {
+            if (Load(Path.Combine(root, TalkVoice.Folder, file)) is { } path) _talk[file] = _effects[path];
+        }
         foreach (var line in Enum.GetValues<VoiceLine>())
         {
             if (Load(root, AudioCatalog.AssetFor(line)) is { } path) _voices[line] = _effects[path];
@@ -158,9 +179,11 @@ public sealed class AudioBank : IDisposable
     }
 
     /// <summary>Returns the path the clip was loaded from. Clips that share a fallback file share one buffer.</summary>
-    private string? Load(string root, AudioAsset asset)
+    private string? Load(string root, AudioAsset asset) => AudioCatalog.Locate(root, asset) is { } path ? Load(path) : null;
+
+    private string? Load(string path)
     {
-        if (!_hasDevice || AudioCatalog.Locate(root, asset) is not { } path) return null;
+        if (!_hasDevice) return null;
         if (_effects.ContainsKey(path)) return path;
         try
         {

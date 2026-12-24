@@ -14,6 +14,7 @@ internal sealed class StoryProbe : Game
     private readonly string _folder;
     private readonly ScreenView _view;
     private readonly GameSettings _settings = new();
+    private readonly Conversation _conversation = new();
     private SpriteBatch _batch = null!;
     private PlayerSprites _players = null!;
     private UiSkin _skin = null!;
@@ -197,15 +198,14 @@ internal sealed class StoryProbe : Game
     {
         foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
         var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
-        var mapW = zone.Width * WorldGeometry.Tile;
-        var camX = mapW <= Constants.LogicalWidth
-            ? -(Constants.LogicalWidth - mapW) * 0.5f
-            : Math.Clamp(state.LocalPlayer.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
+        var (camX, camY) = WorldCamera.Target(state);
+        _conversation.Update(state, 1f / 60f);
+        _conversation.Finish();
 
         GraphicsDevice.SetRenderTarget(_world);
         GraphicsDevice.Clear(Color.Black);
         _batch.Begin(samplerState: SamplerState.PointClamp);
-        _zones.DrawZone(state, zone, camX, 0f, 1f, null, _overlay, _combat);
+        _zones.DrawZone(state, zone, camX, camY, 1f, null, _overlay, _combat);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(_window);
@@ -214,7 +214,7 @@ internal sealed class StoryProbe : Game
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: fit);
         _batch.Draw(_world, new Rectangle(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight), Color.White);
         var busy = SchoolLifeSystems.HasActiveSession(state, 0);
-        _hud.DrawWorldChrome(state, _settings, null, 0, 0, busy, 1f, _combat);
+        _hud.DrawWorldChrome(state, _settings, _conversation, null, 0, 0, busy, 1f, _combat);
         if (busy) _overlay.DrawOverlay(state, 0, 0, 1f);
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);

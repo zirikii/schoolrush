@@ -32,7 +32,7 @@ public static class RoccoFinisher
     public const float TauntSeconds = 1.5f;
     public const float LeapSeconds = 0.55f;
     public const float FlattenedSeconds = 1.1f;
-    public const string TauntLine = "ROCCO: \"Cute. That was my warm-up. Now watch how varsity does it!\"";
+    public const string TauntLine = "Cute. That was my warm-up. Now watch how varsity does it!";
 
     private const float LandingGap = 0.75f;
 
@@ -62,10 +62,8 @@ public static class RoccoFinisher
         rocco.KnockbackVx = 0f;
         rocco.KnockbackVy = 0f;
         rocco.WalkPhase = 0f;
-        combat.BossBannerText = TauntLine;
-        combat.BossBannerTimer = TauntSeconds + LeapSeconds + FlattenedSeconds;
+        CombatRemarks.Say(combat, SceneCast.Rocco, TauntLine, TauntSeconds + LeapSeconds + FlattenedSeconds);
         CombatSystem.AddTrauma(combat, 0.35f);
-        RpgSimulation.AddCallout(state, combat.Zone, rocco.WorldX, rocco.WorldY - 1.1f, "PLAYTIME'S OVER!", "#F5C95B");
         events.Add(SimSoundEvent.SuspicionUp);
     }
 
