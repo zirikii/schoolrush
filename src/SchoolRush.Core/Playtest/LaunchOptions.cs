@@ -81,6 +81,8 @@ public sealed class LaunchOptions
                     break;
                 // A save dropped on the game, or opened with it, arrives as a bare path.
                 case var file when file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !file.StartsWith('-'): save = file; break;
+                // macOS adds this one when a game is opened from the Finder.
+                case var added when added.StartsWith("-psn_"): break;
                 case var other: problem = $"\"{other}\" is not an option, or it needs something after it."; break;
             }
         }

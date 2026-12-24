@@ -1,4 +1,5 @@
 ﻿using SchoolRush;
+using SchoolRush.Core;
 
 if (OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ALSOFT_DRIVERS")))
 {
@@ -6,5 +7,19 @@ if (OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironment
 }
 
 var options = LaunchOptions.Parse(args);
-using var game = new SchoolRushGame(options);
-game.Run();
+if (options.ShowHelp)
+{
+    Console.WriteLine(LaunchOptions.Usage);
+    return 0;
+}
+try
+{
+    using var game = new SchoolRushGame(options);
+    game.Run();
+    return 0;
+}
+catch (PlaytestException problem)
+{
+    Console.Error.WriteLine(problem.Message);
+    return 1;
+}

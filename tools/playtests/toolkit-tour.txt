@@ -1,0 +1,142 @@
+# Shows every playtest tool, and plays a little of each part of Act 1.
+# Record it with: tools/record-playtest.sh tools/playtests/toolkit-tour.txt tour.mp4
+
+wait 1
+say The title screen in playtest mode. F9 opens the jump menu.
+press F9
+wait 1.5
+say Prologue: the theft on Civic Day, straight from the title.
+click jump:P.1.1
+play 9
+
+say Chapter 1: the pop quiz.
+press F9
+click chapter:1
+wait 0.5
+click jump:1.2.2
+play 9
+
+say Walking about freely, by hand, with the physics view on (F10).
+press F9
+click jump:1.2.1
+wait 1
+press F10
+wait 1
+hold D 1.4
+hold W 0.8
+hold A 1
+hold S+LeftShift 1
+wait 1
+
+say Story flags: click to change what the story remembers.
+press F9
+click tab:Story
+click flags:P
+wait 1
+click flag:victor_refused
+click flag:cover_food
+wait 1
+click flags:World
+wait 1
+click flag:club_music_perk
+wait 1
+
+say Day, time, health, skills, training and friends.
+click tab:Stats
+wait 0.5
+click more:Day
+click less:Health
+click less:Health
+click less:Health
+click more:Combat / Fitness
+click more:Tessa
+click more:Tessa
+wait 0.7
+click time:20
+wait 1
+say It is evening now, and health is down.
+click close
+wait 2.5
+say F3 heals.
+press F3
+wait 2
+
+say Assists: god mode, a stopped clock, speed and auto-play.
+press F9
+click tab:Assists
+wait 0.7
+click tool:GodMode
+click tool:FreezeClock
+wait 1.5
+click tab:Jump
+click chapter:2
+wait 0.5
+
+say Rocco's fighting lesson. Auto-play fights for real, with god mode on.
+click jump:2.3.3
+play 10
+say F12 saves a screenshot with the date and time.
+press F12
+wait 2
+say F6 is slow motion.
+press F6
+press F6
+play 5
+press F7
+press F7
+
+say The night walk past Mr. Pembrook. Orange is his path and what he can see.
+press F9
+click chapter:3
+click jump:3.3.2
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+play 14
+
+say The rooftop rematch, with god mode off.
+press F2
+press F9
+click chapter:4
+wait 0.5
+click jump:4.1.3
+play 9
+say F4 skips to the next beat. Here that is the next round.
+press F4
+wait 1
+play 8
+press F10
+
+say Chapter 5: the raid on Viper's shed.
+press F9
+click chapter:5
+wait 0.5
+click jump:5.3.3
+play 8
+
+say Chapter 6: making up with Danny. F7 speeds the game up.
+press F9
+click chapter:6
+wait 0.5
+click jump:6.2.3
+press F7
+play 8
+press F6
+
+say Chapter 7 is not built yet, so it has nothing to click.
+press F9
+click chapter:7
+wait 1.5
+say Chapter 8: Viper in the maze.
+click chapter:8
+wait 0.5
+click jump:8.2.2
+play 12
+
+say F5 saves to a playtest file. The real save is never touched.
+press F5
+wait 3
+say

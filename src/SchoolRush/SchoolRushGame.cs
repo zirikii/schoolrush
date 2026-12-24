@@ -5,7 +5,7 @@ using SchoolRush.Core;
 
 namespace SchoolRush;
 
-public sealed class SchoolRushGame : Game
+public sealed partial class SchoolRushGame : Game
 {
     private const int WindowW = HudLayout.DesignWidth;
     private const int WindowH = HudLayout.DesignHeight;
@@ -70,11 +70,12 @@ public sealed class SchoolRushGame : Game
         _settings = GameSettings.Load();
         var capturing = options.CaptureDir != null || options.CaptureSlice2Dir != null || options.CaptureCombatDir != null || options.CaptureFinalDir != null;
         _graphics = new GraphicsDeviceManager(this) { SynchronizeWithVerticalRetrace = true };
-        _display = new DisplayWindow(Window, _graphics, _settings, capturing
+        _display = new DisplayWindow(Window, _graphics, _settings, capturing || options.RecordPath != null
             ? ((int)MathF.Round(WindowW * options.CaptureViewScale), (int)MathF.Round(WindowH * options.CaptureViewScale))
             : null);
         IsMouseVisible = true;
         Window.Title = "School Rush - Act 1: Willow Creek Boarding High";
+        PreparePlaytest();
         if (!string.IsNullOrWhiteSpace(options.CaptureFinalDir))
         {
             Directory.CreateDirectory(options.CaptureFinalDir);
@@ -111,18 +112,20 @@ public sealed class SchoolRushGame : Game
         _customizer = new CustomizerScreen(GraphicsDevice, _art, _skin, _players);
         _overlay = new MinigameOverlay(_batch, _art, _skin, _customizer);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
+        StartPlaytest();
     }
 
     protected override void Update(GameTime gameTime)
     {
-        var dt = Math.Min(0.05f, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        var dt = _recorder != null ? FrameRecorder.StepSeconds : Math.Min(0.05f, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        StepScript(dt);
         _time += dt;
         if (_zoneFade > 0f) _zoneFade = Math.Max(0f, _zoneFade - dt * 3.8f);
 
         _display.Update(dt);
         var keys = ReadKeys();
         SyncView();
-        var mouse = MapMouse(Mouse.GetState());
+        var mouse = ReadMouse();
         var pad = GamePad.GetState(PlayerIndex.One);
 
         if (_capture != null)
@@ -144,6 +147,10 @@ public sealed class SchoolRushGame : Game
                 default:
                     throw new ArgumentOutOfRangeException(nameof(_capture.Mode), _capture.Mode, "Unhandled capture mode.");
             }
+        }
+        else if (_playtest is { Open: true })
+        {
+            UpdatePlaytestMenu(keys, mouse);
         }
         else if (_screen == Screen.Title)
         {
@@ -173,6 +180,7 @@ public sealed class SchoolRushGame : Game
         if (_screen == Screen.Title || _screen == Screen.Lobby) DrawTitle();
         else DrawPlay();
         _batch.End();
+        DrawPlaytest();
 
         if (_capture != null)
         {
@@ -185,6 +193,7 @@ public sealed class SchoolRushGame : Game
     protected override void UnloadContent()
     {
         if (_capture == null) _settings.Save();
+        _recorder?.Dispose();
         _lan?.Dispose();
         _worldTarget?.Dispose();
         _enlargedWorld?.Dispose();
@@ -222,7 +231,7 @@ public sealed class SchoolRushGame : Game
             return;
         }
         if (Hit(p, 520, 680, 260, 44)) { StartSolo(opening: true); return; }
-        if (Hit(p, 796, 680, 260, 44) && SaveSystem.HasSave()) { ContinueSolo(); return; }
+        if (Hit(p, 796, 680, 260, 44) && SaveSystem.HasSave(_options.SavePath)) { ContinueSolo(); return; }
         if (Hit(p, 520, 732, 260, 32)) { StartHost(); return; }
         if (TitleFullscreenButton.Contains(p.X, p.Y)) { ToggleFullscreen(); return; }
         if (Hit(p, 706, 770, 160, 36) && Protocol.IsValidRoomCode(_joinCode)) { StartJoin(); return; }
@@ -320,7 +329,7 @@ public sealed class SchoolRushGame : Game
         }
 
         var events = new List<SimSoundEvent>();
-        if (_overlay.UpdateOverlay(state, keys, _prevKeys, mouse, _prevMouse, events))
+        if (!AutoPlaying && _overlay.UpdateOverlay(state, keys, _prevKeys, mouse, _prevMouse, events))
         {
             SchoolLifeSystems.StepActiveSessions(state, dt);
             PumpNetworkWhileInOverlay(state, dt);
@@ -349,7 +358,7 @@ public sealed class SchoolRushGame : Game
             _audio.Play(SfxClip.UiClick);
         }
 
-        if (state.Act1Victory is { Showing: true })
+        if (!AutoPlaying && state.Act1Victory is { Showing: true })
         {
             if (Pressed(keys, Keys.Space) || Pressed(keys, Keys.Enter) ||
                 (Clicked(mouse) && CombatRenderer.Act1VictoryContinueButton().Contains(mouse.X, mouse.Y)))
@@ -364,7 +373,7 @@ public sealed class SchoolRushGame : Game
 
         if (state.Mode == MultiplayerMode.Solo)
         {
-            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = localInput }, dt, events);
+            StepSolo(state, localInput, dt, events);
         }
         else if (state.Mode == MultiplayerMode.Host)
         {
@@ -501,6 +510,12 @@ public sealed class SchoolRushGame : Game
         _skin.Act1Icon(Act1Atlas.UiMayorsStarBadge, subBox.X + 14, subBox.Y + 9, 20, 20);
         _skin.Act1Icon(Act1Atlas.UiMayorsStarBadge, subBox.Right - 34, subBox.Y + 9, 20, 20);
         _skin.HudText(sub, subBox.CenterX - UiSkin.TextWidth(sub, 1) / 2, subBox.Y + 11, 1, UiSkin.Ink);
+        if (_problem != null)
+        {
+            var problemBox = new UiRect(WindowW / 2 - 350, 154, 700, 74);
+            _skin.TooltipCard(problemBox, false);
+            _skin.Wrapped(_problem, problemBox.X + 16, problemBox.Y + 12, 1, UiSkin.AlertRed, 83);
+        }
 
         if (_screen == Screen.Lobby)
         {
@@ -515,7 +530,7 @@ public sealed class SchoolRushGame : Game
 
         if (_titleCustomizer is { } draft)
         {
-            var pointer = MapMouse(Mouse.GetState());
+            var pointer = ReadMouse();
             _customizer.Draw(draft, pointer.X, pointer.Y, _time);
             return;
         }
@@ -530,7 +545,7 @@ public sealed class SchoolRushGame : Game
         if (_focus == TitleField.Name) _skin.Stroke(nameBox, UiSkin.Confirm);
         _skin.HudText(_playerName + (_focus == TitleField.Name ? "_" : ""), 532, 639, 2, UiSkin.Ink);
 
-        var mouse = MapMouse(Mouse.GetState());
+        var mouse = ReadMouse();
         var soloBtn = new UiRect(520, 680, 260, 44);
         var contBtn = new UiRect(796, 680, 260, 44);
         var hostBtn = new UiRect(520, 732, 260, 32);
@@ -544,7 +559,7 @@ public sealed class SchoolRushGame : Game
         _skin.Button(TitleCustomizeButton, "Customize", false, TitleCustomizeButton.Contains(mouse.X, mouse.Y), false);
 
         _skin.Button(soloBtn, "New Solo", true, soloBtn.Contains(mouse.X, mouse.Y), false);
-        var hasSave = SaveSystem.HasSave();
+        var hasSave = SaveSystem.HasSave(_options.SavePath);
         _skin.Button(contBtn, hasSave ? "Continue" : "No Save", hasSave, contBtn.Contains(mouse.X, mouse.Y), false);
         _skin.Button(hostBtn, "Host 2P Co-op", false, hostBtn.Contains(mouse.X, mouse.Y), false);
         _skin.Button(TitleFullscreenButton, _settings.Fullscreen ? "Windowed" : "Full Screen", false, TitleFullscreenButton.Contains(mouse.X, mouse.Y), false);
@@ -579,13 +594,14 @@ public sealed class SchoolRushGame : Game
 
         DrawWorldToWindow(_worldTarget);
         BeginSprites(applyViewScale: true);
+        if (_showPhysics && state.Scene is null or { Backdrop: SceneBackdrop.World }) _playtestView.DrawPhysics(PhysicsView.Marks(state), _camX + shakeX, _camY + shakeY);
 
         if (_zoneFade > 0.01f)
         {
             _skin.Dim(Math.Clamp(_zoneFade, 0f, 0.85f));
         }
 
-        var mouse = MapMouse(Mouse.GetState());
+        var mouse = ReadMouse();
         _hud.DrawWorldChrome(state, _settings, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
         if (hasOverlay)
         {
@@ -595,6 +611,7 @@ public sealed class SchoolRushGame : Game
         {
             _hud.DrawMenu(state, _menu, _settings, mouse.X, mouse.Y, _audio.Muted);
         }
+        else if (_showPhysics && !hasOverlay) _playtestView.DrawLegend(state);
     }
 
     /// <summary>
@@ -656,7 +673,7 @@ public sealed class SchoolRushGame : Game
         if (_sceneOn is { } finished)
         {
             // Saying "not today" to a friend is not the same as having seen the scene.
-            if (StoryPlan.Played(state, finished) && _settings.SeenScenes.Add(finished)) _settings.Save();
+            if (!_options.IsPlaytest && StoryPlan.Played(state, finished) && _settings.SeenScenes.Add(finished)) _settings.Save();
             if (finished == SceneId.TheGate) _audio.Play(SfxClip.SchoolBell);
         }
         _sceneOn = state.Scene?.Id;
@@ -664,7 +681,7 @@ public sealed class SchoolRushGame : Game
 
     private void ContinueSolo()
     {
-        var loaded = SaveSystem.Load();
+        var loaded = SaveSystem.Load(_options.SavePath);
         if (loaded == null) { StartSolo(opening: true); return; }
         Enter(loaded, isNew: false);
         _audio.Play(SfxClip.MenuConfirm);
@@ -694,8 +711,8 @@ public sealed class SchoolRushGame : Game
 
     private void QuickSave(GameState state)
     {
-        var ok = SaveSystem.Save(state);
-        state.ToastMessage = ok ? "Campaign saved to slot 1!" : "Save failed - check write permissions.";
+        var ok = SaveSystem.Save(state, _options.IsPlaytest ? SaveSystem.PlaytestSavePath : null);
+        state.ToastMessage = ok ? _options.IsPlaytest ? "Saved to the playtest file, not to slot 1." : "Campaign saved to slot 1!" : "Save failed - check write permissions.";
         state.ToastTimer = 3f;
         _audio.Play(ok ? SfxClip.MenuConfirm : SfxClip.QuizWrong);
     }
@@ -832,10 +849,10 @@ public sealed class SchoolRushGame : Game
     /// <summary>Reads the keyboard, handles the full screen shortcut, and hides its keys from everything else.</summary>
     private KeyboardState ReadKeys()
     {
-        var keys = Keyboard.GetState();
+        var keys = _script?.Keys ?? Keyboard.GetState();
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
         if (_fullscreenShortcut.Update(keys.IsKeyDown(Keys.F11), alt, keys.IsKeyDown(Keys.Enter)) && _capture == null) ToggleFullscreen();
-        return new KeyboardState(keys.GetPressedKeys()
+        return new KeyboardState(ReadPlaytestKeys(keys)
             .Where(k => k != Keys.F11 && !(k == Keys.Enter && _fullscreenShortcut.HidesEnter)).ToArray());
     }
 
@@ -1100,6 +1117,8 @@ public sealed class SchoolRushGame : Game
 
         if (t > 17.2f) Exit();
     }
+
+    private MouseState ReadMouse() => _script?.Mouse ?? MapMouse(Mouse.GetState());
 
     private MouseState MapMouse(MouseState mouse)
     {

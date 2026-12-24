@@ -3,7 +3,11 @@ namespace SchoolRush.Core;
 public enum PlaytestTab { Jump, Story, Stats, Assists }
 
 /// <summary>Something to click. One without a <paramref name="Click"/> is shown greyed out.</summary>
-public sealed record MenuControl(string Name, UiRect Area, string Label, bool On, Action? Click);
+public sealed record MenuControl(string Name, UiRect Area, string Label, bool On, Action? Click)
+{
+    /// <summary>The one of its row that most people want.</summary>
+    public bool Suggested { get; init; }
+}
 
 public enum MenuTextTone { Heading, Body, Faint, Good }
 
@@ -108,7 +112,7 @@ public sealed class PlaytestMenu
             {
                 var stop = sequence.Stops[i];
                 var code = sequence.CodeOf(stop);
-                page.Control($"jump:{code}", new(card.X + 16 + i * 247, card.Y + 56, 239, 42), $"{code}  {stop.Name}", stop == sequence.Main, () => _jump(sequence, stop));
+                page.Control($"jump:{code}", new(card.X + 16 + i * 247, card.Y + 56, 239, 42), $"{code}  {stop.Name}", false, () => _jump(sequence, stop), suggested: stop == sequence.Main);
             }
             y += card.H + 10;
         }
@@ -122,7 +126,7 @@ public sealed class PlaytestMenu
             var answer = i;
             page.Control($"answer:{i + 1}", new(Content.X + 230 + i * 158, y + 50, 150, 34), $"{Answers[i]} answer", Choices.Answer == i, () => Choices = Choices with { Answer = answer });
         }
-        page.Text(Content.X + 18, y + 102, "Nobody trains with", MenuTextTone.Body);
+        page.Text(Content.X + 18, y + 102, "Skips training with", MenuTextTone.Body);
         for (var i = 0; i < StoryPlan.Training.Count; i++)
         {
             var friend = StoryPlan.Training[i].Friend;
@@ -217,7 +221,7 @@ public sealed class PlaytestMenu
 
         public void Text(int x, int y, string text, MenuTextTone tone) => _texts.Add(new(x, y, text, tone));
 
-        public void Control(string name, UiRect area, string label, bool on, Action? click) => _controls.Add(new(name, area, label, on, click));
+        public void Control(string name, UiRect area, string label, bool on, Action? click, bool suggested = false) => _controls.Add(new(name, area, label, on, click) { Suggested = suggested });
 
         public void Wrapped(int x, int y, string text, int chars, MenuTextTone tone)
         {

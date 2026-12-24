@@ -18,7 +18,7 @@ public static class PlaytestTools
         new(PlaytestCommand.GodMode, "F2", "God mode", "Nothing hurts or tires you. The first Rocco fight is still lost, because the story needs that."),
         new(PlaytestCommand.Heal, "F3", "Heal", "Fills everyone's health and stamina."),
         new(PlaytestCommand.SkipBeat, "F4", "Skip beat", "Finishes the line, walk, round or fight you are in. A question gets the highlighted answer."),
-        new(PlaytestCommand.AutoPlay, "F8", "Auto-play", "Walks, talks and fights for you, with real key presses, until you press F8 again."),
+        new(PlaytestCommand.AutoPlay, "F8", "Auto-play", "Walks, talks and fights for you by the same rules as a player, until you press F8 again."),
         new(PlaytestCommand.Slower, "F6", "Slower", "Down to a quarter of the usual speed."),
         new(PlaytestCommand.Faster, "F7", "Faster", "Up to four times the usual speed."),
         new(PlaytestCommand.FreezeClock, null, "Stop the clock", "Holds the time of day."),
@@ -27,4 +27,7 @@ public static class PlaytestTools
         new(PlaytestCommand.Save, "F5", "Save playtest", "Saves to a playtest file of its own. Your real save is never touched."),
         new(PlaytestCommand.Load, null, "Load playtest", "Goes back to the last playtest save.")
     ];
+
+    /// <summary>What the strip along the bottom of the screen reminds of.</summary>
+    public const string KeyHints = "F2 God  F3 Heal  F4 Skip beat  F5 Save  F6/F7 Speed  F8 Auto-play  F9 Menu  F10 Physics  F12 Screenshot";
 }

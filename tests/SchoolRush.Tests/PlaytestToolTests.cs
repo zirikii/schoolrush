@@ -194,6 +194,34 @@ public sealed class PlaytestToolTests
     }
 
     [Fact]
+    public void ThePhysicsViewShowsWhatTheSimulationGoesBy()
+    {
+        foreach (var (sequence, stop) in Act1Sequences.Stops)
+        {
+            var state = StoryRunner.JumpTo(stop, new StoryChoices());
+            var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
+            var marks = PhysicsView.Marks(state);
+            var boxes = marks.OfType<PhysicsMark.Box>().ToArray();
+            var where = sequence.CodeOf(stop);
+            foreach (var solid in ZoneCollision.GetColliders(zone, state)) Assert.True(boxes.Any(b => b.Layer == PhysicsLayer.Solid && b.Area == solid), where);
+            foreach (var door in zone.Portals) Assert.True(boxes.Any(b => b.Layer == PhysicsLayer.Door && b.Area == door.TriggerRect), where);
+            Assert.True(boxes.Any(b => b.Layer == PhysicsLayer.Feet && b.Area == WorldGeometry.FootBox(state.LocalPlayer.WorldX, state.LocalPlayer.WorldY)), where);
+            for (var y = 0; y < zone.Height; y++)
+                for (var x = 0; x < zone.Width; x++)
+                    if (!ZoneCollision.IsWalkableTile(zone, x, y)) Assert.True(boxes.Any(b => b.Layer == PhysicsLayer.Solid && b.Area.Contains(x + 0.5f, y + 0.5f)), $"{where}: the wall at {x}, {y} is missing");
+        }
+
+        var fight = At("4.1.3");
+        var warned = false;
+        for (var i = 0; i < 60 * 20 && !warned; i++)
+        {
+            RpgSimulation.Step(fight, Idle(Dt), Dt, []);
+            warned = PhysicsView.Marks(fight).OfType<PhysicsMark.Strike>().Any();
+        }
+        Assert.True(warned, "no attack was ever shown");
+    }
+
+    [Fact]
     public void AScriptReadsBackAsItsSteps()
     {
         var steps = InputScript.Parse("# hello\n\nwait 1.5\r\npress F9\nhold D+LeftShift 2\nclick 800 400\npoint 10 20\nclick jump:2.3.2\nplay 20\nsay Rocco, at last\n");
@@ -206,6 +234,7 @@ public sealed class PlaytestToolTests
         Assert.Equal(new ScriptStep.ClickOn("jump:2.3.2"), steps[5]);
         Assert.Equal(new ScriptStep.AutoPlay(20f), steps[6]);
         Assert.Equal(new ScriptStep.Say("Rocco, at last"), steps[7]);
+        Assert.Equal(new ScriptStep.ClickOn("more:Combat / Fitness"), InputScript.Parse("click more:Combat / Fitness")[0]);
         foreach (var bad in new[] { "jump", "wait", "wait soon", "click 4000 20", "hold D" })
         {
             var message = "";

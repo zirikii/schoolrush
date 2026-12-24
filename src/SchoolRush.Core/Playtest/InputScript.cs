@@ -68,7 +68,8 @@ public static class InputScript
             ["hold", var keys, var time] when Seconds(time) is { } seconds => new ScriptStep.Hold(keys.Split('+'), seconds),
             ["click", var x, var y] when Pixels(x, y) is { } at => new ScriptStep.PointAt(at.X, at.Y, Click: true),
             ["point", var x, var y] when Pixels(x, y) is { } at => new ScriptStep.PointAt(at.X, at.Y, Click: false),
-            ["click", var name] => new ScriptStep.ClickOn(name),
+            ["click", _] => new ScriptStep.ClickOn(words[1]),
+            ["click", var name, ..] when name.Contains(':') => new ScriptStep.ClickOn(line["click".Length..].Trim()),
             ["play", var time] when Seconds(time) is { } seconds => new ScriptStep.AutoPlay(seconds),
             ["say", ..] => new ScriptStep.Say(line["say".Length..].Trim()),
             _ => null
