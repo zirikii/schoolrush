@@ -52,6 +52,8 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.SkipTo(15, 0);
+                // Rocco spends his afternoons on this very mat.
+                s.Scene.JustTheCast = true;
                 s.CutTo(ZoneId.Rooftop, new(10.6f, 6.4f), new(9.2f, 7.6f), Direction.E);
                 s.Place(Lou, 14.8f, 5.6f, Direction.W);
                 s.Place(Danny, 5.4f, 7.6f, Direction.E);
@@ -289,6 +291,7 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.SkipTo(22, 40);
+                s.Scene.JustTheCast = true;
                 s.State.WorldFlags.Remove(PembrookWarnedFlag);
                 s.CutTo(ZoneId.ClassroomsHallway, dormDoor, new(2.4f, 13.2f), Direction.E);
                 s.Place(Danny, 4.0f, 12.4f, Direction.W);
@@ -362,6 +365,7 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.SkipTo(22, 50);
+                s.Scene.JustTheCast = true;
                 s.CutTo(ZoneId.Courtyard, new(12.4f, 7.6f), new(12.2f, 8.8f), Direction.E);
                 s.Place(Danny, 11.2f, 7.4f, Direction.E);
                 s.Place(Rocco, 16.8f, 6.6f, Direction.N);
@@ -426,6 +430,10 @@ public static partial class SceneLibrary
 
             new Act(s =>
             {
+                // The afternoons are what counts. Nobody who has had them stays stuck here for being a few punches short.
+                foreach (var (skill, level) in CaseBoard.GetMilestone(s.State.CaseBoard, MilestoneId.TrainAndLevelUp)!.RequiredSkills)
+                    while (!SkillSystem.PassesCheck(s.State, skill, level))
+                        SkillSystem.AwardXp(s.State, skill, s.State.Skills[skill].XpToNext - s.State.Skills[skill].Xp, s.Events);
                 CaseBoard.CompleteMilestone(s.State, MilestoneId.TrainAndLevelUp, s.Leader.PlayerId, s.Events);
                 // Danny has a room of his own. He catches up again in the morning.
                 s.State.Sidekick.Zone = ZoneId.ClassroomsHallway;
@@ -438,6 +446,17 @@ public static partial class SceneLibrary
         ]);
     }
 
+    private static readonly string[] Crowd = [Nadia, Tessa, Danny, Lou];
+
+    private static void PlaceTheCrowd(SceneStage s)
+    {
+        foreach (var key in Crowd)
+        {
+            var at = RooftopRounds.WatchesFrom(SceneCast.Get(key).Npc!.Value)!.Value;
+            s.Place(key, at.X, at.Y, at.Facing);
+        }
+    }
+
     /// <summary>4.1, before the bell: everybody has come to watch.</summary>
     private static SceneScript OnTheRoof()
     {
@@ -448,7 +467,7 @@ public static partial class SceneLibrary
                 s.SkipTo(12, 0);
                 s.CutTo(ZoneId.Rooftop, new(8.6f, 6.9f), new(8.2f, 8.2f), Direction.E);
                 s.Place(Rocco, 11.4f, 6.8f, Direction.W);
-                foreach (var (key, x, y) in new[] { (Nadia, 5.2f, 6.0f), (Tessa, 4.2f, 7.4f), (Danny, 5.6f, 8.0f), (Lou, 4.4f, 9.2f) }) s.Place(key, x, y, Direction.E);
+                PlaceTheCrowd(s);
                 s.Caption("Showdown on the roof", "Noon. Somebody has brought orange slices.");
             }),
             new Say(Rocco, "No warm-up this time."),
@@ -481,7 +500,7 @@ public static partial class SceneLibrary
             {
                 s.CutTo(ZoneId.Rooftop, new(9.4f, 7.0f), new(8.4f, 8.2f), Direction.E);
                 s.Place(Rocco, 11.2f, 7.0f, Direction.W);
-                foreach (var (key, x, y) in new[] { (Nadia, 5.2f, 6.0f), (Tessa, 4.2f, 7.4f), (Danny, 5.6f, 8.0f), (Lou, 4.4f, 9.2f) }) s.Place(key, x, y, Direction.E);
+                PlaceTheCrowd(s);
                 for (var i = 0; i < 6; i++) s.Effect(SceneEffectKind.Confetti, 6f + i * 1.1f, 4.6f + i % 3 * 0.6f, 2f);
             }),
             new Say(Rocco, "Ugh... fine. You've earned my respect, transfer."),
@@ -490,7 +509,7 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.SkipTo(18, 0);
-                foreach (var key in new[] { Nadia, Tessa, Danny, Lou }) s.Remove(key);
+                foreach (var key in Crowd) s.Remove(key);
                 // Danny has gone down to dinner with the others. He catches up again afterwards.
                 s.State.Sidekick.Zone = ZoneId.ClassroomsHallway;
                 s.CutTo(ZoneId.Rooftop, new(11.0f, 3.4f), new(9.6f, 3.4f), Direction.N);

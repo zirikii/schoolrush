@@ -38,13 +38,16 @@ public static class RooftopRounds
 
     private static readonly (NpcId Id, float X, float Y)[] Crowd =
     [
-        (NpcId.Nadia, 5.2f, 6.0f), (NpcId.Tessa, 4.2f, 7.4f), (NpcId.Danny, 5.6f, 8.0f), (NpcId.UncleLou, 4.4f, 9.2f)
+        (NpcId.Nadia, 3.2f, 5.2f), (NpcId.Tessa, 2.0f, 6.3f), (NpcId.Danny, 3.6f, 7.2f), (NpcId.UncleLou, 2.2f, 8.4f)
     ];
 
     /// <summary>Where a friend stands to watch, while the fight is on.</summary>
-    public static NpcPlacement? CrowdSpot(GameState state, NpcId id)
+    public static NpcPlacement? CrowdSpot(GameState state, NpcId id) =>
+        state.Combat is { Active: true, Rounds: not null } ? WatchesFrom(id) : null;
+
+    /// <summary>A friend's place by the wall, out of the way of the fight, or null for anyone who isn't in the crowd.</summary>
+    public static NpcPlacement? WatchesFrom(NpcId id)
     {
-        if (state.Combat is not { Active: true, Rounds: not null }) return null;
         foreach (var (who, x, y) in Crowd)
             if (who == id) return new(ZoneId.Rooftop, x, y, Direction.E);
         return null;

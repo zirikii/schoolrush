@@ -98,6 +98,8 @@ public sealed class SceneState
     public bool PlayersFallen { get; set; }
     /// <summary>Class is on: the players sit at homeroom desks, and so does everyone else.</summary>
     public bool PlayersSeated { get; set; }
+    /// <summary>The scene has the place to itself, so nobody who happens to be there is seen or in the way.</summary>
+    public bool JustTheCast { get; set; }
     public bool ShowsSuspicion { get; set; }
     public ScenePhoto Photo { get; set; }
     /// <summary>The last person or spot a player went up to, when there was more than one to choose from.</summary>
@@ -131,7 +133,8 @@ public sealed class SceneState
     public SceneActor? Find(string key) => Actors.FirstOrDefault(a => a.Key == key);
 
     /// <summary>Whether one of the regulars is on stage, so their everyday self should not be seen as well.</summary>
-    public bool Has(NpcId id) => Actors.Any(a => a.Npc == id);
+    /// <summary>Whether one of the regulars is not standing where their day has put them: they are in the scene, or the scene has the place to itself.</summary>
+    public bool Hides(NpcId id) => JustTheCast || Actors.Any(a => a.Npc == id);
 }
 
 /// <summary>One step of a scene. <see cref="When"/> leaves the step out for players who chose differently.</summary>

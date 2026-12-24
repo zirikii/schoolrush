@@ -103,7 +103,7 @@ public static class CaseBoard
                 Id = MilestoneId.TrainAndLevelUp,
                 Order = 6,
                 Title = "Training Montage",
-                ObjectiveText = "Train at your own pace: reach Combat Lv 2 AND (Investigation Lv 2 or Stealth Lv 2).",
+                ObjectiveText = "Spend three afternoons training with friends, then find out where Rocco goes at night.",
                 TargetZone = ZoneId.DormRoom,
                 RequiredPrevious = MilestoneId.EarlyBullyBeatdown,
                 RequiredClues = ["rocco_turf"],

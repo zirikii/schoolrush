@@ -21,6 +21,9 @@ internal sealed class StoryProbe : Game
     private CombatRenderer _combat = null!;
     private MinigameOverlay _overlay = null!;
     private RpgHud _hud = null!;
+    // The graphics card only frees a picture between frames, and this whole run is one frame, so every shot reuses these.
+    private RenderTarget2D _world = null!;
+    private RenderTarget2D _window = null!;
 
     public StoryProbe(string folder, int width, int height)
     {
@@ -38,6 +41,8 @@ internal sealed class StoryProbe : Game
         _combat = new CombatRenderer(_batch, art, _skin);
         _overlay = new MinigameOverlay(_batch, art, _skin, new CustomizerScreen(GraphicsDevice, art, _skin, _players));
         _hud = new RpgHud(_skin, _players);
+        _world = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
+        _window = new RenderTarget2D(GraphicsDevice, _view.WindowW, _view.WindowH);
     }
 
     protected override void Update(GameTime gameTime)
@@ -75,6 +80,7 @@ internal sealed class StoryProbe : Game
 
         foreach (var (training, friend) in StoryPlan.Training)
         {
+            StandBy(state, friend);
             SceneDirector.Start(state, training, 0);
             Play($"{name}-a-{friend}", state, pick, careless);
             if (StoryPlan.Played(state, training)) continue;
@@ -98,7 +104,7 @@ internal sealed class StoryProbe : Game
         {
             var rocco = combat.Enemies[0];
             if (i % 400 == 399) rocco.Hp = MathF.Max(0f, RooftopRounds.MinimumHealth(combat, rocco));
-            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Left: i % 90 is > 20 and < 30, DodgePressed: i % 90 == 25, LightAttackPressed: i % 14 == 0, HotbarSelect: -1) }, ScenePlayer.TickSeconds, []);
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Left: i % 180 is > 20 and < 30, Right: i % 180 is > 110 and < 120, DodgePressed: i % 90 == 25, LightAttackPressed: i % 14 == 0, HotbarSelect: -1) }, ScenePlayer.TickSeconds, []);
             if (i % 60 == 40) Save($"{name}-{i / 60:000}-round{rounds.Round + 1}", state);
         }
     }
@@ -114,6 +120,7 @@ internal sealed class StoryProbe : Game
         Save($"{name}-end", state);
         state.Combat = null;
         CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, 0);
+        CaseBoard.AddClue(state, "rocco_turf", "Rocco's Courtyard Ambush", "A red chalk mark.", ZoneId.Courtyard, 0);
     }
 
     private static void StandBy(GameState state, NpcId id)
@@ -148,25 +155,23 @@ internal sealed class StoryProbe : Game
             ? -(Constants.LogicalWidth - mapW) * 0.5f
             : Math.Clamp(state.LocalPlayer.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
 
-        using var world = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
-        GraphicsDevice.SetRenderTarget(world);
+        GraphicsDevice.SetRenderTarget(_world);
         GraphicsDevice.Clear(Color.Black);
         _batch.Begin(samplerState: SamplerState.PointClamp);
         _zones.DrawZone(state, zone, camX, 0f, 1f, null, _overlay, _combat);
         _batch.End();
 
-        using var window = new RenderTarget2D(GraphicsDevice, _view.WindowW, _view.WindowH);
-        GraphicsDevice.SetRenderTarget(window);
+        GraphicsDevice.SetRenderTarget(_window);
         GraphicsDevice.Clear(new Color(44, 28, 18));
         var fit = Matrix.CreateScale(_view.Scale) * Matrix.CreateTranslation(_view.OffsetX, _view.OffsetY, 0f);
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: fit);
-        _batch.Draw(world, new Rectangle(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight), Color.White);
+        _batch.Draw(_world, new Rectangle(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight), Color.White);
         var busy = SchoolLifeSystems.HasActiveSession(state, 0);
         _hud.DrawWorldChrome(state, _settings, null, 0, 0, busy, 1f, _combat);
         if (busy) _overlay.DrawOverlay(state, 0, 0, 1f);
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);
         using var file = File.Create(Path.Combine(_folder, name + ".png"));
-        window.SaveAsPng(file, window.Width, window.Height);
+        _window.SaveAsPng(file, _window.Width, _window.Height);
     }
 }

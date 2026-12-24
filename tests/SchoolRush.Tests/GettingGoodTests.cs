@@ -36,6 +36,19 @@ public sealed class GettingGoodTests
     }
 
     [Fact]
+    public void ThreeAfternoonsAreEnoughForSomeoneWhoHasNeverWonAFight()
+    {
+        var state = TrainingMorning();
+        state.Skills = SkillSystem.CreateDefault();
+        foreach (var (scene, _) in StoryPlan.Training.Take(StoryPlan.SessionsNeeded)) state.SceneDays[scene] = 3;
+        SceneDirector.Start(state, SceneId.AfterCurfew, 0);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp));
+        Assert.True(StoryPlan.IsReady(state, MilestoneId.RooftopShowdown));
+    }
+
+    [Fact]
     public void NotTodayKeepsTheAfternoonAndTheOffer()
     {
         foreach (var (scene, friend) in StoryPlan.Training)
@@ -154,6 +167,44 @@ public sealed class GettingGoodTests
         Assert.True(new ScenePlayer(state) { Careless = true }.PlayUntil(s => s.CurfewPatrol.ConeRange < CurfewStealth.FullConeRange));
         Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null, 400f));
         Assert.Equal(CurfewStealth.FullConeRange, state.CurfewPatrol.ConeRange);
+    }
+
+    [Fact]
+    public void NobodyWhoHappensToBeThereStandsOnTopOfAScene()
+    {
+        foreach (var scene in NewScenes)
+        {
+            foreach (var hour in new[] { 8, 12, 14, 16, 18, 19 })
+            {
+                var state = TrainingMorning();
+                state.Clock.MinuteOfDay = hour * 60;
+                RpgSimulation.RefreshNpcSchedules(state);
+                SceneDirector.Start(state, scene, 0);
+                var moved = false;
+                new ScenePlayer(state).PlayUntil(s =>
+                {
+                    // The offer is made wherever they met, and walks go wherever the player likes.
+                    moved |= s.ZoneTransitionCounter > 0;
+                    if (s.Scene is not { Goal: null } on || !moved || on.Id != scene) return s.Scene?.Id != scene;
+                    var people = on.Actors.Where(a => a.InTheWay).Select(a => (a.X, a.Y)).Append((s.LocalPlayer.WorldX, s.LocalPlayer.WorldY));
+                    foreach (var npc in s.Npcs.Where(n => n.Zone == s.LocalPlayer.Zone && !on.Hides(n.Id) && n.Id != NpcId.Danny))
+                        Assert.True(people.All(p => CombatSystem.Hypot(p.Item1 - npc.WorldX, p.Item2 - npc.WorldY) > 0.8f), $"{npc.Id} is in the way of {scene} from {hour}:00");
+                    return false;
+                });
+            }
+        }
+    }
+
+    [Fact]
+    public void OnlyRoccoAndHisCloudAreOutAtMidnight()
+    {
+        var state = TrainingMorning();
+        SceneDirector.Start(state, SceneId.TheHaiku, 0);
+        Step(state, Idle);
+
+        Assert.Equal(ZoneId.Courtyard, state.LocalPlayer.Zone);
+        Assert.True(state.Scene!.Actors.Count(a => a.Npc != null) == 2);
+        Assert.True(state.Npcs.All(n => state.Scene.Hides(n.Id)));
     }
 
     [Fact]

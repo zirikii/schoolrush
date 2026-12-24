@@ -80,7 +80,7 @@ public sealed class ZoneRenderer
         var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
         foreach (var npc in state.Npcs)
         {
-            if (npc.Zone != zone.Id || state.Scene?.Has(npc.Id) == true) continue;
+            if (npc.Zone != zone.Id || state.Scene?.Hides(npc.Id) == true) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
                 continue;
             // Hide peaceful NPC duplicate when that boss is currently fighting in this zone
@@ -108,7 +108,7 @@ public sealed class ZoneRenderer
             }));
         }
 
-        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id && scene?.Has(NpcId.Danny) != true)
+        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == zone.Id && scene?.Hides(NpcId.Danny) != true)
         {
             // Danny Okafor is row 4 on act1-characters.png
             draws.Add((WorldGeometry.ActorSortY(state.Sidekick.WorldY), draws.Count, () =>
@@ -501,7 +501,7 @@ public sealed class ZoneRenderer
     {
         var people = state.Players.Where(p => p.IsConnected && p.Zone == zone).Select(p => (p.WorldX, p.WorldY)).ToList();
         if (state.Scene is { } scene) people.AddRange(scene.Actors.Where(a => a.Look.Sheet is not (CastSheet.SetPiece or CastSheet.Unseen)).Select(a => (a.X, a.Y)));
-        people.AddRange(state.Npcs.Where(n => n.Zone == zone && state.Scene?.Has(n.Id) != true).Select(n => (n.WorldX, n.WorldY)));
+        people.AddRange(state.Npcs.Where(n => n.Zone == zone && state.Scene?.Hides(n.Id) != true).Select(n => (n.WorldX, n.WorldY)));
         if (state.Sidekick is { Recruited: true, Following: true } sidekick && sidekick.Zone == zone) people.Add((sidekick.WorldX, sidekick.WorldY));
         if (state.Combat is { Active: true } combat && combat.Zone == zone) people.AddRange(combat.Enemies.Select(e => (e.WorldX, e.WorldY)));
         return people;
@@ -856,7 +856,9 @@ public sealed class ZoneRenderer
         }
         else if (state.Clock.Hour >= 17)
         {
-            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(224, 128, 56) * (zone.IsIndoor ? 0.06f : 0.13f));
+            // Nothing is in the way of the sunset up on the roof.
+            var glow = zone.Id == ZoneId.Rooftop ? 0.3f : zone.IsIndoor ? 0.06f : 0.13f;
+            Fill(0, 0, Constants.LogicalWidth, Constants.LogicalHeight, new Color(224, 128, 56) * glow);
         }
     }
 
