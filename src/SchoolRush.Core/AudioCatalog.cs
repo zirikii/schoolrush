@@ -2,7 +2,6 @@ namespace SchoolRush.Core;
 
 public enum MusicTrack
 {
-    CampusDay,
     ClassroomStudy,
     StealthInvestigation,
     CombatBrawl
@@ -56,7 +55,6 @@ public static class AudioCatalog
 {
     public static AudioAsset AssetFor(MusicTrack track) => track switch
     {
-        MusicTrack.CampusDay => Music("music_campus_day"),
         MusicTrack.ClassroomStudy => Music("music_classroom_study"),
         MusicTrack.StealthInvestigation => Music("music_stealth_investigation"),
         MusicTrack.CombatBrawl => Music("music_combat_brawl"),

@@ -229,7 +229,7 @@ public static class SceneLibrary
         const string wax = "alibi_wax", uncle = "alibi_uncle", tea = "alibi_tea";
         const float scare = 22f;
 
-        return new SceneScript(MusicTrack.ClassroomStudy, null,
+        return new SceneScript(MusicTrack.StealthInvestigation, null,
         [
             new Act(s =>
             {

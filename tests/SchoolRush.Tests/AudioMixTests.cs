@@ -8,35 +8,34 @@ public class AudioMixTests
     private const float Tick = 1f / 60f;
 
     [Fact]
-    public void MusicFollowsTheZoneInFreeRoam()
+    public void WanderingPlaysTheSchoolTrackAndOnlyTheHangoutIsSneakyByDay()
     {
-        var expected = new Dictionary<ZoneId, MusicTrack>
-        {
-            [ZoneId.DormRoom] = MusicTrack.CampusDay,
-            [ZoneId.ClassroomsHallway] = MusicTrack.CampusDay,
-            [ZoneId.Courtyard] = MusicTrack.CampusDay,
-            [ZoneId.SchoolFairMaze] = MusicTrack.CampusDay,
-            [ZoneId.Rooftop] = MusicTrack.StealthInvestigation,
-            [ZoneId.GangHangout] = MusicTrack.StealthInvestigation,
-            [ZoneId.CivicDay] = MusicTrack.ClassroomStudy,
-            [ZoneId.SchoolGate] = MusicTrack.ClassroomStudy
-        };
         var state = Campaign();
         foreach (var zone in Enum.GetValues<ZoneId>())
         {
             state.LocalPlayer.Zone = zone;
-            Assert.Equal(expected[zone], MusicSelector.Select(state));
+            Assert.Equal(zone == ZoneId.GangHangout ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
         }
-        Assert.Equal(MusicTrack.CampusDay, MusicSelector.Select(null));
+        Assert.Equal(MusicTrack.ClassroomStudy, MusicSelector.Select(null));
     }
 
     [Fact]
-    public void CurfewClassAndCombatOverrideTheZoneInThatOrder()
+    public void BeingOutAfterCurfewIsSneakyEverywhereButTheDorm()
     {
         var state = Campaign();
         state.Clock.MinuteOfDay = Constants.CurfewMinute;
-        Assert.Equal(MusicTrack.CampusDay, MusicSelector.Select(state)); // safe in the dorm
+        foreach (var zone in Enum.GetValues<ZoneId>())
+        {
+            state.LocalPlayer.Zone = zone;
+            Assert.Equal(zone == ZoneId.DormRoom ? MusicTrack.ClassroomStudy : MusicTrack.StealthInvestigation, MusicSelector.Select(state));
+        }
+    }
 
+    [Fact]
+    public void ClassOverridesSneakingAndEveryFightOverridesBoth()
+    {
+        var state = Campaign();
+        state.Clock.MinuteOfDay = Constants.CurfewMinute;
         state.LocalPlayer.Zone = ZoneId.ClassroomsHallway;
         Assert.Equal(MusicTrack.StealthInvestigation, MusicSelector.Select(state));
 
@@ -52,29 +51,17 @@ public class AudioMixTests
     }
 
     [Fact]
-    public void StudyMusicPlaysForClubsAndDecoratingButNotTheBlackMarket()
+    public void EveryActivityHasMusicAndShoppingAfterCurfewStaysSneaky()
     {
         var state = Campaign();
-        SchoolLifeSystems.OpenClubHub(state, 0);
-        Assert.Equal(MusicTrack.ClassroomStudy, MusicSelector.Select(state));
-        SchoolLifeSystems.OpenDormEditor(state, 0);
-        Assert.Equal(MusicTrack.ClassroomStudy, MusicSelector.Select(state));
-        SchoolLifeSystems.OpenBlackMarket(state, 0);
-        Assert.Equal(MusicTrack.CampusDay, MusicSelector.Select(state));
-    }
-
-    [Fact]
-    public void EveryActivityHasMusicAndTheWardrobeKeepsTheRooms()
-    {
-        var state = Campaign();
+        state.Clock.MinuteOfDay = Constants.CurfewMinute;
+        state.LocalPlayer.Zone = ZoneId.Courtyard;
         foreach (var kind in Enum.GetValues<ActivityKind>())
         {
             state.SchoolLife.ActiveByPlayer[0] = new PlayerActivitySession { Kind = kind };
-            MusicSelector.Select(state);
+            var sneaky = kind is ActivityKind.None or ActivityKind.BlackMarket or ActivityKind.Customizer;
+            Assert.Equal(sneaky ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
         }
-
-        CharacterCustomization.Open(state, 0);
-        Assert.Equal(MusicTrack.CampusDay, MusicSelector.Select(state));
     }
 
     [Fact]
@@ -84,7 +71,7 @@ public class AudioMixTests
         state.LocalPlayerId = 1;
         CombatSystem.StartEncounter(state, CombatEncounterId.EarlyBullyAmbush, 0, []);
         state.GetPlayer(1).Zone = ZoneId.DormRoom;
-        Assert.Equal(MusicTrack.CampusDay, MusicSelector.Select(state));
+        Assert.Equal(MusicTrack.ClassroomStudy, MusicSelector.Select(state));
         state.GetPlayer(1).Zone = ZoneId.Courtyard;
         Assert.Equal(MusicTrack.CombatBrawl, MusicSelector.Select(state));
     }
@@ -186,7 +173,7 @@ public class AudioMixTests
         var state = Campaign();
         var audio = new AudioDirector(t => t.ToString(), _ => 2f);
         for (var i = 0; i < 120; i++) audio.Update(Tick, state);
-        var full = audio.MusicGain("CampusDay");
+        var full = audio.MusicGain("ClassroomStudy");
         Assert.Equal(AudioMix.MusicLevel, full);
 
         audio.Voice.Request(VoiceLine.LouBriefing);
@@ -198,7 +185,7 @@ public class AudioMixTests
             last = audio.MusicDuck;
         }
         Assert.Equal(MusicDucker.DuckedLevel, audio.MusicDuck);
-        Assert.True(Math.Abs(audio.MusicGain("CampusDay") - full * MusicDucker.DuckedLevel) < 0.001f);
+        Assert.True(Math.Abs(audio.MusicGain("ClassroomStudy") - full * MusicDucker.DuckedLevel) < 0.001f);
         Assert.Equal(0.90f, audio.VoiceGain);
 
         for (var i = 0; i < 120; i++)
@@ -208,7 +195,7 @@ public class AudioMixTests
             last = audio.MusicDuck;
         }
         Assert.Equal(0f, audio.VoiceGain);
-        Assert.Equal(full, audio.MusicGain("CampusDay"));
+        Assert.Equal(full, audio.MusicGain("ClassroomStudy"));
     }
 
     [Fact]

@@ -10,11 +10,11 @@ public class AudioAssetTests
     private const int ShippedEventCount = 18;
 
     [Fact]
-    public void AllThirtyOneClipsAreInTheManifestWithValidWavHeaders()
+    public void AllThirtyClipsAreInTheManifestWithValidWavHeaders()
     {
         var entries = Manifest().ToDictionary(e => e.File);
-        Assert.Equal(31, entries.Count);
-        Assert.Equal(31, AllAssets().Count);
+        Assert.Equal(30, entries.Count);
+        Assert.Equal(30, AllAssets().Count);
 
         foreach (var (asset, channels) in AllAssets())
         {
