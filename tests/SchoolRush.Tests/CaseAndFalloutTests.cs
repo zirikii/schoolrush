@@ -139,6 +139,14 @@ public sealed class CaseAndFalloutTests
         state.Combat!.GetOrCreatePlayerCombat(0).Downed = true;
         Step(state, Idle);
         Assert.False(state.Combat.Active);
+        Assert.Equal((ZoneId.Courtyard, ZoneId.Courtyard), (state.LocalPlayer.Zone, state.Sidekick.Zone));
+
+        state.LocalPlayer.PortalCooldown = 0f;
+        Assert.False(RpgSimulation.TryTransferZone(state, state.LocalPlayer, gate, []));
+        Assert.True(state.Scene == null && state.Combat is { Active: true });
+        Assert.Equal(ZoneId.GangHangout, StoryPlan.Next(state).Zone);
+        state.Combat!.GetOrCreatePlayerCombat(0).Downed = true;
+        Step(state, Idle);
 
         state = SaveSystem.Deserialize(SaveSystem.Serialize(state))!;
         Assert.Equal(ZoneId.Courtyard, state.Npcs.First(n => n.Id == NpcId.Rocco).Zone);

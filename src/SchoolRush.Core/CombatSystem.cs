@@ -1758,7 +1758,15 @@ public static class CombatSystem
             state.ZoneTransitionCounter++;
         }
 
-        state.ToastMessage = "Knocked out! Catch your breath, train up, and retry whenever you're ready.";
+        if (combat.EncounterId == CombatEncounterId.GangHangoutRaid)
+        {
+            PositionForEncounter(state, ZoneId.Courtyard, 17.8f, 8.2f, leadId, bringPartner: false);
+            foreach (var p in activePlayers.Where(p => p.PlayerId != leadId))
+                (p.Zone, p.WorldX, p.WorldY) = (ZoneId.Courtyard, 16.8f, 8.8f);
+            state.ZoneTransitionCounter++;
+            state.ToastMessage = "Rocco carried you out! Talk to him when you want another go.";
+        }
+        else state.ToastMessage = "Knocked out! Catch your breath, train up, and retry whenever you're ready.";
         state.ToastTimer = 4.5f;
         events.Add(SimSoundEvent.Sleep);
         RpgSimulation.RefreshNpcSchedules(state);

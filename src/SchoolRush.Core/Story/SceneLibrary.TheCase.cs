@@ -403,9 +403,9 @@ public static partial class SceneLibrary
                 s.CutTo(ZoneId.GangHangout, door, new(3.0f, 7.8f), Direction.E);
                 foreach (var key in new[] { Rocco, Danny }) s.Remove(key);
                 s.Place("tuba_case", "", LookOf(SetPiece.TubaCase), 18.1f, 5.0f);
-                s.Place(Flash, 8.4f, 11.2f, Direction.E);
-                s.Place(Ledger, 10.2f, 11.4f, Direction.W);
-                s.Place(Boulder, 11.6f, 3.6f, Direction.N);
+                s.Place(Flash, 8.4f, 10.4f, Direction.E);
+                s.Place(Ledger, 10.2f, 10.6f, Direction.W);
+                s.Place(Boulder, 10.8f, 4.3f, Direction.N);
                 s.MarkSpot(caseSpot, front.X, front.Y);
             }),
 
@@ -478,7 +478,7 @@ public static partial class SceneLibrary
                 s.Callout(3.0f, 5.8f, "BANG!", "#F28C52");
                 s.Events.Add(SimSoundEvent.EnemyKo);
             }),
-            new Walk(Rocco, new ScenePoint(9.6f, 5.2f)) { Speed = 6f, Wait = true },
+            new Walk(Rocco, new ScenePoint(9.0f, 6.2f)) { Speed = 6f, Wait = true },
             new Say(Rocco, "NINETY-NINE, A HUNDRED! ...Victor? VICTOR'S Viper?") { When = Chose(sneak) },
             new Say(Rocco, "He's asleep. I read him two. ...Victor? VICTOR'S Viper?") { When = Chose(ShedFrontDoorFlag) },
             new Say(Viper, "You carried my posters, friend. You were so helpful."),

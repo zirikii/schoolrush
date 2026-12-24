@@ -38,11 +38,12 @@ public sealed class RpgHud
             return;
         }
         DrawVitals(state, time);
-        DrawStudentId(state);
+        var inCombat = CombatSystem.IsInActiveCombat(state, state.LocalPlayerId);
+        // The health bar of whoever is in charge goes across the top in a fight, right where the card would be.
+        if (!inCombat) DrawStudentId(state);
         DrawObjectivePin(state);
         DrawClockAndChips(state);
 
-        var inCombat = CombatSystem.IsInActiveCombat(state, state.LocalPlayerId);
         if (!inCombat && state.ToastMessage != null)
         {
             var toast = HudLayout.ToastBanner();

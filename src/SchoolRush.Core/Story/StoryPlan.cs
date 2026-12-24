@@ -152,6 +152,8 @@ public static class StoryPlan
             return new("Who Is Viper?", "Three clues and four faces. Pin your suspect on the corkboard in Dorm Room 204.", ZoneId.DormRoom);
         if (MercerIsDue(state))
             return new("A Word After Class", "Ms. Mercer wants to see you in Homeroom 2B, after class. She didn't say why.", ZoneId.ClassroomsHallway, NpcId.MsMercer);
+        if (state.Combat is { Active: true, EncounterId: CombatEncounterId.GangHangoutRaid })
+            return new(active.Title, "Viper got away, and his crew are in the way. Rocco has the door. You have the rest!", ZoneId.GangHangout);
         if (ShedIsDue(state))
             return new(active.Title, Played(state, SceneId.InsideTheShed)
                 ? "Viper's crew are still in the shed. Talk to Rocco at the gate when you want another go."

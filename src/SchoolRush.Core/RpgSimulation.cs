@@ -265,9 +265,9 @@ public static class RpgSimulation
             }
         }
 
-        if (portal.TargetZone == ZoneId.GangHangout && StoryPlan.ShedIsDue(state) && !StoryPlan.Played(state, SceneId.InsideTheShed))
+        if (portal.TargetZone == ZoneId.GangHangout && StoryPlan.ShedIsDue(state))
         {
-            SceneDirector.Start(state, SceneId.InsideTheShed, player.PlayerId);
+            GoIntoTheShed(state, player, events);
             return false;
         }
 
