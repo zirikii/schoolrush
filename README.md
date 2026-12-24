@@ -13,7 +13,9 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 - Year: four terms, then a Year Finale. Enter starts the next year
 - First term shows a dismissible parchment hint near the object it talks about
 - Esc, E, or Tab opens the pause menu (Students, Forecast, Layout, Upgrades, Map, Rival, Settings, Help)
-- Settings covers volume, mute, window scale, fullscreen, and key bindings
+- F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too
+- The window can be resized or maximized, and its size and mode are remembered
+- Settings covers volume, mute, window size, full screen, and key bindings
 - M toggles audio
 - Customize on the title screen, the Dorm Room wardrobe, or the pause menu opens the character customizer: arrows or WASD choose, Tab changes page, Q and E turn the preview, Space walks, N edits the alias, R randomizes, X resets, Z undoes, Enter keeps the look, Esc goes back
 - Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs

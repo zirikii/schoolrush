@@ -154,6 +154,150 @@
    "cellH": 35,
    "baseline": 26,
    "pad": 1
+  },
+  {
+   "px": 25,
+   "y": 412,
+   "advance": 15,
+   "cellW": 17,
+   "cellH": 36,
+   "baseline": 27,
+   "pad": 1
+  },
+  {
+   "px": 26,
+   "y": 448,
+   "advance": 16,
+   "cellW": 18,
+   "cellH": 37,
+   "baseline": 28,
+   "pad": 1
+  },
+  {
+   "px": 27,
+   "y": 485,
+   "advance": 16,
+   "cellW": 18,
+   "cellH": 39,
+   "baseline": 29,
+   "pad": 1
+  },
+  {
+   "px": 28,
+   "y": 524,
+   "advance": 17,
+   "cellW": 19,
+   "cellH": 40,
+   "baseline": 30,
+   "pad": 1
+  },
+  {
+   "px": 29,
+   "y": 564,
+   "advance": 17,
+   "cellW": 19,
+   "cellH": 41,
+   "baseline": 31,
+   "pad": 1
+  },
+  {
+   "px": 30,
+   "y": 605,
+   "advance": 18,
+   "cellW": 20,
+   "cellH": 42,
+   "baseline": 32,
+   "pad": 1
+  },
+  {
+   "px": 31,
+   "y": 647,
+   "advance": 19,
+   "cellW": 21,
+   "cellH": 44,
+   "baseline": 33,
+   "pad": 1
+  },
+  {
+   "px": 32,
+   "y": 691,
+   "advance": 19,
+   "cellW": 21,
+   "cellH": 45,
+   "baseline": 34,
+   "pad": 1
+  },
+  {
+   "px": 33,
+   "y": 736,
+   "advance": 20,
+   "cellW": 22,
+   "cellH": 46,
+   "baseline": 35,
+   "pad": 1
+  },
+  {
+   "px": 34,
+   "y": 782,
+   "advance": 20,
+   "cellW": 22,
+   "cellH": 48,
+   "baseline": 36,
+   "pad": 1
+  },
+  {
+   "px": 35,
+   "y": 830,
+   "advance": 21,
+   "cellW": 23,
+   "cellH": 49,
+   "baseline": 37,
+   "pad": 1
+  },
+  {
+   "px": 36,
+   "y": 879,
+   "advance": 22,
+   "cellW": 24,
+   "cellH": 50,
+   "baseline": 38,
+   "pad": 1
+  },
+  {
+   "px": 37,
+   "y": 929,
+   "advance": 22,
+   "cellW": 24,
+   "cellH": 52,
+   "baseline": 39,
+   "pad": 1
+  },
+  {
+   "px": 38,
+   "y": 981,
+   "advance": 23,
+   "cellW": 25,
+   "cellH": 53,
+   "baseline": 40,
+   "pad": 1
+  },
+  {
+   "px": 39,
+   "y": 1034,
+   "advance": 23,
+   "cellW": 25,
+   "cellH": 54,
+   "baseline": 41,
+   "pad": 1
+  },
+  {
+   "px": 40,
+   "y": 1088,
+   "advance": 24,
+   "cellW": 26,
+   "cellH": 55,
+   "baseline": 42,
+   "pad": 1
   }
  ]
 }

@@ -301,7 +301,7 @@ public sealed class MinigameOverlay
         var exam = session.Exam;
         if (exam == null) return;
 
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.56f);
+        _skin.Dim(0.56f);
         var win = new UiRect(240, 140, 1120, 680);
         _skin.Window(win);
 
@@ -441,7 +441,7 @@ public sealed class MinigameOverlay
 
     private void DrawClubHub(GameState state, PlayerActivitySession session, int mx, int my)
     {
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.56f);
+        _skin.Dim(0.56f);
         var win = new UiRect(240, 140, 1120, 666);
         _skin.Window(win);
         _skin.HudText("Willow Creek After-School Clubs & Campus Odd Jobs", win.X + 28, win.Y + 24, 2, UiSkin.Ink);
@@ -525,7 +525,7 @@ public sealed class MinigameOverlay
         var drill = session.ClubDrill;
         if (drill == null) return;
 
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.56f);
+        _skin.Dim(0.56f);
         var win = new UiRect(420, 250, 760, 420);
         _skin.Window(win);
         _skin.HudText($"Club Session: {drill.Club}  (Round {Math.Min(3, drill.StepIndex + 1)}/3 | Hits {drill.Hits})", win.X + 28, win.Y + 28, 2, UiSkin.Ink);
@@ -587,7 +587,7 @@ public sealed class MinigameOverlay
 
     private void DrawBlackMarket(GameState state, PlayerActivitySession session, int mx, int my)
     {
-        _skin.Dim(HudLayout.DesignWidth, HudLayout.DesignHeight, 0.56f);
+        _skin.Dim(0.56f);
         var win = new UiRect(240, 130, 1120, 676);
         _skin.Window(win);
 
