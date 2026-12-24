@@ -196,8 +196,10 @@ public sealed class CombatRenderer
         {
             if (!enemy.IsAlive) continue;
             var captured = enemy;
-            draws.Add((WorldGeometry.ActorSortY(captured.WorldY), draws.Count, () =>
-                DrawCombatEnemy(captured, ox, oy, time)));
+            var finisher = captured.Archetype == EnemyArchetype.EarlyRocco ? combat.Finisher : null;
+            // In the air he passes in front of everything
+            var sortY = WorldGeometry.ActorSortY(captured.WorldY) + (finisher is { IsAirborne: true } ? 100f : 0f);
+            draws.Add((sortY, draws.Count, () => DrawCombatEnemy(captured, finisher, ox, oy, time)));
         }
 
         // Fair Maze Marching Band & Ally Cameos (Rocco=5, Uncle Lou=2, Danny=4 on act1-characters.png)
@@ -268,7 +270,7 @@ public sealed class CombatRenderer
                 }
             }
 
-            if (pc.Downed)
+            if (pc.Downed && combat.Finisher == null)
             {
                 DrawRing(px, py + 8, 22, new Color(224, 68, 56) * (0.6f + 0.4f * MathF.Sin(time * 8f)));
                 DrawMiniText("REVIVE", px - 18, py - 24, new Color(255, 244, 196));
@@ -336,7 +338,7 @@ public sealed class CombatRenderer
             _skin.Window(barBox);
             _skin.Act1Icon(Act1Atlas.UiRedChalkEmblem, barBox.X + 16, barBox.Y + 10, 20, 20);
             var phaseTag = boss.Archetype == EnemyArchetype.ViperCraneBoss ? $"  [PHASE {boss.BossPhase}/3]" : "";
-            var statusTag = boss.VulnerableTimer > 0f ? "  VULNERABLE!" : (boss.StunTimer > 0f ? "  STUNNED!" : "");
+            var statusTag = boss.VulnerableTimer > 0f ? "  VULNERABLE!" : (boss.StunTimer > 0f ? "  STUNNED!" : combat.Finisher != null ? "  UNSTOPPABLE!" : "");
             _skin.HudText(boss.Name + phaseTag + statusTag, barBox.X + 42, barBox.Y + 12, 1,
                 boss.VulnerableTimer > 0f ? UiSkin.Confirm : UiSkin.Ink);
 
@@ -482,13 +484,20 @@ public sealed class CombatRenderer
         _skin.HudText(value, box.Right - 18 - UiSkin.TextWidth(value, 1), y, 1, UiSkin.Ink);
     }
 
-    private void DrawCombatEnemy(CombatEnemy enemy, int ox, int oy, float time)
+    private void DrawCombatEnemy(CombatEnemy enemy, RoccoFinisherState? finisher, int ox, int oy, float time)
     {
         var rect = WorldGeometry.ActorRect(enemy.WorldX, enemy.WorldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
 
         // Ground shadow
         Fill(dest.X + 6, dest.Bottom - 6, 20, 5, new Color(30, 18, 12) * 0.35f);
+
+        if (finisher != null)
+        {
+            DrawFinisherGround(finisher, dest.Center.X, dest.Bottom - 6, time);
+            var leap = finisher.LeapProgress;
+            dest.Y -= (int)(4f * leap * (1f - leap) * 2.4f * T);
+        }
 
         // Vulnerable gold aura (Confetti Cannon!)
         if (enemy.VulnerableTimer > 0f)
@@ -506,7 +515,7 @@ public sealed class CombatRenderer
             var kbCol = ((int)(time * 8f) & 1) == 0 ? 22 : 23;
             src = new Rectangle(kbCol * WorldGeometry.ActorWidth, (20 + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
         }
-        else if (hasAct1 && enemy.AiState is EnemyAiState.Windup or EnemyAiState.Dash)
+        else if (hasAct1 && (enemy.AiState is EnemyAiState.Windup or EnemyAiState.Dash || finisher is { IsAirborne: true }))
         {
             var atkCol = enemy.Facing == Direction.W ? 17 : 16;
             src = new Rectangle(atkCol * WorldGeometry.ActorWidth, (20 + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
@@ -532,9 +541,10 @@ public sealed class CombatRenderer
 
         // Distinguish unnamed Red Chalk Syndicate goons with a crimson-slate uniform tint
         var baseTint = enemy.IsBoss ? Color.White : new Color(224, 178, 178);
+        var poweringUp = enemy.AiState == EnemyAiState.Windup || finisher is { Stage: RoccoFinisherStage.Taunt };
         var tint = enemy.HurtFlashTimer > 0f
             ? new Color(255, 160, 140)
-            : (enemy.AiState == EnemyAiState.Windup && MathF.Sin(time * 24f) > 0f
+            : (poweringUp && MathF.Sin(time * 24f) > 0f
                 ? new Color(255, 198, 120)
                 : (enemy.SlowTimer > 0f ? new Color(180, 236, 172) : baseTint));
         _batch.Draw(sheet, dest, src, tint);
@@ -572,6 +582,36 @@ public sealed class CombatRenderer
         var tw = tag.Length * 7;
         Fill(dest.Center.X - tw / 2 - 2, dest.Bottom, tw + 4, 10, new Color(128, 32, 28) * 0.85f);
         DrawMiniText(tag, dest.Center.X - tw / 2, dest.Bottom + 1, new Color(255, 244, 196));
+    }
+
+    /// <summary>Gold while he powers up and cream dust when he lands, so it never looks like a red warning to step out of.</summary>
+    private void DrawFinisherGround(RoccoFinisherState finisher, int cx, int cy, float time)
+    {
+        switch (finisher.Stage)
+        {
+            case RoccoFinisherStage.Taunt:
+                var build = Math.Clamp(finisher.Elapsed / RoccoFinisher.TauntSeconds, 0f, 1f);
+                DrawDisk(cx, cy, (int)(22 + 14 * build), new Color(255, 196, 48) * (0.45f + 0.25f * build));
+                for (var i = 0; i < 3; i++)
+                {
+                    var inward = 1f - (time * 1.4f + i / 3f) % 1f;
+                    DrawRing(cx, cy, (int)(20 + 44 * inward), new Color(255, 240, 150) * (1f - 0.7f * inward));
+                }
+                break;
+
+            case RoccoFinisherStage.Leap:
+                DrawDisk(cx, cy, (int)(8 + 12 * finisher.LeapProgress), new Color(30, 18, 12) * 0.35f);
+                break;
+
+            case RoccoFinisherStage.Flattened:
+                var spread = Math.Clamp(finisher.Elapsed / 0.6f, 0f, 1f);
+                for (var i = 0; i < 3; i++)
+                    DrawRing(cx, cy, (int)((spread * 12f - i * 0.5f) * T), new Color(255, 246, 228) * (1f - spread));
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(finisher.Stage), finisher.Stage, null);
+        }
     }
 
     private void DrawMarchingBand(MarchingBandUnit band, int ox, int oy, float time)
