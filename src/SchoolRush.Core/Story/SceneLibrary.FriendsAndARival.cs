@@ -25,8 +25,8 @@ public static partial class SceneLibrary
                 s.Events.Add(SimSoundEvent.ClueFound);
                 s.Remove(mark.Key);
             }),
-            new Say(Danny, "An arrow. It's pointing at the lunch menu. I have questions about the lunch menu too.") { When = FoundIt(arrow) },
-            new Say(You, "(It isn't pointing at the menu. It's pointing east.)") { When = FoundIt(arrow) },
+            new Say(Danny, "An arrow. It's pointing at that plant. I always said there was something about that plant.") { When = FoundIt(arrow) },
+            new Say(You, "(It isn't pointing at the plant. It's pointing east, right across the courtyard.)") { When = FoundIt(arrow) },
             new Say(Danny, "Somebody drew a little snake! It's really good, actually. Look, it's got shading.") { When = FoundIt(snake) },
             new Say(You, "(A snake, right by the fair arch. Who signs their work with a snake?)") { When = FoundIt(snake) },
             new Say(You, "(Tally marks, by the hedge gate. Somebody is counting something. Or somebody is very bored.)") { When = FoundIt(tally) },
