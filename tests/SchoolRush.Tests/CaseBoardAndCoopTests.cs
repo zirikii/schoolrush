@@ -1,0 +1,239 @@
+using SchoolRush.Core;
+using Xunit;
+
+namespace SchoolRush.Tests;
+
+public class CaseBoardAndCoopTests
+{
+    [Fact]
+    public void MilestoneGatingBlocksSkippingPrerequisitesOrMissingSkills()
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo);
+        Assert.False(CaseBoard.CanComplete(state, MilestoneId.HandlerBriefing));
+        Assert.False(CaseBoard.CanComplete(state, MilestoneId.RooftopShowdown));
+        Assert.False(CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale));
+
+        // Completing TransferArrival unlocks HandlerBriefing, still blocks CaughtCheating.
+        Assert.True(CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, 0));
+        Assert.True(CaseBoard.CanComplete(state, MilestoneId.HandlerBriefing));
+        Assert.False(CaseBoard.CanComplete(state, MilestoneId.CaughtCheating));
+    }
+
+    [Fact]
+    public void FullAct1NineMilestoneQuestGraphCanBeCompletedAtPlayerPace()
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo);
+        var p = state.GetPlayer(0);
+        var events = new List<SimSoundEvent>();
+
+        // 1. TransferArrival: inspect Dorm Clue Corkboard
+        p.WorldX = 9.0f;
+        p.WorldY = 3.2f;
+        RpgSimulation.Interact(state, 0, events);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TransferArrival));
+
+        // 2. HandlerBriefing: talk to Uncle Lou in Hallway
+        p.Zone = ZoneId.ClassroomsHallway;
+        var lou = state.Npcs.First(n => n.Id == NpcId.UncleLou);
+        p.WorldX = lou.WorldX;
+        p.WorldY = lou.WorldY + 0.8f;
+        RpgSimulation.Interact(state, 0, events);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.HandlerBriefing));
+        Assert.True(CaseBoard.HasClue(state.CaseBoard, "badge_stolen"));
+
+        // 3. CaughtCheating: talk to Ms. Mercer in Homeroom 2B
+        var mercer = state.Npcs.First(n => n.Id == NpcId.MsMercer);
+        p.WorldX = mercer.WorldX;
+        p.WorldY = mercer.WorldY + 0.8f;
+        RpgSimulation.Interact(state, 0, events);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CaughtCheating));
+        Assert.True(state.Suspicion > 0f);
+
+        // 4. CoverForSidekick: talk to Danny -> Danny joins as Solo Sidekick!
+        var danny = state.Npcs.First(n => n.Id == NpcId.Danny);
+        p.WorldX = danny.WorldX;
+        p.WorldY = danny.WorldY + 0.8f;
+        RpgSimulation.Interact(state, 0, events);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CoverForSidekick));
+        Assert.True(state.Sidekick.Recruited);
+        Assert.True(state.Sidekick.Following);
+
+        // 5. EarlyBullyBeatdown: confront Rocco in Courtyard (launches real-time Courtyard Ambush!)
+        p.Zone = ZoneId.Courtyard;
+        var rocco = state.Npcs.First(n => n.Id == NpcId.Rocco);
+        p.WorldX = rocco.WorldX;
+        p.WorldY = rocco.WorldY + 0.8f;
+        RpgSimulation.Interact(state, 0, events);
+        ResolveActiveCombat(state, win: false, events);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown));
+
+        // 6. TrainAndLevelUp: train Combat >= 2 and Investigation >= 2
+        SkillSystem.AwardXp(state, SkillId.Combat, 60, events);
+        SkillSystem.AwardXp(state, SkillId.Investigation, 60, events);
+        RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), 0.05f, events);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp));
+
+        // 7. RooftopShowdown: rematch Rocco on Rooftop (launches real-time boss duel!)
+        p.Zone = ZoneId.Rooftop;
+        p.WorldX = 11.0f;
+        p.WorldY = 6.2f;
+        RpgSimulation.Interact(state, 0, events);
+        ResolveActiveCombat(state, win: true, events);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown));
+        Assert.Contains("shed_gate_unlocked", state.WorldFlags);
+
+        // 8. GangLeaderLead: raid Red Chalk Shed & inspect Viper's Lockbox in GangHangout
+        p.Zone = ZoneId.GangHangout;
+        p.WorldX = 15.8f;
+        p.WorldY = 6.2f;
+        RpgSimulation.Interact(state, 0, events);
+        ResolveActiveCombat(state, win: true, events);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead));
+        Assert.True(CaseBoard.HasClue(state.CaseBoard, "fair_maze_map"));
+
+        // 9. SchoolFairFinale: enter School Fair Maze at Courtyard Fairground Arch & defeat Viper!
+        p.Zone = ZoneId.Courtyard;
+        p.WorldX = 16.5f;
+        p.WorldY = 12.2f;
+        RpgSimulation.Interact(state, 0, events);
+        Assert.Equal(ZoneId.SchoolFairMaze, p.Zone);
+        ResolveActiveCombat(state, win: true, events);
+        RpgSimulation.DismissAct1Victory(state);
+        ClearDialogue(state, 0);
+        Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale));
+        Assert.Contains("act1_complete", state.WorldFlags);
+        Assert.Equal(9, CaseBoard.CompletedCount(state.CaseBoard));
+    }
+
+    [Fact]
+    public void SoloSidekickDannyRecruitsAndFollowsAcrossZones()
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo);
+        state.Sidekick.Recruited = true;
+        state.Sidekick.Following = true;
+        var p = state.GetPlayer(0);
+        var portal = WillowCreekWorld.GetZone(ZoneId.DormRoom).Portals[0];
+        var events = new List<SimSoundEvent>();
+
+        Assert.True(RpgSimulation.TryTransferZone(state, p, portal, events));
+        Assert.Equal(ZoneId.ClassroomsHallway, state.Sidekick.Zone);
+
+        // Move P1 further east and step so Danny walks toward P1.
+        p.WorldX += 4f;
+        var startDist = MathF.Abs(state.Sidekick.WorldX - p.WorldX);
+        for (var i = 0; i < 25; i++)
+        {
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), 0.05f, events, minutesPerSecond: 0f);
+        }
+        var endDist = MathF.Abs(state.Sidekick.WorldX - p.WorldX);
+        Assert.True(endDist < startDist, "Recruited sidekick should follow P1 inside the zone");
+    }
+
+    [Fact]
+    public void TwoPlayerCoopSupportsSplitZoneObjectiveCredit()
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, "Sam", "Jules");
+        var p1 = state.GetPlayer(0);
+        var p2 = state.GetPlayer(1);
+        var events = new List<SimSoundEvent>();
+
+        // P1 investigates Hallway Trophy Case while P2 snoops Rooftop Air Vent simultaneously!
+        p1.Zone = ZoneId.ClassroomsHallway;
+        p1.WorldX = 18.0f;
+        p1.WorldY = 3.2f;
+        p2.Zone = ZoneId.Rooftop;
+        p2.WorldX = 8.0f;
+        p2.WorldY = 3.2f;
+
+        RpgSimulation.Step(state, new Dictionary<int, RpgInputState>
+        {
+            [0] = new(InteractPressed: true),
+            [1] = new(InteractPressed: true)
+        }, 0.05f, events);
+
+        Assert.Equal(ZoneId.ClassroomsHallway, p1.Zone);
+        Assert.Equal(ZoneId.Rooftop, p2.Zone);
+        Assert.True(CaseBoard.HasClue(state.CaseBoard, "chalk_dust_case"));
+        Assert.True(CaseBoard.HasClue(state.CaseBoard, "vent_overheard"));
+        Assert.Equal(0, state.CaseBoard.Clues.First(c => c.Id == "chalk_dust_case").DiscoveredByPlayerId);
+        Assert.Equal(1, state.CaseBoard.Clues.First(c => c.Id == "vent_overheard").DiscoveredByPlayerId);
+    }
+
+    [Fact]
+    public void TwoPlayerCoopTagTeamInSameZoneAwardsTagTeamBonus()
+    {
+        var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, "Sam", "Jules");
+        var moneyBefore = state.Money;
+        var events = new List<SimSoundEvent>();
+
+        // Both P1 and P2 are together in DormRoom when P1 completes TransferArrival.
+        Assert.Equal(ZoneId.DormRoom, state.GetPlayer(0).Zone);
+        Assert.Equal(ZoneId.DormRoom, state.GetPlayer(1).Zone);
+
+        Assert.True(CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, 0, events));
+        var node = CaseBoard.GetMilestone(state.CaseBoard, MilestoneId.TransferArrival)!;
+        Assert.True(node.TagTeamBonus);
+        Assert.Contains(0, node.CompletedByPlayers);
+        Assert.Contains(1, node.CompletedByPlayers);
+        Assert.Equal(moneyBefore + 45, state.Money); // $25 milestone + $20 tag-team bonus
+    }
+
+    [Fact]
+    public void LanProtocolEncodesDecodesInputsAndMultiZoneSnapshots()
+    {
+        var code = Protocol.GenerateRoomCode(() => 0.25);
+        Assert.True(Protocol.IsValidRoomCode(code));
+
+        var inputMsg = NetMessage.FromInput(1, new RpgInputState(Up: true, Sprint: true, InteractPressed: true));
+        var decodedInput = Protocol.Decode(Protocol.Encode(inputMsg));
+        Assert.True(decodedInput != null);
+        Assert.True(decodedInput!.ToInput().Up);
+        Assert.True(decodedInput.ToInput().Sprint);
+        Assert.True(decodedInput.ToInput().InteractPressed);
+
+        var host = RpgSimulation.CreateNewCampaign(MultiplayerMode.Host, "Sam", "Jules");
+        host.GetPlayer(0).Zone = ZoneId.ClassroomsHallway;
+        host.GetPlayer(1).Zone = ZoneId.Courtyard;
+        CaseBoard.AddClue(host, "badge_stolen", "Stolen Badge", "Red chalk", ZoneId.ClassroomsHallway, 0);
+
+        var snapMsg = new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(host) };
+        var decodedSnap = Protocol.Decode(Protocol.Encode(snapMsg));
+        Assert.True(decodedSnap != null && decodedSnap.Snapshot != null);
+
+        var guest = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, "Sam", "Jules");
+        decodedSnap!.Snapshot!.ApplyToGuest(guest);
+        Assert.Equal(ZoneId.ClassroomsHallway, guest.GetPlayer(0).Zone);
+        Assert.Equal(ZoneId.Courtyard, guest.GetPlayer(1).Zone);
+        Assert.True(CaseBoard.HasClue(guest.CaseBoard, "badge_stolen"));
+    }
+
+    private static void ResolveActiveCombat(GameState state, bool win, List<SimSoundEvent> events)
+    {
+        Assert.True(state.Combat != null && state.Combat.Active);
+        if (win)
+        {
+            foreach (var e in state.Combat!.Enemies) e.Hp = 0f;
+        }
+        else
+        {
+            foreach (var p in state.Players)
+            {
+                p.Hp = 0f;
+                state.Combat!.GetOrCreatePlayerCombat(p.PlayerId).Downed = true;
+            }
+        }
+        RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), 0.05f, events, minutesPerSecond: 0f);
+    }
+
+    private static void ClearDialogue(GameState state, int playerId)
+    {
+        state.ActiveDialogueByPlayer[playerId] = null;
+    }
+}

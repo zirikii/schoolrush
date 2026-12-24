@@ -1,30 +1,43 @@
+using System.Globalization;
+
 namespace SchoolRush;
 
 public sealed class LaunchOptions
 {
-    public float PeriodSeconds { get; init; } = 65f;
     public string? CaptureDir { get; init; }
+    public string? CaptureSlice2Dir { get; init; }
+    public string? CaptureCombatDir { get; init; }
+    public string? CaptureFinalDir { get; init; }
     public bool Mute { get; init; }
-    public bool HudCapture { get; init; }
+    public float CaptureViewScale { get; init; } = 1f;
 
     public static LaunchOptions Parse(string[] args)
     {
-        float period = 65f;
         string? capture = null;
+        string? captureSlice2 = null;
+        string? captureCombat = null;
+        string? captureFinal = null;
         var mute = false;
-        var hudCapture = false;
+        var viewScale = 1f;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
-                case "--period-seconds" when i + 1 < args.Length:
-                    period = SchoolRush.Core.Constants.ParsePeriodSeconds(args[++i]);
-                    break;
                 case "--capture" when i + 1 < args.Length:
                     capture = args[++i];
                     break;
-                case "--hud-capture":
-                    hudCapture = true;
+                case "--capture-slice2" when i + 1 < args.Length:
+                    captureSlice2 = args[++i];
+                    break;
+                case "--capture-combat" when i + 1 < args.Length:
+                    captureCombat = args[++i];
+                    break;
+                case "--capture-final" when i + 1 < args.Length:
+                    captureFinal = args[++i];
+                    break;
+                case "--view-scale" when i + 1 < args.Length:
+                    if (float.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                        viewScale = Math.Clamp(parsed, 0.5f, 2f);
                     break;
                 case "--mute":
                     mute = true;
@@ -33,6 +46,14 @@ public sealed class LaunchOptions
                     break;
             }
         }
-        return new LaunchOptions { PeriodSeconds = period, CaptureDir = capture, Mute = mute, HudCapture = hudCapture };
+        return new LaunchOptions
+        {
+            CaptureDir = capture,
+            CaptureSlice2Dir = captureSlice2,
+            CaptureCombatDir = captureCombat,
+            CaptureFinalDir = captureFinal,
+            Mute = mute,
+            CaptureViewScale = viewScale
+        };
     }
 }

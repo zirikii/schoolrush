@@ -32,15 +32,12 @@ public sealed class AudioBank : IDisposable
         {
             _music = music.CreateInstance();
             _music.IsLooped = true;
-            _music.Volume = 0.28f * Volume;
+            _music.Volume = 0.25f * Volume;
             if (!Muted) _music.Play();
         }
     }
 
-    public void ToggleMute()
-    {
-        SetMuted(!Muted);
-    }
+    public void ToggleMute() => SetMuted(!Muted);
 
     public void SetMuted(bool muted)
     {
@@ -63,7 +60,7 @@ public sealed class AudioBank : IDisposable
     private void ApplyMusic()
     {
         if (_music == null) return;
-        _music.Volume = 0.28f * Volume;
+        _music.Volume = 0.25f * Volume;
         if (Muted || Volume <= 0f) _music.Pause();
         else _music.Resume();
     }
@@ -74,19 +71,24 @@ public sealed class AudioBank : IDisposable
         {
             switch (ev)
             {
-                case SimSoundEvent.Bell: Play("bell"); break;
-                case SimSoundEvent.HandAnswered:
-                case SimSoundEvent.WakeUp:
-                case SimSoundEvent.AirplaneCaught:
-                case SimSoundEvent.QuietChatter:
-                case SimSoundEvent.Whiteboard:
-                    Play("success", 0.45f);
-                    break;
-                case SimSoundEvent.PopQuiz: Play("quiz"); break;
-                case SimSoundEvent.Dash: Play("dash", 0.4f); break;
-                case SimSoundEvent.ExamFanfare: Play("fanfare"); break;
-                case SimSoundEvent.Combo: Play("success", 0.7f); break;
-                case SimSoundEvent.PeriodEvent: Play("quiz", 0.5f); break;
+                case SimSoundEvent.DoorTransition: Play("place", 0.5f); break;
+                case SimSoundEvent.Interact: Play("click", 0.45f); break;
+                case SimSoundEvent.ClueFound: Play("quiz", 0.65f); break;
+                case SimSoundEvent.SkillUp: Play("success", 0.7f); break;
+                case SimSoundEvent.SuspicionUp: Play("dash", 0.45f); break;
+                case SimSoundEvent.CoverBlown: Play("bell", 0.75f); break;
+                case SimSoundEvent.MilestoneComplete: Play("fanfare", 0.75f); break;
+                case SimSoundEvent.Sleep: Play("bell", 0.5f); break;
+                case SimSoundEvent.DialogueAdvance: Play("click", 0.35f); break;
+                case SimSoundEvent.Error: Play("dash", 0.3f); break;
+                case SimSoundEvent.AttackLight: Play("click", 0.55f); break;
+                case SimSoundEvent.AttackHeavy: Play("place", 0.7f); break;
+                case SimSoundEvent.DodgeRoll: Play("dash", 0.55f); break;
+                case SimSoundEvent.BlockParry: Play("bell", 0.65f); break;
+                case SimSoundEvent.GadgetThrow: Play("quiz", 0.6f); break;
+                case SimSoundEvent.EnemyHit: Play("place", 0.65f); break;
+                case SimSoundEvent.PlayerHurt: Play("dash", 0.75f); break;
+                case SimSoundEvent.BossVictory: Play("fanfare", 0.85f); break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(events), ev, null);
             }

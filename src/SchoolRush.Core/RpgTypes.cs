@@ -1,0 +1,320 @@
+using System.Text.Json.Serialization;
+
+namespace SchoolRush.Core;
+
+public enum Direction
+{
+    N,
+    E,
+    S,
+    W
+}
+
+public enum ZoneId
+{
+    DormRoom,
+    ClassroomsHallway,
+    Courtyard,
+    Rooftop,
+    GangHangout,
+    SchoolFairMaze
+}
+
+public enum DayOfWeekId
+{
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun
+}
+
+public enum SkillId
+{
+    Academics,
+    Combat,
+    Stealth,
+    Investigation,
+    Charm
+}
+
+public enum MilestoneId
+{
+    TransferArrival,
+    HandlerBriefing,
+    CaughtCheating,
+    CoverForSidekick,
+    EarlyBullyBeatdown,
+    TrainAndLevelUp,
+    RooftopShowdown,
+    GangLeaderLead,
+    SchoolFairFinale
+}
+
+public enum NpcId
+{
+    UncleLou,
+    MsMercer,
+    Danny,
+    Rocco,
+    MrPembrook,
+    Tessa,
+    Nadia,
+    ViperCrane
+}
+
+public enum PropKind
+{
+    Bed,
+    StudyDesk,
+    PunchingBag,
+    ClueCorkboard,
+    SecretStash,
+    DormPoster,
+    DormRug,
+    DormLamp,
+    Wardrobe,
+    HomeroomDesk,
+    TeacherPodium,
+    StudentLockers,
+    JanitorCloset,
+    ClubSignboard,
+    NoticeBoard,
+    TrophyCase,
+    VendingStash,
+    FairgroundArch,
+    TrainingBench,
+    WillowTree,
+    ShedGate,
+    FlowerPlanter,
+    SparringMat,
+    LookoutRail,
+    AirVent,
+    WaterTower,
+    BadgeLockbox,
+    RedChalkGraffiti,
+    CrateBarricade,
+    BoilerConsole,
+    CottonCandyStall,
+    FunhouseMirror,
+    DunkTank,
+    ConfettiCannon
+}
+
+public enum ZoneTileKind
+{
+    DormFloor,
+    DormRug,
+    DormWall,
+    ClassroomPlank,
+    HallwayTile,
+    IndoorWall,
+    IndoorWainscot,
+    Grass,
+    GrassLeaves,
+    CobblePath,
+    BrickWall,
+    HedgeWall,
+    RoofConcrete,
+    RoofSparringLine,
+    RoofParapet,
+    ShedConcrete,
+    ShedWall,
+    StairsUp,
+    StairsDown,
+    PortalMat,
+    FairGround,
+    MirrorWall
+}
+
+public enum MultiplayerMode
+{
+    Solo,
+    Host,
+    Guest
+}
+
+public enum SimSoundEvent
+{
+    DoorTransition,
+    Interact,
+    ClueFound,
+    SkillUp,
+    SuspicionUp,
+    CoverBlown,
+    MilestoneComplete,
+    Sleep,
+    DialogueAdvance,
+    Error,
+    AttackLight,
+    AttackHeavy,
+    DodgeRoll,
+    BlockParry,
+    GadgetThrow,
+    EnemyHit,
+    PlayerHurt,
+    BossVictory
+}
+
+public readonly record struct RpgInputState(
+    bool Up = false,
+    bool Down = false,
+    bool Left = false,
+    bool Right = false,
+    bool Sprint = false,
+    bool InteractPressed = false,
+    bool ActionPressed = false,
+    bool DodgePressed = false,
+    bool Sneak = false,
+    bool LightAttackPressed = false,
+    bool HeavyAttackPressed = false,
+    bool BlockHeld = false,
+    bool GadgetPressed = false,
+    int HotbarSelect = -1);
+
+public sealed class PlayerState
+{
+    public int PlayerId { get; set; }
+    public string Name { get; set; } = "Sam Reyes";
+    public int SpriteRow { get; set; } = 0;
+    public ZoneId Zone { get; set; } = ZoneId.DormRoom;
+    public float WorldX { get; set; } = 4.5f;
+    public float WorldY { get; set; } = 6.5f;
+    public Direction Facing { get; set; } = Direction.S;
+    public float WalkPhase { get; set; }
+    public float Hp { get; set; } = 100f;
+    public float MaxHp { get; set; } = 100f;
+    public float Stamina { get; set; } = 100f;
+    public float MaxStamina { get; set; } = 100f;
+    public int HotbarIndex { get; set; }
+    public string? EquippedGadget { get; set; }
+    public bool IsConnected { get; set; } = true;
+    public float PortalCooldown { get; set; }
+    public bool IsSneaking { get; set; }
+    public bool IsHidden { get; set; }
+}
+
+public sealed class SidekickState
+{
+    public NpcId NpcId { get; set; } = NpcId.Danny;
+    public bool Recruited { get; set; }
+    public bool Following { get; set; }
+    public ZoneId Zone { get; set; } = ZoneId.ClassroomsHallway;
+    public float WorldX { get; set; } = 10.5f;
+    public float WorldY { get; set; } = 9.5f;
+    public Direction Facing { get; set; } = Direction.S;
+    public float WalkPhase { get; set; }
+}
+
+public sealed class NpcState
+{
+    public NpcId Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Role { get; set; } = "";
+    public int SpriteRow { get; set; }
+    public ZoneId Zone { get; set; }
+    public float WorldX { get; set; }
+    public float WorldY { get; set; }
+    public Direction Facing { get; set; } = Direction.S;
+    public float WalkPhase { get; set; }
+    public bool TalkedToday { get; set; }
+    public int FriendshipHearts { get; set; }
+    public int FriendshipPoints { get; set; }
+}
+
+public sealed class DialogueState
+{
+    public string Speaker { get; set; } = "";
+    public string Role { get; set; } = "";
+    public int PortraitRow { get; set; }
+    public List<string> Pages { get; set; } = [];
+    public int PageIndex { get; set; }
+    public string CurrentText => PageIndex >= 0 && PageIndex < Pages.Count ? Pages[PageIndex] : "";
+    public bool HasMore => PageIndex + 1 < Pages.Count;
+}
+
+public sealed class FloatingCallout
+{
+    public ZoneId Zone { get; set; }
+    public float WorldX { get; set; }
+    public float WorldY { get; set; }
+    public string Text { get; set; } = "";
+    public string ColorHex { get; set; } = "#FFF6E4";
+    public float Age { get; set; }
+    public float Duration { get; set; } = 1.6f;
+}
+
+public sealed class InventoryStack
+{
+    public string ItemId { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Description { get; set; } = "";
+    public int Quantity { get; set; } = 1;
+    public bool IsContraband { get; set; }
+}
+
+/// <summary>Dorm room furniture and decor placement record.</summary>
+public sealed class DormPlacement
+{
+    public string Id { get; set; } = "";
+    public PropKind Kind { get; set; }
+    public int TileX { get; set; }
+    public int TileY { get; set; }
+    public Direction Facing { get; set; } = Direction.S;
+}
+
+public sealed class InteractablePrompt
+{
+    public string Label { get; set; } = "";
+    public float WorldX { get; set; }
+    public float WorldY { get; set; }
+    public bool IsNpc { get; set; }
+    public NpcId? NpcId { get; set; }
+    public string? PropId { get; set; }
+    public string? PortalId { get; set; }
+}
+
+public sealed class GameState
+{
+    public int SaveVersion { get; set; } = Constants.SaveSchemaVersion;
+    public string CampaignName { get; set; } = "Act 1: Willow Creek Boarding High";
+    public MultiplayerMode Mode { get; set; } = MultiplayerMode.Solo;
+    public int LocalPlayerId { get; set; }
+    public DayClock Clock { get; set; } = new();
+    public List<PlayerState> Players { get; set; } = [];
+    public SidekickState Sidekick { get; set; } = new();
+    public List<NpcState> Npcs { get; set; } = [];
+    public Dictionary<SkillId, SkillProgress> Skills { get; set; } = [];
+    public float Suspicion { get; set; }
+    public int CoverBlownCount { get; set; }
+    public int PassOutCount { get; set; }
+    public bool JanitorAlibiUsedToday { get; set; }
+    public bool CurfewWarnedToday { get; set; }
+    public int Money { get; set; } = Constants.StartingMoney;
+    public CaseBoardState CaseBoard { get; set; } = new();
+    public HashSet<string> WorldFlags { get; set; } = [];
+    public List<InventoryStack> Inventory { get; set; } = [];
+    public List<DormPlacement> DormDecor { get; set; } = [];
+    public DormState Dorm { get; set; } = new();
+    public WardenPatrolState CurfewPatrol { get; set; } = new();
+    public SchoolLifeState SchoolLife { get; set; } = new();
+    public HashSet<string> ClubsJoined { get; set; } = [];
+    public int ExamsPassed { get; set; }
+    public string? ActiveEncounterId { get; set; }
+    public CombatState? Combat { get; set; }
+    public Act1VictorySummary? Act1Victory { get; set; }
+    public string? ToastMessage { get; set; }
+    public float ToastTimer { get; set; }
+    public int ZoneTransitionCounter { get; set; }
+    public List<FloatingCallout> Callouts { get; set; } = [];
+
+    [JsonIgnore]
+    public Dictionary<int, DialogueState?> ActiveDialogueByPlayer { get; set; } = [];
+
+    public PlayerState GetPlayer(int playerId) =>
+        Players.FirstOrDefault(p => p.PlayerId == playerId) ?? Players[0];
+
+    public PlayerState LocalPlayer => GetPlayer(LocalPlayerId);
+}

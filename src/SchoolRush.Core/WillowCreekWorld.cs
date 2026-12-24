@@ -1,0 +1,507 @@
+namespace SchoolRush.Core;
+
+public sealed class ZonePortal
+{
+    public string Id { get; init; } = "";
+    public string Label { get; init; } = "";
+    public int TileX { get; init; }
+    public int TileY { get; init; }
+    public int TileW { get; init; } = 1;
+    public int TileH { get; init; } = 1;
+    public ZoneId TargetZone { get; init; }
+    public float TargetX { get; init; }
+    public float TargetY { get; init; }
+    public Direction TargetFacing { get; init; } = Direction.S;
+    public string? RequiredFlag { get; init; }
+    public string? LockedMessage { get; init; }
+
+    public WorldRect TriggerRect => new(TileX, TileY, TileW, TileH);
+}
+
+public sealed class ZoneProp
+{
+    public string Id { get; init; } = "";
+    public PropKind Kind { get; init; }
+    public string Label { get; init; } = "";
+    public string Hint { get; init; } = "";
+    public int TileX { get; init; }
+    public int TileY { get; init; }
+    public int TileW { get; init; } = 1;
+    public int TileH { get; init; } = 1;
+    public Direction Facing { get; init; } = Direction.S;
+    public bool Solid { get; init; } = true;
+    public bool Interactive { get; init; } = true;
+    public int InsetX { get; init; }
+    public int InsetTop { get; init; } = 8;
+    public string? UnlocksOnFlag { get; init; }
+
+    public float CenterX => TileX + TileW * 0.5f;
+    public float CenterY => TileY + TileH * 0.5f;
+
+    public WorldRect Collider => WorldGeometry.PropCollider(TileX, TileY, TileW, TileH, InsetX, InsetTop);
+}
+
+public sealed class ZoneDefinition
+{
+    public ZoneId Id { get; init; }
+    public string DisplayName { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public int Width { get; init; }
+    public int Height { get; init; }
+    public bool IsIndoor { get; init; }
+    public bool IsSafeZone { get; init; }
+    public float DefaultSpawnX { get; init; }
+    public float DefaultSpawnY { get; init; }
+    public ZoneTileKind[] Tiles { get; init; } = [];
+    public List<ZonePortal> Portals { get; init; } = [];
+    public List<ZoneProp> Props { get; init; } = [];
+
+    public ZoneTileKind TileAt(int x, int y)
+    {
+        if (x < 0 || y < 0 || x >= Width || y >= Height) return ZoneTileKind.IndoorWall;
+        return Tiles[y * Width + x];
+    }
+}
+
+public readonly record struct NpcPlacement(ZoneId Zone, float X, float Y, Direction Facing);
+
+/// <summary>
+/// Authoritative map and schedule definitions for Act 1: Willow Creek Boarding High.
+/// </summary>
+public static class WillowCreekWorld
+{
+    public static readonly ZoneId[] AllZones =
+    [
+        ZoneId.DormRoom,
+        ZoneId.ClassroomsHallway,
+        ZoneId.Courtyard,
+        ZoneId.Rooftop,
+        ZoneId.GangHangout
+    ];
+
+    private static readonly Dictionary<ZoneId, ZoneDefinition> Zones = new()
+    {
+        [ZoneId.DormRoom] = BuildDormRoom(),
+        [ZoneId.ClassroomsHallway] = BuildClassroomsHallway(),
+        [ZoneId.Courtyard] = BuildCourtyard(),
+        [ZoneId.Rooftop] = BuildRooftop(),
+        [ZoneId.GangHangout] = BuildGangHangout(),
+        [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone()
+    };
+
+    public static ZoneDefinition GetZone(ZoneId id) => Zones[id];
+
+    public static bool IsWallTile(ZoneTileKind kind) => kind switch
+    {
+        ZoneTileKind.DormWall or
+        ZoneTileKind.IndoorWall or
+        ZoneTileKind.IndoorWainscot or
+        ZoneTileKind.BrickWall or
+        ZoneTileKind.HedgeWall or
+        ZoneTileKind.RoofParapet or
+        ZoneTileKind.ShedWall or
+        ZoneTileKind.MirrorWall => true,
+        ZoneTileKind.DormFloor or
+        ZoneTileKind.DormRug or
+        ZoneTileKind.ClassroomPlank or
+        ZoneTileKind.HallwayTile or
+        ZoneTileKind.Grass or
+        ZoneTileKind.GrassLeaves or
+        ZoneTileKind.CobblePath or
+        ZoneTileKind.RoofConcrete or
+        ZoneTileKind.RoofSparringLine or
+        ZoneTileKind.ShedConcrete or
+        ZoneTileKind.StairsUp or
+        ZoneTileKind.StairsDown or
+        ZoneTileKind.PortalMat or
+        ZoneTileKind.FairGround => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+    };
+
+    public static List<NpcState> CreateInitialNpcs() =>
+    [
+        MakeNpc(NpcId.UncleLou, "Uncle Lou", "Handler / Janitor", 2, ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),
+        MakeNpc(NpcId.MsMercer, "Ms. Mercer", "Homeroom Teacher", 3, ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
+        MakeNpc(NpcId.Danny, "Danny Okafor", "Photo Club / Sidekick", 4, ZoneId.ClassroomsHallway, 10.2f, 8.2f, Direction.S),
+        MakeNpc(NpcId.Rocco, "Rocco Kowalski", "Varsity Bully", 5, ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
+        MakeNpc(NpcId.MrPembrook, "Mr. Pembrook", "Dorm Warden", 6, ZoneId.ClassroomsHallway, 5.5f, 12.2f, Direction.E),
+        MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 4.0f, 4.2f, Direction.S),
+        MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 8, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
+        MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.GangHangout, 13.5f, 6.5f, Direction.W)
+    ];
+
+    public static NpcPlacement ScheduledPlacement(NpcId id, GameState state)
+    {
+        var hour = state.Clock.Hour;
+        var finaleReady = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead) &&
+                          !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale);
+        var rooftopReady = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp) &&
+                           !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown);
+
+        return id switch
+        {
+            NpcId.UncleLou => hour is >= 13 and < 19 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.HandlerBriefing)
+                ? new(ZoneId.Courtyard, 10.2f, 4.2f, Direction.S)
+                : new(ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),
+            NpcId.MsMercer => hour >= 17 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CaughtCheating)
+                ? new(ZoneId.Courtyard, 7.0f, 9.8f, Direction.S)
+                : new(ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
+            NpcId.Danny => hour < 13 || !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CoverForSidekick)
+                ? new(ZoneId.ClassroomsHallway, 10.2f, 8.2f, Direction.S)
+                : hour < 19
+                    ? new(ZoneId.Courtyard, 8.5f, 6.5f, Direction.E)
+                    : new(ZoneId.Rooftop, 6.5f, 9.5f, Direction.E),
+            NpcId.Rocco => rooftopReady || hour >= 15 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown)
+                ? new(ZoneId.Rooftop, 11.0f, 5.6f, Direction.S)
+                : new(ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
+            NpcId.MrPembrook => hour >= 20
+                ? new(ZoneId.ClassroomsHallway, 3.8f, 12.4f, Direction.E)
+                : new(ZoneId.ClassroomsHallway, 7.2f, 12.2f, Direction.S),
+            NpcId.Tessa => hour >= 21
+                ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
+                : new(ZoneId.Courtyard, 4.0f, 4.2f, Direction.S),
+            NpcId.Nadia => hour >= 14 || finaleReady
+                ? new(ZoneId.Courtyard, 16.5f, 9.8f, Direction.N)
+                : new(ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
+            NpcId.ViperCrane => finaleReady
+                ? new(ZoneId.Courtyard, 16.5f, 12.8f, Direction.N)
+                : new(ZoneId.GangHangout, 13.5f, 6.5f, Direction.W),
+            _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+        };
+    }
+
+    private static NpcState MakeNpc(NpcId id, string name, string role, int spriteRow, ZoneId zone, float x, float y, Direction facing) => new()
+    {
+        Id = id,
+        Name = name,
+        Role = role,
+        SpriteRow = spriteRow,
+        Zone = zone,
+        WorldX = x,
+        WorldY = y,
+        Facing = facing
+    };
+
+    private static ZoneTileKind[] FillGrid(int w, int h, ZoneTileKind floor, ZoneTileKind wall, ZoneTileKind topTrim)
+    {
+        var tiles = new ZoneTileKind[w * h];
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                if (y == 0) tiles[y * w + x] = wall;
+                else if (y == 1) tiles[y * w + x] = topTrim;
+                else if (y == h - 1 || x == 0 || x == w - 1) tiles[y * w + x] = wall;
+                else tiles[y * w + x] = floor;
+            }
+        }
+        return tiles;
+    }
+
+    private static void PaintRect(ZoneTileKind[] tiles, int w, int x0, int y0, int rw, int rh, ZoneTileKind kind)
+    {
+        for (var y = y0; y < y0 + rh; y++)
+            for (var x = x0; x < x0 + rw; x++)
+                tiles[y * w + x] = kind;
+    }
+
+    private static ZoneDefinition BuildDormRoom()
+    {
+        const int w = 16, h = 12;
+        var tiles = FillGrid(w, h, ZoneTileKind.DormFloor, ZoneTileKind.DormWall, ZoneTileKind.IndoorWainscot);
+        PaintRect(tiles, w, 5, 5, 6, 3, ZoneTileKind.DormRug);
+        PaintRect(tiles, w, 14, 5, 1, 2, ZoneTileKind.PortalMat);
+        return new ZoneDefinition
+        {
+            Id = ZoneId.DormRoom,
+            DisplayName = "Dorm Room 204",
+            Subtitle = "Safe house & disguised case room",
+            Width = w,
+            Height = h,
+            IsIndoor = true,
+            IsSafeZone = true,
+            DefaultSpawnX = 4.5f,
+            DefaultSpawnY = 5.8f,
+            Tiles = tiles,
+            Portals =
+            [
+                new ZonePortal
+                {
+                    Id = "dorm_to_hall",
+                    Label = "To Classrooms Hallway",
+                    TileX = 14,
+                    TileY = 5,
+                    TileW = 1,
+                    TileH = 2,
+                    TargetZone = ZoneId.ClassroomsHallway,
+                    TargetX = 2.6f,
+                    TargetY = 12.6f,
+                    TargetFacing = Direction.E
+                }
+            ],
+            Props =
+            [
+                new ZoneProp { Id = "dorm_bed", Kind = PropKind.Bed, Label = "Dorm Bed", Hint = "Sleep to 07:00 (+HP/Stamina, -Suspicion)", TileX = 2, TileY = 2, TileW = 2, TileH = 2 },
+                new ZoneProp { Id = "dorm_desk", Kind = PropKind.StudyDesk, Label = "Study Desk", Hint = "Study algebra & prep cover (+Academics)", TileX = 5, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "dorm_corkboard", Kind = PropKind.ClueCorkboard, Label = "Clue Corkboard", Hint = "Review Act 1 Case Board & leads", TileX = 8, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "dorm_wardrobe", Kind = PropKind.Wardrobe, Label = "Uniform Wardrobe", Hint = "Tidy uniform (-Suspicion)", TileX = 11, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "dorm_bag", Kind = PropKind.PunchingBag, Label = "Punching Bag", Hint = "Train slapstick combos (+Combat)", TileX = 2, TileY = 8, TileW = 1, TileH = 1, InsetX = 4 },
+                new ZoneProp { Id = "dorm_stash", Kind = PropKind.SecretStash, Label = "Secret Stash Trunk", Hint = "Inspect undercover gear & contraband", TileX = 5, TileY = 9, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "dorm_poster", Kind = PropKind.DormPoster, Label = "Poster Slot", Hint = "Swap band posters & decor in Dorm Editor [B]", TileX = 11, TileY = 9, TileW = 1, TileH = 1 }
+            ]
+        };
+    }
+
+    private static ZoneDefinition BuildClassroomsHallway()
+    {
+        const int w = 26, h = 16;
+        var tiles = FillGrid(w, h, ZoneTileKind.HallwayTile, ZoneTileKind.IndoorWall, ZoneTileKind.IndoorWainscot);
+        PaintRect(tiles, w, 1, 2, 11, 8, ZoneTileKind.ClassroomPlank);
+        // Partition walls around Homeroom 2B with two wide 2-tile doors.
+        PaintRect(tiles, w, 12, 2, 1, 9, ZoneTileKind.IndoorWainscot);
+        PaintRect(tiles, w, 12, 5, 1, 2, ZoneTileKind.HallwayTile);
+        PaintRect(tiles, w, 1, 10, 12, 1, ZoneTileKind.IndoorWainscot);
+        PaintRect(tiles, w, 6, 10, 2, 1, ZoneTileKind.HallwayTile);
+
+        PaintRect(tiles, w, 1, 12, 1, 2, ZoneTileKind.PortalMat);
+        PaintRect(tiles, w, 22, 2, 2, 2, ZoneTileKind.StairsUp);
+        PaintRect(tiles, w, 15, 14, 3, 1, ZoneTileKind.PortalMat);
+
+        return new ZoneDefinition
+        {
+            Id = ZoneId.ClassroomsHallway,
+            DisplayName = "Classrooms & Hallway",
+            Subtitle = "Homeroom 2B, lockers, and stairwell",
+            Width = w,
+            Height = h,
+            IsIndoor = true,
+            IsSafeZone = false,
+            DefaultSpawnX = 16.5f,
+            DefaultSpawnY = 8.5f,
+            Tiles = tiles,
+            Portals =
+            [
+                new ZonePortal
+                {
+                    Id = "hall_to_dorm",
+                    Label = "To Dorm Room 204",
+                    TileX = 1,
+                    TileY = 12,
+                    TileW = 1,
+                    TileH = 2,
+                    TargetZone = ZoneId.DormRoom,
+                    TargetX = 12.6f,
+                    TargetY = 5.8f,
+                    TargetFacing = Direction.W
+                },
+                new ZonePortal
+                {
+                    Id = "hall_to_roof",
+                    Label = "Stairs to Rooftop",
+                    TileX = 22,
+                    TileY = 2,
+                    TileW = 2,
+                    TileH = 2,
+                    TargetZone = ZoneId.Rooftop,
+                    TargetX = 4.2f,
+                    TargetY = 10.6f,
+                    TargetFacing = Direction.E
+                },
+                new ZonePortal
+                {
+                    Id = "hall_to_courtyard",
+                    Label = "Doors to Courtyard",
+                    TileX = 15,
+                    TileY = 14,
+                    TileW = 3,
+                    TileH = 1,
+                    TargetZone = ZoneId.Courtyard,
+                    TargetX = 12.0f,
+                    TargetY = 4.0f,
+                    TargetFacing = Direction.S
+                }
+            ],
+            Props =
+            [
+                new ZoneProp { Id = "homeroom_podium", Kind = PropKind.TeacherPodium, Label = "Homeroom Board", Hint = "Attend study session (+Academics)", TileX = 5, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "homeroom_desk_1", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Practice quiz notes (+Academics)", TileX = 3, TileY = 5, TileW = 1, TileH = 1, Facing = Direction.N },
+                new ZoneProp { Id = "homeroom_desk_2", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Check desk drawer (+Investigation)", TileX = 6, TileY = 5, TileW = 1, TileH = 1, Facing = Direction.N },
+                new ZoneProp { Id = "homeroom_desk_3", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 9, TileY = 5, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_desk_4", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 3, TileY = 7, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_desk_5", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 6, TileY = 7, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "homeroom_desk_6", Kind = PropKind.HomeroomDesk, Label = "Student Desk", Hint = "Student seat", TileX = 9, TileY = 7, TileW = 1, TileH = 1, Facing = Direction.N, Interactive = false },
+                new ZoneProp { Id = "hall_janitor", Kind = PropKind.JanitorCloset, Label = "Janitor Closet", Hint = "Uncle Lou's mop-bucket drop", TileX = 14, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "hall_trophy", Kind = PropKind.TrophyCase, Label = "Trophy Case", Hint = "Empty velvet stand where Chief Vance's badge sat!", TileX = 17, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "hall_clubs", Kind = PropKind.ClubSignboard, Label = "Club Signboard", Hint = "Music, Martial Arts, Photo & Cooking clubs (+Charm)", TileX = 19, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "hall_lockers_1", Kind = PropKind.StudentLockers, Label = "North Lockers", Hint = "Snoop locker notes (+Stealth / +Investigation)", TileX = 24, TileY = 5, TileW = 1, TileH = 2 },
+                new ZoneProp { Id = "hall_lockers_2", Kind = PropKind.StudentLockers, Label = "South Lockers", Hint = "Check red-chalk drop (+Investigation)", TileX = 24, TileY = 8, TileW = 1, TileH = 2 },
+                new ZoneProp { Id = "hall_notice", Kind = PropKind.NoticeBoard, Label = "Hallway Notice Board", Hint = "School Fair flyer & curfew hours (22:00)", TileX = 9, TileY = 11, TileW = 2, TileH = 1 }
+            ]
+        };
+    }
+
+    private static ZoneDefinition BuildCourtyard()
+    {
+        const int w = 24, h = 16;
+        var tiles = FillGrid(w, h, ZoneTileKind.Grass, ZoneTileKind.HedgeWall, ZoneTileKind.BrickWall);
+        for (var x = 0; x < w; x++) tiles[x] = ZoneTileKind.BrickWall;
+        PaintRect(tiles, w, 10, 2, 4, 13, ZoneTileKind.CobblePath);
+        PaintRect(tiles, w, 2, 7, 21, 3, ZoneTileKind.CobblePath);
+        PaintRect(tiles, w, 2, 4, 3, 2, ZoneTileKind.GrassLeaves);
+        PaintRect(tiles, w, 16, 4, 4, 2, ZoneTileKind.GrassLeaves);
+        PaintRect(tiles, w, 11, 2, 2, 1, ZoneTileKind.PortalMat);
+        PaintRect(tiles, w, 22, 7, 1, 2, ZoneTileKind.PortalMat);
+
+        return new ZoneDefinition
+        {
+            Id = ZoneId.Courtyard,
+            DisplayName = "Willow Courtyard",
+            Subtitle = "Autumn quad, black-market vending, and Fairground Arch",
+            Width = w,
+            Height = h,
+            IsIndoor = false,
+            IsSafeZone = false,
+            DefaultSpawnX = 12.0f,
+            DefaultSpawnY = 7.8f,
+            Tiles = tiles,
+            Portals =
+            [
+                new ZonePortal
+                {
+                    Id = "courtyard_to_hall",
+                    Label = "To Classrooms Hallway",
+                    TileX = 11,
+                    TileY = 2,
+                    TileW = 2,
+                    TileH = 1,
+                    TargetZone = ZoneId.ClassroomsHallway,
+                    TargetX = 16.5f,
+                    TargetY = 12.4f,
+                    TargetFacing = Direction.N
+                },
+                new ZonePortal
+                {
+                    Id = "courtyard_to_gang",
+                    Label = "Hedge Gate to Gang Hangout",
+                    TileX = 22,
+                    TileY = 7,
+                    TileW = 1,
+                    TileH = 2,
+                    TargetZone = ZoneId.GangHangout,
+                    TargetX = 3.0f,
+                    TargetY = 6.8f,
+                    TargetFacing = Direction.E,
+                    RequiredFlag = "shed_gate_unlocked",
+                    LockedMessage = "Locked iron gate! Beat Rocco on the Rooftop (or bring Stealth Lv 3) to unlock."
+                }
+            ],
+            Props =
+            [
+                new ZoneProp { Id = "courtyard_vending", Kind = PropKind.VendingStash, Label = "Vending Stash", Hint = "Tessa's under-the-bleachers supply exchange", TileX = 3, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "courtyard_notice", Kind = PropKind.NoticeBoard, Label = "Campus Bulletin", Hint = "Odd jobs & Autumn School Fair map", TileX = 6, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "courtyard_planter_1", Kind = PropKind.FlowerPlanter, Label = "Planter", Hint = "Autumn marigolds", TileX = 9, TileY = 2, TileW = 1, TileH = 1, InsetX = 8, Interactive = false },
+                new ZoneProp { Id = "courtyard_planter_2", Kind = PropKind.FlowerPlanter, Label = "Planter", Hint = "Autumn marigolds", TileX = 15, TileY = 2, TileW = 1, TileH = 1, InsetX = 8, Interactive = false },
+                new ZoneProp { Id = "courtyard_tree_nw", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 2, TileY = 5, TileW = 2, TileH = 1, InsetX = 8, Interactive = false },
+                new ZoneProp { Id = "courtyard_tree_ne", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 18, TileY = 4, TileW = 2, TileH = 1, InsetX = 8, Interactive = false },
+                new ZoneProp { Id = "courtyard_tree_sw", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 3, TileY = 12, TileW = 2, TileH = 1, InsetX = 8, Interactive = false },
+                new ZoneProp { Id = "courtyard_bench", Kind = PropKind.TrainingBench, Label = "Courtyard Bench", Hint = "Catch your breath (+Stamina / +Charm)", TileX = 6, TileY = 11, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "courtyard_fair_arch", Kind = PropKind.FairgroundArch, Label = "School Fair Arch", Hint = "Autumn School Fair Maze entrance (Act 1 Finale)", TileX = 15, TileY = 11, TileW = 3, TileH = 1 },
+                new ZoneProp { Id = "courtyard_shed_gate", Kind = PropKind.ShedGate, Label = "Locked Shed Gate", Hint = "Inspect padlock (Stealth Lv 3 or Rocco's key)", TileX = 21, TileY = 7, TileW = 1, TileH = 2, UnlocksOnFlag = "shed_gate_unlocked" }
+            ]
+        };
+    }
+
+    private static ZoneDefinition BuildRooftop()
+    {
+        const int w = 20, h = 14;
+        var tiles = FillGrid(w, h, ZoneTileKind.RoofConcrete, ZoneTileKind.RoofParapet, ZoneTileKind.RoofParapet);
+        PaintRect(tiles, w, 8, 5, 6, 5, ZoneTileKind.RoofSparringLine);
+        PaintRect(tiles, w, 9, 6, 4, 3, ZoneTileKind.RoofConcrete);
+        PaintRect(tiles, w, 1, 10, 2, 2, ZoneTileKind.StairsDown);
+
+        return new ZoneDefinition
+        {
+            Id = ZoneId.Rooftop,
+            DisplayName = "School Rooftop",
+            Subtitle = "Breezy lookout & chalk sparring ring",
+            Width = w,
+            Height = h,
+            IsIndoor = false,
+            IsSafeZone = false,
+            DefaultSpawnX = 4.2f,
+            DefaultSpawnY = 10.6f,
+            Tiles = tiles,
+            Portals =
+            [
+                new ZonePortal
+                {
+                    Id = "roof_to_hall",
+                    Label = "Stairs to Hallway",
+                    TileX = 1,
+                    TileY = 10,
+                    TileW = 2,
+                    TileH = 2,
+                    TargetZone = ZoneId.ClassroomsHallway,
+                    TargetX = 22.5f,
+                    TargetY = 5.0f,
+                    TargetFacing = Direction.S
+                }
+            ],
+            Props =
+            [
+                new ZoneProp { Id = "roof_tower", Kind = PropKind.WaterTower, Label = "Water Tower", Hint = "Old Willow Creek water tower", TileX = 2, TileY = 2, TileW = 3, TileH = 2, Interactive = false },
+                new ZoneProp { Id = "roof_vent", Kind = PropKind.AirVent, Label = "Roof Air Vent", Hint = "Listen in on hallway gossip (+Stealth / +Investigation)", TileX = 7, TileY = 2, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "roof_lookout", Kind = PropKind.LookoutRail, Label = "East Lookout Rail", Hint = "Scout the hedge shed (+Investigation)", TileX = 13, TileY = 2, TileW = 3, TileH = 1 },
+                new ZoneProp { Id = "roof_sparring", Kind = PropKind.SparringMat, Label = "Chalk Sparring Ring", Hint = "Spar & challenge Rocco (+Combat / Showdown)", TileX = 10, TileY = 7, TileW = 2, TileH = 1, Solid = false },
+                new ZoneProp { Id = "roof_bag", Kind = PropKind.PunchingBag, Label = "Heavy Bag", Hint = "Rooftop workout (+Combat)", TileX = 16, TileY = 4, TileW = 1, TileH = 1, InsetX = 4 },
+                new ZoneProp { Id = "roof_bench", Kind = PropKind.TrainingBench, Label = "Rooftop Bench", Hint = "Quiet breeze (-Suspicion, +Stamina)", TileX = 15, TileY = 10, TileW = 2, TileH = 1 }
+            ]
+        };
+    }
+
+    private static ZoneDefinition BuildGangHangout()
+    {
+        const int w = 20, h = 14;
+        var tiles = FillGrid(w, h, ZoneTileKind.ShedConcrete, ZoneTileKind.ShedWall, ZoneTileKind.ShedWall);
+        PaintRect(tiles, w, 1, 6, 1, 2, ZoneTileKind.PortalMat);
+
+        return new ZoneDefinition
+        {
+            Id = ZoneId.GangHangout,
+            DisplayName = "Red Chalk Hangout",
+            Subtitle = "Abandoned boiler shed behind the courtyard hedge",
+            Width = w,
+            Height = h,
+            IsIndoor = true,
+            IsSafeZone = false,
+            DefaultSpawnX = 3.0f,
+            DefaultSpawnY = 6.8f,
+            Tiles = tiles,
+            Portals =
+            [
+                new ZonePortal
+                {
+                    Id = "gang_to_courtyard",
+                    Label = "Back to Courtyard",
+                    TileX = 1,
+                    TileY = 6,
+                    TileW = 1,
+                    TileH = 2,
+                    TargetZone = ZoneId.Courtyard,
+                    TargetX = 20.0f,
+                    TargetY = 7.8f,
+                    TargetFacing = Direction.W
+                }
+            ],
+            Props =
+            [
+                new ZoneProp { Id = "gang_boiler", Kind = PropKind.BoilerConsole, Label = "Old Boiler", Hint = "Humming pipes mask footsteps (+Stealth)", TileX = 3, TileY = 2, TileW = 2, TileH = 2 },
+                new ZoneProp { Id = "gang_graffiti", Kind = PropKind.RedChalkGraffiti, Label = "Red Chalk Tag", Hint = "Examine syndicate symbol (+Investigation)", TileX = 8, TileY = 2, TileW = 3, TileH = 1 },
+                new ZoneProp { Id = "gang_lockbox", Kind = PropKind.BadgeLockbox, Label = "Viper's Lockbox", Hint = "Inspect for Chief Vance's badge & fairground ledger", TileX = 15, TileY = 5, TileW = 2, TileH = 1 },
+                new ZoneProp { Id = "gang_crates_1", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 6, TileY = 6, TileW = 2, TileH = 1, Interactive = false },
+                new ZoneProp { Id = "gang_crates_2", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 10, TileY = 9, TileW = 2, TileH = 1, Interactive = false },
+                new ZoneProp { Id = "gang_crates_3", Kind = PropKind.CrateBarricade, Label = "Supply Crates", Hint = "Cover barricade", TileX = 14, TileY = 10, TileW = 2, TileH = 1, Interactive = false }
+            ]
+        };
+    }
+}
