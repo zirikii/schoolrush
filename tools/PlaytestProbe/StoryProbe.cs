@@ -43,13 +43,13 @@ internal sealed class StoryProbe : Game
     protected override void Update(GameTime gameTime)
     {
         foreach (var scene in Enum.GetValues<SceneId>()) _settings.SeenScenes.Add(scene);
-        for (var pick = 0; pick < 3; pick++) PlayFirstDay($"answer{pick + 1}", MultiplayerMode.Solo, pick);
-        PlayFirstDay("coop-caught", MultiplayerMode.Host, 1, careless: true);
+        for (var pick = 0; pick < 3; pick++) PlayTheScenes($"answer{pick + 1}", MultiplayerMode.Solo, pick);
+        PlayTheScenes("coop-caught", MultiplayerMode.Host, 1, careless: true);
         Exit();
     }
 
-    /// <summary>Every scene from Civic Day to the first night. Walking between them is left to the playthrough test.</summary>
-    private void PlayFirstDay(string name, MultiplayerMode mode, int pick, bool careless = false)
+    /// <summary>Every scene from Civic Day to the ice pack on the roof. Walking between them is left to the playthrough test.</summary>
+    private void PlayTheScenes(string name, MultiplayerMode mode, int pick, bool careless = false)
     {
         var state = RpgSimulation.CreateNewCampaign(mode, "Sam", "Jules");
         SceneDirector.StartOpening(state);
@@ -64,6 +64,27 @@ internal sealed class StoryProbe : Game
         SceneDirector.Start(state, SceneId.FirstNight, 0);
         Play($"{name}-4-night", state, pick);
         Save($"{name}-5-morning", state);
+        foreach (var (part, id) in new[] { ("6-lunch", SceneId.BleachersLunch), ("7-band", SceneId.BandPractice), ("8-rocco", SceneId.RoccoShakedown) })
+        {
+            SceneDirector.Start(state, id, 0);
+            Play($"{name}-{part}", state, pick);
+        }
+        PlayLesson($"{name}-9-lesson", state);
+        SceneDirector.Start(state, SceneId.NineSeconds, 0);
+        Play($"{name}-9-roof", state, pick);
+    }
+
+    /// <summary>Lets the lessons run, with a picture every two seconds, then leaves the fight.</summary>
+    private void PlayLesson(string name, GameState state)
+    {
+        for (var i = 0; state.Combat!.Lesson != null; i++)
+        {
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(BlockHeld: i % 240 > 120, HotbarSelect: -1) }, ScenePlayer.TickSeconds, []);
+            if (i % 120 == 60) Save($"{name}-{i / 120:000}", state);
+        }
+        Save($"{name}-end", state);
+        state.Combat = null;
+        CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, 0);
     }
 
     private static void StandBy(GameState state, NpcId id)

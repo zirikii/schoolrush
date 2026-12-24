@@ -43,9 +43,11 @@ public static class SceneLayout
     }
 
     /// <summary>The goal moves to the bottom when what it asks for is high in the picture, so it does not cover it.</summary>
-    public static bool GoalSitsLow(GameState state) => SceneDirector.TalkTarget(state) is { Y: < 3.2f };
+    public static bool GoalSitsLow(GameState state) => SceneDirector.TalkTargets(state).Any(a => a.Y < 3.2f);
 
     public static UiRect Goal(bool low) => new(Width / 2 - 400, low ? HudLayout.DesignHeight - Inset - 44 : Inset, 800, 44);
+    /// <summary>The bar a player taps along to, under the goal that explains it.</summary>
+    public static UiRect Rhythm => new(Width / 2 - 330, Goal(low: false).Bottom + 5, 660, 24);
     public static UiRect Suspicion => new(Inset, Inset, 340, 44);
     public static UiRect SkipHint => new(Width - Inset - 210, Inset, 210, 36);
     public static UiRect Caption(bool onTop) => new(Width / 2 - 330, onTop ? Talk(true).Bottom + 16 : 92, 660, 66);
@@ -53,6 +55,9 @@ public static class SceneLayout
     /// <summary>In the corner the talk leaves free. On a call the toast lies on the Chief's desk, so it does not cover her face.</summary>
     public static UiRect Toast(SceneBackdrop backdrop, bool onTop = false) =>
         backdrop == SceneBackdrop.VideoCall ? new(Width / 2 - 270, CallScreen.Bottom - 39, 540, 38) : new(Width - Inset - 446, onTop ? HudLayout.DesignHeight - Inset - 88 : 60, 446, 38);
+
+    /// <summary>A photo held up beside the talk, clear of its answers.</summary>
+    public static UiRect Photo(bool onTop) => new(960, onTop ? 330 : 200, 400, 432);
 
     public static UiRect CallScreen => new(290, 60, 1020, 680);
 

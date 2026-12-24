@@ -205,8 +205,8 @@ public sealed class UiSkin
 
     public void Portrait(CastLook look, int x, int y, int w, int h) => Player(_players.SheetOf(look), Direction.S, 0, x, y, w, h);
 
-    public void Image(Texture2D texture, Rectangle src, int x, int y, int scale) =>
-        _batch.Draw(texture, new Rectangle(x, y, src.Width * scale, src.Height * scale), src, Color.White);
+    public void Image(Texture2D texture, Rectangle src, int x, int y, int scale, Color? tint = null) =>
+        _batch.Draw(texture, new Rectangle(x, y, src.Width * scale, src.Height * scale), src, tint ?? Color.White);
 
     public void Act1Icon(Rectangle src, int x, int y, int w, int h, Color? tint = null)
     {

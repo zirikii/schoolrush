@@ -630,6 +630,12 @@ public static class RpgSimulation
                     events.Add(SimSoundEvent.Interact);
                     return;
                 }
+                else if (StoryPlan.LunchIsDue(state))
+                {
+                    SceneDirector.Start(state, SceneId.BleachersLunch, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
+                }
                 else
                 {
                     var boost = state.Sidekick.Recruited ? 12 : 8;
@@ -642,7 +648,8 @@ public static class RpgSimulation
             case NpcId.Rocco:
                 if (StoryPlan.IsReady(state, MilestoneId.EarlyBullyBeatdown))
                 {
-                    CombatSystem.StartEncounter(state, CombatEncounterId.EarlyBullyAmbush, player.PlayerId, events);
+                    SceneDirector.Start(state, SceneId.RoccoShakedown, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
                     return;
                 }
                 else if (StoryPlan.IsReady(state, MilestoneId.RooftopShowdown) && player.Zone == ZoneId.Rooftop)
@@ -690,6 +697,12 @@ public static class RpgSimulation
                 return;
 
             case NpcId.Nadia:
+                if (StoryPlan.BandPracticeIsDue(state))
+                {
+                    SceneDirector.Start(state, SceneId.BandPractice, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
+                }
                 SkillSystem.AwardXp(state, SkillId.Charm, 12, events);
                 AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+12 Charm", "#F5A3C7");
                 pages.Add("The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand.");
@@ -866,6 +879,11 @@ public static class RpgSimulation
 
             case PropKind.VendingStash:
                 SchoolLifeSystems.OpenBlackMarket(state, player.PlayerId);
+                events.Add(SimSoundEvent.Interact);
+                return;
+
+            case PropKind.TrainingBench when player.Zone == ZoneId.Courtyard && StoryPlan.LunchIsDue(state):
+                SceneDirector.Start(state, SceneId.BleachersLunch, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
 

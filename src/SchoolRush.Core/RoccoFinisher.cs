@@ -47,7 +47,7 @@ public static class RoccoFinisher
 
     public static void BeginIfDue(GameState state, CombatState combat, IReadOnlyList<PlayerState> players, List<SimSoundEvent> events)
     {
-        if (combat.EncounterId != CombatEncounterId.EarlyBullyAmbush || combat.Finisher != null) return;
+        if (combat.EncounterId != CombatEncounterId.EarlyBullyAmbush || combat.Finisher != null || combat.Lesson != null) return;
         if (!players.Any(p => IsStanding(combat, p))) return;
 
         var rocco = combat.Enemies[0];

@@ -10,7 +10,12 @@ public enum SceneId
     PelicanBriefing,
     PopQuiz,
     TakeTheHeat,
-    FirstNight
+    FirstNight,
+    BleachersLunch,
+    BandPractice,
+    RoccoShakedown,
+    NineSeconds,
+    IcePack
 }
 
 /// <summary>What fills the screen behind a scene: the zone the players stand in, or the Chief's video call.</summary>
@@ -19,7 +24,10 @@ public enum SceneBackdrop { World, VideoCall }
 /// <summary>What every player wears for a scene instead of their own clothes.</summary>
 public enum SceneCostume { None, Mascot }
 
-public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars }
+public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note }
+
+/// <summary>The photo someone is holding up for the players to see. Danny takes most of them.</summary>
+public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve }
 
 /// <summary>
 /// Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear. Unseen is for
@@ -30,7 +38,7 @@ public enum CastSheet { Act1, School, Story, SetPiece, Unseen }
 public readonly record struct CastLook(CastSheet Sheet, int Row);
 
 /// <summary>The order of the 64x64 pictures in the last row of Content/act1-story.png.</summary>
-public enum SetPiece { BadgeStand, EmptyStand, FallenMascot, Trunk }
+public enum SetPiece { BadgeStand, EmptyStand, FallenMascot, Trunk, ChalkArrow, ChalkSnake, ChalkTally }
 
 /// <summary>Someone or something on stage for a scene. A regular on stage hides their everyday self.</summary>
 public sealed class SceneActor
@@ -83,12 +91,19 @@ public sealed class SceneState
     /// <summary>Class is on: the players sit at homeroom desks, and so does everyone else.</summary>
     public bool PlayersSeated { get; set; }
     public bool ShowsSuspicion { get; set; }
+    public ScenePhoto Photo { get; set; }
+    /// <summary>The last person or spot a player went up to, when there was more than one to choose from.</summary>
+    public string? Found { get; set; }
     public string? Goal { get; set; }
     /// <summary>How far along a timed goal is, from 0 to 1, or null when it has no timer.</summary>
     public float? GoalProgress { get; set; }
     public string? Caption { get; set; }
     public string? CaptionDetail { get; set; }
     public float CaptionTime { get; set; }
+
+    /// <summary>The sweep of the rhythm bar that already had its tap, so every sweep gets one try.</summary>
+    [JsonIgnore]
+    public int TappedSweep { get; set; }
 
     [JsonIgnore]
     public int HeldVertical { get; set; }
@@ -142,8 +157,11 @@ public sealed record Explore(string Goal, Func<SceneStage, bool> Done) : SceneBe
     public Action<SceneStage, float>? EachTick { get; init; }
 }
 
-/// <summary>Gives the players control until one of them talks to someone. That player leads from then on.</summary>
-public sealed record TalkTo(string Goal, string Who) : SceneBeat
+/// <summary>
+/// Gives the players control until one of them talks to someone. That player leads from then on. With several people or
+/// spots, any that are still on stage will do, and <see cref="SceneState.Found"/> says which it was.
+/// </summary>
+public sealed record TalkTo(string Goal, params string[] Who) : SceneBeat
 {
     public float Pace { get; init; } = 1f;
     public Action<SceneStage, float>? EachTick { get; init; }
@@ -157,6 +175,12 @@ public sealed record HoldStill(string Goal, float Seconds) : SceneBeat;
 /// Suspicion and some progress, but never the scene. It is remembered as a flag.
 /// </summary>
 public sealed record Peek(string Goal, string Watcher, float Seconds, string CaughtFlag) : SceneBeat;
+
+/// <summary>
+/// A marker sweeps along a bar, and anyone tapping the talk key while it is in the middle counts as a hit. Every sweep gets
+/// one try, and a miss costs nothing but the sweep.
+/// </summary>
+public sealed record KeepTime(string Goal, int Hits, float SweepsPerSecond, Action<SceneStage, int> OnHit) : SceneBeat;
 
 /// <summary>Opens the student ID form for every player and waits until all of them have filled it in.</summary>
 public sealed record FillInStudentId : SceneBeat;

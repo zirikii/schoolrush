@@ -36,7 +36,7 @@ public class CombatAndFinaleTests
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown));
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "rocco_turf"));
         Assert.True(p.Hp > 0f, "Non-fatal comedic wake-up should restore HP without Game Over");
-        Assert.True(RpgSimulation.HasActiveDialogue(state, 0));
+        Assert.Equal(SceneId.NineSeconds, state.Scene?.Id);
     }
 
     [Fact]

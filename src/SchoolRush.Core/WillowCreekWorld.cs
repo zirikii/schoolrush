@@ -92,6 +92,8 @@ public readonly record struct NpcPlacement(ZoneId Zone, float X, float Y, Direct
 /// <summary>
 /// Authoritative map and schedule definitions for Act 1: Willow Creek Boarding High.
 /// </summary>
+public readonly record struct FairPoster(string Flag, float WallX, float WallY, float StandX, float StandY);
+
 public static class WillowCreekWorld
 {
     /// <summary>The campus players walk between. The places that only story scenes use are not on it.</summary>
@@ -158,6 +160,14 @@ public static class WillowCreekWorld
         }
     }
 
+    /// <summary>Where Victor's fair posters go up in the hallway: the flag that shows one, its middle on the wall, and where to stand.</summary>
+    public static readonly IReadOnlyList<FairPoster> FairPosters =
+    [
+        new("fair_poster_homeroom", 4.5f, 10.4f, 4.5f, 11.6f),
+        new("fair_poster_door", 11.5f, 10.4f, 11.5f, 11.6f),
+        new("fair_poster_stairs", 21.4f, 1.0f, 21.4f, 2.7f)
+    ];
+
     public static ZoneDefinition GetZone(ZoneId id) => Zones[id];
 
     public static bool IsWallTile(ZoneTileKind kind) => kind switch
@@ -218,12 +228,13 @@ public static class WillowCreekWorld
             NpcId.MsMercer => hour >= 17 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CaughtCheating)
                 ? new(ZoneId.Courtyard, 7.0f, 9.8f, Direction.S)
                 : new(ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
+            NpcId.Danny when StoryPlan.LunchIsDue(state) => new(ZoneId.Courtyard, 8.6f, 12.8f, Direction.S),
             NpcId.Danny => hour < 13 || !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CoverForSidekick)
                 ? new(ZoneId.ClassroomsHallway, DannySeat.X, DannySeat.Y, Direction.N, Seated: true)
                 : hour < 19
                     ? new(ZoneId.Courtyard, 8.5f, 6.5f, Direction.E)
                     : new(ZoneId.Rooftop, 6.5f, 9.5f, Direction.E),
-            NpcId.Rocco => rooftopReady || hour >= 15 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown)
+            NpcId.Rocco => rooftopReady || hour is >= 15 and < 17 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown)
                 ? new(ZoneId.Rooftop, 11.0f, 5.6f, Direction.S)
                 : new(ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
             NpcId.MrPembrook => hour >= 20
@@ -232,6 +243,7 @@ public static class WillowCreekWorld
             NpcId.Tessa => hour >= 21
                 ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
                 : new(ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
+            NpcId.Nadia when StoryPlan.BandPracticeIsDue(state) => new(ZoneId.ClassroomsHallway, 14.2f, 7.4f, Direction.S),
             NpcId.Nadia => hour >= 14 || finaleReady
                 ? new(ZoneId.Courtyard, 15.4f, 11.4f, Direction.W)
                 : new(ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),

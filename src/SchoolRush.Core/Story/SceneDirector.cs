@@ -15,6 +15,10 @@ public static class SceneDirector
     private const float TurningSeconds = 0.7f;
     private const float WatchingSeconds = 1.5f;
 
+    /// <summary>The part of the rhythm bar that counts, as in a club session.</summary>
+    public const float RhythmFrom = 0.34f;
+    public const float RhythmTo = 0.66f;
+
     /// <summary>Opens a new campaign on Civic Day. The scenes end in the dorm on Monday morning, where the campaign starts without them.</summary>
     public static void StartOpening(GameState state) => Start(state, SceneId.CivicDay, leaderId: 0);
 
@@ -66,6 +70,7 @@ public static class SceneDirector
                 if (!scene.BeatEntered) Enter(stage, beat);
                 if (beat is Choose or FillInStudentId) return;
                 if (beat is Walk walk) FinishWalk(stage, walk.Who);
+                if (beat is TalkTo) scene.Found = TalkTargets(state).First().Key;
             }
             Advance(stage);
         }
@@ -79,18 +84,27 @@ public static class SceneDirector
         if (state.SchoolLife.ActiveByPlayer.ContainsKey(1)) SchoolLifeSystems.CloseSession(state, 1);
     }
 
-    /// <summary>The person a scene is waiting for someone to talk to, if it is.</summary>
-    public static SceneActor? TalkTarget(GameState state) =>
-        state.Scene is { } scene && Current(scene) is TalkTo talk ? scene.Find(talk.Who) : null;
+    /// <summary>Everyone, or every spot, a scene is waiting for a player to go up to.</summary>
+    public static IReadOnlyList<SceneActor> TalkTargets(GameState state) =>
+        state.Scene is { } scene && Current(scene) is TalkTo talk ? talk.Who.Select(scene.Find).OfType<SceneActor>().ToList() : [];
+
+    /// <summary>Where the marker on the rhythm bar is, from 0 to 1, or null when nobody is keeping time.</summary>
+    public static float? RhythmMarker(GameState state)
+    {
+        if (state.Scene is not { } scene || Current(scene) is not KeepTime keep) return null;
+        var sweeps = scene.BeatTime * keep.SweepsPerSecond;
+        return (int)sweeps % 2 == 0 ? sweeps % 1f : 1f - sweeps % 1f;
+    }
 
     /// <summary>The person a player can talk to right now, while a scene is waiting for that.</summary>
     public static InteractablePrompt? Prompt(GameState state, int playerId)
     {
-        if (TalkTarget(state) is not { } actor) return null;
         const float spotAllowance = 0.35f;
-        var reach = Constants.InteractRadius + (actor.Look.Sheet == CastSheet.Unseen ? spotAllowance : 0f);
-        if (SceneStage.Distance(state.GetPlayer(playerId), actor.X, actor.Y) > reach) return null;
-        return new InteractablePrompt { Label = $"[Space] Talk to {actor.Name}", WorldX = actor.X, WorldY = actor.Y, IsNpc = true, NpcId = actor.Npc };
+        var player = state.GetPlayer(playerId);
+        if (TalkTargets(state).MinBy(a => SceneStage.Distance(player, a.X, a.Y)) is not { } actor) return null;
+        var reach = Constants.InteractRadius + (actor.Look.Sheet is CastSheet.Unseen or CastSheet.SetPiece ? spotAllowance : 0f);
+        if (SceneStage.Distance(player, actor.X, actor.Y) > reach) return null;
+        return new InteractablePrompt { Label = $"[Space] Talk to {actor.Name}", WorldX = actor.X, WorldY = actor.Y, IsNpc = true, NpcId = actor.Npc, SceneKey = actor.Key };
     }
 
     private static SceneBeat Current(SceneState scene) => SceneLibrary.Get(scene.Id).Beats[scene.Beat];
@@ -138,8 +152,8 @@ public static class SceneDirector
                 if (scene.BeatTime < MinimumLineSeconds) return false;
                 foreach (var player in stage.Players)
                 {
-                    if (!inputs.GetValueOrDefault(player.PlayerId).InteractPressed || Prompt(state, player.PlayerId) == null) continue;
-                    scene.LeaderId = player.PlayerId;
+                    if (!inputs.GetValueOrDefault(player.PlayerId).InteractPressed || Prompt(state, player.PlayerId) is not { } prompt) continue;
+                    (scene.LeaderId, scene.Found) = (player.PlayerId, prompt.SceneKey);
                     stage.Events.Add(SimSoundEvent.Interact);
                     return true;
                 }
@@ -150,6 +164,9 @@ public static class SceneDirector
 
             case Peek peek:
                 return StepPeek(stage, peek, lead.Down, dt);
+
+            case KeepTime keep:
+                return StepRhythm(stage, keep, inputs);
 
             case FillInStudentId:
                 return stage.Players.All(p => !SchoolLifeSystems.HasActiveSession(state, p.PlayerId));
@@ -190,6 +207,9 @@ public static class SceneDirector
                 return;
             case Peek peek:
                 (scene.Goal, scene.GoalProgress, scene.PeekNoticed) = (peek.Goal, 0f, false);
+                return;
+            case KeepTime keep:
+                (scene.Goal, scene.GoalProgress, scene.TappedSweep) = (keep.Goal, 0f, -1);
                 return;
             case FillInStudentId:
                 foreach (var player in stage.Players) CharacterCustomization.Open(state, player.PlayerId);
@@ -322,6 +342,26 @@ public static class SceneDirector
         stage.RaiseSuspicion(6f);
         stage.Effect(SceneEffectKind.Alert, stage.Leader.WorldX, stage.Leader.WorldY - 1.7f, 0.7f);
         return false;
+    }
+
+    private static bool StepRhythm(SceneStage stage, KeepTime keep, IReadOnlyDictionary<int, RpgInputState> inputs)
+    {
+        var scene = stage.Scene;
+        var sweep = (int)(scene.BeatTime * keep.SweepsPerSecond);
+        if (scene.BeatTime < MinimumLineSeconds || scene.TappedSweep == sweep) return false;
+        if (!stage.Players.Any(p => inputs.GetValueOrDefault(p.PlayerId).InteractPressed)) return false;
+        scene.TappedSweep = sweep;
+        if (RhythmMarker(stage.State) is not (>= RhythmFrom and <= RhythmTo))
+        {
+            stage.Callout(stage.Leader.WorldX, stage.Leader.WorldY - 1f, "Nearly!", "#F6D476");
+            stage.Events.Add(SimSoundEvent.Error);
+            return false;
+        }
+        var hits = (int)MathF.Round((scene.GoalProgress ?? 0f) * keep.Hits) + 1;
+        scene.GoalProgress = (float)hits / keep.Hits;
+        keep.OnHit(stage, hits);
+        stage.Events.Add(SimSoundEvent.QuizCorrect);
+        return hits >= keep.Hits;
     }
 
     private static void MovePlayers(SceneStage stage, IReadOnlyDictionary<int, RpgInputState> inputs, float pace, float dt)

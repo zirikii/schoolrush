@@ -1,7 +1,7 @@
 """Builds Content/act1-story.png: the people and set pieces that only appear in story scenes.
 
 Everything is recoloured from this project's own cast and prop sheets, with the dog suit, band hats, instruments
-and badge stand drawn here. Rows 0-7 use the cast sheet's 28 walk frames. The last row holds 64x64 set pieces.
+and badge stand drawn here. Rows 0-8 use the cast sheet's 28 walk frames. The last row holds 64x64 set pieces.
 Run from the repository root: python3 tools/build_story_cast.py
 """
 from pathlib import Path
@@ -281,9 +281,9 @@ def victor(i):
     return out
 
 
-def child(i):
-    """A small visitor: a student with rows of leg and torso taken out."""
-    im = frame_of(extras, 11, i)
+def child(i, row=11):
+    """Someone small: a student with rows of leg and torso taken out."""
+    im = frame_of(extras, row, i)
     keep = [y for y in range(H) if y not in (31, 34, 37, 40, 43, 46, 48, 50, 52)]
     out = Image.new("RGBA", (W, H))
     for n, y in enumerate(keep):
@@ -315,6 +315,26 @@ def fallen_mascot():
     return out
 
 
+def chalk(*strokes):
+    """Red chalk on the ground: thick, broken lines."""
+    im = Image.new("RGBA", (64, 64))
+    d = ImageDraw.Draw(im)
+    for stroke in strokes:
+        d.line(stroke, fill=(150, 26, 30, 255), width=5)
+    for stroke in strokes:
+        d.line(stroke, fill=(232, 66, 58, 255), width=3)
+    for y in range(64):
+        for x in range(64):
+            if (x * 7 + y * 13) % 11 == 0:
+                im.putpixel((x, y), (0, 0, 0, 0))
+    return im
+
+
+CHALK_ARROW = [[(14, 50), (46, 50)], [(36, 41), (47, 50), (36, 59)]]
+CHALK_SNAKE = [[(12, 56), (18, 48), (25, 48), (30, 56), (37, 56), (42, 47), (49, 45)], [(49, 45), (54, 41)], [(49, 45), (55, 47)]]
+CHALK_TALLY = [[(x, 42), (x - 1, 59)] for x in (18, 25, 32, 39)] + [[(12, 57), (46, 44)], [(51, 42), (50, 59)]]
+
+
 def trunk():
     im = Image.new("RGBA", (64, 64))
     art = props.crop((224, 0, 270, 34))
@@ -333,8 +353,9 @@ rows = [
     vance,
     victor,
     child,
+    lambda i: child(i, 4),
 ]
-pieces = [badge_stand(True), badge_stand(False), fallen_mascot(), trunk()]
+pieces = [badge_stand(True), badge_stand(False), fallen_mascot(), trunk(), chalk(*CHALK_ARROW), chalk(*CHALK_SNAKE), chalk(*CHALK_TALLY)]
 
 sheet = Image.new("RGBA", (FRAMES * W, (len(rows) + 1) * H))
 for r, draw in enumerate(rows):

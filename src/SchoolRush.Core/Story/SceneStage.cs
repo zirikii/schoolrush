@@ -47,6 +47,22 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
     public void MarkSpot(string key, float x, float y) =>
         Place(key, "", new CastLook(CastSheet.Unseen, 0), x, y).InTheWay = false;
 
+    /// <summary>Draws a mark on the ground that players can walk over and look at.</summary>
+    public void MarkPicture(string key, SetPiece picture, float x, float y) =>
+        Place(key, "", SceneCast.LookOf(picture), x, y).InTheWay = false;
+
+    /// <summary>Has someone keep up with the leader, around whatever is in the way.</summary>
+    public void Follow(string key)
+    {
+        const float near = 1.5f, speed = 4.4f;
+        var actor = Actor(key);
+        actor.Path.Clear();
+        if (Distance(Leader, actor.X, actor.Y) <= near) return;
+        var zone = WillowCreekWorld.GetZone(Leader.Zone);
+        var (x, y) = ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, ZoneCollision.GetColliders(zone, state)), actor.X, actor.Y, Leader.WorldX, Leader.WorldY);
+        (actor.Path, actor.Speed) = ([new ScenePoint(x, y)], speed);
+    }
+
     /// <summary>The closest clear floor to a point, given how the players have arranged the room.</summary>
     public ScenePoint OpenFloor(ZoneId id, float x, float y)
     {
@@ -87,9 +103,12 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
         }
     }
 
-    /// <summary>Moves the day on to a time, unless it is later than that already.</summary>
-    public void SkipTo(int hour, int minute) =>
+    /// <summary>Moves the day on to a time, unless it is later than that already, and everyone to where they are by then.</summary>
+    public void SkipTo(int hour, int minute)
+    {
         state.Clock.MinuteOfDay = Math.Max(state.Clock.MinuteOfDay, hour * 60 + minute);
+        RpgSimulation.RefreshNpcSchedules(state);
+    }
 
     public void Caption(string title, string detail) =>
         (scene.Caption, scene.CaptionDetail, scene.CaptionTime) = (title, detail, SceneDirector.CaptionSeconds);

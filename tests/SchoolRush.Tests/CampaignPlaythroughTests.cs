@@ -26,11 +26,16 @@ public sealed class CampaignPlaythroughTests
 
             player.Go(ZoneId.ClassroomsHallway);
             player.Go(ZoneId.Courtyard);
+            player.Use("courtyard_bench");
+            Assert.True(StoryPlan.BandPracticeIsDue(state));
+            player.Go(ZoneId.ClassroomsHallway);
+            player.Talk(NpcId.Nadia);
+            SleepOnIt(player, state, MilestoneId.EarlyBullyBeatdown);
+            player.Go(ZoneId.Courtyard);
             player.Talk(NpcId.Rocco);
             player.Fight(CombatEncounterId.EarlyBullyAmbush, win: false);
+            Assert.Equal(ZoneId.Rooftop, state.LocalPlayer.Zone);
 
-            player.Go(ZoneId.ClassroomsHallway);
-            player.Go(ZoneId.Rooftop);
             for (var i = 0; i < 20 && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp); i++) player.Use("roof_bag");
             SleepOnIt(player, state, MilestoneId.RooftopShowdown);
             player.Go(ZoneId.Rooftop);
@@ -57,7 +62,7 @@ public sealed class CampaignPlaythroughTests
     private static void SleepOnIt(CampaignPlayer player, GameState state, MilestoneId next)
     {
         Assert.True(StoryPlan.WaitsForTomorrow(state, next), $"{next} did not wait");
-        player.Go(ZoneId.ClassroomsHallway);
+        if (state.LocalPlayer.Zone != ZoneId.ClassroomsHallway) player.Go(ZoneId.ClassroomsHallway);
         player.Go(ZoneId.DormRoom);
         player.Use("dorm_bed");
         Assert.True(StoryPlan.IsReady(state, next), $"{next} is still not ready in the morning");

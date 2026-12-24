@@ -270,7 +270,7 @@ public sealed class RpgHud
         else
         {
             var cy = right.Y + 34;
-            foreach (var clue in state.CaseBoard.Clues.Take(6))
+            foreach (var clue in state.CaseBoard.Clues.TakeLast(6))
             {
                 _skin.Act1Icon(Act1Atlas.UiPinRed, right.X + 10, cy, 16, 16);
                 _skin.HudText($"{clue.Title} ({WillowCreekWorld.GetZone(clue.FoundZone).DisplayName})", right.X + 30, cy, 1, UiSkin.WoodDark);
