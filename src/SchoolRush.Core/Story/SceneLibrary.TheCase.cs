@@ -453,7 +453,12 @@ public static partial class SceneLibrary
             }),
             new Walk(Victor, new(11.6f, 6.4f), new(12.6f, 5.6f)) { Wait = true, Speed = 2.6f },
             new Say(Victor, "Let me get that for you."),
-            new Act(s => s.Meet(Victor)),
+            new Act(s =>
+            {
+                s.Meet(Victor);
+                foreach (var key in new[] { Boulder, Flash, Ledger })
+                    if (s.Scene.Find(key) is { } watching) watching.Facing = Direction.E;
+            }),
             new Say(You, "Victor."),
             new Say(Victor, "{first}! I knew you'd find it. You're so good at finding things. I did wonder if you'd bring a sandwich."),
             new Say(Victor, "I'd love to say it isn't what it looks like. But I've gone to such a lot of trouble over how it looks."),
@@ -530,7 +535,7 @@ public static partial class SceneLibrary
                 s.Place("tuba_case", "", LookOf(SetPiece.TubaCase), 18.1f, 5.0f);
                 s.Place(Ledger, 12.4f, 6.6f, Direction.W);
                 s.Place(Flash, 13.4f, 8.0f, Direction.W);
-                s.Place(Rocco, 7.4f, 5.4f, Direction.E);
+                s.Place(Rocco, 8.6f, 5.0f, Direction.E);
                 s.Caption("Too late", "The back door is open. It's still swinging.");
             }),
             new Say(Ledger, "Ow. That's coming out of my wages. I don't even GET wages. I owe him for a bicycle."),
@@ -565,7 +570,7 @@ public static partial class SceneLibrary
             }),
             new Walk(Danny, new(8.6f, 5.4f), new(12.8f, 5.8f)) { Speed = 6f, Wait = true },
             new Act(s => s.Meet(Danny)),
-            new Say(Danny, "I got the big one right in the flash! And then I fell over a crate! It was AMAZING!") { When = Alone },
+            new Say(Danny, "I got one of them right in the eyes! With my flash! And then I fell over a crate! It was AMAZING!") { When = Alone },
             new Say(Danny, "I heard shouting! I came as fast as I could! I fell over the whole hedge!") { When = InCoop },
             new Say(You, "Danny, it was Victor. It was Victor all along."),
             new Pause(1f),

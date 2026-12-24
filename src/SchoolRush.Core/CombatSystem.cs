@@ -387,10 +387,11 @@ public static class CombatSystem
             case CombatEncounterId.GangHangoutRaid:
                 combat.Zone = ZoneId.GangHangout;
                 combat.EncounterTitle = "Red Chalk Shed Raid";
-                combat.BossBannerText = "RED CHALK SYNDICATE - Clear the Boiler Shed!";
-                combat.BossBannerTimer = 3.2f;
                 // Whoever walked in with Rocco has one fewer to deal with. He has taken Boulder outside.
-                if (!state.WorldFlags.Contains(SceneLibrary.ShedFrontDoorFlag))
+                var boulderIsOutside = state.WorldFlags.Contains(SceneLibrary.ShedFrontDoorFlag);
+                combat.BossBannerText = $"VIPER'S CREW - {(boulderIsOutside ? "Two" : "Three")} of them, and they're all in the book!";
+                combat.BossBannerTimer = 3.2f;
+                if (!boulderIsOutside)
                     combat.Enemies.Add(CreateCrew("goon_1", SceneCast.Boulder, EnemyArchetype.RedChalkGoon, isBoss: false, 11.5f, 5.2f));
                 combat.Enemies.Add(CreateCrew("goon_2", SceneCast.Flash, EnemyArchetype.RedChalkGoon, isBoss: false, 12.8f, 9.4f));
                 combat.Enemies.Add(CreateCrew("lt_1", SceneCast.Ledger, EnemyArchetype.RedChalkLieutenant, isBoss: true, 15.2f, 7.0f));

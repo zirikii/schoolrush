@@ -52,7 +52,9 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
         else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
         if (scene.Photo != ScenePhoto.None) DrawPhoto(scene.Photo, SceneLayout.Photo(onTop));
-        if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption, onTop);
+        // Up there the answers hang where the caption would be.
+        var isAsking = RpgSimulation.GetDialogue(state, state.LocalPlayerId)?.Choices.Count > 0;
+        if (scene.CaptionTime > 0f && scene.Caption is { } caption && !(onTop && isAsking)) DrawCaption(scene, caption, onTop);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
         if (state.ToastMessage is { } toast) DrawCard(SceneLayout.Toast(scene.Backdrop, onTop), UiSkin.Trim(toast, SceneLayout.ToastChars));
         if (CanSkip(state, settings)) DrawCard(SceneLayout.SkipHint, SceneLayout.SkipText);

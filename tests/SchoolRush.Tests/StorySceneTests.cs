@@ -360,6 +360,7 @@ public sealed class StorySceneTests
         }
         AssertApart(canvas, [SceneLayout.Goal(low: false), SceneLayout.Goal(low: true), SceneLayout.Rhythm, SceneLayout.Suspicion, SceneLayout.SkipHint, SceneLayout.Caption(false), SceneLayout.Toast(SceneBackdrop.World)]);
         AssertApart(canvas, [SceneLayout.CallScreen, SceneLayout.Talk(false), SceneLayout.SkipHint]);
+        AssertApart(canvas, [SceneLayout.Talk(false), SceneLayout.Caption(false, SceneBackdrop.CaseBoard), SceneLayout.BoardStar, SceneLayout.SkipHint, .. Enumerable.Range(0, 4).Select(SceneLayout.Suspect), .. Enumerable.Range(0, 3).Select(i => SceneLayout.Choice(i, 3, false))]);
         AssertApart(SceneLayout.CallScreen, [SceneLayout.CallChief.Inset(ClearMargin), SceneLayout.CallSelf(0), SceneLayout.CallSelf(1), SceneLayout.Toast(SceneBackdrop.VideoCall)]);
     }
 

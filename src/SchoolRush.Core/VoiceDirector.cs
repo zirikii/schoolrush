@@ -178,12 +178,21 @@ public sealed class VoiceDirector
         var started = now.Fight != null && (now.Fight != last.Fight || now.FightSeconds < last.FightSeconds);
         if (started)
         {
-            lines.Add(now.Fight switch
+            switch (now.Fight)
             {
-                CombatEncounterId.EarlyBullyAmbush or CombatEncounterId.RooftopShowdown => VoiceLine.RoccoTaunt,
-                CombatEncounterId.GangHangoutRaid or CombatEncounterId.SchoolFairFinale => VoiceLine.ViperTaunt,
-                _ => throw new ArgumentOutOfRangeException(nameof(now), now.Fight, null)
-            });
+                case CombatEncounterId.EarlyBullyAmbush:
+                case CombatEncounterId.RooftopShowdown:
+                    lines.Add(VoiceLine.RoccoTaunt);
+                    break;
+                case CombatEncounterId.SchoolFairFinale:
+                    lines.Add(VoiceLine.ViperTaunt);
+                    break;
+                case CombatEncounterId.GangHangoutRaid:
+                    // He has already left his crew to it.
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(now), now.Fight, null);
+            }
         }
 
         if (!Won(state, last, now)) return;

@@ -611,7 +611,7 @@ public sealed class CombatRenderer
         }
 
         // Crisp enemy tag
-        var tag = enemy.IsBoss ? enemy.Name.Split(' ')[0] : "GOON";
+        var tag = enemy.IsBoss || enemy.Sheet == CastSheet.Crew ? enemy.Name.Split(' ')[0] : "GOON";
         var tw = tag.Length * 7;
         Fill(dest.Center.X - tw / 2 - 2, dest.Bottom, tw + 4, 10, new Color(128, 32, 28) * 0.85f);
         DrawMiniText(tag, dest.Center.X - tw / 2, dest.Bottom + 1, new Color(255, 244, 196));

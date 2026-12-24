@@ -168,9 +168,9 @@ public static partial class SceneLibrary
         const string ground = "bench_ground", wait = "bench_wait", sandwich = "bench_sandwich";
         (string Key, NpcId Id, ScenePoint From, ScenePoint To)[] friends =
         [
-            (Nadia, NpcId.Nadia, new(12.6f, 9.6f), new(9.8f, 11.4f)),
-            (Tessa, NpcId.Tessa, new(5.2f, 9.8f), new(5.6f, 11.6f)),
-            (Rocco, NpcId.Rocco, new(14.0f, 10.4f), new(11.6f, 11.8f))
+            (Nadia, NpcId.Nadia, new(12.6f, 9.6f), new(9.5f, 11.5f)),
+            (Tessa, NpcId.Tessa, new(5.4f, 9.6f), new(5.4f, 12.6f)),
+            (Rocco, NpcId.Rocco, new(14.0f, 10.4f), new(11.8f, 12.4f))
         ];
 
         return new SceneScript(MusicTrack.ClassroomStudy, null,
@@ -178,8 +178,8 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.Scene.JustTheCast = true;
-                s.CutTo(ZoneId.Courtyard, new(9.8f, 12.9f), new(11.0f, 13.3f), Direction.W);
-                s.Place(Danny, 8.2f, 12.8f);
+                s.CutTo(ZoneId.Courtyard, new(8.7f, 13.0f), new(8.0f, 14.0f), Direction.W);
+                s.Place(Danny, 7.1f, 12.9f);
                 s.Caption("An empty seat", "The bleachers. The lens cap is still on.");
             }),
             new Pause(0.8f),
@@ -235,8 +235,8 @@ public static partial class SceneLibrary
             new Say(Nadia, "So you lied on the welcome form. ...I'm going to need you to fill it in again. I'll get you a nice pen."),
             new Say(Rocco, "I didn't know. I just thought you were really weird. Are you going to arrest me? About the cookies?"),
             new Say(You, "I'm letting you off with a haiku."),
-            new Act(s => s.Place(Lou, 12.6f, 9.8f)),
-            new Walk(Lou, new ScenePoint(8.0f, 10.6f)) { Speed = 5f, Wait = true },
+            new Act(s => s.Place(Lou, 12.6f, 6.4f)),
+            new Walk(Lou, new ScenePoint(9.6f, 9.9f)) { Speed = 5f, Wait = true },
             new Say(Lou, "The pelican has been compromised! I repeat, the... oh. Hello, everybody."),
             new Say(Nadia, "The JANITOR?"),
             new Say(Lou, "Thirty-one years on the force, miss. But I'm very proud of that floor."),
