@@ -551,7 +551,7 @@ public static partial class SceneLibrary
                 s.MarkSpot(note, 15.6f, 4.6f);
             }),
             new Walk(Ledger, new(9.0f, 8.4f), new(5.2f, 7.2f), new(2.4f, 6.8f)) { Speed = 3.6f },
-            new Walk(Flash, new(9.4f, 8.8f), new(5.4f, 7.6f), new(2.4f, 6.8f)) { Speed = 3.6f },
+            new Walk(Flash, new(9.4f, 8.8f), new(5.4f, 8.2f), new(3.4f, 8.2f)) { Speed = 3.6f },
             new TalkTo("There's a note in the empty case. Read it  [{talk}]", note),
             new Act(s =>
             {

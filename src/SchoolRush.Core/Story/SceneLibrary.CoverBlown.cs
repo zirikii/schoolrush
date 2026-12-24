@@ -236,7 +236,7 @@ public static partial class SceneLibrary
             new Say(Rocco, "I didn't know. I just thought you were really weird. Are you going to arrest me? About the cookies?"),
             new Say(You, "I'm letting you off with a haiku."),
             new Act(s => s.Place(Lou, 12.6f, 6.4f)),
-            new Walk(Lou, new ScenePoint(9.6f, 9.9f)) { Speed = 5f, Wait = true },
+            new Walk(Lou, new ScenePoint(11.4f, 9.9f)) { Speed = 5f, Wait = true },
             new Say(Lou, "The pelican has been compromised! I repeat, the... oh. Hello, everybody."),
             new Say(Nadia, "The JANITOR?"),
             new Say(Lou, "Thirty-one years on the force, miss. But I'm very proud of that floor."),
