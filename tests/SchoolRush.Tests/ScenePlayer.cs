@@ -75,8 +75,8 @@ public sealed class ScenePlayer(GameState state)
         var player = state.GetPlayer(scene.LeaderId);
         var (x, y) = scene.Id switch
         {
-            SceneId.CivicDay when scene.Find(SceneCast.Thief) == null => (9.5f, 7.8f),
-            SceneId.CivicDay => (50f, SlalomLane(player.WorldX)),
+            SceneId.CivicDay when scene.Goal!.StartsWith("Walk", StringComparison.Ordinal) => (9.5f, 7.8f),
+            SceneId.CivicDay => (70f, MiddleOfThePath(player.WorldX)),
             SceneId.TheGate => player.WorldX < 12.8f ? (13.2f, 13.9f) : (13.2f, 13.4f),
             _ when SceneDirector.TalkTargets(state).FirstOrDefault() is { } target && SceneDirector.Prompt(state, player.PlayerId) == null => NextStepTo(player, target),
             _ => (player.WorldX, player.WorldY)
@@ -118,6 +118,6 @@ public sealed class ScenePlayer(GameState state)
         return ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, ZoneCollision.GetColliders(zone, state)), player.WorldX, player.WorldY, target.X, target.Y);
     }
 
-    /// <summary>The clear side of the path on Civic Day, given the stalls and crates ahead.</summary>
-    private static float SlalomLane(float x) => x is > 19.2f and < 24f or > 31.2f ? 6.8f : 8.2f;
+    /// <summary>The Civic Day path swings south round the willows and back up again.</summary>
+    private static float MiddleOfThePath(float x) => x is > 20f and < 38f ? 9.4f : 7.8f;
 }

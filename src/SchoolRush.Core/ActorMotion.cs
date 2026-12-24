@@ -44,4 +44,27 @@ public static class ActorMotion
     public static Direction FacingFor(float dx, float dy) => MathF.Abs(dx) > MathF.Abs(dy)
         ? (dx > 0f ? Direction.E : Direction.W)
         : (dy > 0f ? Direction.S : Direction.N);
+
+    /// <summary>
+    /// Which way someone who already faces one way turns for a new heading. They only swing round to the other axis once
+    /// it clearly wins, so a diagonal, or someone circling them, never has them flicking between two views.
+    /// </summary>
+    public static Direction Turn(Direction now, float dx, float dy)
+    {
+        const float clearlyMore = 1.3f;
+        var (along, across) = now is Direction.E or Direction.W ? (dx, dy) : (dy, dx);
+        if (MathF.Abs(across) > MathF.Abs(along) * clearlyMore) return FacingFor(dx, dy);
+        if (along == 0f) return now;
+        return now is Direction.E or Direction.W ? (along > 0f ? Direction.E : Direction.W) : (along > 0f ? Direction.S : Direction.N);
+    }
+
+    /// <summary>
+    /// How fast to walk to keep someone company: slower the closer they are, so the pace settles on theirs. Once stopped,
+    /// a follower lets a real gap open before setting off again. 0 means stand still.
+    /// </summary>
+    public static float FollowSpeed(float distance, bool walking, float topSpeed)
+    {
+        const float stopAt = 1.35f, setOffAt = 1.8f, comfortable = 1.15f, eagerness = 6f;
+        return distance <= (walking ? stopAt : setOffAt) ? 0f : Math.Min(topSpeed, (distance - comfortable) * eagerness);
+    }
 }

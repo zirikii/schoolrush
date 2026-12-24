@@ -51,16 +51,47 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
     public void MarkPicture(string key, SetPiece picture, float x, float y) =>
         Place(key, "", SceneCast.LookOf(picture), x, y).InTheWay = false;
 
-    /// <summary>Has someone keep up with the leader, around whatever is in the way.</summary>
-    public void Follow(string key)
+    /// <summary>Sets someone off along a path without waiting for them.</summary>
+    public void Send(string key, float speed, params ScenePoint[] path)
     {
-        const float near = 1.5f, speed = 4.4f;
+        var actor = Actor(key);
+        (actor.Path, actor.Speed, actor.Following) = ([.. path], speed, false);
+    }
+
+    /// <summary>Turns someone to look at a player, wherever that player has got to.</summary>
+    public void Watch(SceneActor actor, PlayerState player) =>
+        actor.Facing = ActorMotion.Turn(actor.Facing, player.WorldX - actor.X, player.WorldY - actor.Y);
+
+    /// <summary>
+    /// A clear place to stop and talk to the leader: in front of them if there is room for a person there, or as near to
+    /// that as there is.
+    /// </summary>
+    public ScenePoint BesideLeader(string key)
+    {
+        const float away = 1.1f, elbowRoom = 0.7f;
+        var zone = WillowCreekWorld.GetZone(Leader.Zone);
+        var colliders = ZoneCollision.GetColliders(zone, state);
+        ScenePoint[] around = [new(0.6f, 0.95f), new(-0.6f, 0.95f), new(away, 0f), new(-away, 0f), new(0f, -away)];
+        foreach (var offset in around)
+        {
+            var spot = new ScenePoint(Leader.WorldX + offset.X, Leader.WorldY + offset.Y);
+            var taken = ZoneCollision.FeetBlocked(zone, spot.X, spot.Y, colliders)
+                || scene.Actors.Any(a => a.Key != key && a.InTheWay && CombatSystem.Hypot(a.X - spot.X, a.Y - spot.Y) < elbowRoom)
+                || Players.Any(p => Distance(p, spot.X, spot.Y) < elbowRoom);
+            if (!taken) return spot;
+        }
+        return OpenFloor(Leader.Zone, Leader.WorldX + away, Leader.WorldY);
+    }
+
+    /// <summary>Has someone keep up with the leader, around whatever is in the way.</summary>
+    public void Follow(string key, float dt)
+    {
         var actor = Actor(key);
         actor.Path.Clear();
-        if (Distance(Leader, actor.X, actor.Y) <= near) return;
+        actor.Following = true;
         var zone = WillowCreekWorld.GetZone(Leader.Zone);
-        var (x, y) = ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, ZoneCollision.GetColliders(zone, state)), actor.X, actor.Y, Leader.WorldX, Leader.WorldY);
-        (actor.Path, actor.Speed) = ([new ScenePoint(x, y)], speed);
+        var at = Companion.Step(zone, ZoneCollision.GetColliders(zone, state), new(actor.X, actor.Y, actor.Facing, actor.WalkPhase, actor.Via), Leader, Constants.PlayerSprintSpeed, dt);
+        (actor.X, actor.Y, actor.Facing, actor.WalkPhase, actor.Via) = (at.X, at.Y, at.Facing, at.WalkPhase, at.Via);
     }
 
     /// <summary>The closest clear floor to a point, given how the players have arranged the room.</summary>

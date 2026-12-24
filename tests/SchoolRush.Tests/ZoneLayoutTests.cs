@@ -272,7 +272,7 @@ public class ZoneLayoutTests
                         var tile = ZoneCollision.FootTile(zone, x, y);
                         var besideOpenFloor = Enumerable.Range(-1, 3).Any(ox => Enumerable.Range(-1, 3).Any(oy =>
                             (ox == 0 || oy == 0) && tile.X + ox >= 0 && tile.X + ox < zone.Width && tile.Y + oy >= 0 && tile.Y + oy < zone.Height && reach[tile.X + ox, tile.Y + oy] >= 0));
-                        if (besideOpenFloor && !Reaches(zone, colliders, grid, x, y, zone.DefaultSpawnX, zone.DefaultSpawnY, seconds: 20)) stuck.Add($"{id} {prop.Id} ({x:0.00},{foot:0.00})");
+                        if (besideOpenFloor && !Reaches(zone, colliders, grid, x, y, zone.DefaultSpawnX, zone.DefaultSpawnY, seconds: 10 + zone.Width / 2)) stuck.Add($"{id} {prop.Id} ({x:0.00},{foot:0.00})");
                     }
                 }
             }

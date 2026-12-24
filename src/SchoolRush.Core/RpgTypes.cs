@@ -224,6 +224,8 @@ public sealed class SidekickState
     public float WorldY { get; set; } = 9.5f;
     public Direction Facing { get; set; } = Direction.S;
     public float WalkPhase { get; set; }
+    /// <summary>The corner he is walking to on his way round something, if he is.</summary>
+    public ScenePoint? Via { get; set; }
 }
 
 public sealed class NpcState

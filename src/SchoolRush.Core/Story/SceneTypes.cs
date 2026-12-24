@@ -64,6 +64,12 @@ public sealed class SceneActor
     /// <summary>Whether players walk around it, like they do around any bystander.</summary>
     public bool InTheWay { get; set; } = true;
     public bool Seated { get; set; }
+    /// <summary>Keeping up with the leader for this beat, so they have no path of their own.</summary>
+    public bool Following { get; set; }
+    /// <summary>The corner a follower is walking to on their way round something, if they are.</summary>
+    public ScenePoint? Via { get; set; }
+    /// <summary>On their way out: they are gone once they get to the end of their path.</summary>
+    public bool Leaving { get; set; }
 }
 
 public readonly record struct ScenePoint(float X, float Y);
@@ -159,13 +165,22 @@ public sealed record Act(Action<SceneStage> Do) : SceneBeat;
 
 /// <summary>
 /// Sends someone along a path. The scene carries on meanwhile unless <see cref="Wait"/> is set. With no path it
-/// only waits for a walk that has already started.
+/// only waits for a walk that has already started. <see cref="To"/> works the path out when the walk begins, for going up
+/// to someone who could be standing anywhere.
 /// </summary>
 public sealed record Walk(string Who, params ScenePoint[] Path) : SceneBeat
 {
     public float Speed { get; init; } = 3.4f;
     public bool Wait { get; init; }
+    /// <summary>They walk off stage. The path should end at a doorway or out of sight.</summary>
+    public bool Leaves { get; init; }
+    public Func<SceneStage, ScenePoint[]>? To { get; init; }
 }
+
+/// <summary>
+/// Takes the players the last few steps somewhere, whatever keys they hold, until everyone is there or can get no closer.
+/// </summary>
+public sealed record Carry(Func<SceneStage, PlayerState, ScenePoint> To, float Speed) : SceneBeat;
 
 public sealed record Pause(float Seconds) : SceneBeat;
 

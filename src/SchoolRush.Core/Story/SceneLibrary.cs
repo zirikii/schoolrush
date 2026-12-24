@@ -54,9 +54,6 @@ public static partial class SceneLibrary
     /// <summary>P.1: guard the badge in the police mascot suit, lose it, give chase and fall over a marching band.</summary>
     private static SceneScript CivicDay()
     {
-        const float bandAt = 38f;
-        ScenePoint[] escape = [new(13.5f, 8.3f), new(19f, 8.3f), new(20.5f, 6.7f), new(24.5f, 6.7f), new(26.5f, 8.3f), new(31f, 8.3f), new(32.5f, 6.7f), new(36f, 6.7f), new(39f, 7.7f), new(46.4f, 7.7f)];
-
         return new SceneScript(MusicTrack.ClassroomStudy, SceneId.StudentId,
         [
             new Act(s =>
@@ -64,25 +61,21 @@ public static partial class SceneLibrary
                 s.CutTo(ZoneId.CivicDay, new(3.5f, 7.6f), new(2.4f, 8.6f), Direction.E);
                 s.Scene.Costume = SceneCostume.Mascot;
                 s.Place(Stand, 9.5f, 6.2f);
-                s.Place(Thief, SceneCast.Get(TubaPlayer).Name, SceneCast.Get(Thief).Look, 13.2f, 5.0f);
+                s.Place(Thief, SceneCast.Get(TubaPlayer).Name, SceneCast.Get(Thief).Look, 13.6f, 5.2f);
                 s.Place(Kid, 14.5f, 10.4f, Direction.W);
-                s.Place(Drummer, 39.6f, 6.0f);
-                s.Place(Trumpeter, 41.2f, 6.2f, Direction.W);
-                PlaceVisitor(s, 3, 6.4f, 4.6f, Direction.E);
-                PlaceVisitor(s, 8, 11.2f, 10.6f, Direction.N);
-                PlaceVisitor(s, 10, 17.0f, 10.8f, Direction.N);
-                PlaceVisitor(s, 5, 25.2f, 10.7f, Direction.N);
-                PlaceVisitor(s, 12, 29.0f, 10.9f, Direction.N);
-                PlaceVisitor(s, 6, 36.5f, 10.6f, Direction.N);
+                foreach (var (who, _, waitsAt, _) in Band) s.Place(who, BandCrossesAt, waitsAt);
+                foreach (var (row, x, y, facing, _) in Visitors) s.Place(VisitorKey(row), "", new CastLook(CastSheet.School, row), x, y, facing);
                 s.Caption("Civic Day", "Sunday morning. One badge, one dog suit.");
             }),
             new Say(LouRadio, "Big day, kid. You're guarding the Mayor's Star Badge. All you have to do is stand next to it and wag.") { When = Alone },
             new Say(LouRadio, "Big day, kids. You're guarding the Mayor's Star Badge. All you have to do is stand next to it and wag.") { When = InCoop },
             new Explore("Walk to your post beside the badge  [{walk}]", s => s.AnyoneNear(Stand, 2f)),
 
-            new Walk(Kid, new(12.2f, 9.2f), new(10.8f, 7.4f)) { Wait = true, Speed = 4.2f },
+            new Walk(Kid) { To = s => [s.BesideLeader(Kid)], Wait = true, Speed = 4.2f },
             new Act(s => s.Meet(Kid)),
             new Say(Kid, "Mister Dog! Are you a REAL police dog?"),
+            // Everybody is looking at the kid, so this is when the tuba player comes for a closer look.
+            new Walk(Thief, new ScenePoint(11.6f, 5.4f)) { Speed = 1.6f },
             new Choose(Kid, "Do a trick! Do a trick! Do a trick!",
                 new("Do a little dance.", DancedFlag),
                 new("Give a crisp salute.", SalutedFlag),
@@ -92,15 +85,20 @@ public static partial class SceneLibrary
             new Say(Kid, "My dog can't do that. My dog can't do anything.") { When = Chose(SalutedFlag) },
             new Say(Kid, "That was a person SAYING woof.") { When = Chose(WoofedFlag) },
 
+            new Walk(Thief, new ScenePoint(10.5f, 6.1f)) { Wait = true, Speed = 2.6f },
             new Act(s =>
             {
-                s.Place(Thief, 12.4f, 6.7f, Direction.W);
+                s.Actor(Thief).Facing = Direction.W;
+                s.Actor(Thief).Name = SceneCast.Get(Thief).Name;
                 s.Place(Stand, "", LookOf(SetPiece.EmptyStand), 9.5f, 6.2f);
                 for (var i = 0; i < 5; i++) s.Effect(SceneEffectKind.RedChalk, 8.7f + i * 0.45f, 5.4f + i % 2 * 0.6f, 0.9f + i * 0.15f);
                 s.Events.Add(SimSoundEvent.GadgetThrow);
             }),
-            new Pause(0.9f),
+            new Pause(0.6f),
+            new Walk(Thief, new(11.8f, 6.6f), new(14.8f, 7.2f)) { Speed = 2.4f },
+            new Pause(0.7f),
             new Say(Kid, "Mister Dog? Is the star allowed to leave?"),
+            new Walk(Thief) { Wait = true },
             new Act(s =>
             {
                 s.Meet(Thief);
@@ -109,22 +107,42 @@ public static partial class SceneLibrary
             }),
             new Say(You, "Hey! That's the Chief's badge!"),
 
-            new Walk(Thief, escape),
-            new Explore("Chase the thief!  Hold [{run}] to run", s => s.Players.Any(p => p.WorldX >= bandAt)) { Pace = 0.92f, EachTick = LeadTheChase },
+            new Walk(Thief, new(20f, 7.4f), new(24.5f, 9.4f), new(37.5f, 9.4f), new(42f, 7.8f), new(54f, 7.8f), new(59f, 8.7f), OutOfTheGate) { Speed = 1f, Leaves = true },
+            new Explore("Chase the thief!  Hold [{run}] to run", s => s.Players.Any(p => p.WorldX >= TripsAt))
+            {
+                Pace = 0.92f,
+                EachTick = (s, dt) =>
+                {
+                    LeadTheChase(s, dt);
+                    CheerOnTheDog(s);
+                    if (s.Scene.Find(Thief) is not { X: <= TripsAt }) MarchAcross(s);
+                }
+            },
             new Act(s =>
             {
-                TripInto(s, bandAt + 1.4f, 7.4f);
+                if (s.Scene.Find(Thief) != null) s.Send(Thief, 6.6f, OutOfTheGate);
+                CatchUpTheStraggler(s);
+            }),
+            new Carry(IntoTheBand, 6.2f),
+            new Act(s =>
+            {
                 s.Scene.PlayersFallen = true;
-                s.Place(Drummer, 38.6f, 5.6f);
-                s.Place(Trumpeter, 41.6f, 6.0f, Direction.W);
-                s.Place(TubaPlayer, 42.0f, 8.6f, Direction.W);
-                for (var i = 0; i < 6; i++) s.Effect(SceneEffectKind.Confetti, bandAt - 0.4f + i * 0.8f, 5.8f + i % 3 * 0.8f, 1.6f);
-                s.Callout(bandAt + 1.4f, 9.9f, "OOMPAH!", "#F6D476");
+                foreach (var (who, _, _, _) in Band)
+                {
+                    var player = s.Actor(who);
+                    s.Send(who, 2.6f, new ScenePoint(player.X + 0.6f, player.Y));
+                }
+                for (var i = 0; i < 6; i++) s.Effect(SceneEffectKind.Confetti, s.Leader.WorldX - 0.8f + i * 0.6f, s.Leader.WorldY - 1.4f + i % 3 * 0.7f, 1.6f);
+                s.Callout(s.Leader.WorldX, s.Leader.WorldY + 1.4f, "OOMPAH!", "#F6D476");
                 s.Events.Add(SimSoundEvent.EnemyKo);
             }),
-            new Walk(Thief, new ScenePoint(46.4f, 7.7f)) { Speed = 7f },
-            new Pause(1.4f),
-            new Act(s => s.Remove(Thief)),
+            new Pause(0.4f),
+            new Act(s =>
+            {
+                foreach (var (who, _, _, _) in Band) s.Watch(s.Actor(who), s.Leader);
+            }),
+            new Walk(Thief) { Wait = true },
+            new Pause(0.5f),
             new Say(LouRadio, "Suspect is heading... away from you, kid."),
             new Say(Partner, "I would like it noted that I tripped over YOU.") { When = InCoop },
             new Say(Drummer, "So that's not our tuba player. Our tuba player doesn't even own a case."),
@@ -133,26 +151,96 @@ public static partial class SceneLibrary
         ]);
     }
 
-    private static void PlaceVisitor(SceneStage stage, int row, float x, float y, Direction facing) =>
-        stage.Place($"visitor_{row}", "", new CastLook(CastSheet.School, row), x, y, facing);
+    /// <summary>Where the chase ends: the players lose their feet here, just short of the line the band crosses the path on.</summary>
+    private const float TripsAt = 58f, FallsAt = 59.3f, BandCrossesAt = 60.9f;
 
-    /// <summary>Keeps the thief just out of reach but never out of sight, trailing red chalk.</summary>
+    /// <summary>Through the gap in the hedge and on down the lane, past the edge of what anyone can see.</summary>
+    private static ScenePoint OutOfTheGate => new(73f, 8.3f);
+
+    /// <summary>The marching band, front to back, waiting on the lawn for their turn to cross.</summary>
+    private static readonly (string Who, float Speed, float WaitsAt, float StopsAt)[] Band =
+        [(TubaPlayer, 3.2f, 4.9f, 8.7f), (Drummer, 3.2f, 3.5f, 7.2f), (Trumpeter, 3.2f, 2.1f, 5.7f)];
+
+    /// <summary>People enjoying Civic Day, and what they shout as a police dog runs past.</summary>
+    private static readonly (int Row, float X, float Y, Direction Facing, string Cheer)[] Visitors =
+    [
+        (3, 6.4f, 4.6f, Direction.E, "Go on, boy!"),
+        (8, 11.2f, 10.6f, Direction.N, "Is this part of the show?"),
+        (10, 17.5f, 6.1f, Direction.N, "Ooh, is it a parade?"),
+        (5, 25.2f, 12.6f, Direction.N, "Run, doggy, run!"),
+        (12, 32.6f, 12.7f, Direction.N, "He went THAT way!"),
+        (6, 44.6f, 10.8f, Direction.N, "Who's a good boy?")
+    ];
+
+    private static string VisitorKey(int row) => $"visitor_{row}";
+
+    /// <summary>
+    /// Keeps the thief just out of reach but never out of sight, trailing red chalk. He eases off as his lead grows instead
+    /// of stopping dead, so his pace settles a few tiles ahead of anyone who keeps moving. Only when nobody is close does he
+    /// put the case down for a breather, and then somebody has to come well within reach before he bolts again.
+    /// </summary>
     private static void LeadTheChase(SceneStage stage, float dt)
     {
-        const float puffEvery = 0.3f;
-        var thief = stage.Actor(Thief);
+        const float flatOut = 7.8f, jogging = 3.2f, close = 3f, far = 8.5f;
+        const float restsAt = 9f, boltsAt = 6.5f, acceleration = 12f, puffEvery = 0.3f;
+        if (stage.Scene.Find(Thief) is not { } thief) return;
         var lead = thief.X - stage.Players.Max(p => p.WorldX);
-        thief.Speed = lead > 8f ? 0f : lead < 4f ? 8.5f : 5.6f;
-        if (thief.Speed == 0f) thief.Facing = Direction.W;
+        var resting = thief.Speed == 0f;
+        // Nobody stops for breath in front of an oncoming marching band.
+        var mayRest = thief.X < TripsAt - 2f;
+        var pace = mayRest && lead > (resting ? boltsAt : restsAt) ? 0f
+            : flatOut + (jogging - flatOut) * Math.Clamp((lead - close) / (far - close), 0f, 1f);
+        thief.Speed += Math.Clamp(pace - thief.Speed, -acceleration * dt, acceleration * dt);
+
+        if (thief.Speed == 0f)
+        {
+            if (resting) return;
+            thief.Facing = Direction.W;
+            stage.Callout(thief.X, thief.Y - 1f, "*huff* ...tubas are HEAVY", "#FFF6E4");
+        }
         else if ((int)(stage.Scene.BeatTime / puffEvery) != (int)((stage.Scene.BeatTime - dt) / puffEvery))
             stage.Effect(SceneEffectKind.RedChalk, thief.X - 0.4f, thief.Y - 0.2f, 0.8f);
     }
 
-    /// <summary>Drops everyone in a heap. Whoever was still far behind arrives in it as well.</summary>
-    private static void TripInto(SceneStage stage, float x, float y)
+    /// <summary>Heads turn to follow the dog, and everyone has something to shout as it draws level.</summary>
+    private static void CheerOnTheDog(SceneStage stage)
     {
+        const float earshot = 4f;
+        var dog = stage.Players.MaxBy(p => p.WorldX)!;
+        foreach (var (row, _, _, _, cheer) in Visitors)
+        {
+            var visitor = stage.Actor(VisitorKey(row));
+            var was = visitor.Facing;
+            stage.Watch(visitor, dog);
+            if (was == Direction.W && visitor.Facing != was && SceneStage.Distance(dog, visitor.X, visitor.Y) < earshot)
+                stage.Callout(visitor.X, visitor.Y - 1f, cheer, "#FFF6E4");
+        }
+    }
+
+    private static void MarchAcross(SceneStage stage)
+    {
+        foreach (var (who, speed, waitsAt, stopsAt) in Band)
+            if (stage.Actor(who) is { Path.Count: 0 } player && player.Y == waitsAt) stage.Send(who, speed, new ScenePoint(BandCrossesAt, stopsAt));
+    }
+
+    /// <summary>A partner who is still a long way back arrives with a cut, just behind, and runs the last bit like everyone else.</summary>
+    private static void CatchUpTheStraggler(SceneStage stage)
+    {
+        const float behind = 3.5f;
+        var front = stage.Players.MaxBy(p => p.WorldX)!;
         foreach (var player in stage.Players)
-            (player.WorldX, player.WorldY) = player.PlayerId == stage.Scene.LeaderId ? (x, y) : (x - 0.6f, y + 1.1f);
+        {
+            if (front.WorldX - player.WorldX <= behind) continue;
+            (player.WorldX, player.WorldY) = (front.WorldX - behind, Math.Clamp(front.WorldY + 0.8f, 6.2f, 8.9f));
+            stage.State.ZoneTransitionCounter++;
+        }
+    }
+
+    /// <summary>Where a running dog ends up: straight on into whichever part of the band is in front, and the partner on top.</summary>
+    private static ScenePoint IntoTheBand(SceneStage stage, PlayerState player)
+    {
+        var y = Math.Clamp(stage.Leader.WorldY, 6.2f, 8.2f);
+        return player.PlayerId == stage.Scene.LeaderId ? new(FallsAt, y) : new(FallsAt - 0.7f, y + 0.9f);
     }
 
     /// <summary>P.2: the Chief's video call. The student ID form is the character creator.</summary>
@@ -274,7 +362,7 @@ public static partial class SceneLibrary
             new Say(You, "I know it's gone, Lou. I was the dog."),
             new Say(Lou, "Now, we need a code phrase. If anyone's listening, I say: \"The pelican sweeps at noon.\" And then you say..."),
 
-            new Walk(Mercer, new(10.9f, 4.1f), new(12.4f, 5.1f), new(14.0f, 6.0f)) { Speed = 4.4f, Wait = true },
+            new Walk(Mercer, new(10.9f, 4.1f), new(11.5f, 5.6f), new(14.0f, 6.0f)) { Speed = 4.4f, Wait = true },
             new Act(s =>
             {
                 s.Meet(Mercer);
@@ -296,7 +384,7 @@ public static partial class SceneLibrary
             new HoldStill("Act normal: let go of the keys until she loses interest", 2.6f),
             new Act(s => s.LowerSuspicion(scare)),
             new Say(Mercer, "...Homeroom 2B, half past eight. Do bring a pencil."),
-            new Walk(Mercer, new(12.4f, 5.1f), new(10.9f, 4.1f), new(6.0f, 3.6f)) { Speed = 3.6f },
+            new Walk(Mercer, new(11.5f, 5.6f), new(10.9f, 4.1f), new(6.0f, 3.6f)) { Speed = 3.6f },
             new Say(Lou, "See? Boring is beautiful. Class, a tidy uniform, a good excuse from yours truly: that's how the bar comes down."),
 
             new Walk(Pembrook, new(13.6f, 11.6f), new(14.6f, 6.2f)) { Speed = 5f, Wait = true },
@@ -368,9 +456,8 @@ public static partial class SceneLibrary
             new Say(Lou, "Psst. Kid. I put a little something in your pocket this morning. For luck."),
             new Say(Mercer, "Janitor. This floor is clean."),
             new Say(Lou, "It is NOW, ma'am."),
-            new Walk(Lou, new ScenePoint(13.6f, 5.9f)) { Speed = 4.4f },
+            new Walk(Lou, new(13.6f, 5.9f), new(16.4f, 9.4f), new(16.4f, 13.6f)) { Speed = 4.4f, Leaves = true },
             new Say(You, "(It's a crib sheet. It's in Lou's handwriting. Half of it is about mops.)"),
-            new Act(s => s.Remove(Lou)),
             new Say(Mercer, "Pop quiz. Eyes on your own paper."),
             new Say(DannyWhisper, "It's always C. Except when it isn't."),
             new Choose(Mercer, "Three questions. You may begin.",
@@ -466,7 +553,7 @@ public static partial class SceneLibrary
         new Say(Mercer, "That will be Mr. Pembrook's toast. It is always Mr. Pembrook's toast.") { When = Chose(HeatDistractedFlag) },
         new Say(Mercer, "...Stay exactly here.") { When = Chose(HeatDistractedFlag) },
         new Walk(Mercer, new(14.6f, 6.4f), new(12.4f, 6.0f), new(9.6f, 4.2f)) { Speed = 3.8f, When = s => !s.WorldFlags.Contains(HeatDistractedFlag) },
-        new Walk(Mercer, new(14.6f, 9.6f), new(10.6f, 12.4f), new(3.4f, 12.8f)) { Speed = 6.4f, When = Chose(HeatDistractedFlag) },
+        new Walk(Mercer, new(14.6f, 10.2f), new(13.6f, 11.8f), new(10.6f, 12.4f), new(3.4f, 12.8f)) { Speed = 6.4f, When = Chose(HeatDistractedFlag) },
         new Pause(1.2f),
         new Act(s => s.Meet(Danny)),
 
@@ -533,8 +620,7 @@ public static partial class SceneLibrary
             new Say(Pembrook, "It is tea. I am a warden, not a wizard.") { When = Chose(TeaSniffedFlag) },
             new Say(Pembrook, "I see. Then I shall leave it here, where it can look at you.") { When = Chose(TeaRefusedFlag) },
             new Say(Pembrook, "If you hear footsteps after ten, they are mine. If I hear footsteps after ten, they had better be mine. Good night."),
-            new Walk(Pembrook, new ScenePoint(13.7f, 5.9f)) { Wait = true, Speed = 3f },
-            new Act(s => s.Remove(Pembrook)),
+            new Walk(Pembrook, new ScenePoint(14.2f, 5.9f)) { Wait = true, Speed = 3f, Leaves = true },
 
             new Say(You, "(Right. One clue, one corkboard. Let's do this properly.)"),
             new Act(s => s.MarkProp(board, "dorm_corkboard")),

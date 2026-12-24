@@ -68,6 +68,7 @@ public static class SceneDirector
         foreach (var effect in scene.Effects) effect.Age += dt;
         scene.Effects.RemoveAll(e => e.Age >= e.Duration);
         foreach (var actor in scene.Actors) StepActor(actor, dt);
+        scene.Actors.RemoveAll(a => a is { Leaving: true, Path.Count: 0 });
         if (Current(scene) is not SlipPast && scene.Find(SceneCast.Pembrook) is { } warden) CurfewStealth.CarryLight(state.CurfewPatrol, warden);
 
         scene.BeatTime += dt;
@@ -90,6 +91,10 @@ public static class SceneDirector
                 if (!scene.BeatEntered) Enter(stage, beat);
                 if (beat is Choose or FillInStudentId) return;
                 if (beat is Walk walk) FinishWalk(stage, walk.Who);
+                if (beat is Carry carry)
+                {
+                    foreach (var player in stage.Players) (player.WorldX, player.WorldY) = carry.To(stage, player);
+                }
                 if (beat is TalkTo) scene.Found = TalkTargets(state).First().Key;
             }
             Advance(stage);
@@ -174,7 +179,10 @@ public static class SceneDirector
                 return true;
 
             case Walk walk:
-                return !walk.Wait || stage.Actor(walk.Who).Path.Count == 0;
+                return !walk.Wait || scene.Find(walk.Who) is not { Path.Count: > 0 };
+
+            case Carry carry:
+                return StepCarry(stage, carry, dt);
 
             case Pause pause:
                 return scene.BeatTime >= pause.Seconds;
@@ -240,9 +248,10 @@ public static class SceneDirector
                 act.Do(stage);
                 return;
             case Walk walk:
-                if (walk.Path.Length == 0) return;
-                var walker = stage.Actor(walk.Who);
-                (walker.Path, walker.Speed) = ([.. walk.Path], walk.Speed);
+                var path = walk.To?.Invoke(stage) ?? walk.Path;
+                if (path.Length == 0) return;
+                stage.Send(walk.Who, walk.Speed, path);
+                stage.Actor(walk.Who).Leaving = walk.Leaves;
                 return;
             case Explore explore:
                 scene.Goal = explore.Goal;
@@ -273,7 +282,7 @@ public static class SceneDirector
             case FillInStudentId:
                 foreach (var player in stage.Players) CharacterCustomization.Open(state, player.PlayerId);
                 return;
-            case Pause:
+            case Pause or Carry:
                 return;
             default:
                 throw new ArgumentOutOfRangeException(nameof(beat), beat, null);
@@ -286,6 +295,7 @@ public static class SceneDirector
         if (state.Scene != scene) return;
         state.ActiveDialogueByPlayer.Clear();
         foreach (var player in state.Players) player.WalkPhase = 0f;
+        foreach (var actor in scene.Actors.Where(a => a.Following)) (actor.Following, actor.WalkPhase) = (false, 0f);
         (scene.BeatEntered, scene.BeatTime, scene.Goal, scene.GoalProgress) = (false, 0f, null, null);
         scene.Beat++;
         var script = SceneLibrary.Get(scene.Id);
@@ -527,8 +537,33 @@ public static class SceneDirector
             RpgSimulation.WalkPlayer(stage.State, player, inputs.GetValueOrDefault(player.PlayerId), dt, pace);
     }
 
+    private static bool StepCarry(SceneStage stage, Carry carry, float dt)
+    {
+        const float stuck = 0.001f;
+        var zone = WillowCreekWorld.GetZone(stage.Leader.Zone);
+        var colliders = ZoneCollision.GetColliders(zone, stage.State);
+        var there = true;
+        foreach (var player in stage.Players)
+        {
+            var to = carry.To(stage, player);
+            var (fromX, fromY) = (player.WorldX, player.WorldY);
+            var (dx, dy) = (to.X - fromX, to.Y - fromY);
+            var distance = CombatSystem.Hypot(dx, dy);
+            if (distance > stuck)
+            {
+                var step = Math.Min(distance, carry.Speed * dt);
+                (player.WorldX, player.WorldY) = ZoneCollision.Move(zone, fromX, fromY, dx / distance * step, dy / distance * step, colliders);
+                player.Facing = ActorMotion.Turn(player.Facing, dx, dy);
+            }
+            player.WalkPhase = ActorMotion.AdvanceWalk(player.WalkPhase, fromX, fromY, player.WorldX, player.WorldY);
+            there &= CombatSystem.Hypot(player.WorldX - fromX, player.WorldY - fromY) < stuck || SceneStage.Distance(player, to.X, to.Y) < stuck;
+        }
+        return there;
+    }
+
     private static void StepActor(SceneActor actor, float dt)
     {
+        if (actor.Following) return;
         var left = actor.Speed * dt;
         var (fromX, fromY) = (actor.X, actor.Y);
         while (actor.Path.Count > 0 && left > 0f)
@@ -536,7 +571,7 @@ public static class SceneDirector
             var to = actor.Path[0];
             var (dx, dy) = (to.X - actor.X, to.Y - actor.Y);
             var distance = CombatSystem.Hypot(dx, dy);
-            if (distance > 0.001f) actor.Facing = ActorMotion.FacingFor(dx, dy);
+            if (distance > 0.001f) actor.Facing = ActorMotion.Turn(actor.Facing, dx, dy);
             if (distance <= left)
             {
                 (actor.X, actor.Y) = (to.X, to.Y);
@@ -553,9 +588,9 @@ public static class SceneDirector
 
     private static void FinishWalk(SceneStage stage, string who)
     {
-        var actor = stage.Actor(who);
-        if (actor.Path.Count == 0) return;
+        if (stage.Scene.Find(who) is not { Path.Count: > 0 } actor) return;
         (actor.X, actor.Y) = (actor.Path[^1].X, actor.Path[^1].Y);
         actor.Path.Clear();
+        if (actor.Leaving) stage.Remove(who);
     }
 }
