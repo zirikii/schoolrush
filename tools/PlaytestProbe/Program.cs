@@ -17,7 +17,10 @@ switch (args)
         var (width, height) = size is [var w, var h] ? (int.Parse(w), int.Parse(h)) : (1600, 960);
         using (var story = new StoryProbe(folder, width, height)) story.Run();
         return 0;
+    case ["film", var file, var part, var parts]:
+        using (var film = new FilmProbe(file, int.Parse(part), int.Parse(parts))) film.Run();
+        return 0;
     default:
-        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | shots <folder> | story <folder> [width height]");
+        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | shots <folder> | story <folder> [width height] | film <file.mp4> <part> <parts>");
         return 1;
 }

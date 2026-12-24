@@ -13,17 +13,7 @@ internal sealed class StoryProbe : Game
 {
     private readonly string _folder;
     private readonly ScreenView _view;
-    private readonly GameSettings _settings = new();
-    private SpriteBatch _batch = null!;
-    private PlayerSprites _players = null!;
-    private UiSkin _skin = null!;
-    private ZoneRenderer _zones = null!;
-    private CombatRenderer _combat = null!;
-    private MinigameOverlay _overlay = null!;
-    private RpgHud _hud = null!;
-    // The graphics card only frees a picture between frames, and this whole run is one frame, so every shot reuses these.
-    private RenderTarget2D _world = null!;
-    private RenderTarget2D _window = null!;
+    private ScreenPainter _painter = null!;
 
     public StoryProbe(string folder, int width, int height)
     {
@@ -31,23 +21,11 @@ internal sealed class StoryProbe : Game
         _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 320, PreferredBackBufferHeight = 240, GraphicsProfile = GraphicsProfile.HiDef };
     }
 
-    protected override void LoadContent()
-    {
-        _batch = new SpriteBatch(GraphicsDevice);
-        var art = new ContentBank(GraphicsDevice);
-        _players = new PlayerSprites(GraphicsDevice, art);
-        _skin = new UiSkin(_batch, art, _players) { View = _view };
-        _zones = new ZoneRenderer(_batch, art, _players);
-        _combat = new CombatRenderer(_batch, art, _skin);
-        _overlay = new MinigameOverlay(_batch, art, _skin, new CustomizerScreen(GraphicsDevice, art, _skin, _players));
-        _hud = new RpgHud(_skin, _players);
-        _world = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
-        _window = new RenderTarget2D(GraphicsDevice, _view.WindowW, _view.WindowH);
-    }
+    protected override void LoadContent() => _painter = new ScreenPainter(GraphicsDevice, _view);
 
     protected override void Update(GameTime gameTime)
     {
-        foreach (var scene in Enum.GetValues<SceneId>()) _settings.SeenScenes.Add(scene);
+        foreach (var scene in Enum.GetValues<SceneId>()) _painter.Settings.SeenScenes.Add(scene);
         for (var pick = 0; pick < 3; pick++) PlayTheScenes($"answer{pick + 1}", MultiplayerMode.Solo, pick);
         PlayTheScenes("coop-caught", MultiplayerMode.Host, 1, careless: true);
         Exit();
@@ -217,27 +195,9 @@ internal sealed class StoryProbe : Game
 
     private void Save(string name, GameState state)
     {
-        foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
-        var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
-        var (camX, camY) = ZoneCamera.Target(state);
-
-        GraphicsDevice.SetRenderTarget(_world);
-        GraphicsDevice.Clear(new Color(44, 28, 18));
-        _batch.Begin(samplerState: SamplerState.PointClamp);
-        _zones.DrawZone(state, zone, camX, camY, 1f, null, _overlay, _combat);
-        _batch.End();
-
-        GraphicsDevice.SetRenderTarget(_window);
-        GraphicsDevice.Clear(new Color(44, 28, 18));
-        var fit = Matrix.CreateScale(_view.Scale) * Matrix.CreateTranslation(_view.OffsetX, _view.OffsetY, 0f);
-        _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: fit);
-        _batch.Draw(_world, new Rectangle(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight), Color.White);
-        var busy = SchoolLifeSystems.HasActiveSession(state, 0);
-        _hud.DrawWorldChrome(state, _settings, null, 0, 0, busy, 1f, _combat);
-        if (busy) _overlay.DrawOverlay(state, 0, 0, 1f);
-        _batch.End();
-        GraphicsDevice.SetRenderTarget(null);
+        var (cameraX, cameraY) = ZoneCamera.Target(state);
+        _painter.Paint(state, cameraX, cameraY, 1f);
         using var file = File.Create(Path.Combine(_folder, name + ".png"));
-        _window.SaveAsPng(file, _window.Width, _window.Height);
+        _painter.Picture.SaveAsPng(file, _painter.Picture.Width, _painter.Picture.Height);
     }
 }

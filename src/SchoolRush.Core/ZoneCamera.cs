@@ -11,7 +11,17 @@ public static class ZoneCamera
         var y = Along(player.WorldY, zone.Height, Constants.LogicalHeight);
         // Lifts the room so its bottom row clears the editor bar.
         if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) y = -18f;
-        return (x, y + SceneLayout.Lift(state, y));
+        return (x, y + SceneLayout.Lift(state, y) + FightLift(state, y));
+    }
+
+    /// <summary>Someone fighting along the bottom of the map stays above the controls and the gadgets.</summary>
+    private static float FightLift(GameState state, float y)
+    {
+        const float below = 28f, most = 64f;
+        var player = state.LocalPlayer;
+        if (state.Scene != null || state.Combat is not { Active: true } combat || combat.Zone != player.Zone) return 0f;
+        var clear = HudLayout.FightControls.Y * (float)Constants.LogicalHeight / HudLayout.DesignHeight;
+        return Math.Clamp((player.WorldY + 0.5f) * WorldGeometry.Tile + below - y - clear, 0f, most);
     }
 
     private static float Along(float at, int tiles, int screen)

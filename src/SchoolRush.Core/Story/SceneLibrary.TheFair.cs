@@ -144,7 +144,7 @@ public static partial class SceneLibrary
             new Act(s => s.Actor(Lou).Facing = Direction.W),
             new KeepTime("Pump up the cannon: tap [{talk}] in the middle", 3, 0.8f, (s, hit) =>
             {
-                s.Callout(13f, 10.6f, hit switch { 1 => "Fsst.", 2 => "FSSST.", _ => "...uh oh." }, "#FFF6E4");
+                s.Callout(13f, 12.9f, hit switch { 1 => "Fsst.", 2 => "FSSST.", _ => "...uh oh." }, "#FFF6E4");
                 s.Events.Add(SimSoundEvent.Interact);
             }),
             new Act(s =>
@@ -597,6 +597,7 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.Scene.JustTheCast = true;
+                s.State.Callouts.Clear();
                 s.State.Sidekick.Zone = WillowCreekWorld.OutOfSight.Zone;
                 s.CutTo(ZoneId.SchoolFairMaze, new(12.6f, 9.2f), new(13.8f, 9.4f), Direction.N);
                 s.Place(Viper, 12.8f, 7.6f);
@@ -632,7 +633,7 @@ public static partial class SceneLibrary
                 s.Place(Nadia, 11.1f, 12.7f);
                 s.Place(Rocco, 13.8f, 12.7f);
                 s.Place(Tessa, 15.2f, 12.9f);
-                s.Place(Lou, 12.5f, 11.9f);
+                s.Place(Lou, 12.5f, 12f);
                 s.Place(Mercer, 10.8f, 11.9f);
                 s.Place(Pembrook, 14.2f, 11.9f);
                 s.Place(Trunk, 8.4f, 13.7f);

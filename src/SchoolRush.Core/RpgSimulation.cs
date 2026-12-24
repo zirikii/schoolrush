@@ -332,22 +332,6 @@ public static class RpgSimulation
             }
         }
 
-        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == player.Zone)
-        {
-            if (PromptScore(player, state.Sidekick.WorldX, state.Sidekick.WorldY, isPerson: true) is { } score && score < bestScore)
-            {
-                bestScore = score;
-                best = new InteractablePrompt
-                {
-                    Label = "[Space] Chat with Danny (Sidekick)",
-                    WorldX = state.Sidekick.WorldX,
-                    WorldY = state.Sidekick.WorldY,
-                    IsNpc = true,
-                    NpcId = NpcId.Danny
-                };
-            }
-        }
-
         foreach (var prop in PropLayout.For(zone, state))
         {
             if (!prop.Interactive) continue;
@@ -360,6 +344,22 @@ public static class RpgSimulation
                     WorldX = prop.CenterX,
                     WorldY = prop.CenterY,
                     PropId = prop.Id
+                };
+            }
+        }
+
+        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == player.Zone)
+        {
+            // He is always close, so unless the player looks right at him, everything else in reach comes first.
+            if (PromptScore(player, state.Sidekick.WorldX, state.Sidekick.WorldY, isPerson: true) is { } score && (score < 0f || best == null) && score < bestScore)
+            {
+                best = new InteractablePrompt
+                {
+                    Label = "[Space] Chat with Danny (Sidekick)",
+                    WorldX = state.Sidekick.WorldX,
+                    WorldY = state.Sidekick.WorldY,
+                    IsNpc = true,
+                    NpcId = NpcId.Danny
                 };
             }
         }

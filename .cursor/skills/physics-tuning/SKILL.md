@@ -112,7 +112,10 @@ dotnet run --project tools/PlaytestProbe -c Release -- fights 300
 ```
 
 Compare win rate, seconds and health left. Every bot must lose `EarlyBullyAmbush`
-(`RoccoFinisher` guarantees it), and the brawler must win every later fight. The bots are scripts: use them to compare two versions, not to
+(`RoccoFinisher` guarantees it), and every bot must win `GangHangoutRaid`. `RooftopShowdown` and
+`SchoolFairFinale` are three rounds with something to do in each: the average and skilled bots win
+nearly always, and the brawler, who only swings, should lose. The probe has no retries; the game
+puts the player back at the round they reached with full health. The bots are scripts: use them to compare two versions, not to
 judge how hard a fight feels.
 
 **3. Pictures**

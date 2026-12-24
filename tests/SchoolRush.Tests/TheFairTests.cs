@@ -533,6 +533,21 @@ public sealed class TheFairTests
     }
 
     [Fact]
+    public void NobodyFightsBehindTheControls()
+    {
+        var state = At(SceneId.VipersShow);
+        CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, 0);
+        var zone = WillowCreekWorld.GetZone(ZoneId.SchoolFairMaze);
+        for (var y = 2f; y <= zone.Height - 2f; y += 0.25f)
+        {
+            state.LocalPlayer.WorldY = y;
+            var (_, cameraY) = ZoneCamera.Target(state);
+            var feet = ((y + 0.5f) * WorldGeometry.Tile - cameraY) * HudLayout.DesignHeight / Constants.LogicalHeight;
+            Assert.InRange(feet, 0f, HudLayout.FightControls.Y);
+        }
+    }
+
+    [Fact]
     public void TheFairSoundsLikeSchoolUntilTheFight()
     {
         foreach (var id in FairScenes) Assert.Equal((MusicTrack.ClassroomStudy, false), (SceneLibrary.Get(id).Music, SceneLibrary.Get(id).Hushed));
