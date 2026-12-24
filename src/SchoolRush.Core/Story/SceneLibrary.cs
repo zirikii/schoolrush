@@ -63,7 +63,7 @@ public static partial class SceneLibrary
                 s.Place(Stand, 9.5f, 6.2f);
                 s.Place(Thief, SceneCast.Get(TubaPlayer).Name, SceneCast.Get(Thief).Look, 13.6f, 5.2f);
                 s.Place(Kid, 14.5f, 10.4f, Direction.W);
-                foreach (var (who, _, waitsAt, _) in Band) s.Place(who, BandCrossesAt, waitsAt);
+                foreach (var (who, x, waitsAt, _, _) in Band) s.Place(who, x, waitsAt);
                 foreach (var (row, x, y, facing, _) in Visitors) s.Place(VisitorKey(row), "", new CastLook(CastSheet.School, row), x, y, facing);
                 s.Caption("Civic Day", "Sunday morning. One badge, one dog suit.");
             }),
@@ -127,19 +127,15 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.Scene.PlayersFallen = true;
-                foreach (var (who, _, _, _) in Band)
-                {
-                    var player = s.Actor(who);
-                    s.Send(who, 2.6f, new ScenePoint(player.X + 0.6f, player.Y));
-                }
+                foreach (var (who, _, _, _, scatters) in Band) s.Send(who, 3.4f, scatters);
                 for (var i = 0; i < 6; i++) s.Effect(SceneEffectKind.Confetti, s.Leader.WorldX - 0.8f + i * 0.6f, s.Leader.WorldY - 1.4f + i % 3 * 0.7f, 1.6f);
-                s.Callout(s.Leader.WorldX, s.Leader.WorldY + 1.4f, "OOMPAH!", "#F6D476");
+                s.Callout(s.Leader.WorldX, s.Leader.WorldY - 0.8f, "OOMPAH!", "#F6D476");
                 s.Events.Add(SimSoundEvent.EnemyKo);
             }),
-            new Pause(0.4f),
+            new Pause(0.5f),
             new Act(s =>
             {
-                foreach (var (who, _, _, _) in Band) s.Watch(s.Actor(who), s.Leader);
+                foreach (var (who, _, _, _, _) in Band) s.Watch(s.Actor(who), s.Leader);
             }),
             new Walk(Thief) { Wait = true },
             new Pause(0.5f),
@@ -152,14 +148,21 @@ public static partial class SceneLibrary
     }
 
     /// <summary>Where the chase ends: the players lose their feet here, just short of the line the band crosses the path on.</summary>
-    private const float TripsAt = 58f, FallsAt = 59.3f, BandCrossesAt = 60.9f;
+    private const float TripsAt = 58f, FallsAt = 59.3f;
 
     /// <summary>Through the gap in the hedge and on down the lane, past the edge of what anyone can see.</summary>
     private static ScenePoint OutOfTheGate => new(73f, 8.3f);
 
-    /// <summary>The marching band, front to back, waiting on the lawn for their turn to cross.</summary>
-    private static readonly (string Who, float Speed, float WaitsAt, float StopsAt)[] Band =
-        [(TubaPlayer, 3.2f, 4.9f, 8.7f), (Drummer, 3.2f, 3.5f, 7.2f), (Trumpeter, 3.2f, 2.1f, 5.7f)];
+    /// <summary>
+    /// The marching band, front to back, waiting on the lawn for their turn to cross. They march in a zigzag line so each of
+    /// them can be seen past the next, and jump clear when a dog runs into them.
+    /// </summary>
+    private static readonly (string Who, float X, float WaitsAt, float StopsAt, ScenePoint Scatters)[] Band =
+    [
+        (TubaPlayer, 60.9f, 4.9f, 8.6f, new(61.7f, 8.7f)),
+        (Drummer, 62.3f, 3.6f, 7.3f, new(63.6f, 7.4f)),
+        (Trumpeter, 60.9f, 2.2f, 5.9f, new(61.6f, 5.6f))
+    ];
 
     /// <summary>People enjoying Civic Day, and what they shout as a police dog runs past.</summary>
     private static readonly (int Row, float X, float Y, Direction Facing, string Cheer)[] Visitors =
@@ -196,7 +199,7 @@ public static partial class SceneLibrary
         {
             if (resting) return;
             thief.Facing = Direction.W;
-            stage.Callout(thief.X, thief.Y - 1f, "*huff* ...tubas are HEAVY", "#FFF6E4");
+            stage.Shout(thief, "*huff* ...tubas are HEAVY");
         }
         else if ((int)(stage.Scene.BeatTime / puffEvery) != (int)((stage.Scene.BeatTime - dt) / puffEvery))
             stage.Effect(SceneEffectKind.RedChalk, thief.X - 0.4f, thief.Y - 0.2f, 0.8f);
@@ -205,7 +208,7 @@ public static partial class SceneLibrary
     /// <summary>Heads turn to follow the dog, and everyone has something to shout as it draws level.</summary>
     private static void CheerOnTheDog(SceneStage stage)
     {
-        const float earshot = 4f;
+        const float earshot = 6f;
         var dog = stage.Players.MaxBy(p => p.WorldX)!;
         foreach (var (row, _, _, _, cheer) in Visitors)
         {
@@ -213,14 +216,15 @@ public static partial class SceneLibrary
             var was = visitor.Facing;
             stage.Watch(visitor, dog);
             if (was == Direction.W && visitor.Facing != was && SceneStage.Distance(dog, visitor.X, visitor.Y) < earshot)
-                stage.Callout(visitor.X, visitor.Y - 1f, cheer, "#FFF6E4");
+                stage.Shout(visitor, cheer);
         }
     }
 
     private static void MarchAcross(SceneStage stage)
     {
-        foreach (var (who, speed, waitsAt, stopsAt) in Band)
-            if (stage.Actor(who) is { Path.Count: 0 } player && player.Y == waitsAt) stage.Send(who, speed, new ScenePoint(BandCrossesAt, stopsAt));
+        const float marching = 3.2f;
+        foreach (var (who, x, waitsAt, stopsAt, _) in Band)
+            if (stage.Actor(who) is { Path.Count: 0 } player && player.Y == waitsAt) stage.Send(who, marching, new ScenePoint(x, stopsAt));
     }
 
     /// <summary>A partner who is still a long way back arrives with a cut, just behind, and runs the last bit like everyone else.</summary>

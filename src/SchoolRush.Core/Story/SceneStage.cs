@@ -165,6 +165,13 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
     public void Callout(float x, float y, string text, string color) =>
         RpgSimulation.AddCallout(state, Leader.Zone, x, y, text, color);
 
+    /// <summary>A few words over someone's head, up for long enough to read on the run.</summary>
+    public void Shout(SceneActor actor, string text)
+    {
+        Callout(actor.X, actor.Y - 1f, text, "#FFF6E4");
+        state.Callouts[^1].Duration = 2.4f;
+    }
+
     public void RaiseSuspicion(float amount)
     {
         var raised = Math.Max(state.Suspicion, Math.Min(SafeSuspicion, state.Suspicion + amount));

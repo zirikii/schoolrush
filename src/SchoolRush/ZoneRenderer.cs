@@ -830,7 +830,8 @@ public sealed class ZoneRenderer
         foreach (var fx in state.Callouts)
         {
             if (fx.Zone != zoneId) continue;
-            var fade = Math.Clamp(1f - fx.Age / Math.Max(0.2f, fx.Duration), 0f, 1f);
+            // Solid while it is being read, and only fading as it goes.
+            var fade = Math.Clamp((1f - fx.Age / Math.Max(0.2f, fx.Duration)) * 2.5f, 0f, 1f);
             var w = fx.Text.Length * 7;
             var px = Math.Clamp(ox + (int)MathF.Round(fx.WorldX * T) - w / 2, 8, Constants.LogicalWidth - w - 8);
             var py = Math.Clamp(oy + (int)MathF.Round((fx.WorldY - 1.15f - fx.Age * 0.65f) * T), 12, Constants.LogicalHeight - 20);
