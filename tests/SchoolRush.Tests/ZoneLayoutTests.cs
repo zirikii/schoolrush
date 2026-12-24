@@ -249,10 +249,41 @@ public class ZoneLayoutTests
         Assert.True(stuck.Count == 0, "Nobody can get round to " + string.Join(", ", stuck));
     }
 
-    private static bool Reaches(ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, bool[,] grid, float x, float y, float targetX, float targetY)
+    [Fact]
+    public void SomeonePressedAgainstAPropFindsTheWayOut()
+    {
+        var stuck = new List<string>();
+        foreach (var id in Enum.GetValues<ZoneId>())
+        {
+            var zone = WillowCreekWorld.GetZone(id);
+            var layout = At(0, DayOfWeekId.Mon, 9);
+            var colliders = ZoneCollision.GetColliders(zone, layout);
+            var grid = ZoneCollision.NavGrid(zone, colliders);
+            var reach = ZoneCollision.Distances(zone, grid, ZoneCollision.FootTile(zone, zone.DefaultSpawnX, zone.DefaultSpawnY));
+            foreach (var prop in PropLayout.For(zone, layout))
+            {
+                foreach (var solid in prop.Colliders)
+                {
+                    float midX = solid.X + solid.W / 2, midFoot = solid.Y + solid.H / 2 + WorldGeometry.FootDepth / 2;
+                    foreach (var (x, foot) in new[] { (solid.X - 0.3f, midFoot), (solid.Right + 0.3f, midFoot), (midX, solid.Y - 0.01f), (midX, solid.Bottom + WorldGeometry.FootDepth + 0.01f) })
+                    {
+                        var y = WorldGeometry.WorldYForFoot(foot);
+                        if (ZoneCollision.FeetBlocked(zone, x, y, colliders)) continue;
+                        var tile = ZoneCollision.FootTile(zone, x, y);
+                        var besideOpenFloor = Enumerable.Range(-1, 3).Any(ox => Enumerable.Range(-1, 3).Any(oy =>
+                            (ox == 0 || oy == 0) && tile.X + ox >= 0 && tile.X + ox < zone.Width && tile.Y + oy >= 0 && tile.Y + oy < zone.Height && reach[tile.X + ox, tile.Y + oy] >= 0));
+                        if (besideOpenFloor && !Reaches(zone, colliders, grid, x, y, zone.DefaultSpawnX, zone.DefaultSpawnY, seconds: 20)) stuck.Add($"{id} {prop.Id} ({x:0.00},{foot:0.00})");
+                    }
+                }
+            }
+        }
+        Assert.True(stuck.Count == 0, "Nobody finds the way out from " + string.Join(", ", stuck));
+    }
+
+    private static bool Reaches(ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, bool[,] grid, float x, float y, float targetX, float targetY, int seconds = 6)
     {
         const float step = 2.4f / 60f;
-        for (var i = 0; i < 60 * 6; i++)
+        for (var i = 0; i < 60 * seconds; i++)
         {
             if (CombatSystem.Hypot(targetX - x, targetY - y) < 1f && ZoneSweeps.HasClearLine(zone, x, y, targetX, targetY, colliders)) return true;
             var (wx, wy) = ZoneCollision.NextWaypoint(zone, grid, x, y, targetX, targetY);
@@ -307,6 +338,60 @@ public class ZoneLayoutTests
                     var escaped = Enumerable.Range(0, 8).Any(direction => DodgeDistance(id, zone, colliders, startX, startY, direction) > 1.2f);
                     Assert.True(escaped, $"{id}: enemies and furniture trap a player at ({x},{y})");
                 }
+            }
+        }
+    }
+
+    [Fact]
+    public void RoccosFinishingLeapLandsAroundEveryCourtyardProp()
+    {
+        var zone = WillowCreekWorld.GetZone(ZoneId.Courtyard);
+        var layout = NewFight(CombatEncounterId.EarlyBullyAmbush);
+        var colliders = ZoneCollision.GetColliders(zone, layout);
+        var grid = ZoneCollision.NavGrid(zone, colliders);
+        var reach = ZoneCollision.Distances(zone, grid, ZoneCollision.FootTile(zone, zone.DefaultSpawnX, zone.DefaultSpawnY));
+        var spots = new List<(float X, float Y)>();
+        for (var y = 0; y < zone.Height; y++)
+            for (var x = 0; x < zone.Width; x++)
+                if (reach[x, y] >= 0) spots.Add((x + 0.5f, WorldGeometry.WorldYForFoot(y + 0.5f)));
+        var open = spots.ToList();
+        // Pressed up against every solid from each side
+        foreach (var solid in PropLayout.For(zone, layout).SelectMany(p => p.Colliders))
+        {
+            float midX = solid.X + solid.W / 2, midFoot = solid.Y + solid.H / 2 + WorldGeometry.FootDepth / 2;
+            (float X, float Foot)[] sides = [(solid.X - 0.3f, midFoot), (solid.Right + 0.3f, midFoot), (midX, solid.Y - 0.02f), (midX, solid.Bottom + WorldGeometry.FootDepth + 0.02f)];
+            spots.AddRange(sides.Select(s => (s.X, WorldGeometry.WorldYForFoot(s.Foot))).Where(s => !ZoneCollision.FeetBlocked(zone, s.X, s.Item2, colliders)));
+        }
+        Assert.True(spots.Count > open.Count + 10, "the courtyard's props should be part of this test");
+
+        var start = layout.Combat!.Enemies[0];
+        var fromSpots = open.Where((_, i) => i % 41 == 0).Prepend((start.WorldX, start.WorldY)).ToList();
+        foreach (var from in fromSpots)
+        {
+            foreach (var at in spots)
+            {
+                var where = $"Rocco from ({from.Item1:0.0},{from.Item2:0.0}) at a player on ({at.X:0.0},{at.Y:0.0})";
+                var state = NewFight(CombatEncounterId.EarlyBullyAmbush);
+                var player = state.LocalPlayer;
+                var combat = state.Combat!;
+                var rocco = combat.Enemies[0];
+                (rocco.WorldX, rocco.WorldY) = from;
+                (player.WorldX, player.WorldY) = at;
+                rocco.Hp = RoccoFinisher.MinimumHealth(rocco);
+                // Straight to the end of the taunt
+                combat.Finisher = new RoccoFinisherState { Elapsed = RoccoFinisher.TauntSeconds };
+                var landed = false;
+                for (var i = 0; combat.Active && i < 60 * 5; i++)
+                {
+                    RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(HotbarSelect: -1) }, 1f / 60f, [], 0f);
+                    if (landed || combat.Finisher.Stage != RoccoFinisherStage.Flattened) continue;
+                    landed = true;
+                    Assert.True(combat.GetOrCreatePlayerCombat(0).Downed, $"{where}: not flattened");
+                    Assert.True(CombatSystem.Hypot(rocco.WorldX - player.WorldX, rocco.WorldY - player.WorldY) < 1f, $"{where}: landed away from the player");
+                    Assert.False(ZoneCollision.FeetBlocked(zone, rocco.WorldX, rocco.WorldY, colliders), $"{where}: landed inside something solid");
+                }
+                Assert.True(landed && !combat.Active, $"{where}: the fight never ended");
+                Assert.False(ZoneCollision.FeetBlocked(zone, player.WorldX, player.WorldY, colliders), $"{where}: the player woke up inside something solid");
             }
         }
     }

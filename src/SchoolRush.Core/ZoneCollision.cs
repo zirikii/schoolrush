@@ -146,6 +146,8 @@ public static class ZoneCollision
         var from = FootTile(zone, x, y);
         var goal = FootTile(zone, targetX, targetY);
         if (from == goal) return (targetX, targetY);
+        if (!grid[from.X, from.Y] && NearestOpenNeighbour(zone, grid, x, y, from) is { } open)
+            return (open.X + 0.5f, WorldGeometry.WorldYForFoot(open.Y + 0.5f));
 
         var dist = Distances(zone, grid, from);
         if (dist[goal.X, goal.Y] < 0)
@@ -192,6 +194,26 @@ public static class ZoneCollision
         }
         if (step == FootTile(zone, targetX, targetY)) return AroundCorner(zone, grid, x, y, from, step) ?? (targetX, targetY);
         return (step.X + 0.5f, WorldGeometry.WorldYForFoot(step.Y + 0.5f));
+    }
+
+    /// <summary>
+    /// Feet can fit in the sliver between a prop and the edge of its tile. A route from that tile could lead
+    /// through the prop, so whoever stands there first steps back out on their own side.
+    /// </summary>
+    private static (int X, int Y)? NearestOpenNeighbour(ZoneDefinition zone, bool[,] grid, float x, float y, (int X, int Y) from)
+    {
+        (int X, int Y)? best = null;
+        var bestDistance = float.MaxValue;
+        foreach (var (ox, oy) in Neighbours)
+        {
+            var (nx, ny) = (from.X + ox, from.Y + oy);
+            if (nx < 0 || ny < 0 || nx >= zone.Width || ny >= zone.Height || !grid[nx, ny]) continue;
+            var distance = CombatSystem.Hypot(nx + 0.5f - x, ny + 0.5f - WorldGeometry.FootY(y));
+            if (distance >= bestDistance) continue;
+            bestDistance = distance;
+            best = (nx, ny);
+        }
+        return best;
     }
 
     /// <summary>
