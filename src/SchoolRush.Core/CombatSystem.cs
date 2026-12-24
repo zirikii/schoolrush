@@ -192,6 +192,8 @@ public sealed class CombatState
     public List<CombatAreaEffect> AreaEffects { get; set; } = [];
     public List<CombatParticle> Particles { get; set; } = [];
     public FairMazeState? FairMaze { get; set; }
+    /// <summary>Set once Rocco starts ending the first fight. See RoccoFinisher.</summary>
+    public RoccoFinisherState? Finisher { get; set; }
     public float HitStopTimer { get; set; }
     public float Trauma { get; set; }
     public float ElapsedSeconds { get; set; }
@@ -476,13 +478,13 @@ public static class CombatSystem
         }
 
         // Handle 2P co-op downed partner revival
-        if (activePlayers.Count > 1)
+        if (activePlayers.Count > 1 && combat.Finisher == null)
         {
             StepCoopRevives(state, combat, activePlayers, clampedDt, events);
         }
 
         // Step Solo Danny sidekick camera-flash support
-        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
+        if (combat.Finisher == null && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
         {
             StepSoloSidekickAssist(state, combat, clampedDt, events);
         }
@@ -496,6 +498,14 @@ public static class CombatSystem
             SchoolFairMaze.Step(state, combat, clampedDt, events);
         }
 
+        if (combat.Finisher != null)
+        {
+            var finished = RoccoFinisher.Step(state, combat, zone, colliders, activePlayers, clampedDt, events);
+            if (combat.Finisher.Stage == RoccoFinisherStage.Taunt) ActorBodies.SeparateFighters(combat, activePlayers, zone, colliders);
+            if (finished) ResolveDefeat(state, combat, activePlayers, events);
+            return;
+        }
+
         // Step Enemy AI
         var nav = new Lazy<bool[,]>(() => ZoneCollision.NavGrid(zone, colliders));
         foreach (var enemy in combat.Enemies)
@@ -505,6 +515,7 @@ public static class CombatSystem
         }
 
         ActorBodies.SeparateFighters(combat, activePlayers, zone, colliders);
+        RoccoFinisher.BeginIfDue(state, combat, activePlayers, events);
 
         // Check Victory or Defeat
         CheckEncounterOutcome(state, combat, activePlayers, events);
@@ -651,8 +662,7 @@ public static class CombatSystem
                     if (Hypot(enemy.WorldX - player.WorldX, enemy.WorldY - player.WorldY) <= passRadius)
                     {
                         var dur = (enemy.IsBoss ? 1.25f : 3.0f) * powerMult;
-                        enemy.StunTimer = Math.Max(enemy.StunTimer, dur);
-                        enemy.AiState = EnemyAiState.Stunned;
+                        if (!TryStun(state, combat, enemy, dur)) continue;
                         RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, stocked ? "FORGED PASS STUN!" : "FREEZE! HALL PASS!", "#7EC8E3");
                     }
                 }
@@ -911,6 +921,15 @@ public static class CombatSystem
             if (!strike.Contains(enemy.WorldX, enemy.WorldY)) continue;
             if (!ZoneSweeps.HasClearLine(zone, player.WorldX, player.WorldY, enemy.WorldX, enemy.WorldY, colliders)) continue;
 
+            if (combat.Finisher != null)
+            {
+                if (combat.Finisher.IsAirborne) continue;
+                RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, "NO EFFECT!", "#F5C95B");
+                SpawnParticles(combat, enemy.WorldX, enemy.WorldY - 0.2f, 4, "#FFF6E4");
+                events.Add(SimSoundEvent.BlockParry);
+                continue;
+            }
+
             anyHit = true;
             var damage = rawDamage;
             var isTagTeam = state.Mode != MultiplayerMode.Solo
@@ -941,7 +960,7 @@ public static class CombatSystem
             }
 
             var finalDmg = MathF.Round(damage);
-            enemy.Hp = Math.Max(0f, enemy.Hp - finalDmg);
+            DamageEnemy(enemy, finalDmg);
             enemy.HurtFlashTimer = 0.18f;
             enemy.LastHitByPlayerId = player.PlayerId;
             enemy.LastHitTimer = 2.2f;
@@ -1373,6 +1392,7 @@ public static class CombatSystem
             events.Add(SimSoundEvent.PlayerHurt);
         }
 
+        if (player.Hp <= 0.01f && RoccoFinisher.KeepsStanding(state, combat, player)) player.Hp = 1f;
         if (player.Hp <= 0.01f)
         {
             player.Hp = 0f;
@@ -1394,7 +1414,7 @@ public static class CombatSystem
                 continue;
             }
 
-            if (fx.Kind == AreaEffectKind.StinkPellet)
+            if (fx.Kind == AreaEffectKind.StinkPellet && combat.Finisher == null)
             {
                 fx.TickTimer -= dt;
                 if (fx.TickTimer <= 0f)
@@ -1406,7 +1426,7 @@ public static class CombatSystem
                         if (Hypot(enemy.WorldX - fx.WorldX, enemy.WorldY - fx.WorldY) <= fx.Radius)
                         {
                             enemy.SlowTimer = Math.Max(enemy.SlowTimer, 1.2f);
-                            enemy.Hp = Math.Max(0f, enemy.Hp - 7f);
+                            DamageEnemy(enemy, 7f);
                             RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.6f, "-7 STINK", "#7FD87E");
                             if (!enemy.IsAlive) combat.TotalEnemiesDefeated++;
                         }
@@ -1487,6 +1507,24 @@ public static class CombatSystem
         events.Add(SimSoundEvent.GadgetThrow);
     }
 
+    private static bool TryStun(GameState state, CombatState combat, CombatEnemy enemy, float seconds)
+    {
+        if (combat.Finisher != null)
+        {
+            RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.8f, "SHRUGGED OFF!", "#F5C95B");
+            return false;
+        }
+        enemy.StunTimer = Math.Max(enemy.StunTimer, seconds);
+        enemy.AiState = EnemyAiState.Stunned;
+        return true;
+    }
+
+    private static void DamageEnemy(CombatEnemy enemy, float amount)
+    {
+        var floor = Math.Min(enemy.Hp, RoccoFinisher.MinimumHealth(enemy));
+        enemy.Hp = Math.Max(floor, enemy.Hp - amount);
+    }
+
     private static void ApplyInstantChalkStun(
         GameState state,
         CombatState combat,
@@ -1502,8 +1540,7 @@ public static class CombatSystem
             if (!enemy.IsAlive) continue;
             if (Hypot(enemy.WorldX - cx, enemy.WorldY - cy) <= radius)
             {
-                enemy.StunTimer = Math.Max(enemy.StunTimer, 2.6f);
-                enemy.AiState = EnemyAiState.Stunned;
+                if (!TryStun(state, combat, enemy, 2.6f)) continue;
                 enemy.LastHitByPlayerId = playerId;
                 enemy.LastHitTimer = 2.5f;
                 hit++;
@@ -1575,17 +1612,7 @@ public static class CombatSystem
         switch (combat.EncounterId)
         {
             case CombatEncounterId.EarlyBullyAmbush:
-                CaseBoard.AddClue(state, "rocco_turf", "Rocco's Courtyard Ambush",
-                    "You traded blows with Rocco in the Courtyard - he's impressed enough to demand a real Rooftop showdown!",
-                    ZoneId.Courtyard, leadId, events);
-                SkillSystem.AwardXp(state, SkillId.Combat, 25, events);
-                CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, leadId, events);
-                RpgSimulation.RefreshNpcSchedules(state);
-                RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Courtyard Clash", 11,
-                [
-                    "Whoa - lucky shot, transfer! Nobody shrugs off my Willow Suplex! Train up and meet me on the Rooftop for a REAL match!"
-                ]);
-                break;
+                throw new InvalidOperationException("The first Rocco fight cannot be won; see RoccoFinisher.");
 
             case CombatEncounterId.RooftopShowdown:
                 CaseBoard.AddClue(state, "viper_shed", "Rocco's Shed Key",
@@ -1677,14 +1704,19 @@ public static class CombatSystem
         {
             // Canonical comedic non-fatal defeat wake-up -> motivates training!
             CaseBoard.AddClue(state, "rocco_turf", "Rocco's Courtyard Ambush",
-                "Rocco floored you in two seconds flat - he's tough, honor-bound, and spars on the Rooftop every afternoon.",
+                (combat.Finisher != null
+                    ? "You held your own until Rocco stopped playing around, then he flattened you - he's tough,"
+                    : "Rocco floored you in two seconds flat - he's tough,") +
+                " honor-bound, and spars on the Rooftop every afternoon.",
                 ZoneId.Courtyard, leadId, events);
             SkillSystem.AwardXp(state, SkillId.Combat, 15, events);
             CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, leadId, events);
             RpgSimulation.RefreshNpcSchedules(state);
             RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Courtyard Ambush", 11,
             [
-                "*WHAM!* Welcome to Willow Creek, transfer! You just ate the famous Willow Suplex!",
+                combat.Finisher != null
+                    ? "You got a few good ones in, transfer. But I was still warming up - you're not in my league. Not yet."
+                    : "*WHAM!* Welcome to Willow Creek, transfer! You just ate the famous Willow Suplex!",
                 "No hard feelings - punch that heavy bag in Dorm Room 204, learn to dodge [Space] & block [L/Q], and challenge me on the Rooftop when you're Combat Lv 2+!",
                 "(Zero Game Over! Take as many days as you want to train, join clubs, and stock up on gadgets.)"
             ]);
@@ -1802,7 +1834,7 @@ public static class CombatSystem
         }
     }
 
-    private static void SpawnParticles(CombatState combat, float x, float y, int count, string colorHex)
+    internal static void SpawnParticles(CombatState combat, float x, float y, int count, string colorHex)
     {
         for (var i = 0; i < count; i++)
         {
