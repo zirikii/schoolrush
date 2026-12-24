@@ -1,9 +1,10 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 
 namespace SchoolRush.Tests;
 
-/// <summary>Reads the alpha of the 8-bit RGBA PNGs in the game's Content folder.</summary>
+/// <summary>Reads the 8-bit RGBA PNGs in the game's Content folder.</summary>
 internal sealed class PngImage
 {
     private readonly byte[] _pixels;
@@ -17,6 +18,9 @@ internal sealed class PngImage
         Height = height;
         _pixels = pixels;
     }
+
+    /// <summary>One value per pixel with red in the lowest byte, as the game reads textures.</summary>
+    public uint[] PackedPixels() => MemoryMarshal.Cast<byte, uint>(_pixels).ToArray();
 
     public bool IsOpaque(int x, int y) => _pixels[(y * Width + x) * 4 + 3] > 0;
 

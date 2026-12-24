@@ -87,7 +87,8 @@ public enum ActivityKind
     ClubHub,
     ClubDrill,
     BlackMarket,
-    DormEditor
+    DormEditor,
+    Customizer
 }
 
 public sealed class PlayerActivitySession
@@ -102,6 +103,7 @@ public sealed class PlayerActivitySession
     public Direction DormFacing { get; set; } = Direction.S;
     /// <summary>The placed item being carried in the dorm editor, or null when choosing a new one.</summary>
     public string? DormHeldId { get; set; }
+    public CustomizerState? Customizer { get; set; }
 }
 
 public sealed record BlackMarketItem(

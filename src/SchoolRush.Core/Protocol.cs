@@ -73,6 +73,7 @@ public sealed class NetMessage
     public int? HotbarSelect { get; set; }
     public RpgSnapshot? Snapshot { get; set; }
     public DormRequest? Dorm { get; set; }
+    public AppearanceRequest? Look { get; set; }
 
     public RpgInputState ToInput() => new(
         Up == true,
@@ -138,6 +139,7 @@ public sealed class RpgSnapshot
     public List<FloatingCallout> Callouts { get; set; } = [];
     public DialogueState? GuestDialogue { get; set; }
     public bool GuestEditingDorm { get; set; }
+    public bool GuestCustomizing { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
     public Act1VictorySummary? Act1Victory { get; set; }
@@ -165,6 +167,7 @@ public sealed class RpgSnapshot
         Callouts = state.Callouts,
         GuestDialogue = RpgSimulation.GetDialogue(state, 1),
         GuestEditingDorm = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.DormEditor },
+        GuestCustomizing = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.Customizer },
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
         Act1Victory = state.Act1Victory
@@ -186,13 +189,18 @@ public sealed class RpgSnapshot
         state.DormDecor = DormDecor;
         state.Dorm = Dorm;
         state.CurfewPatrol = CurfewPatrol;
-        var editor = SchoolLifeSystems.GetSession(state, 1);
+        var open = SchoolLifeSystems.GetSession(state, 1);
         state.SchoolLife = SchoolLife;
-        // The host decides whether the editor is open. The cursor and carried item stay on the guest's side.
+        // The host decides whether these windows are open. The cursor, carried item and draft look stay on the guest's side.
         if (GuestEditingDorm)
         {
-            if (editor is { Kind: ActivityKind.DormEditor }) state.SchoolLife.ActiveByPlayer[1] = editor;
+            if (open is { Kind: ActivityKind.DormEditor }) state.SchoolLife.ActiveByPlayer[1] = open;
             else SchoolLifeSystems.OpenDormEditor(state, 1);
+        }
+        else if (GuestCustomizing)
+        {
+            if (open is { Kind: ActivityKind.Customizer }) state.SchoolLife.ActiveByPlayer[1] = open;
+            else CharacterCustomization.Open(state, 1);
         }
         state.ToastMessage = ToastMessage;
         state.ToastTimer = ToastTimer;

@@ -12,6 +12,7 @@ namespace SchoolRush;
 /// - Morning Class / Quiz / Term Exam Study-vs-Cheat overlay
 /// - After-School Clubs & Odd Jobs hub + live timing drill
 /// - Tessa's School Black Market shop
+/// - The wardrobe's character customizer
 /// </summary>
 public sealed class MinigameOverlay
 {
@@ -20,12 +21,14 @@ public sealed class MinigameOverlay
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
     private readonly UiSkin _skin;
+    private readonly CustomizerScreen _customizer;
 
-    public MinigameOverlay(SpriteBatch batch, ContentBank art, UiSkin skin)
+    public MinigameOverlay(SpriteBatch batch, ContentBank art, UiSkin skin, CustomizerScreen customizer)
     {
         _batch = batch;
         _art = art;
         _skin = skin;
+        _customizer = customizer;
     }
 
     // =========================================================================
@@ -168,6 +171,7 @@ public sealed class MinigameOverlay
         {
             ActivityKind.DormEditor => keys.IsKeyDown(Keys.Escape) || DormKeys.Any(k => keys.IsKeyDown(k.Key)),
             ActivityKind.ClubHub or ActivityKind.BlackMarket => keys.IsKeyDown(Keys.Escape),
+            ActivityKind.Customizer => true,
             ActivityKind.None or ActivityKind.Exam or ActivityKind.ClubDrill => false,
             _ => throw new ArgumentOutOfRangeException(nameof(state), kind, null)
         };
@@ -188,7 +192,7 @@ public sealed class MinigameOverlay
         var clicked = mouse.LeftButton == ButtonState.Pressed && prevMouse.LeftButton == ButtonState.Released;
         var mp = mouse.Position;
 
-        if (Pressed(keys, prevKeys, Keys.Escape))
+        if (session.Kind != ActivityKind.Customizer && Pressed(keys, prevKeys, Keys.Escape))
         {
             if (session.Kind == ActivityKind.DormEditor) CancelDormEditor(state, pid, session, events);
             else SchoolLifeSystems.CloseSession(state, pid);
@@ -212,6 +216,9 @@ public sealed class MinigameOverlay
                 return true;
             case ActivityKind.DormEditor:
                 UpdateDormEditor(state, pid, session, keys, prevKeys, clicked, mp, events);
+                return true;
+            case ActivityKind.Customizer:
+                UpdateCustomizer(state, pid, session, keys, prevKeys, clicked, mp, events);
                 return true;
             case ActivityKind.None:
                 return false;
@@ -241,6 +248,9 @@ public sealed class MinigameOverlay
                 break;
             case ActivityKind.DormEditor:
                 DrawDormEditorHud(state, session, mouseX, mouseY);
+                break;
+            case ActivityKind.Customizer:
+                if (session.Customizer is { } draft) _customizer.Draw(draft, mouseX, mouseY, time);
                 break;
             case ActivityKind.None:
                 break;
@@ -635,6 +645,22 @@ public sealed class MinigameOverlay
 
     /// <summary>Set for a co-op guest. Editor steps then go to the host instead of changing this copy of the room.</summary>
     public Action<DormRequest>? SendDormRequest { get; set; }
+
+    /// <summary>Set in a guest's game, where the host decides who is at a wardrobe and what they wear.</summary>
+    public Action<AppearanceRequest>? SendAppearanceRequest { get; set; }
+
+    public void RequestAppearance(GameState state, int pid, AppearanceRequest request, List<SimSoundEvent> events)
+    {
+        if (SendAppearanceRequest == null) CharacterCustomization.Apply(state, pid, request, events);
+        else SendAppearanceRequest(request);
+    }
+
+    private void UpdateCustomizer(GameState state, int pid, PlayerActivitySession session, KeyboardState keys, KeyboardState prevKeys, bool clicked, Point mp, List<SimSoundEvent> events)
+    {
+        if (session.Customizer is not { } draft) { SchoolLifeSystems.CloseSession(state, pid); return; }
+        if (_customizer.Update(draft, keys, prevKeys, clicked, mp, events) is { } action)
+            RequestAppearance(state, pid, new AppearanceRequest { Action = action, Look = draft.Look, Alias = draft.Alias }, events);
+    }
 
     public void RequestDorm(GameState state, int pid, DormRequest request, List<SimSoundEvent> events)
     {

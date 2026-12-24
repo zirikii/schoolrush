@@ -15,6 +15,7 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 - Esc, E, or Tab opens the pause menu (Students, Forecast, Layout, Upgrades, Map, Rival, Settings, Help)
 - Settings covers volume, mute, window scale, fullscreen, and key bindings
 - M toggles audio
+- Customize on the title screen, the Dorm Room wardrobe, or the pause menu opens the character customizer: arrows or WASD choose, Tab changes page, Q and E turn the preview, Space walks, N edits the alias, R randomizes, X resets, Z undoes, Enter keeps the look, Esc goes back
 - Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs
 
 ## Run from source
@@ -55,7 +56,7 @@ Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 2
 
 ## Art
 
-World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. Provenance is in `ASSET-PROVENANCE.md`.
+World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Provenance is in `ASSET-PROVENANCE.md`.
 
 ## Tests
 

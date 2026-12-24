@@ -71,6 +71,7 @@ public sealed class ContentBank : IDisposable
     public Texture2D? Act1Props { get; }
     public Texture2D? Act1Facings { get; }
     public Texture2D? Act1Characters { get; }
+    public PlayerLayers PlayerLayers { get; }
     public Texture2D? Act1Vfx { get; }
     public Texture2D? Act1Ui { get; }
     public Texture2D? Act1Title { get; }
@@ -93,6 +94,7 @@ public sealed class ContentBank : IDisposable
         Act1Props = TryLoad(device, "act1-props.png");
         Act1Facings = TryLoad(device, "act1-prop-facings.png");
         Act1Characters = TryLoad(device, "act1-characters.png");
+        PlayerLayers = new PlayerLayers(LoadPixels(device, PlayerLayers.BodyFile), LoadPixels(device, PlayerLayers.HeadsFile));
         Act1Vfx = TryLoad(device, "act1-vfx.png");
         Act1Ui = TryLoad(device, "act1-ui.png");
         Act1Title = TryLoad(device, "title-act1.png");
@@ -123,6 +125,14 @@ public sealed class ContentBank : IDisposable
         var path = Path.Combine(ContentRoot, name);
         using var stream = File.OpenRead(path);
         return Texture2D.FromStream(device, stream);
+    }
+
+    private static uint[] LoadPixels(GraphicsDevice device, string name)
+    {
+        using var texture = Load(device, name);
+        var pixels = new uint[texture.Width * texture.Height];
+        texture.GetData(pixels);
+        return pixels;
     }
 
     private static Texture2D? TryLoad(GraphicsDevice device, string name)

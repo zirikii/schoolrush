@@ -9,8 +9,10 @@ public static class RpgSimulation
 {
     public static GameState CreateNewCampaign(
         MultiplayerMode mode = MultiplayerMode.Solo,
-        string p1Name = "Sam Reyes",
-        string p2Name = "Jules Park")
+        string? p1Name = null,
+        string? p2Name = null,
+        PlayerAppearance? p1Look = null,
+        PlayerAppearance? p2Look = null)
     {
         var dorm = WillowCreekWorld.GetZone(ZoneId.DormRoom);
         var state = new GameState
@@ -44,8 +46,9 @@ public static class RpgSimulation
         state.Players.Add(new PlayerState
         {
             PlayerId = 0,
-            Name = string.IsNullOrWhiteSpace(p1Name) ? "Sam Reyes" : p1Name.Trim(),
+            Name = PlayerAlias.Clean(p1Name, 0),
             SpriteRow = 0,
+            Appearance = p1Look ?? PlayerAppearance.DefaultFor(0),
             Zone = ZoneId.DormRoom,
             WorldX = dorm.DefaultSpawnX,
             WorldY = dorm.DefaultSpawnY,
@@ -57,8 +60,9 @@ public static class RpgSimulation
             state.Players.Add(new PlayerState
             {
                 PlayerId = 1,
-                Name = string.IsNullOrWhiteSpace(p2Name) ? "Jules Park" : p2Name.Trim(),
+                Name = PlayerAlias.Clean(p2Name, 1),
                 SpriteRow = 1,
+                Appearance = p2Look ?? PlayerAppearance.DefaultFor(1),
                 Zone = ZoneId.DormRoom,
                 WorldX = dorm.DefaultSpawnX + 1.2f,
                 WorldY = dorm.DefaultSpawnY,
@@ -768,8 +772,9 @@ public static class RpgSimulation
             case PropKind.Wardrobe:
                 SuspicionSystem.Reduce(state, 6f);
                 AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.4f, "-6 Suspicion", "#7FD87E");
-                state.ToastMessage = "Straightened your Willow Creek blazer tie (-6 Suspicion).";
+                state.ToastMessage = "Straightened your Willow Creek uniform (-6 Suspicion).";
                 state.ToastTimer = 3f;
+                CharacterCustomization.Open(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
 

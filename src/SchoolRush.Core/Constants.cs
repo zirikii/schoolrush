@@ -34,7 +34,7 @@ public static class Constants
 
     public const int StartingMoney = 120;
     public const int MaxSkillLevel = 10;
-    public const int SaveSchemaVersion = 2;
+    public const int SaveSchemaVersion = 3;
 
     public static int XpForLevel(int level) => 40 + Math.Max(0, level - 1) * 35;
 }

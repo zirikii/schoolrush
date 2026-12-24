@@ -26,6 +26,24 @@ public static class InputMap
         return null;
     }
 
+    /// <summary>The name characters whose keys went down this frame. Letters are lower case unless Shift is held.</summary>
+    public static IEnumerable<char> TypedChars(KeyboardState keys, KeyboardState prev)
+    {
+        var shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
+        foreach (var key in keys.GetPressedKeys())
+        {
+            if (prev.IsKeyDown(key)) continue;
+            if (key is >= Keys.A and <= Keys.Z) yield return (char)((shift ? 'A' : 'a') + (key - Keys.A));
+            else if (key == Keys.D1 && shift) yield return '!';
+            else if (key is >= Keys.D0 and <= Keys.D9 && !shift) yield return (char)('0' + (key - Keys.D0));
+            else if (key is >= Keys.NumPad0 and <= Keys.NumPad9) yield return (char)('0' + (key - Keys.NumPad0));
+            else if (key == Keys.Space) yield return ' ';
+            else if (key is Keys.OemMinus or Keys.Subtract && !shift) yield return '-';
+            else if (key == Keys.OemQuotes && !shift) yield return '\'';
+            else if (key is Keys.OemPeriod or Keys.Decimal && !shift) yield return '.';
+        }
+    }
+
     public static bool TryParse(string name, out Keys key) => Enum.TryParse(name, true, out key);
 
     private static bool AlternateDown(KeyboardState keys, GameAction action) => action switch

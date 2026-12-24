@@ -1,0 +1,59 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using SchoolRush.Core;
+
+namespace SchoolRush;
+
+/// <summary>Where a player's frames are: a texture in the cast sheet layout, and which rows walk and fight.</summary>
+public readonly record struct PlayerSheet(Texture2D Texture, int WalkRow, int CombatRow)
+{
+    public Rectangle WalkFrame(Direction facing, int frame)
+    {
+        var side = facing switch
+        {
+            Direction.N => 0,
+            Direction.E => 1,
+            Direction.S => 2,
+            Direction.W => 3,
+            _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, null)
+        };
+        return new Rectangle((side * 7 + frame) * WorldGeometry.ActorWidth, WalkRow * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
+    }
+}
+
+/// <summary>
+/// Keeps one painted sheet per player and one for the customizer's draft. A sheet is repainted only when its look
+/// changes, so drawing a player costs the same as drawing anyone else.
+/// </summary>
+public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDisposable
+{
+    public const int DraftSlot = 2;
+
+    private readonly PlayerAppearance[] _worn = [PlayerAppearance.Sam, PlayerAppearance.Jules, PlayerAppearance.Sam];
+    private readonly PlayerAppearance?[] _painted = new PlayerAppearance?[DraftSlot + 1];
+    private readonly Texture2D?[] _textures = new Texture2D?[DraftSlot + 1];
+    private readonly uint[] _pixels = new uint[PlayerSpriteCompositor.SheetWidth * PlayerSpriteCompositor.SheetHeight];
+
+    /// <summary>Sets what a slot wears. Slots 0 and 1 are the two players.</summary>
+    public void Wear(int slot, PlayerAppearance look) => _worn[slot] = look;
+
+    public PlayerSheet Sheet(int slot)
+    {
+        var look = _worn[slot];
+        if (look.CastRow is { } row) return new PlayerSheet(art.Act1Characters ?? art.Characters, row, 20 + row);
+
+        var texture = _textures[slot] ??= new Texture2D(device, PlayerSpriteCompositor.SheetWidth, PlayerSpriteCompositor.SheetHeight);
+        if (_painted[slot] != look)
+        {
+            PlayerSpriteCompositor.ComposeSheet(art.PlayerLayers, look, _pixels);
+            texture.SetData(_pixels);
+            _painted[slot] = look;
+        }
+        return new PlayerSheet(texture, 0, 1);
+    }
+
+    public void Dispose()
+    {
+        foreach (var texture in _textures) texture?.Dispose();
+    }
+}

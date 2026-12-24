@@ -12,9 +12,12 @@ public sealed class RpgHud
 {
     private readonly UiSkin _skin;
 
-    public RpgHud(UiSkin skin)
+    private readonly PlayerSprites _players;
+
+    public RpgHud(UiSkin skin, PlayerSprites players)
     {
         _skin = skin;
+        _players = players;
     }
 
     public void DrawWorldChrome(
@@ -28,6 +31,7 @@ public sealed class RpgHud
         CombatRenderer? combatRenderer = null)
     {
         DrawVitals(state, time);
+        DrawStudentId(state);
         DrawObjectivePin(state);
         DrawClockAndChips(state);
 
@@ -105,7 +109,10 @@ public sealed class RpgHud
         _skin.Button(saveBtn, "Save", true, saveBtn.Contains(mouseX, mouseY), false);
         _skin.DangerButton(titleBtn, "Title", titleBtn.Contains(mouseX, mouseY));
         _skin.Button(closeBtn, "Close", false, closeBtn.Contains(mouseX, mouseY), false);
-        _skin.HudText("Esc / E / Tab close    LB/RB switch tabs    F5 quick save", window.X + 356, window.Bottom - 42, 1, UiSkin.Ink);
+        var lookBtn = HudLayout.MenuCustomize();
+        var canChange = CharacterCustomization.CanOpen(state, state.LocalPlayerId);
+        _skin.Button(lookBtn, canChange ? "Customize" : "(Busy)", canChange, canChange && lookBtn.Contains(mouseX, mouseY), false);
+        _skin.HudText("Esc close  Arrows tabs  F5 save", window.X + 534, window.Bottom - 42, 1, UiSkin.Ink);
 
         if (hovered != null)
         {
@@ -135,6 +142,20 @@ public sealed class RpgHud
         _skin.Act1Icon(alert ? Act1Atlas.UiSuspicionAlert : Act1Atlas.UiSuspicionCalm, panel.X + 12, panel.Y + 69, 16, 16);
         _skin.HudText($"{(int)state.Suspicion}%", panel.X + 34, panel.Y + 70, 1, alert ? UiSkin.AlertRed : UiSkin.Ink);
         _skin.ColorBar(panel.X + 106, panel.Y + 70, 138, 14, state.Suspicion / Constants.MaxSuspicion, susColor);
+    }
+
+    private void DrawStudentId(GameState state)
+    {
+        var card = HudLayout.StudentId();
+        _skin.Window(card);
+        var player = state.LocalPlayer;
+        var photo = new UiRect(card.X + 12, card.Y + 12, 68, 78);
+        _skin.ParchmentPanel(photo);
+        _skin.PlayerFace(_players.Sheet(player.PlayerId), photo.X + 2, photo.Y + 4, 2);
+        _skin.Act1Icon(Act1Atlas.UiMayorsStarBadge, card.X + 90, card.Y + 16, 16, 16);
+        _skin.HudText("Student ID", card.X + 112, card.Y + 17, 1, UiSkin.WoodDark);
+        _skin.HudText(player.Name, card.X + 90, card.Y + 42, 1, UiSkin.Ink);
+        _skin.HudText("Willow Creek", card.X + 90, card.Y + 66, 1, UiSkin.WoodDark);
     }
 
     private void DrawObjectivePin(GameState state)

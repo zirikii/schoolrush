@@ -24,6 +24,8 @@ public static class HudLayout
     public const int HotbarSlot = 56;
     public const int HotbarGap = 6;
     public const int MenuTabSize = 48;
+    /// <summary>How many sprite rows a face picture shows: hair down to the collar.</summary>
+    public const int FaceRows = 36;
 
     public static UiRect FullView(int width = DesignWidth, int height = DesignHeight) =>
         new(0, 0, width, height);
@@ -32,6 +34,13 @@ public static class HudLayout
     {
         _ = width;
         return new(SafeInset, SafeInset, 260, 102);
+    }
+
+    /// <summary>The student ID with the player's face and alias, beside the vitals.</summary>
+    public static UiRect StudentId(int width = DesignWidth)
+    {
+        var vitals = VitalsPanel(width);
+        return new(vitals.Right + 8, SafeInset, 236, vitals.H);
     }
 
     public static UiRect ObjectivePin(int width = DesignWidth)
@@ -114,6 +123,12 @@ public static class HudLayout
         return new(menu.X + 186, menu.Bottom - 54, 150, 36);
     }
 
+    public static UiRect MenuCustomize(int width = DesignWidth, int height = DesignHeight)
+    {
+        var menu = MenuWindow(width, height);
+        return new(menu.X + 348, menu.Bottom - 54, 170, 36);
+    }
+
     public static UiRect MenuClose(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
@@ -126,6 +141,7 @@ public static class HudLayout
         var widgets = new[]
         {
             VitalsPanel(width),
+            StudentId(width),
             ObjectivePin(width),
             ClockPlaque(width),
             MoneyChip(width),
