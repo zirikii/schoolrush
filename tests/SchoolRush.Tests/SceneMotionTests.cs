@@ -172,9 +172,10 @@ public sealed class SceneMotionTests
                 }
                 before[actor.Key] = seen;
             }
+            // Viper comes and goes in a cloud of chalk, which is the one way to disappear that people can see for themselves.
             foreach (var (key, was) in before.Where(b => people.All(a => a.Key != b.Key)).ToList())
             {
-                if (!was.Leaving) Report($"{key} vanishes in full view");
+                if (!was.Leaving && !scene.Effects.Any(e => e.Kind == SceneEffectKind.RedChalk && CombatSystem.Hypot(e.X - was.X, e.Y - was.Y) < 1f)) Report($"{key} vanishes in full view");
                 before.Remove(key);
             }
 

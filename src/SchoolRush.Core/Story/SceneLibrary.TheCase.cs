@@ -46,7 +46,7 @@ public static partial class SceneLibrary
             new Say(You, "You don't have a list for that?"),
             new Say(Nadia, "I have a BOOK for that. It's on a chain by the janitor's closet. Come on. I can't look at it on my own again."),
             new Act(s => s.MarkProp(book, "hall_janitor")),
-            new TalkTo("Look at the key book by the janitor's closet  [{talk}]", book) { EachTick = (s, _) => s.Follow(Nadia) },
+            new TalkTo("Look at the key book by the janitor's closet  [{talk}]", book) { EachTick = (s, dt) => s.Follow(Nadia, dt) },
             new Act(s =>
             {
                 s.Remove(book);
@@ -90,7 +90,7 @@ public static partial class SceneLibrary
 
         SceneBeat[] FollowTo(int step) =>
         [
-            new TalkTo($"Follow the chalk marks across the courtyard: {trail.Length - step} to go  [{{talk}}]", trail[step]) { EachTick = (s, _) => s.Follow(Tessa) },
+            new TalkTo($"Follow the chalk marks across the courtyard: {trail.Length - step} to go  [{{talk}}]", trail[step]) { EachTick = (s, dt) => s.Follow(Tessa, dt) },
             new Act(s =>
             {
                 var mark = s.Actor(trail[step]);
@@ -427,13 +427,8 @@ public static partial class SceneLibrary
             new Say(Rocco, "Boulder. Come outside a minute. I want to read you something.") { When = Chose(ShedFrontDoorFlag) },
             new Say(Boulder, "Is it going to hurt?") { When = Chose(ShedFrontDoorFlag) },
             new Say(Rocco, "It's about a cloud.") { When = Chose(ShedFrontDoorFlag) },
-            new Walk(Rocco, new ScenePoint(2.4f, 6.4f)) { When = Chose(ShedFrontDoorFlag) },
-            new Walk(Boulder, new(5.0f, 5.6f), new(2.4f, 6.8f)) { Wait = true, Speed = 4.2f, When = Chose(ShedFrontDoorFlag) },
-            new Act(s =>
-            {
-                s.Remove(Rocco);
-                s.Remove(Boulder);
-            }) { When = Chose(ShedFrontDoorFlag) },
+            new Walk(Rocco, new(3.2f, 5.4f), new(1.7f, 6.0f)) { Leaves = true, When = Chose(ShedFrontDoorFlag) },
+            new Walk(Boulder, new(5.0f, 5.2f), new(3.2f, 5.4f), new(1.7f, 6.0f)) { Wait = true, Leaves = true, Speed = 4.2f, When = Chose(ShedFrontDoorFlag) },
             new Say(Ledger, "Go on, then. Open it. He said you'd want to.") { When = Chose(ShedFrontDoorFlag) },
             new TalkTo("Open the badge case at the back of the shed  [{talk}]", caseSpot) { When = Chose(ShedFrontDoorFlag) },
 
@@ -478,7 +473,7 @@ public static partial class SceneLibrary
                 s.Callout(3.0f, 5.8f, "BANG!", "#F28C52");
                 s.Events.Add(SimSoundEvent.EnemyKo);
             }),
-            new Walk(Rocco, new ScenePoint(9.0f, 6.2f)) { Speed = 6f, Wait = true },
+            new Walk(Rocco, new(4.8f, 5.3f), new(7.4f, 5.3f), new(9.0f, 6.2f)) { Speed = 6f, Wait = true },
             new Say(Rocco, "NINETY-NINE, A HUNDRED! ...Victor? VICTOR'S Viper?") { When = Chose(sneak) },
             new Say(Rocco, "He's asleep. I read him two. ...Victor? VICTOR'S Viper?") { When = Chose(ShedFrontDoorFlag) },
             new Say(Viper, "You carried my posters, friend. You were so helpful."),
@@ -550,14 +545,12 @@ public static partial class SceneLibrary
                 for (var i = 0; i < 2; i++) s.Effect(SceneEffectKind.Stars, 12.4f + i, 5.0f + i, 1.2f);
                 s.MarkSpot(note, 15.6f, 4.6f);
             }),
-            new Walk(Ledger, new(9.0f, 8.4f), new(5.2f, 7.2f), new(2.4f, 6.8f)) { Speed = 3.6f },
-            new Walk(Flash, new(9.4f, 8.8f), new(5.4f, 8.2f), new(3.4f, 8.2f)) { Speed = 3.6f },
+            new Walk(Ledger, new(11.4f, 5.2f), new(8.8f, 3.8f), new(5.4f, 4.8f), new(3.2f, 5.8f), new(1.7f, 6.4f)) { Speed = 3.6f, Leaves = true },
+            new Walk(Flash, new(12.8f, 10.4f), new(8.0f, 10.4f), new(4.6f, 8.2f), new(1.7f, 6.8f)) { Speed = 3.6f, Leaves = true },
             new TalkTo("There's a note in the empty case. Read it  [{talk}]", note),
             new Act(s =>
             {
                 s.Remove(note);
-                s.Remove(Ledger);
-                s.Remove(Flash);
                 s.Leader.Facing = Direction.W;
                 s.Events.Add(SimSoundEvent.Interact);
             }),
@@ -568,7 +561,7 @@ public static partial class SceneLibrary
                 s.Place(Danny, 3.0f, 7.0f, Direction.E);
                 s.Actor(Rocco).Path.Clear();
             }),
-            new Walk(Danny, new(8.6f, 5.4f), new(12.8f, 5.8f)) { Speed = 6f, Wait = true },
+            new Walk(Danny, new(5.0f, 7.6f), new(8.6f, 7.0f), new(12.8f, 5.8f)) { Speed = 6f, Wait = true },
             new Act(s => s.Meet(Danny)),
             new Say(Danny, "I got one of them right in the eyes! With my flash! And then I fell over a crate! It was AMAZING!") { When = Alone },
             new Say(Danny, "I heard shouting! I came as fast as I could! I fell over the whole hedge!") { When = InCoop },
