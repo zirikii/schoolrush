@@ -127,7 +127,7 @@ public sealed class GettingGoodTests
         SceneDirector.Start(state, SceneId.WhatRoccoOwes, 0);
         var player = new ScenePlayer(state);
         Assert.True(player.PlayUntil(s => s.Scene!.Effects.Count > 0));
-        Assert.True(player.PlayUntil(s => s.Scene!.PlayersSeated));
+        Assert.True(player.PlayUntil(s => s.Clock.Hour >= 18));
         Assert.Empty(state.Scene!.Effects);
     }
 
@@ -267,7 +267,7 @@ public sealed class GettingGoodTests
             Assert.True(new ScenePlayer(state).PlayUntil(s =>
             {
                 if (s.Scene?.Id != id) return true;
-                if (s.Scene.PlayersSeated || s.Scene.Actors.Any(a => a.Path.Count > 0)) return false;
+                if (s.Scene.Actors.Any(a => a.Path.Count > 0)) return false;
                 var zone = WillowCreekWorld.GetZone(s.LocalPlayer.Zone);
                 var props = PropLayout.For(zone, s).SelectMany(p => p.Colliders).ToList();
                 foreach (var who in s.Scene.Actors.Where(a => a.Look.Sheet is not CastSheet.SetPiece).Select(a => (a.Key, a.X, a.Y)).Concat(s.Players.Select(p => (Key: p.Name, X: p.WorldX, Y: p.WorldY))))

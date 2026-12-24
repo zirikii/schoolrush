@@ -514,8 +514,7 @@ public static partial class SceneLibrary
                 // Danny has gone down to dinner with the others. He catches up again afterwards.
                 s.State.Sidekick.Zone = ZoneId.ClassroomsHallway;
                 s.CutTo(ZoneId.Rooftop, new(11.0f, 3.4f), new(9.6f, 3.4f), Direction.N);
-                s.Scene.PlayersSeated = true;
-                s.Place(Rocco, 12.9f, 3.4f, Direction.N).Seated = true;
+                s.Place(Rocco, 12.9f, 3.4f, Direction.N);
                 s.Caption("What Rocco owes", "The roof, at sunset. Everybody else has gone down for dinner.");
             }),
             new Pause(1.6f),
@@ -541,8 +540,6 @@ public static partial class SceneLibrary
             new Say(Rocco, "...Did the cloud look good? Don't tell me. You heard my haiku. That makes us brothers, legally. Brothers are the WORST.") { When = Chose(HaikuPhotoFlag) },
             new Act(s =>
             {
-                s.Scene.PlayersSeated = false;
-                s.Actor(Rocco).Seated = false;
                 s.Meet(Rocco);
                 s.Callout(s.Leader.WorldX, s.Leader.WorldY - 1f, "Got: Shed Key", "#F6D476");
                 s.Events.Add(SimSoundEvent.ClueFound);
