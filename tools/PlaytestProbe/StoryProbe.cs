@@ -53,7 +53,7 @@ internal sealed class StoryProbe : Game
         Exit();
     }
 
-    /// <summary>Every scene from Civic Day to the sunset on the roof. Walking between them is left to the playthrough test.</summary>
+    /// <summary>Every scene from Civic Day to the full bench. Walking between them is left to the playthrough test.</summary>
     private void PlayTheScenes(string name, MultiplayerMode mode, int pick, bool careless = false)
     {
         var state = RpgSimulation.CreateNewCampaign(mode, "Sam", "Jules");
@@ -95,6 +95,53 @@ internal sealed class StoryProbe : Game
         Play($"{name}-c-crowd", state, pick);
         PlayRounds($"{name}-d-rounds", state);
         Play($"{name}-e-owes", state, pick);
+        PlayTheCase(name, state, pick, careless);
+    }
+
+    /// <summary>The leads, the corkboard, the shed with its fight, and what happens after Danny finds the badge.</summary>
+    private void PlayTheCase(string name, GameState state, int pick, bool careless)
+    {
+        RpgSimulation.Sleep(state, 0, []);
+        foreach (var (lead, friend, zone) in StoryPlan.Leads)
+        {
+            if (friend != NpcId.Danny) StandBy(state, friend);
+            else (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (zone, 12f, 5f);
+            SceneDirector.Start(state, lead, 0);
+            Play($"{name}-f-{friend}", state, pick);
+        }
+        PlayUntilSettled($"{name}-g-board", state, SceneId.PinTheSuspect, pick);
+        RpgSimulation.Sleep(state, 0, []);
+        SceneDirector.Start(state, SceneId.MercerKnows, 0);
+        Play($"{name}-h-mercer", state, pick);
+        RpgSimulation.Sleep(state, 0, []);
+        StandBy(state, NpcId.Rocco);
+        Save($"{name}-i-gate", state);
+        PlayUntilSettled($"{name}-i-shed", state, SceneId.InsideTheShed, pick);
+        for (var i = 0; i < 60 * 9; i++)
+        {
+            state.LocalPlayer.Hp = state.LocalPlayer.MaxHp;
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Right: i % 60 < 12, LightAttackPressed: i % 14 == 0, HotbarSelect: -1) }, ScenePlayer.TickSeconds, []);
+            if (i % 60 == 40) Save($"{name}-j-raid-{i / 60}", state);
+        }
+        foreach (var enemy in state.Combat!.Enemies) enemy.Hp = 0f;
+        RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), ScenePlayer.TickSeconds, []);
+        Play($"{name}-k-note", state, pick);
+        foreach (var (part, id) in new[] { ("l-badge", SceneId.DannyFindsTheBadge), ("m-exam", SceneId.EmptySeat), ("n-bench", SceneId.FullBench) })
+        {
+            SceneDirector.Start(state, id, 0);
+            Play($"{name}-{part}", state, pick);
+        }
+        Save($"{name}-o-after", state);
+    }
+
+    /// <summary>Plays a scene that can be put off, and if this answer does, plays it again with the first one.</summary>
+    private void PlayUntilSettled(string name, GameState state, SceneId id, int pick)
+    {
+        SceneDirector.Start(state, id, 0);
+        Play(name, state, pick);
+        if (StoryPlan.Played(state, id)) return;
+        SceneDirector.Start(state, id, 0);
+        Play($"{name}-another-go", state, 0);
     }
 
     /// <summary>Shows each round and each break between them, with Rocco worn down at the end of every round.</summary>

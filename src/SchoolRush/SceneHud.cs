@@ -3,7 +3,7 @@ using SchoolRush.Core;
 
 namespace SchoolRush;
 
-/// <summary>What is on screen while a story scene plays: the caption, the goal, the talk with its choices, and the Chief's video call.</summary>
+/// <summary>What is on screen while a story scene plays: the caption, the goal, the talk with its choices, and what fills the screen when it is not the world.</summary>
 public sealed class SceneHud(UiSkin skin, PlayerSprites players)
 {
     private static readonly Color CallWall = new(38, 46, 78);
@@ -30,7 +30,19 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
 
     public void Draw(GameState state, SceneState scene, GameSettings settings, int mouseX, int mouseY, bool covered, float time)
     {
-        if (scene.Backdrop == SceneBackdrop.VideoCall) DrawVideoCall(state, time);
+        switch (scene.Backdrop)
+        {
+            case SceneBackdrop.World:
+                break;
+            case SceneBackdrop.VideoCall:
+                DrawVideoCall(state, time);
+                break;
+            case SceneBackdrop.CaseBoard:
+                DrawCaseBoard(state);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(scene), scene.Backdrop, null);
+        }
         if (covered) return;
 
         var onTop = SceneLayout.TalksOnTop(state);
@@ -40,7 +52,9 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
         else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
         if (scene.Photo != ScenePhoto.None) DrawPhoto(scene.Photo, SceneLayout.Photo(onTop));
-        if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption, onTop);
+        // Up there the answers hang where the caption would be.
+        var isAsking = RpgSimulation.GetDialogue(state, state.LocalPlayerId)?.Choices.Count > 0;
+        if (scene.CaptionTime > 0f && scene.Caption is { } caption && !(onTop && isAsking)) DrawCaption(scene, caption, onTop);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
         if (state.ToastMessage is { } toast) DrawCard(SceneLayout.Toast(scene.Backdrop, onTop), UiSkin.Trim(toast, SceneLayout.ToastChars));
         if (CanSkip(state, settings)) DrawCard(SceneLayout.SkipHint, SceneLayout.SkipText);
@@ -98,7 +112,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
         skin.Fill(inner.X + (int)((inner.W - 12) * marker), bar.Y - 2, 12, bar.H + 4, UiSkin.AlertRed);
     }
 
-    /// <summary>One of Danny's prints, put together from the same pictures the scenes themselves use.</summary>
+    /// <summary>A print held up for the players, put together from the same pictures the scenes themselves use.</summary>
     private void DrawPhoto(ScenePhoto photo, UiRect card)
     {
         const int edge = 20;
@@ -151,6 +165,10 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
                 }
                 note = "red chalk??";
                 break;
+            case ScenePhoto.Posters:
+                DrawPosterMap(picture);
+                note = "in, through, out";
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(photo), photo, null);
         }
@@ -167,7 +185,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
     {
         const float fadeSeconds = 0.5f;
         var strength = Math.Clamp(Math.Min(scene.CaptionTime, SceneDirector.CaptionSeconds - scene.CaptionTime) / fadeSeconds, 0f, 1f);
-        var band = SceneLayout.Caption(onTop);
+        var band = SceneLayout.Caption(onTop, scene.Backdrop);
         skin.Fill(band, UiSkin.Ink * (0.78f * strength));
         skin.Fill(band.X, band.Bottom - 3, band.W, 3, UiSkin.WoodLite * strength);
         skin.Text(caption, band.CenterX - UiSkin.TextWidth(caption, 2) / 2, band.Y + 12, 2, UiSkin.Cream * strength);
@@ -184,6 +202,88 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
         skin.Act1Icon(high ? Act1Atlas.UiSuspicionAlert : Act1Atlas.UiSuspicionCalm, card.X + 12, card.Y + 14, 16, 16);
         skin.HudText($"Suspicion {(int)state.Suspicion}%", card.X + 36, card.Y + 15, 1, high ? UiSkin.AlertRed : UiSkin.Ink);
         skin.ColorBar(card.X + 164, card.Y + 15, card.W - 178, 14, state.Suspicion / Constants.MaxSuspicion, high ? bar : new Color(84, 134, 196));
+    }
+
+    /// <summary>The three posters pinned over a plan of the fair, with the red mark in each corner joined up.</summary>
+    private void DrawPosterMap(UiRect picture)
+    {
+        skin.Fill(picture, new Color(226, 206, 164));
+        for (var i = 1; i < 7; i++)
+        {
+            skin.Fill(picture.X, picture.Y + i * 50, picture.W, 2, new Color(196, 170, 124));
+            skin.Fill(picture.X + i * 52, picture.Y, 2, picture.H, new Color(196, 170, 124));
+        }
+        const int w = 92, h = 120;
+        var chalk = new Color(214, 44, 40);
+        var spots = new[] { (X: picture.X + 16, Y: picture.Y + 22), (X: picture.X + 134, Y: picture.Y + 172), (X: picture.X + 252, Y: picture.Y + 36) };
+        foreach (var (x, y) in spots)
+        {
+            skin.Fill(x - 3, y - 3, w + 6, h + 6, UiSkin.Ink);
+            skin.Fill(x, y, w, h, new Color(250, 238, 206));
+            for (var i = 0; i < 4; i++) skin.Fill(x + 42 - i * 9, y + 12 + i * 9, 8 + i * 18, 9, i % 2 == 0 ? new Color(206, 84, 62) : new Color(240, 190, 74));
+            skin.Fill(x + 18, y + 48, 56, 22, new Color(206, 84, 62));
+            skin.Fill(x + 38, y + 52, 16, 18, new Color(92, 40, 34));
+            for (var i = 0; i < 3; i++) skin.Fill(x + 14, y + 82 + i * 11, 64 - i * 14, 4, new Color(96, 74, 62));
+        }
+        (int X, int Y) Mark(int i) => (spots[i].X + w - 12, spots[i].Y + h - 12);
+        skin.Line(picture.X + 6, picture.Bottom - 22, Mark(0).X, Mark(0).Y, 6, chalk);
+        skin.Line(Mark(0).X, Mark(0).Y, Mark(1).X, Mark(1).Y, 6, chalk);
+        skin.Line(Mark(1).X, Mark(1).Y, Mark(2).X, Mark(2).Y, 6, chalk);
+        for (var i = 0; i < spots.Length; i++) skin.Fill(Mark(i).X - 9, Mark(i).Y - 9, 18, 18, chalk);
+    }
+
+    private static readonly string[] Suspects = [SceneCast.Rocco, SceneCast.Tessa, SceneCast.Victor, SceneCast.Pembrook];
+    private static readonly string[] BoardNotes = ["chalk on a cuff", "a tuba case, paid in full", "the fair key, signed out"];
+
+    /// <summary>The corkboard up close. Every face has a string to the star until one of them is pinned.</summary>
+    private void DrawCaseBoard(GameState state)
+    {
+        const int tile = 144, frame = 26, pin = 48;
+        var view = skin.View.Covered;
+        for (var y = view.Y; y < view.Bottom; y += tile)
+            for (var x = view.X; x < view.Right; x += tile)
+                skin.Act1Icon(Act1Atlas.UiCork, x, y, tile, tile);
+        skin.Fill(view.X, view.Y, view.W, frame, UiSkin.WoodDark);
+        skin.Fill(view.X, view.Bottom - frame, view.W, frame, UiSkin.WoodDark);
+        skin.Fill(view.X, view.Y, frame, view.H, UiSkin.WoodDark);
+        skin.Fill(view.Right - frame, view.Y, frame, view.H, UiSkin.WoodDark);
+
+        var pinned = state.WorldFlags.Contains(SceneLibrary.SuspectVictorFlag) ? SceneCast.Victor
+            : state.WorldFlags.Contains(SceneLibrary.SuspectTessaFlag) ? SceneCast.Tessa
+            : null;
+        var star = SceneLayout.BoardStar;
+        for (var i = 0; i < Suspects.Length; i++)
+        {
+            if (pinned != null && pinned != Suspects[i]) continue;
+            var card = SceneLayout.Suspect(i);
+            skin.Line(card.CenterX, card.Bottom - 8, star.CenterX, star.CenterY, 4, new Color(92, 22, 26));
+            skin.Line(card.CenterX, card.Bottom - 10, star.CenterX, star.CenterY - 2, 4, new Color(206, 48, 44));
+        }
+        for (var i = 0; i < Suspects.Length; i++)
+        {
+            var card = SceneLayout.Suspect(i);
+            var picture = new UiRect(card.X + 18, card.Y + 22, card.W - 36, HudLayout.FaceRows * SceneLayout.SuspectScale);
+            var member = SceneCast.Get(Suspects[i]);
+            skin.Fill(card.X + 6, card.Y + 8, card.W, card.H, UiSkin.Ink * 0.35f);
+            skin.Fill(card.Inset(-3), UiSkin.Ink);
+            skin.Fill(card, new Color(250, 238, 206));
+            skin.Fill(picture, new Color(168, 196, 216));
+            skin.Face(member.Look, picture.X, picture.Y, SceneLayout.SuspectScale);
+            skin.Text(Suspects[i].ToUpperInvariant(), card.CenterX - UiSkin.TextWidth(Suspects[i], 2) / 2, picture.Bottom + 14, 2, UiSkin.Ink);
+            if (pinned == Suspects[i])
+            {
+                for (var edge = 0; edge < 3; edge++) skin.Stroke(card.Inset(-10 - edge * 2), new Color(214, 44, 40));
+            }
+            skin.Act1Icon(Act1Atlas.UiPinRedLg, card.CenterX - pin / 2, card.Y - pin / 2 - 4, pin, pin);
+        }
+        for (var i = 0; i < BoardNotes.Length; i++)
+        {
+            var note = new UiRect(150, 412 + i * 48, UiSkin.TextWidth(BoardNotes[i], 1) + 28, 36);
+            skin.Fill(note.X + 3, note.Y + 4, note.W, note.H, UiSkin.Ink * 0.3f);
+            skin.Fill(note, new Color(255, 250, 236));
+            skin.Text(BoardNotes[i], note.X + 14, note.Y + 9, 1, UiSkin.Ink);
+        }
+        skin.Act1Icon(Act1Atlas.UiMayorsStarBadgeLg, star.X, star.Y, star.W, star.H);
     }
 
     private void DrawVideoCall(GameState state, float time)

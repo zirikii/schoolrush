@@ -99,16 +99,30 @@ public class CaseBoardAndCoopTests
 
         RpgSimulation.Sleep(state, 0, events);
 
-        // 8. GangLeaderLead: raid Red Chalk Shed & inspect Viper's Lockbox in GangHangout
+        // 8. GangLeaderLead: follow three leads, name Viper, face Ms. Mercer, then go into the shed
+        foreach (var id in new[] { SceneId.FairKeyLead, SceneId.TubaCaseLead, SceneId.ChalkCuffLead, SceneId.PinTheSuspect, SceneId.MercerKnows })
+        {
+            if (StoryPlan.Leads.FirstOrDefault(l => l.Scene == id) is { Scene: var lead } found && lead == id)
+                (p.Zone, p.WorldX, p.WorldY) = found.Zone == ZoneId.ClassroomsHallway ? (found.Zone, 20f, 5.4f) : (found.Zone, 6.8f, 5.4f);
+            SceneDirector.Start(state, id, 0);
+            Assert.True(new ScenePlayer(state).PlayScene(id), $"{id}");
+            if (id is SceneId.PinTheSuspect or SceneId.MercerKnows) RpgSimulation.Sleep(state, 0, events);
+        }
         p.Zone = ZoneId.GangHangout;
         p.WorldX = 15.8f;
         p.WorldY = 3.2f;
         RpgSimulation.Interact(state, 0, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.InsideTheShed));
         ResolveActiveCombat(state, win: true, events);
-        ClearDialogue(state, 0);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.ViperGetsAway));
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead));
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "fair_maze_map"));
 
+        foreach (var id in new[] { SceneId.DannyFindsTheBadge, SceneId.EmptySeat, SceneId.FullBench })
+        {
+            SceneDirector.Start(state, id, 0);
+            Assert.True(new ScenePlayer(state).PlayScene(id), $"{id}");
+        }
         RpgSimulation.Sleep(state, 0, events);
 
         // 9. SchoolFairFinale: enter School Fair Maze at Courtyard Fairground Arch & defeat Viper!

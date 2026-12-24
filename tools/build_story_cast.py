@@ -1,9 +1,11 @@
-"""Builds Content/act1-story.png: the people and set pieces that only appear in story scenes.
+"""Builds the people and set pieces that only appear in the story: Content/act1-story.png and Content/act1-crew.png.
 
 Everything is recoloured from this project's own cast and prop sheets, with the dog suit, band hats, instruments
-and badge stand drawn here. Rows 0-8 use the cast sheet's 28 walk frames. The last row holds 64x64 set pieces.
+and set pieces drawn here. In act1-story.png, rows 0-8 use the cast sheet's 28 walk frames and the last row holds
+64x64 set pieces. In act1-crew.png, Viper's crew walk in the first rows and fight in the rows after those.
 Run from the repository root: python3 tools/build_story_cast.py
 """
+import colorsys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -344,6 +346,132 @@ def trunk():
     return im
 
 
+def star(cx, cy, size, color, shade):
+    """The Mayor's Star, or its dent, at any size."""
+    im = icons.crop((0, 16, 32, 48)).resize((size, size), Image.NEAREST)
+    flat = Image.new("RGBA", (size, size))
+    for y in range(size):
+        for x in range(size):
+            p = im.getpixel((x, y))
+            if p[3] > 128:
+                flat.putpixel((x, y), color if luminance(p) > 120 else shade)
+    out = Image.new("RGBA", (64, 64))
+    out.alpha_composite(flat, (cx - size // 2, cy - size // 2))
+    return out
+
+
+def empty_case():
+    """A velvet box with its lid up and nothing on the cushion but a star-shaped dent."""
+    im = Image.new("RGBA", (64, 64))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((12, 14, 51, 38), 3, fill=(66, 24, 40, 255), outline=INK)
+    d.rounded_rectangle((16, 18, 47, 36), 2, fill=(112, 32, 54, 255))
+    d.rectangle((16, 18, 47, 20), fill=(142, 46, 68, 255))
+    d.rounded_rectangle((8, 36, 55, 61), 3, fill=(66, 24, 40, 255), outline=INK)
+    d.rounded_rectangle((12, 38, 51, 54), 3, fill=(156, 44, 66, 255), outline=(92, 26, 44, 255))
+    d.rectangle((15, 40, 48, 41), fill=(192, 72, 92, 255))
+    im.alpha_composite(star(32, 47, 14, (92, 26, 44, 255), (72, 20, 36, 255)))
+    d.rectangle((29, 55, 34, 59), fill=GOLD, outline=GOLD_DARK)
+    return im
+
+
+def police_badge():
+    """A detective's wallet, open on the floor."""
+    im = Image.new("RGBA", (64, 64))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((8, 36, 55, 61), 3, fill=(38, 34, 44, 255), outline=INK)
+    d.line((32, 37, 32, 60), fill=(20, 18, 26, 255), width=2)
+    d.rectangle((11, 39, 29, 40), fill=(74, 68, 84, 255))
+    d.rectangle((35, 39, 52, 40), fill=(74, 68, 84, 255))
+    d.rectangle((36, 43, 51, 56), fill=(226, 232, 240, 255), outline=(120, 132, 156, 255))
+    d.rectangle((38, 45, 42, 51), fill=(206, 158, 124, 255))
+    d.rectangle((38, 45, 42, 46), fill=(84, 54, 40, 255))
+    d.rectangle((44, 46, 49, 46), fill=(56, 76, 130, 255))
+    d.rectangle((44, 49, 49, 49), fill=(120, 132, 156, 255))
+    d.rectangle((38, 54, 49, 54), fill=(120, 132, 156, 255))
+    im.alpha_composite(star(20, 49, 18, (236, 200, 96, 255), (164, 112, 40, 255)))
+    d.rectangle((18, 48, 21, 51), fill=(56, 76, 130, 255))
+    return im
+
+
+def lost_tuba_case():
+    im = Image.new("RGBA", (64, 64))
+    d = ImageDraw.Draw(im)
+    dark, mid, edge = (40, 34, 42, 255), (62, 54, 64, 255), (150, 112, 60, 255)
+    d.rounded_rectangle((20, 6, 43, 34), 8, fill=dark, outline=INK)
+    d.ellipse((8, 22, 55, 61), fill=dark, outline=INK)
+    d.rounded_rectangle((24, 10, 39, 34), 5, fill=mid)
+    d.ellipse((14, 28, 49, 56), fill=mid)
+    d.line((32, 9, 32, 58), fill=dark, width=2)
+    for y in (18, 32, 48):
+        d.rectangle((29, y, 35, y + 3), fill=edge, outline=GOLD_DARK)
+    d.rectangle((46, 36, 50, 46), fill=edge, outline=INK)
+    return im
+
+
+def shade_of(p):
+    h, s, v = colorsys.rgb_to_hsv(p[0] / 255, p[1] / 255, p[2] / 255)
+    return h * 360, s, v
+
+
+CHARCOAL = [(22, 20, 26), (40, 37, 46), (58, 54, 66), (80, 74, 88)]
+OXBLOOD = [(56, 14, 22), (92, 22, 30), (128, 32, 40), (164, 50, 52)]
+SLATE = [(34, 38, 46), (50, 56, 66), (70, 78, 90), (94, 102, 114)]
+SILVER = [(92, 92, 108), (136, 138, 154), (178, 182, 194), (214, 218, 226)]
+
+
+def bruiser(p, in_hair, below_belt):
+    """Rocco's build in black, with a red scarf over his head."""
+    h, s, v = shade_of(p)
+    if v < 0.13:
+        return None
+    if in_hair and not is_skin(p):
+        return ramp(OXBLOOD, luminance(p), 14, 80)
+    if 170 < h < 290:
+        return ramp(SLATE, luminance(p), 20, 90)
+    if (h < 16 or h > 345) and s > 0.6 and v < 0.75:
+        return ramp(CHARCOAL, luminance(p), 20, 90)
+    if v > 0.55 and s < 0.5:
+        return ramp(CHARCOAL, luminance(p), 120, 250)
+    return None
+
+
+def enforcer(p, in_hair, below_belt):
+    """Danny's build in a red hoodie, a dark vest and a grey cap."""
+    h, s, v = shade_of(p)
+    if v < 0.13:
+        return None
+    if in_hair and not is_skin(p):
+        return ramp(SLATE, luminance(p), 14, 70)
+    if 170 < h < 320:
+        return ramp(CHARCOAL, luminance(p), 16, 70)
+    if 26 < h < 50 and s > 0.72 and v > 0.4:
+        return ramp(OXBLOOD, luminance(p), 60, 190)
+    if 20 < h < 50 and s <= 0.8 and v > 0.3 and below_belt:
+        return ramp(CHARCOAL, luminance(p), 60, 190)
+    return None
+
+
+def lieutenant(p, in_hair, below_belt):
+    """The one who gives the orders: silver hair and a red blazer."""
+    h, s, v = shade_of(p)
+    if v < 0.13:
+        return None
+    if in_hair and not is_skin(p) and v < 0.62:
+        return ramp(SILVER, luminance(p), 14, 90)
+    if 170 < h < 330:
+        return ramp(OXBLOOD, luminance(p), 16, 80)
+    return None
+
+
+def crew_frame(base, hair, rule, i):
+    """A crouching fighter is shorter, and so is their hair."""
+    im = frame_of(cast, base, i)
+    top = im.getbbox()[1]
+    hair_ends = top + hair * (H - top) / 58
+    return recolor(im, lambda x, y, p: rule(p, y < hair_ends, y > top + (H - top) * 0.62))
+
+
 rows = [
     mascot,
     lambda i: bandsman(cast, 9, i, tuba_case),
@@ -355,7 +483,10 @@ rows = [
     child,
     lambda i: child(i, 4),
 ]
-pieces = [badge_stand(True), badge_stand(False), fallen_mascot(), trunk(), chalk(*CHALK_ARROW), chalk(*CHALK_SNAKE), chalk(*CHALK_TALLY)]
+pieces = [badge_stand(True), badge_stand(False), fallen_mascot(), trunk(), chalk(*CHALK_ARROW), chalk(*CHALK_SNAKE), chalk(*CHALK_TALLY),
+          empty_case(), police_badge(), lost_tuba_case()]
+crew = [(5, 7, bruiser), (4, 8, enforcer), (1, 17, lieutenant)]
+FIGHTING = 20
 
 sheet = Image.new("RGBA", (FRAMES * W, (len(rows) + 1) * H))
 for r, draw in enumerate(rows):
@@ -365,3 +496,11 @@ for n, piece in enumerate(pieces):
     sheet.paste(piece, (n * 64, len(rows) * H))
 sheet.save(CONTENT / "act1-story.png", optimize=True)
 print("act1-story.png", sheet.size)
+
+sheet = Image.new("RGBA", (FRAMES * W, 2 * len(crew) * H))
+for r, (base, hair, rule) in enumerate(crew):
+    for i in range(FRAMES):
+        sheet.paste(crew_frame(base, hair, rule, i), (i * W, r * H))
+        sheet.paste(crew_frame(FIGHTING + base, hair, rule, i), (i * W, (len(crew) + r) * H))
+sheet.save(CONTENT / "act1-crew.png", optimize=True)
+print("act1-crew.png", sheet.size)

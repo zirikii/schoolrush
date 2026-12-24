@@ -23,30 +23,40 @@ public enum SceneId
     AfterCurfew,
     TheHaiku,
     OnTheRoof,
-    WhatRoccoOwes
+    WhatRoccoOwes,
+    FairKeyLead,
+    TubaCaseLead,
+    ChalkCuffLead,
+    PinTheSuspect,
+    MercerKnows,
+    InsideTheShed,
+    ViperGetsAway,
+    DannyFindsTheBadge,
+    EmptySeat,
+    FullBench
 }
 
-/// <summary>What fills the screen behind a scene: the zone the players stand in, or the Chief's video call.</summary>
-public enum SceneBackdrop { World, VideoCall }
+/// <summary>What fills the screen behind a scene: the zone the players stand in, the Chief's video call, or the corkboard up close.</summary>
+public enum SceneBackdrop { World, VideoCall, CaseBoard }
 
 /// <summary>What every player wears for a scene instead of their own clothes.</summary>
 public enum SceneCostume { None, Mascot }
 
 public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge }
 
-/// <summary>The photo someone is holding up for the players to see. Danny takes most of them.</summary>
-public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve }
+/// <summary>The photo someone is holding up for the players to see. Danny takes most of them. The posters are Viper's.</summary>
+public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve, Posters }
 
 /// <summary>
 /// Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear. Unseen is for
 /// a spot in the room to go to, which only gets a marker.
 /// </summary>
-public enum CastSheet { Act1, School, Story, SetPiece, Unseen }
+public enum CastSheet { Act1, School, Story, SetPiece, Unseen, Crew }
 
 public readonly record struct CastLook(CastSheet Sheet, int Row);
 
 /// <summary>The order of the 64x64 pictures in the last row of Content/act1-story.png.</summary>
-public enum SetPiece { BadgeStand, EmptyStand, FallenMascot, Trunk, ChalkArrow, ChalkSnake, ChalkTally }
+public enum SetPiece { BadgeStand, EmptyStand, FallenMascot, Trunk, ChalkArrow, ChalkSnake, ChalkTally, EmptyCase, PoliceBadge, TubaCase }
 
 /// <summary>Someone or something on stage for a scene. A regular on stage hides their everyday self.</summary>
 public sealed class SceneActor
@@ -138,7 +148,6 @@ public sealed class SceneState
 
     public SceneActor? Find(string key) => Actors.FirstOrDefault(a => a.Key == key);
 
-    /// <summary>Whether one of the regulars is on stage, so their everyday self should not be seen as well.</summary>
     /// <summary>Whether one of the regulars is not standing where their day has put them: they are in the scene, or the scene has the place to itself.</summary>
     public bool Hides(NpcId id) => JustTheCast || Actors.Any(a => a.Npc == id);
 }
@@ -249,4 +258,8 @@ public sealed record SlipPast(string Goal, string Spot, ScenePoint From, PatrolS
 public sealed record FillInStudentId : SceneBeat;
 
 /// <summary>Music is the sneaking track when the scene is about staying undercover, and the school track otherwise. Fights bring their own.</summary>
-public sealed record SceneScript(MusicTrack Music, SceneId? Next, IReadOnlyList<SceneBeat> Beats);
+public sealed record SceneScript(MusicTrack Music, SceneId? Next, IReadOnlyList<SceneBeat> Beats)
+{
+    /// <summary>The music drops to almost nothing, for the talks nobody should tap a foot to.</summary>
+    public bool Hushed { get; init; }
+}

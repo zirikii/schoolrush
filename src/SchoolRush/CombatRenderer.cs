@@ -536,25 +536,27 @@ public sealed class CombatRenderer
             DrawRing(dest.Center.X, dest.Bottom - 10, 22, new Color(255, 224, 96));
         }
 
-        var sheet = _art.Act1Characters ?? _art.Characters;
-        var hasAct1 = _art.Act1Characters != null;
-        var safeRow = Math.Clamp(enemy.SpriteRow, 0, hasAct1 ? 9 : Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
+        var isCrew = enemy.Sheet == CastSheet.Crew;
+        var sheet = isCrew ? _art.Act1Crew : _art.Act1Characters ?? _art.Characters;
+        var hasAct1 = isCrew || _art.Act1Characters != null;
+        var fightingRow = isCrew ? PlayerSprites.CrewSize : 20;
+        var safeRow = Math.Clamp(enemy.SpriteRow, 0, hasAct1 ? fightingRow - 1 : Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
 
         Rectangle src;
         if (hasAct1 && (enemy.StunTimer > 0f || enemy.HurtFlashTimer > 0.04f))
         {
             var kbCol = ((int)(time * 8f) & 1) == 0 ? 22 : 23;
-            src = new Rectangle(kbCol * WorldGeometry.ActorWidth, (20 + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
+            src = new Rectangle(kbCol * WorldGeometry.ActorWidth, (fightingRow + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
         }
         else if (hasAct1 && (enemy.AiState is EnemyAiState.Windup or EnemyAiState.Dash || finisher is { IsAirborne: true }))
         {
             var atkCol = enemy.Facing == Direction.W ? 17 : 16;
-            src = new Rectangle(atkCol * WorldGeometry.ActorWidth, (20 + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
+            src = new Rectangle(atkCol * WorldGeometry.ActorWidth, (fightingRow + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
         }
         else if (hasAct1 && enemy.AiState == EnemyAiState.Recover)
         {
             var recCol = enemy.Facing == Direction.W ? 27 : 26;
-            src = new Rectangle(recCol * WorldGeometry.ActorWidth, (20 + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
+            src = new Rectangle(recCol * WorldGeometry.ActorWidth, (fightingRow + safeRow) * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
         }
         else
         {
@@ -570,8 +572,8 @@ public sealed class CombatRenderer
             src = new Rectangle((dir * 7 + frame) * WorldGeometry.ActorWidth, safeRow * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
         }
 
-        // Distinguish unnamed Red Chalk Syndicate goons with a crimson-slate uniform tint
-        var baseTint = enemy.IsBoss ? Color.White : new Color(224, 178, 178);
+        // The look-outs at the fair share sheets with people the players know, so they are tinted
+        var baseTint = enemy.IsBoss || isCrew ? Color.White : new Color(224, 178, 178);
         var poweringUp = enemy.AiState == EnemyAiState.Windup || finisher is { Stage: RoccoFinisherStage.Taunt };
         var tint = enemy.HurtFlashTimer > 0f
             ? new Color(255, 160, 140)
@@ -609,7 +611,7 @@ public sealed class CombatRenderer
         }
 
         // Crisp enemy tag
-        var tag = enemy.IsBoss ? enemy.Name.Split(' ')[0] : "GOON";
+        var tag = enemy.IsBoss || enemy.Sheet == CastSheet.Crew ? enemy.Name.Split(' ')[0] : "GOON";
         var tw = tag.Length * 7;
         Fill(dest.Center.X - tw / 2 - 2, dest.Bottom, tw + 4, 10, new Color(128, 32, 28) * 0.85f);
         DrawMiniText(tag, dest.Center.X - tw / 2, dest.Bottom + 1, new Color(255, 244, 196));

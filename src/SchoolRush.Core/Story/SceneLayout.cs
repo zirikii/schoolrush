@@ -50,7 +50,21 @@ public static class SceneLayout
     public static UiRect Rhythm => new(Width / 2 - 330, Goal(low: false).Bottom + 5, 660, 24);
     public static UiRect Suspicion => new(Inset, Inset, 340, 44);
     public static UiRect SkipHint => new(Width - Inset - 210, Inset, 210, 36);
-    public static UiRect Caption(bool onTop) => new(Width / 2 - 330, onTop ? Talk(true).Bottom + 16 : 92, 660, 66);
+    public static UiRect Caption(bool onTop, SceneBackdrop backdrop = SceneBackdrop.World) =>
+        new(Width / 2 - 330, backdrop == SceneBackdrop.CaseBoard ? BoardStar.Bottom + 14 : onTop ? Talk(true).Bottom + 16 : 92, 660, 66);
+
+    public const int SuspectScale = 5;
+
+    /// <summary>The four faces pinned along the top of the corkboard, none of them quite level.</summary>
+    public static UiRect Suspect(int index)
+    {
+        const int w = WorldGeometry.ActorWidth * SuspectScale + 36;
+        const int h = HudLayout.FaceRows * SuspectScale + 72;
+        return new(Width / 2 - 510 + index * 340 - w / 2, 60 + index % 2 * 22 - index / 2 * 10, w, h);
+    }
+
+    /// <summary>Where the strings from every face meet.</summary>
+    public static UiRect BoardStar => new(Width / 2 - 48, 446, 96, 96);
 
     /// <summary>In the corner the talk leaves free. On a call the toast lies on the Chief's desk, so it does not cover her face.</summary>
     public static UiRect Toast(SceneBackdrop backdrop, bool onTop = false) =>

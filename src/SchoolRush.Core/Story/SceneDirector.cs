@@ -54,6 +54,8 @@ public static class SceneDirector
 
     public static MusicTrack MusicFor(SceneState scene) => SceneLibrary.Get(scene.Id).Music;
 
+    public static bool IsHushed(SceneState scene) => SceneLibrary.Get(scene.Id).Hushed;
+
     public static void Step(GameState state, IReadOnlyDictionary<int, RpgInputState> inputs, float dt, List<SimSoundEvent> events)
     {
         if (state.Scene is not { } scene) return;

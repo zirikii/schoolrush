@@ -4,6 +4,9 @@ namespace SchoolRush.Core;
 public static class AudioMix
 {
     public const float MusicLevel = 0.28f;
+    /// <summary>How much of the music is left under a hushed scene, and how long it takes to drop there or come back.</summary>
+    public const float HushedMusic = 0.3f;
+    public const float HushSeconds = 1.6f;
     public const float SfxLevel = 0.60f;
 
     /// <summary>Effects drop a little while someone is speaking, so a fanfare never buries the line it lands on.</summary>

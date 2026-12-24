@@ -208,8 +208,11 @@ public static class WillowCreekWorld
         MakeNpc(NpcId.MrPembrook, "Mr. Pembrook", "Dorm Warden", 6, ZoneId.ClassroomsHallway, 5.5f, 12.2f, Direction.E),
         MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
         MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 8, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
-        MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.GangHangout, 13.5f, 6.5f, Direction.W)
+        MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.Courtyard, 18.2f, 12.2f, Direction.W)
     ];
+
+    /// <summary>The front gate, which nobody can walk to. It is where people are while the story keeps them out of sight.</summary>
+    public static readonly NpcPlacement OutOfSight = new(ZoneId.SchoolGate, 3.5f, 13.9f, Direction.S);
 
     public static NpcPlacement ScheduledPlacement(NpcId id, GameState state)
     {
@@ -226,31 +229,39 @@ public static class WillowCreekWorld
             NpcId.UncleLou => hour is >= 13 and < 19 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.HandlerBriefing)
                 ? new(ZoneId.Courtyard, 10.2f, 4.2f, Direction.S)
                 : new(ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),
+            NpcId.MsMercer when StoryPlan.MercerIsDue(state) || StoryPlan.TermExamIsDue(state) => new(ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
             NpcId.MsMercer => hour >= 17 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CaughtCheating)
                 ? new(ZoneId.Courtyard, 7.0f, 9.8f, Direction.S)
                 : new(ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
             NpcId.Danny when StoryPlan.LunchIsDue(state) => new(ZoneId.Courtyard, 8.6f, 12.8f, Direction.S),
+            NpcId.Danny when StoryPlan.BenchIsDue(state) => new(ZoneId.Courtyard, 8.3f, 12.7f, Direction.S),
+            NpcId.Danny when StoryPlan.DannyIsAway(state) => OutOfSight,
+            NpcId.Danny when StoryPlan.LeadWith(state, id) != null => new(ZoneId.Rooftop, 12.2f, 3.4f, Direction.N),
             NpcId.Danny => hour < 13 || !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CoverForSidekick)
                 ? new(ZoneId.ClassroomsHallway, DannySeat.X, DannySeat.Y, Direction.N, Seated: true)
                 : hour < 19
                     ? new(ZoneId.Courtyard, 8.5f, 6.5f, Direction.E)
                     : new(ZoneId.Rooftop, 6.5f, 9.5f, Direction.E),
+            NpcId.Rocco when StoryPlan.ShedIsDue(state) => state.Combat is { Active: true, EncounterId: CombatEncounterId.GangHangoutRaid }
+                ? new(ZoneId.GangHangout, 2.6f, 5.0f, Direction.E)
+                : new(ZoneId.Courtyard, 19.6f, 8.6f, Direction.W),
             NpcId.Rocco => rooftopReady || hour is >= 15 and < 17 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.EarlyBullyBeatdown)
                 ? new(ZoneId.Rooftop, 11.0f, 5.6f, Direction.S)
                 : new(ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
             NpcId.MrPembrook => hour >= 20
                 ? new(ZoneId.ClassroomsHallway, 3.8f, 12.4f, Direction.E)
                 : new(ZoneId.ClassroomsHallway, 7.2f, 12.2f, Direction.S),
-            NpcId.Tessa => hour >= 21
+            NpcId.Tessa => hour >= 21 && StoryPlan.LeadWith(state, id) == null
                 ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
                 : new(ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
             NpcId.Nadia when StoryPlan.BandPracticeIsDue(state) => new(ZoneId.ClassroomsHallway, 14.2f, 7.4f, Direction.S),
-            NpcId.Nadia => hour >= 14 || finaleReady
+            NpcId.Nadia => (hour >= 14 || finaleReady) && StoryPlan.LeadWith(state, id) == null
                 ? new(ZoneId.Courtyard, 15.4f, 11.4f, Direction.W)
                 : new(ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
-            NpcId.ViperCrane => finaleReady
-                ? new(ZoneId.Courtyard, 12.0f, 13.4f, Direction.N)
-                : new(ZoneId.GangHangout, 13.5f, 6.5f, Direction.W),
+            NpcId.ViperCrane when finaleReady => new(ZoneId.Courtyard, 12.0f, 13.4f, Direction.N),
+            NpcId.ViperCrane => !SceneCast.IsViperUnmasked(state) && hour is >= 7 and < 19
+                ? new(ZoneId.Courtyard, 18.2f, 12.2f, Direction.W)
+                : OutOfSight,
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
         };
     }

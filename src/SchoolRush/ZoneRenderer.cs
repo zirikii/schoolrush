@@ -727,6 +727,7 @@ public sealed class ZoneRenderer
     private static bool IsDannyWaiting(GameState state, ZoneId here)
     {
         if (StoryPlan.TrainingWith(state, NpcId.Danny) != null) return true;
+        if (StoryPlan.LeadWith(state, NpcId.Danny) != null) return here == ZoneId.Rooftop;
         var next = StoryPlan.Next(state);
         return next.Who == NpcId.Danny && next.Zone == here;
     }

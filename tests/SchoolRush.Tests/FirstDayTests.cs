@@ -167,7 +167,6 @@ public sealed class FirstDayTests
         foreach (var (done, next) in new[]
         {
             (MilestoneId.TrainAndLevelUp, MilestoneId.RooftopShowdown),
-            (MilestoneId.RooftopShowdown, MilestoneId.GangLeaderLead),
             (MilestoneId.GangLeaderLead, MilestoneId.SchoolFairFinale)
         })
         {
@@ -214,7 +213,8 @@ public sealed class FirstDayTests
                 RpgSimulation.Sleep(loaded, 0, []);
             }
             else RpgSimulation.Sleep(loaded, 0, []);
-            Assert.True(StoryPlan.IsReady(loaded, next), $"{next}");
+            if (done == MilestoneId.RooftopShowdown) Assert.True(StoryPlan.LeadsAreDue(loaded));
+            else Assert.True(StoryPlan.IsReady(loaded, next), $"{next}");
         }
     }
 
