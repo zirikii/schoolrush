@@ -16,7 +16,7 @@ public static partial class SceneLibrary
     /// </summary>
     private static SceneBeat[] Offer(string who, string text, SceneChoice yes, string toYes, SceneChoice joke, string toJoke, SceneChoice later, string toLater, Action<SceneStage>? afterwards = null) =>
     [
-        new Choose(who, text, yes, joke, later),
+        new Choose(who, text, yes, joke, later with { NotNow = true }),
         new Say(who, toYes) { When = Chose(yes.Flag) },
         new Say(who, toJoke) { When = Chose(joke.Flag) },
         new Say(who, toLater) { When = Chose(later.Flag) },

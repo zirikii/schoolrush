@@ -231,7 +231,7 @@ public static partial class SceneLibrary
             new Choose(LouRadio, "So. Who is \"Viper\"?",
                 new("Pin it on Victor.", victor),
                 new("Pin it on Tessa.", SuspectTessaFlag),
-                new("Need more proof.", unsure)),
+                new("Need more proof.", unsure) { NotNow = true }),
 
             new Say(LouRadio, "Fair enough. Have another look whenever you like. A pin goes in easy. It's taking it out that leaves a mark.") { When = Chose(unsure) },
             new Act(s => s.CallOff()) { When = Chose(unsure) },
@@ -388,7 +388,7 @@ public static partial class SceneLibrary
             new Choose(Rocco, "So. How do we do this?",
                 new("Sneak in. Quietly.", sneak),
                 new("Walk in the front door with Rocco.", ShedFrontDoorFlag),
-                new("\"Give me a minute first.\"", later)),
+                new("\"Give me a minute first.\"", later) { NotNow = true }),
             new Say(Rocco, "No problem. I'll go back to being a statue.") { When = Chose(later) },
             new Act(s =>
             {

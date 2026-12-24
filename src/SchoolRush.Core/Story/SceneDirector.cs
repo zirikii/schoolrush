@@ -86,16 +86,31 @@ public static class SceneDirector
         var stage = new SceneStage(state, scene, []);
         while (state.Scene == scene)
         {
-            var beat = Current(scene);
-            if (Applies(state, beat))
-            {
-                if (!scene.BeatEntered) Enter(stage, beat);
-                if (beat is Choose or FillInStudentId) return;
-                if (beat is Walk walk) FinishWalk(stage, walk.Who);
-                if (beat is TalkTo) scene.Found = TalkTargets(state).First().Key;
-            }
-            Advance(stage);
+            if (!FinishBeat(stage)) return;
         }
+    }
+
+    /// <summary>Fast-forwards just the line, walk or goal that is on. Returns false when it is a question or the ID form.</summary>
+    public static bool SkipBeat(GameState state) =>
+        state.Scene is { } scene && FinishBeat(new SceneStage(state, scene, []));
+
+    /// <summary>The question on screen, if the scene has stopped at one.</summary>
+    public static Choose? Question(GameState state) =>
+        state.Scene is { BeatEntered: true } scene ? Current(scene) as Choose : null;
+
+    private static bool FinishBeat(SceneStage stage)
+    {
+        var (state, scene) = (stage.State, stage.Scene);
+        var beat = Current(scene);
+        if (Applies(state, beat))
+        {
+            if (!scene.BeatEntered) Enter(stage, beat);
+            if (beat is Choose or FillInStudentId) return false;
+            if (beat is Walk walk) FinishWalk(stage, walk.Who);
+            if (beat is TalkTo) scene.Found = TalkTargets(state).First().Key;
+        }
+        Advance(stage);
+        return true;
     }
 
     /// <summary>Lets the host carry on alone when the co-op partner's connection drops mid-scene.</summary>
