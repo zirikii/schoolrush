@@ -1,0 +1,1668 @@
+namespace SchoolRush.Core;
+
+public enum CombatEncounterId
+{
+    EarlyBullyAmbush,
+    RooftopShowdown,
+    GangHangoutRaid,
+    SchoolFairFinale
+}
+
+public enum GadgetKind
+{
+    ChalkCloud = 0,
+    WalkieDecoy = 1,
+    StinkPellet = 2,
+    HallPassFlash = 3,
+    GingerFizz = 4
+}
+
+public enum AttackKind
+{
+    None,
+    Light1,
+    Light2,
+    Light3,
+    Heavy
+}
+
+public enum EnemyArchetype
+{
+    EarlyRocco,
+    RooftopRocco,
+    RedChalkGoon,
+    RedChalkLieutenant,
+    ViperCraneBoss
+}
+
+public enum EnemyAiState
+{
+    Chase,
+    Windup,
+    Recover,
+    Stunned
+}
+
+public enum EnemyMoveKind
+{
+    BasicSwing,
+    ChargeTackle,
+    WillowSuplex,
+    ShieldBash,
+    CaneWhip,
+    ChalkBombToss,
+    MirrorDash
+}
+
+public enum AreaEffectKind
+{
+    ChalkCloud,
+    WalkieDecoy,
+    StinkPellet,
+    HallPassPulse,
+    ConfettiBurst,
+    DunkSplash,
+    EnemyChalkBomb
+}
+
+public sealed class PlayerCombatState
+{
+    public int PlayerId { get; set; }
+    public int ComboStep { get; set; }
+    public float ComboWindowTimer { get; set; }
+    public AttackKind ActiveAttack { get; set; }
+    public float AttackTimer { get; set; }
+    public float AttackCooldown { get; set; }
+    public float DodgeTimer { get; set; }
+    public float DodgeCooldown { get; set; }
+    public float DodgeDirX { get; set; }
+    public float DodgeDirY { get; set; }
+    public float InvulnTimer { get; set; }
+    public bool IsBlocking { get; set; }
+    public float BlockHeldTime { get; set; }
+    public float ParryFlashTimer { get; set; }
+    public float HurtFlashTimer { get; set; }
+    public float KnockbackVx { get; set; }
+    public float KnockbackVy { get; set; }
+    public bool Downed { get; set; }
+    public float ReviveProgress { get; set; }
+    public Dictionary<GadgetKind, float> GadgetCooldowns { get; set; } = new();
+}
+
+public sealed class CombatEnemy
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public EnemyArchetype Archetype { get; set; }
+    public int SpriteRow { get; set; }
+    public bool IsBoss { get; set; }
+    public float WorldX { get; set; }
+    public float WorldY { get; set; }
+    public Direction Facing { get; set; } = Direction.S;
+    public float WalkPhase { get; set; }
+    public float Hp { get; set; }
+    public float MaxHp { get; set; }
+    public float MoveSpeed { get; set; } = 3.0f;
+    public float AttackRange { get; set; } = 1.45f;
+    public float BaseDamage { get; set; } = 14f;
+    public int BossPhase { get; set; } = 1;
+    public EnemyAiState AiState { get; set; } = EnemyAiState.Chase;
+    public EnemyMoveKind PendingMove { get; set; } = EnemyMoveKind.BasicSwing;
+    public float StateTimer { get; set; }
+    public float AttackCooldown { get; set; } = 0.6f;
+    public float WindupDuration { get; set; } = 0.55f;
+    public float TargetX { get; set; }
+    public float TargetY { get; set; }
+    public float StunTimer { get; set; }
+    public float SlowTimer { get; set; }
+    public float VulnerableTimer { get; set; }
+    public float HurtFlashTimer { get; set; }
+    public float KnockbackVx { get; set; }
+    public float KnockbackVy { get; set; }
+    public int LastHitByPlayerId { get; set; } = -1;
+    public float LastHitTimer { get; set; }
+    public int MoveCycle { get; set; }
+
+    public bool IsAlive => Hp > 0.01f;
+    public float WindupProgress => AiState == EnemyAiState.Windup && WindupDuration > 0.01f
+        ? Math.Clamp(1f - StateTimer / WindupDuration, 0f, 1f)
+        : 0f;
+}
+
+public sealed class CombatSlashArc
+{
+    public float WorldX { get; set; }
+    public float WorldY { get; set; }
+    public Direction Facing { get; set; }
+    public AttackKind Kind { get; set; }
+    public float Remaining { get; set; }
+    public float Duration { get; set; }
+    public float Radius { get; set; }
+}
+
+public sealed class CombatAreaEffect
+{
+    public AreaEffectKind Kind { get; set; }
+    public float WorldX { get; set; }
+    public float WorldY { get; set; }
+    public float Radius { get; set; }
+    public float Remaining { get; set; }
+    public float Duration { get; set; }
+    public float TickTimer { get; set; }
+    public int OwnerPlayerId { get; set; }
+}
+
+public sealed class CombatParticle
+{
+    public float WorldX { get; set; }
+    public float WorldY { get; set; }
+    public float Vx { get; set; }
+    public float Vy { get; set; }
+    public float Remaining { get; set; }
+    public float Duration { get; set; }
+    public string ColorHex { get; set; } = "#FFF6E4";
+    public float SizePx { get; set; } = 5f;
+}
+
+public sealed class CombatState
+{
+    public bool Active { get; set; }
+    public CombatEncounterId EncounterId { get; set; }
+    public string EncounterTitle { get; set; } = "";
+    public ZoneId Zone { get; set; }
+    public List<CombatEnemy> Enemies { get; set; } = [];
+    public Dictionary<int, PlayerCombatState> PlayerStates { get; set; } = new();
+    public List<CombatSlashArc> SlashArcs { get; set; } = [];
+    public List<CombatAreaEffect> AreaEffects { get; set; } = [];
+    public List<CombatParticle> Particles { get; set; } = [];
+    public FairMazeState? FairMaze { get; set; }
+    public float HitStopTimer { get; set; }
+    public float Trauma { get; set; }
+    public float ElapsedSeconds { get; set; }
+    public float SidekickAssistTimer { get; set; } = 4.5f;
+    public int TotalEnemiesDefeated { get; set; }
+    public int TotalGadgetsUsed { get; set; }
+    public int TagTeamAssists { get; set; }
+    public int ParriesLanded { get; set; }
+    public bool LastOutcomeVictory { get; set; }
+    public string? BossBannerText { get; set; }
+    public float BossBannerTimer { get; set; }
+
+    public PlayerCombatState GetOrCreatePlayerCombat(int playerId)
+    {
+        if (!PlayerStates.TryGetValue(playerId, out var pc))
+        {
+            pc = new PlayerCombatState { PlayerId = playerId };
+            PlayerStates[playerId] = pc;
+        }
+        return pc;
+    }
+
+    public CombatEnemy? PrimaryBoss => Enemies.FirstOrDefault(e => e.IsBoss && e.IsAlive) ?? Enemies.FirstOrDefault(e => e.IsBoss);
+}
+
+/// <summary>
+/// Real-time top-down slapstick action combat system for Act 1:
+/// 3-hit combos, lunch-tray heavy slam, dodge roll with i-frames, textbook block/parry,
+/// chalk-cloud stun & black-market gadgets, enemy AI, 2P co-op tag-team/revive,
+/// Solo Danny camera-flash support, hit-stop, and trauma screen shake.
+/// </summary>
+public static class CombatSystem
+{
+    public const float ParryWindowSeconds = 0.26f;
+    public const float BlockDamageMultiplier = 0.25f;
+    public const float DodgeDurationSeconds = 0.26f;
+    public const float DodgeIFrameSeconds = 0.30f;
+    public const float DodgeCooldownSeconds = 0.38f;
+    public const float DodgeSpeedTilesPerSec = 11.2f;
+    public const float DodgeStaminaCost = 16f;
+    public const float HeavyStaminaCost = 20f;
+    public const float TraumaDecayPerSec = 2.4f;
+
+    public static readonly GadgetKind[] HotbarGadgets =
+    [
+        GadgetKind.ChalkCloud,
+        GadgetKind.WalkieDecoy,
+        GadgetKind.StinkPellet,
+        GadgetKind.HallPassFlash,
+        GadgetKind.GingerFizz
+    ];
+
+    public static string GadgetLabel(GadgetKind kind) => kind switch
+    {
+        GadgetKind.ChalkCloud => "Chalk Cloud",
+        GadgetKind.WalkieDecoy => "Walkie Decoy",
+        GadgetKind.StinkPellet => "Stink Pellet",
+        GadgetKind.HallPassFlash => "Hall Pass",
+        GadgetKind.GingerFizz => "Ginger Fizz",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+    };
+
+    public static string GadgetShortTag(GadgetKind kind) => kind switch
+    {
+        GadgetKind.ChalkCloud => "CHALK",
+        GadgetKind.WalkieDecoy => "DECOY",
+        GadgetKind.StinkPellet => "STINK",
+        GadgetKind.HallPassFlash => "PASS",
+        GadgetKind.GingerFizz => "FIZZ",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+    };
+
+    public static float GadgetCooldownFor(GadgetKind kind) => kind switch
+    {
+        GadgetKind.ChalkCloud => 4.5f,
+        GadgetKind.WalkieDecoy => 7.5f,
+        GadgetKind.StinkPellet => 6.5f,
+        GadgetKind.HallPassFlash => 7.0f,
+        GadgetKind.GingerFizz => 8.0f,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+    };
+
+    public static bool IsInActiveCombat(GameState state, int playerId) =>
+        state.Combat is { Active: true } c && state.GetPlayer(playerId).Zone == c.Zone;
+
+    public static float ComputeLightDamage(GameState state, int comboStep)
+    {
+        var combatLv = SkillSystem.GetLevel(state, SkillId.Combat);
+        var baseAtk = 10f + (combatLv - 1) * 4.5f;
+        var mult = comboStep switch
+        {
+            1 => 1.0f,
+            2 => 1.18f,
+            _ => 1.42f
+        };
+        return baseAtk * mult;
+    }
+
+    public static float ComputeHeavyDamage(GameState state)
+    {
+        var combatLv = SkillSystem.GetLevel(state, SkillId.Combat);
+        var invLv = SkillSystem.GetLevel(state, SkillId.Investigation);
+        return (18f + (combatLv - 1) * 6.5f) * (1f + (invLv - 1) * 0.05f);
+    }
+
+    public static float ComputeStaminaRegen(GameState state)
+    {
+        var combatLv = SkillSystem.GetLevel(state, SkillId.Combat);
+        return 19f + (combatLv - 1) * 2.5f;
+    }
+
+    public static float ComputeTagTeamMultiplier(GameState state)
+    {
+        var charmLv = SkillSystem.GetLevel(state, SkillId.Charm);
+        return 1.25f + (charmLv - 1) * 0.04f;
+    }
+
+    public static void AddTrauma(CombatState combat, float amount)
+    {
+        if (amount <= 0f) return;
+        combat.Trauma = Math.Clamp(combat.Trauma + amount, 0f, 1f);
+    }
+
+    /// <summary>Single shared hit-stop deadline: never stacks during an active stop, never restores early.</summary>
+    public static void TriggerHitStop(CombatState combat, float duration)
+    {
+        if (duration <= 0f || combat.HitStopTimer > 0f) return;
+        combat.HitStopTimer = Math.Min(0.14f, duration);
+    }
+
+    public static (float OffsetX, float OffsetY) GetCameraShakeOffset(CombatState? combat, float time, float strength = 1f)
+    {
+        if (combat == null || combat.Trauma <= 0.001f || strength <= 0f) return (0f, 0f);
+        var shake = combat.Trauma * combat.Trauma * Math.Clamp(strength, 0f, 1f);
+        var ox = MathF.Sin(time * 52f) * 9f * shake;
+        var oy = MathF.Sin(time * 67f) * 7f * shake;
+        return (ox, oy);
+    }
+
+    public static CombatState StartEncounter(
+        GameState state,
+        CombatEncounterId encounterId,
+        int initiatorPlayerId,
+        List<SimSoundEvent>? events = null)
+    {
+        events ??= [];
+        var initiator = state.GetPlayer(initiatorPlayerId);
+        var prevStats = state.Combat;
+
+        var combat = new CombatState
+        {
+            Active = true,
+            EncounterId = encounterId,
+            TotalEnemiesDefeated = prevStats?.TotalEnemiesDefeated ?? 0,
+            TotalGadgetsUsed = prevStats?.TotalGadgetsUsed ?? 0,
+            TagTeamAssists = prevStats?.TagTeamAssists ?? 0,
+            ParriesLanded = prevStats?.ParriesLanded ?? 0
+        };
+
+        switch (encounterId)
+        {
+            case CombatEncounterId.EarlyBullyAmbush:
+                combat.Zone = ZoneId.Courtyard;
+                combat.EncounterTitle = "Courtyard Ambush: Rocco 'Brick' Kowalski";
+                combat.BossBannerText = "ROCCO 'BRICK' KOWALSKI - Lv.4 Varsity Bully";
+                combat.BossBannerTimer = 3.2f;
+                combat.Enemies.Add(CreateEnemy("rocco_early", "Rocco 'Brick' Kowalski", EnemyArchetype.EarlyRocco, 11, true, 12.2f, 8.2f));
+                PositionForEncounter(state, ZoneId.Courtyard, 9.6f, 8.2f, initiatorPlayerId, bringPartner: false);
+                break;
+
+            case CombatEncounterId.RooftopShowdown:
+                combat.Zone = ZoneId.Rooftop;
+                combat.EncounterTitle = "Rooftop Showdown: Rocco Kowalski";
+                combat.BossBannerText = "ROOFTOP SHOWDOWN - Counter Rocco's Willow Suplex!";
+                combat.BossBannerTimer = 3.5f;
+                combat.Enemies.Add(CreateEnemy("rocco_roof", "Rocco 'Brick' Kowalski", EnemyArchetype.RooftopRocco, 11, true, 11.4f, 6.8f));
+                PositionForEncounter(state, ZoneId.Rooftop, 8.4f, 6.8f, initiatorPlayerId, bringPartner: false);
+                break;
+
+            case CombatEncounterId.GangHangoutRaid:
+                combat.Zone = ZoneId.GangHangout;
+                combat.EncounterTitle = "Red Chalk Shed Raid";
+                combat.BossBannerText = "RED CHALK SYNDICATE - Clear the Boiler Shed!";
+                combat.BossBannerTimer = 3.2f;
+                combat.Enemies.Add(CreateEnemy("goon_1", "Chalk Bruiser", EnemyArchetype.RedChalkGoon, 9, false, 11.5f, 5.2f));
+                combat.Enemies.Add(CreateEnemy("goon_2", "Hallway Enforcer", EnemyArchetype.RedChalkGoon, 4, false, 12.8f, 9.4f));
+                combat.Enemies.Add(CreateEnemy("lt_1", "Syndicate Lieutenant", EnemyArchetype.RedChalkLieutenant, 5, true, 15.2f, 7.0f));
+                PositionForEncounter(state, ZoneId.GangHangout, 6.2f, 7.0f, initiatorPlayerId, bringPartner: false);
+                break;
+
+            case CombatEncounterId.SchoolFairFinale:
+                combat.Zone = ZoneId.SchoolFairMaze;
+                combat.EncounterTitle = "School Fair Maze Finale: Victor 'Viper' Crane";
+                combat.BossBannerText = "ACT 1 FINALE - Corner Viper Crane & Recover Chief Vance's Badge!";
+                combat.BossBannerTimer = 4.0f;
+                combat.FairMaze = SchoolFairMaze.CreateInitialState();
+                combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 7, true, 12.8f, 6.0f));
+                combat.Enemies.Add(CreateEnemy("fair_goon_w", "Fairground Look-Out", EnemyArchetype.RedChalkGoon, 9, false, 7.8f, 9.2f));
+                combat.Enemies.Add(CreateEnemy("fair_goon_e", "Red Chalk Runner", EnemyArchetype.RedChalkGoon, 4, false, 17.8f, 9.2f));
+                PositionForEncounter(state, ZoneId.SchoolFairMaze, 12.5f, 14.8f, initiatorPlayerId, bringPartner: true);
+                state.ZoneTransitionCounter++;
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(encounterId), encounterId, null);
+        }
+
+        foreach (var p in state.Players)
+        {
+            var pc = combat.GetOrCreatePlayerCombat(p.PlayerId);
+            pc.Downed = false;
+            pc.InvulnTimer = 0.35f;
+            if (p.Hp < p.MaxHp * 0.6f) p.Hp = p.MaxHp;
+            p.Stamina = p.MaxStamina;
+        }
+
+        // Clear dialogue so combat controls respond immediately
+        state.ActiveDialogueByPlayer[initiatorPlayerId] = null;
+        state.Combat = combat;
+        state.ActiveEncounterId = encounterId.ToString();
+        state.ToastMessage = combat.EncounterTitle;
+        state.ToastTimer = 3.5f;
+        events.Add(SimSoundEvent.SuspicionUp);
+        return combat;
+    }
+
+    public static void Step(
+        GameState state,
+        IReadOnlyDictionary<int, RpgInputState> inputs,
+        float dt,
+        List<SimSoundEvent> events)
+    {
+        var combat = state.Combat;
+        if (combat == null || !combat.Active) return;
+
+        var clampedDt = Math.Clamp(dt, 0f, 0.1f);
+
+        // Real-time decay for game-feel channels (even during hit-stop, per game-feel skill)
+        if (combat.Trauma > 0f)
+        {
+            combat.Trauma = Math.Max(0f, combat.Trauma - TraumaDecayPerSec * clampedDt);
+        }
+        if (combat.BossBannerTimer > 0f)
+        {
+            combat.BossBannerTimer = Math.Max(0f, combat.BossBannerTimer - clampedDt);
+            if (combat.BossBannerTimer <= 0f) combat.BossBannerText = null;
+        }
+
+        if (combat.HitStopTimer > 0f)
+        {
+            combat.HitStopTimer = Math.Max(0f, combat.HitStopTimer - clampedDt);
+            return;
+        }
+
+        combat.ElapsedSeconds += clampedDt;
+        var zone = WillowCreekWorld.GetZone(combat.Zone);
+        var colliders = ZoneCollision.GetColliders(zone, state);
+
+        // Update VFX timers
+        StepVisualEffects(combat, clampedDt);
+
+        // Step players currently inside the combat zone
+        var activePlayers = state.Players.Where(p => p.Zone == combat.Zone).ToList();
+        foreach (var player in activePlayers)
+        {
+            inputs.TryGetValue(player.PlayerId, out var input);
+            StepCombatPlayer(state, combat, zone, colliders, player, input, clampedDt, events);
+        }
+
+        // Handle 2P co-op downed partner revival
+        if (activePlayers.Count > 1)
+        {
+            StepCoopRevives(state, combat, activePlayers, clampedDt, events);
+        }
+
+        // Step Solo Danny sidekick camera-flash support
+        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
+        {
+            StepSoloSidekickAssist(state, combat, clampedDt, events);
+        }
+
+        // Step Area Effects (Chalk Cloud, Walkie Decoy, Stink Pellet, Hall Pass, Enemy Chalk Bomb)
+        StepAreaEffects(state, combat, clampedDt, events);
+
+        // Step Fair Maze dynamic hazards & cameos (marching band, dunk tank, Uncle Lou confetti cannon, Rocco)
+        if (combat.EncounterId == CombatEncounterId.SchoolFairFinale && combat.FairMaze != null)
+        {
+            SchoolFairMaze.Step(state, combat, clampedDt, events);
+        }
+
+        // Step Enemy AI
+        foreach (var enemy in combat.Enemies)
+        {
+            if (!enemy.IsAlive) continue;
+            StepEnemy(state, combat, zone, colliders, enemy, activePlayers, clampedDt, events);
+        }
+
+        // Check Victory or Defeat
+        CheckEncounterOutcome(state, combat, activePlayers, events);
+    }
+
+    public static bool UseGadget(
+        GameState state,
+        CombatState combat,
+        PlayerState player,
+        GadgetKind kind,
+        List<SimSoundEvent> events)
+    {
+        var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
+        if (pc.Downed) return false;
+        if (pc.GadgetCooldowns.TryGetValue(kind, out var cd) && cd > 0f)
+        {
+            events.Add(SimSoundEvent.Error);
+            return false;
+        }
+
+        pc.GadgetCooldowns[kind] = GadgetCooldownFor(kind);
+        combat.TotalGadgetsUsed++;
+        var (fx, fy) = DirectionVector(player.Facing);
+        var throwX = player.WorldX + fx * 1.6f;
+        var throwY = player.WorldY + fy * 1.6f;
+
+        switch (kind)
+        {
+            case GadgetKind.ChalkCloud:
+                combat.AreaEffects.Add(new CombatAreaEffect
+                {
+                    Kind = AreaEffectKind.ChalkCloud,
+                    WorldX = throwX,
+                    WorldY = throwY,
+                    Radius = 2.55f,
+                    Remaining = 3.2f,
+                    Duration = 3.2f,
+                    OwnerPlayerId = player.PlayerId
+                });
+                SpawnParticles(combat, throwX, throwY, 10, "#FFF6E4");
+                ApplyInstantChalkStun(state, combat, throwX, throwY, 2.65f, player.PlayerId, events);
+                AddTrauma(combat, 0.28f);
+                events.Add(SimSoundEvent.GadgetThrow);
+                return true;
+
+            case GadgetKind.WalkieDecoy:
+                combat.AreaEffects.Add(new CombatAreaEffect
+                {
+                    Kind = AreaEffectKind.WalkieDecoy,
+                    WorldX = throwX,
+                    WorldY = throwY,
+                    Radius = 7.5f,
+                    Remaining = 5.0f,
+                    Duration = 5.0f,
+                    OwnerPlayerId = player.PlayerId
+                });
+                RpgSimulation.AddCallout(state, combat.Zone, throwX, throwY - 0.6f, "WALKIE DECOY!", "#E8B854");
+                events.Add(SimSoundEvent.GadgetThrow);
+                return true;
+
+            case GadgetKind.StinkPellet:
+                combat.AreaEffects.Add(new CombatAreaEffect
+                {
+                    Kind = AreaEffectKind.StinkPellet,
+                    WorldX = throwX,
+                    WorldY = throwY,
+                    Radius = 2.35f,
+                    Remaining = 5.0f,
+                    Duration = 5.0f,
+                    TickTimer = 0.1f,
+                    OwnerPlayerId = player.PlayerId
+                });
+                SpawnParticles(combat, throwX, throwY, 8, "#7FD87E");
+                RpgSimulation.AddCallout(state, combat.Zone, throwX, throwY - 0.6f, "STINK CLOUD!", "#7FD87E");
+                events.Add(SimSoundEvent.GadgetThrow);
+                return true;
+
+            case GadgetKind.HallPassFlash:
+                combat.AreaEffects.Add(new CombatAreaEffect
+                {
+                    Kind = AreaEffectKind.HallPassPulse,
+                    WorldX = player.WorldX,
+                    WorldY = player.WorldY,
+                    Radius = 4.4f,
+                    Remaining = 0.65f,
+                    Duration = 0.65f,
+                    OwnerPlayerId = player.PlayerId
+                });
+                foreach (var enemy in combat.Enemies)
+                {
+                    if (!enemy.IsAlive) continue;
+                    if (Hypot(enemy.WorldX - player.WorldX, enemy.WorldY - player.WorldY) <= 4.4f)
+                    {
+                        var dur = enemy.IsBoss ? 1.25f : 3.0f;
+                        enemy.StunTimer = Math.Max(enemy.StunTimer, dur);
+                        enemy.AiState = EnemyAiState.Stunned;
+                        RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, "FREEZE! HALL PASS!", "#7EC8E3");
+                    }
+                }
+                AddTrauma(combat, 0.24f);
+                events.Add(SimSoundEvent.GadgetThrow);
+                return true;
+
+            case GadgetKind.GingerFizz:
+                player.Hp = Math.Min(player.MaxHp, player.Hp + 40f);
+                player.Stamina = Math.Min(player.MaxStamina, player.Stamina + 45f);
+                SpawnParticles(combat, player.WorldX, player.WorldY, 8, "#7FD87E");
+                RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.6f, "+40 HP / +45 ST", "#7FD87E");
+                events.Add(SimSoundEvent.SkillUp);
+                return true;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
+        }
+    }
+
+    private static void StepCombatPlayer(
+        GameState state,
+        CombatState combat,
+        ZoneDefinition zone,
+        IReadOnlyList<WorldRect> colliders,
+        PlayerState player,
+        RpgInputState input,
+        float dt,
+        List<SimSoundEvent> events)
+    {
+        var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
+
+        if (input.HotbarSelect is >= 0 and < 5)
+        {
+            player.HotbarIndex = input.HotbarSelect;
+        }
+
+        // Tick cooldowns
+        if (pc.ComboWindowTimer > 0f)
+        {
+            pc.ComboWindowTimer = Math.Max(0f, pc.ComboWindowTimer - dt);
+            if (pc.ComboWindowTimer <= 0f) pc.ComboStep = 0;
+        }
+        if (pc.AttackTimer > 0f)
+        {
+            pc.AttackTimer = Math.Max(0f, pc.AttackTimer - dt);
+            if (pc.AttackTimer <= 0f) pc.ActiveAttack = AttackKind.None;
+        }
+        if (pc.AttackCooldown > 0f) pc.AttackCooldown = Math.Max(0f, pc.AttackCooldown - dt);
+        if (pc.DodgeCooldown > 0f) pc.DodgeCooldown = Math.Max(0f, pc.DodgeCooldown - dt);
+        if (pc.InvulnTimer > 0f) pc.InvulnTimer = Math.Max(0f, pc.InvulnTimer - dt);
+        if (pc.ParryFlashTimer > 0f) pc.ParryFlashTimer = Math.Max(0f, pc.ParryFlashTimer - dt);
+        if (pc.HurtFlashTimer > 0f) pc.HurtFlashTimer = Math.Max(0f, pc.HurtFlashTimer - dt);
+
+        foreach (var g in HotbarGadgets)
+        {
+            if (pc.GadgetCooldowns.TryGetValue(g, out var cd) && cd > 0f)
+            {
+                pc.GadgetCooldowns[g] = Math.Max(0f, cd - dt);
+            }
+        }
+
+        // Apply decaying knockback velocity safely through ZoneCollision
+        if (MathF.Abs(pc.KnockbackVx) > 0.05f || MathF.Abs(pc.KnockbackVy) > 0.05f)
+        {
+            var (kx, ky) = ZoneCollision.Move(zone, player.WorldX, player.WorldY, pc.KnockbackVx * dt, pc.KnockbackVy * dt, colliders);
+            player.WorldX = kx;
+            player.WorldY = ky;
+            var damp = MathF.Exp(-10f * dt);
+            pc.KnockbackVx *= damp;
+            pc.KnockbackVy *= damp;
+        }
+
+        if (pc.Downed)
+        {
+            pc.IsBlocking = false;
+            pc.BlockHeldTime = 0f;
+            return;
+        }
+
+        var dx = (input.Right ? 1f : 0f) - (input.Left ? 1f : 0f);
+        var dy = (input.Down ? 1f : 0f) - (input.Up ? 1f : 0f);
+        if (dx != 0f || dy != 0f)
+        {
+            var len = Hypot(dx, dy);
+            dx /= len;
+            dy /= len;
+            player.Facing = MathF.Abs(dx) > MathF.Abs(dy)
+                ? (dx > 0 ? Direction.E : Direction.W)
+                : (dy > 0 ? Direction.S : Direction.N);
+        }
+
+        // Ongoing dodge roll
+        if (pc.DodgeTimer > 0f)
+        {
+            pc.DodgeTimer = Math.Max(0f, pc.DodgeTimer - dt);
+            var (nx, ny) = ZoneCollision.Move(zone, player.WorldX, player.WorldY, pc.DodgeDirX * DodgeSpeedTilesPerSec * dt, pc.DodgeDirY * DodgeSpeedTilesPerSec * dt, colliders);
+            player.WorldX = nx;
+            player.WorldY = ny;
+            player.WalkPhase = (player.WalkPhase + dt * 16f) % 4f;
+            return;
+        }
+
+        // Start dodge roll (Space / LShift burst)
+        var wantsDodge = input.DodgePressed;
+        if (wantsDodge && pc.DodgeCooldown <= 0f && player.Stamina >= DodgeStaminaCost)
+        {
+            player.Stamina -= DodgeStaminaCost;
+            var (fx, fy) = dx != 0f || dy != 0f ? (dx, dy) : DirectionVector(player.Facing);
+            pc.DodgeDirX = fx;
+            pc.DodgeDirY = fy;
+            pc.DodgeTimer = DodgeDurationSeconds;
+            pc.InvulnTimer = Math.Max(pc.InvulnTimer, DodgeIFrameSeconds);
+            pc.DodgeCooldown = DodgeCooldownSeconds;
+            pc.IsBlocking = false;
+            pc.BlockHeldTime = 0f;
+            SpawnParticles(combat, player.WorldX, player.WorldY + 0.1f, 6, "#E6D2B5");
+            events.Add(SimSoundEvent.DodgeRoll);
+            return;
+        }
+
+        // Textbook Block / Timed Parry
+        if (input.BlockHeld && pc.AttackTimer <= 0f)
+        {
+            if (!pc.IsBlocking)
+            {
+                pc.IsBlocking = true;
+                pc.BlockHeldTime = 0f;
+            }
+            else
+            {
+                pc.BlockHeldTime += dt;
+            }
+        }
+        else
+        {
+            pc.IsBlocking = false;
+            pc.BlockHeldTime = 0f;
+        }
+
+        // Gadget throw (F / ActionPressed)
+        if (input.GadgetPressed)
+        {
+            var gadget = HotbarGadgets[Math.Clamp(player.HotbarIndex, 0, HotbarGadgets.Length - 1)];
+            UseGadget(state, combat, player, gadget, events);
+        }
+
+        // Fair Maze interactive props (Dunk Tank / Confetti Cannon) via InteractPressed
+        if (input.InteractPressed && combat.EncounterId == CombatEncounterId.SchoolFairFinale && combat.FairMaze != null)
+        {
+            if (Hypot(player.WorldX - combat.FairMaze.ConfettiCannonX, player.WorldY - combat.FairMaze.ConfettiCannonY) < 2.2f)
+            {
+                SchoolFairMaze.FireConfettiCannon(state, combat, events, manual: true);
+            }
+            else if (Hypot(player.WorldX - combat.FairMaze.DunkTankX, player.WorldY - combat.FairMaze.DunkTankY) < 2.2f)
+            {
+                SchoolFairMaze.TriggerDunkTank(state, combat, events);
+            }
+        }
+
+        // Heavy Attack (K / RMB) - Lunch-Tray Smash
+        if (input.HeavyAttackPressed && pc.AttackCooldown <= 0f && player.Stamina >= HeavyStaminaCost)
+        {
+            player.Stamina -= HeavyStaminaCost;
+            pc.IsBlocking = false;
+            pc.ActiveAttack = AttackKind.Heavy;
+            pc.AttackTimer = 0.28f;
+            pc.AttackCooldown = 0.44f;
+            pc.ComboStep = 0;
+            ExecutePlayerAttack(state, combat, player, AttackKind.Heavy, ComputeHeavyDamage(state), 2.15f, 9.5f, events);
+            return;
+        }
+
+        // Light Attack (J / LMB) - 3-hit slapstick combo
+        if ((input.LightAttackPressed || input.ActionPressed) && pc.AttackCooldown <= 0f)
+        {
+            pc.IsBlocking = false;
+            pc.ComboStep = (pc.ComboStep % 3) + 1;
+            pc.ComboWindowTimer = 0.78f;
+            var kind = pc.ComboStep switch
+            {
+                1 => AttackKind.Light1,
+                2 => AttackKind.Light2,
+                _ => AttackKind.Light3
+            };
+            pc.ActiveAttack = kind;
+            pc.AttackTimer = kind == AttackKind.Light3 ? 0.24f : 0.16f;
+            pc.AttackCooldown = kind == AttackKind.Light3 ? 0.34f : 0.20f;
+            var range = kind == AttackKind.Light3 ? 2.0f : 1.75f;
+            var kb = kind == AttackKind.Light3 ? 6.5f : 3.8f;
+            ExecutePlayerAttack(state, combat, player, kind, ComputeLightDamage(state, pc.ComboStep), range, kb, events);
+            return;
+        }
+
+        // Movement & Stamina Regeneration
+        var moveMult = pc.IsBlocking ? 0.42f : (pc.AttackTimer > 0f ? 0.5f : 1.0f);
+        var speed = Constants.PlayerWalkSpeed * moveMult;
+        if (dx != 0f || dy != 0f)
+        {
+            var (nx, ny) = ZoneCollision.Move(zone, player.WorldX, player.WorldY, dx * speed * dt, dy * speed * dt, colliders);
+            player.WorldX = nx;
+            player.WorldY = ny;
+            player.WalkPhase = (player.WalkPhase + dt * 9f * moveMult) % 4f;
+        }
+        else
+        {
+            player.WalkPhase = 0f;
+        }
+
+        var regenRate = pc.IsBlocking ? ComputeStaminaRegen(state) * 0.4f : ComputeStaminaRegen(state);
+        player.Stamina = Math.Min(player.MaxStamina, player.Stamina + regenRate * dt);
+    }
+
+    private static void ExecutePlayerAttack(
+        GameState state,
+        CombatState combat,
+        PlayerState player,
+        AttackKind kind,
+        float rawDamage,
+        float range,
+        float knockback,
+        List<SimSoundEvent> events)
+    {
+        var (fx, fy) = DirectionVector(player.Facing);
+        var centerX = player.WorldX + fx * (range * 0.58f);
+        var centerY = player.WorldY + fy * (range * 0.58f);
+        var hitRadius = range * 0.72f;
+
+        combat.SlashArcs.Add(new CombatSlashArc
+        {
+            WorldX = centerX,
+            WorldY = centerY,
+            Facing = player.Facing,
+            Kind = kind,
+            Remaining = kind == AttackKind.Heavy ? 0.24f : 0.16f,
+            Duration = kind == AttackKind.Heavy ? 0.24f : 0.16f,
+            Radius = hitRadius
+        });
+        events.Add(kind == AttackKind.Heavy ? SimSoundEvent.AttackHeavy : SimSoundEvent.AttackLight);
+
+        var anyHit = false;
+        foreach (var enemy in combat.Enemies)
+        {
+            if (!enemy.IsAlive) continue;
+            var dist = Hypot(enemy.WorldX - centerX, enemy.WorldY - centerY);
+            if (dist > hitRadius + 0.55f) continue;
+
+            anyHit = true;
+            var damage = rawDamage;
+            var isTagTeam = state.Mode != MultiplayerMode.Solo
+                && enemy.LastHitByPlayerId >= 0
+                && enemy.LastHitByPlayerId != player.PlayerId
+                && enemy.LastHitTimer > 0f;
+
+            if (isTagTeam)
+            {
+                damage *= ComputeTagTeamMultiplier(state);
+                combat.TagTeamAssists++;
+                RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 1.15f, "TAG-TEAM!", "#F5C95B");
+            }
+
+            if (enemy.VulnerableTimer > 0f)
+            {
+                damage *= 1.6f;
+            }
+            else if (enemy.StunTimer > 0f)
+            {
+                damage *= 1.25f;
+            }
+
+            // Early Rocco's tough varsity armor resists low-level hits to sell the training arc
+            if (enemy.Archetype == EnemyArchetype.EarlyRocco && SkillSystem.GetLevel(state, SkillId.Combat) <= 1)
+            {
+                damage *= 0.65f;
+            }
+
+            var finalDmg = MathF.Round(damage);
+            enemy.Hp = Math.Max(0f, enemy.Hp - finalDmg);
+            enemy.HurtFlashTimer = 0.18f;
+            enemy.LastHitByPlayerId = player.PlayerId;
+            enemy.LastHitTimer = 2.2f;
+
+            var dirX = enemy.WorldX - player.WorldX;
+            var dirY = enemy.WorldY - player.WorldY;
+            var dlen = MathF.Max(0.01f, Hypot(dirX, dirY));
+            var kbScale = enemy.IsBoss ? 0.65f : 1.0f;
+            enemy.KnockbackVx += (dirX / dlen) * knockback * kbScale;
+            enemy.KnockbackVy += (dirY / dlen) * knockback * kbScale;
+
+            if (kind == AttackKind.Heavy && enemy.AiState == EnemyAiState.Windup && !enemy.IsBoss)
+            {
+                enemy.StunTimer = Math.Max(enemy.StunTimer, 1.1f);
+                enemy.AiState = EnemyAiState.Stunned;
+            }
+
+            SpawnParticles(combat, enemy.WorldX, enemy.WorldY - 0.2f, kind == AttackKind.Heavy ? 12 : 6, "#F5C95B");
+            var label = enemy.VulnerableTimer > 0f ? $"-{finalDmg} CRIT!" : $"-{finalDmg}";
+            RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, label,
+                kind == AttackKind.Heavy ? "#F28C52" : "#FFF6E4");
+
+            if (!enemy.IsAlive)
+            {
+                combat.TotalEnemiesDefeated++;
+                SpawnParticles(combat, enemy.WorldX, enemy.WorldY, 18, "#E8B854");
+                RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.9f, "KO!", "#7FD87E");
+            }
+            else if (enemy.Archetype == EnemyArchetype.ViperCraneBoss)
+            {
+                UpdateViperPhase(state, combat, enemy, events);
+            }
+        }
+
+        if (anyHit)
+        {
+            var heavy = kind is AttackKind.Heavy or AttackKind.Light3;
+            TriggerHitStop(combat, heavy ? 0.08f : 0.045f);
+            AddTrauma(combat, heavy ? 0.45f : 0.24f);
+            events.Add(SimSoundEvent.EnemyHit);
+        }
+    }
+
+    private static void StepEnemy(
+        GameState state,
+        CombatState combat,
+        ZoneDefinition zone,
+        IReadOnlyList<WorldRect> colliders,
+        CombatEnemy enemy,
+        List<PlayerState> activePlayers,
+        float dt,
+        List<SimSoundEvent> events)
+    {
+        if (enemy.HurtFlashTimer > 0f) enemy.HurtFlashTimer = Math.Max(0f, enemy.HurtFlashTimer - dt);
+        if (enemy.SlowTimer > 0f) enemy.SlowTimer = Math.Max(0f, enemy.SlowTimer - dt);
+        if (enemy.VulnerableTimer > 0f) enemy.VulnerableTimer = Math.Max(0f, enemy.VulnerableTimer - dt);
+        if (enemy.LastHitTimer > 0f) enemy.LastHitTimer = Math.Max(0f, enemy.LastHitTimer - dt);
+        if (enemy.AttackCooldown > 0f) enemy.AttackCooldown = Math.Max(0f, enemy.AttackCooldown - dt);
+
+        // Apply decaying knockback
+        if (MathF.Abs(enemy.KnockbackVx) > 0.05f || MathF.Abs(enemy.KnockbackVy) > 0.05f)
+        {
+            var (kx, ky) = ZoneCollision.Move(zone, enemy.WorldX, enemy.WorldY, enemy.KnockbackVx * dt, enemy.KnockbackVy * dt, colliders);
+            enemy.WorldX = kx;
+            enemy.WorldY = ky;
+            var damp = MathF.Exp(-9f * dt);
+            enemy.KnockbackVx *= damp;
+            enemy.KnockbackVy *= damp;
+        }
+
+        // Stunned
+        if (enemy.StunTimer > 0f)
+        {
+            enemy.StunTimer = Math.Max(0f, enemy.StunTimer - dt);
+            enemy.AiState = enemy.StunTimer > 0f ? EnemyAiState.Stunned : EnemyAiState.Chase;
+            enemy.WalkPhase = 0f;
+            return;
+        }
+
+        // Target selection: Walkie Decoy pulls aggro first!
+        var decoy = combat.AreaEffects.FirstOrDefault(a =>
+            a.Kind == AreaEffectKind.WalkieDecoy &&
+            Hypot(a.WorldX - enemy.WorldX, a.WorldY - enemy.WorldY) <= a.Radius);
+
+        PlayerState? targetPlayer = null;
+        float tx, ty;
+        if (decoy != null)
+        {
+            tx = decoy.WorldX;
+            ty = decoy.WorldY;
+        }
+        else
+        {
+            targetPlayer = activePlayers
+                .Where(p => !combat.GetOrCreatePlayerCombat(p.PlayerId).Downed)
+                .OrderBy(p => Hypot(p.WorldX - enemy.WorldX, p.WorldY - enemy.WorldY))
+                .FirstOrDefault();
+            if (targetPlayer == null) return;
+            tx = targetPlayer.WorldX;
+            ty = targetPlayer.WorldY;
+        }
+
+        var distToTarget = Hypot(tx - enemy.WorldX, ty - enemy.WorldY);
+        var slowMult = enemy.SlowTimer > 0f ? 0.55f : 1.0f;
+
+        switch (enemy.AiState)
+        {
+            case EnemyAiState.Chase:
+                if (distToTarget > 0.1f)
+                {
+                    var nx = (tx - enemy.WorldX) / distToTarget;
+                    var ny = (ty - enemy.WorldY) / distToTarget;
+                    enemy.Facing = MathF.Abs(nx) > MathF.Abs(ny)
+                        ? (nx > 0 ? Direction.E : Direction.W)
+                        : (ny > 0 ? Direction.S : Direction.N);
+
+                    if (distToTarget > enemy.AttackRange * 0.85f)
+                    {
+                        var spd = enemy.MoveSpeed * slowMult;
+                        var (mx, my) = ZoneCollision.Move(zone, enemy.WorldX, enemy.WorldY, nx * spd * dt, ny * spd * dt, colliders);
+                        enemy.WorldX = mx;
+                        enemy.WorldY = my;
+                        enemy.WalkPhase = (enemy.WalkPhase + dt * 8f * slowMult) % 4f;
+                    }
+                }
+
+                if (enemy.AttackCooldown <= 0f && distToTarget <= AttackTriggerRange(enemy))
+                {
+                    BeginEnemyWindup(state, combat, enemy, tx, ty);
+                }
+                break;
+
+            case EnemyAiState.Windup:
+                enemy.StateTimer -= dt;
+                enemy.WalkPhase = 0f;
+                if (enemy.StateTimer <= 0f)
+                {
+                    ExecuteEnemyMove(state, combat, zone, colliders, enemy, activePlayers, events);
+                    enemy.AiState = EnemyAiState.Recover;
+                    enemy.StateTimer = enemy.Archetype == EnemyArchetype.EarlyRocco ? 0.25f : 0.48f;
+                    enemy.AttackCooldown = enemy.Archetype == EnemyArchetype.EarlyRocco ? 0.42f : 0.85f;
+                }
+                break;
+
+            case EnemyAiState.Recover:
+                enemy.StateTimer -= dt;
+                if (enemy.StateTimer <= 0f) enemy.AiState = EnemyAiState.Chase;
+                break;
+
+            case EnemyAiState.Stunned:
+                enemy.AiState = EnemyAiState.Chase;
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(enemy.AiState), enemy.AiState, null);
+        }
+    }
+
+    private static float AttackTriggerRange(CombatEnemy enemy) => enemy.Archetype switch
+    {
+        EnemyArchetype.EarlyRocco => 2.8f,
+        EnemyArchetype.RooftopRocco => 3.2f,
+        EnemyArchetype.ViperCraneBoss => 4.2f,
+        EnemyArchetype.RedChalkLieutenant => 2.2f,
+        EnemyArchetype.RedChalkGoon => 1.65f,
+        _ => throw new ArgumentOutOfRangeException(nameof(enemy.Archetype), enemy.Archetype, null)
+    };
+
+    private static void BeginEnemyWindup(GameState state, CombatState combat, CombatEnemy enemy, float tx, float ty)
+    {
+        enemy.MoveCycle++;
+        enemy.TargetX = tx;
+        enemy.TargetY = ty;
+        enemy.AiState = EnemyAiState.Windup;
+
+        switch (enemy.Archetype)
+        {
+            case EnemyArchetype.EarlyRocco:
+                enemy.PendingMove = enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.WillowSuplex : EnemyMoveKind.ChargeTackle;
+                enemy.WindupDuration = enemy.PendingMove == EnemyMoveKind.WillowSuplex ? 0.46f : 0.34f;
+                break;
+
+            case EnemyArchetype.RooftopRocco:
+                enemy.PendingMove = (enemy.MoveCycle % 3) switch
+                {
+                    0 => EnemyMoveKind.WillowSuplex,
+                    1 => EnemyMoveKind.BasicSwing,
+                    _ => EnemyMoveKind.ChargeTackle
+                };
+                enemy.WindupDuration = enemy.PendingMove == EnemyMoveKind.WillowSuplex ? 0.65f : 0.50f;
+                if (enemy.PendingMove == EnemyMoveKind.WillowSuplex)
+                {
+                    RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.9f, "WILLOW SUPLEX!", "#F28C52");
+                }
+                break;
+
+            case EnemyArchetype.RedChalkLieutenant:
+                enemy.PendingMove = enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.ShieldBash : EnemyMoveKind.BasicSwing;
+                enemy.WindupDuration = 0.56f;
+                break;
+
+            case EnemyArchetype.ViperCraneBoss:
+                enemy.PendingMove = enemy.BossPhase switch
+                {
+                    1 => enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.CaneWhip : EnemyMoveKind.ChargeTackle,
+                    2 => enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.ChalkBombToss : EnemyMoveKind.MirrorDash,
+                    _ => (enemy.MoveCycle % 3) switch
+                    {
+                        0 => EnemyMoveKind.ChalkBombToss,
+                        1 => EnemyMoveKind.MirrorDash,
+                        _ => EnemyMoveKind.CaneWhip
+                    }
+                };
+                enemy.WindupDuration = enemy.PendingMove == EnemyMoveKind.ChalkBombToss ? 0.62f : 0.52f;
+                break;
+
+            case EnemyArchetype.RedChalkGoon:
+                enemy.PendingMove = EnemyMoveKind.BasicSwing;
+                enemy.WindupDuration = 0.48f;
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(enemy.Archetype), enemy.Archetype, null);
+        }
+
+        enemy.StateTimer = enemy.WindupDuration;
+    }
+
+    private static void ExecuteEnemyMove(
+        GameState state,
+        CombatState combat,
+        ZoneDefinition zone,
+        IReadOnlyList<WorldRect> colliders,
+        CombatEnemy enemy,
+        List<PlayerState> activePlayers,
+        List<SimSoundEvent> events)
+    {
+        var dx = enemy.TargetX - enemy.WorldX;
+        var dy = enemy.TargetY - enemy.WorldY;
+        var len = MathF.Max(0.01f, Hypot(dx, dy));
+        var nx = dx / len;
+        var ny = dy / len;
+
+        // Dash moves advance enemy position along target vector
+        if (enemy.PendingMove is EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash)
+        {
+            var dashDist = enemy.PendingMove == EnemyMoveKind.MirrorDash ? 3.2f : 2.3f;
+            var (mx, my) = ZoneCollision.Move(zone, enemy.WorldX, enemy.WorldY, nx * dashDist, ny * dashDist, colliders);
+            enemy.WorldX = mx;
+            enemy.WorldY = my;
+            SpawnParticles(combat, enemy.WorldX, enemy.WorldY, 6, "#E6D2B5");
+        }
+
+        if (enemy.PendingMove == EnemyMoveKind.ChalkBombToss)
+        {
+            combat.AreaEffects.Add(new CombatAreaEffect
+            {
+                Kind = AreaEffectKind.EnemyChalkBomb,
+                WorldX = enemy.TargetX,
+                WorldY = enemy.TargetY,
+                Radius = 2.1f,
+                Remaining = 1.6f,
+                Duration = 1.6f,
+                TickTimer = 0.05f
+            });
+            SpawnParticles(combat, enemy.TargetX, enemy.TargetY, 10, "#C83E3B");
+            RpgSimulation.AddCallout(state, combat.Zone, enemy.TargetX, enemy.TargetY - 0.6f, "RED CHALK BOMB!", "#E85C54");
+            events.Add(SimSoundEvent.GadgetThrow);
+            return;
+        }
+
+        var hitRadius = enemy.PendingMove switch
+        {
+            EnemyMoveKind.WillowSuplex => 2.55f,
+            EnemyMoveKind.CaneWhip => 2.35f,
+            EnemyMoveKind.ShieldBash => 2.0f,
+            EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash => 1.85f,
+            EnemyMoveKind.BasicSwing => 1.65f,
+            EnemyMoveKind.ChalkBombToss => 2.0f,
+            _ => throw new ArgumentOutOfRangeException(nameof(enemy.PendingMove), enemy.PendingMove, null)
+        };
+
+        var dmg = enemy.PendingMove switch
+        {
+            EnemyMoveKind.WillowSuplex => enemy.BaseDamage * 1.55f,
+            EnemyMoveKind.ShieldBash or EnemyMoveKind.CaneWhip => enemy.BaseDamage * 1.25f,
+            EnemyMoveKind.ChargeTackle or EnemyMoveKind.MirrorDash => enemy.BaseDamage * 1.15f,
+            EnemyMoveKind.BasicSwing or EnemyMoveKind.ChalkBombToss => enemy.BaseDamage,
+            _ => throw new ArgumentOutOfRangeException(nameof(enemy.PendingMove), enemy.PendingMove, null)
+        };
+
+        foreach (var player in activePlayers)
+        {
+            var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
+            if (pc.Downed) continue;
+            if (Hypot(player.WorldX - enemy.WorldX, player.WorldY - enemy.WorldY) > hitRadius) continue;
+
+            ApplyDamageToPlayer(state, combat, player, enemy, dmg, nx, ny, events);
+        }
+    }
+
+    private static void ApplyDamageToPlayer(
+        GameState state,
+        CombatState combat,
+        PlayerState player,
+        CombatEnemy? source,
+        float rawDamage,
+        float dirX,
+        float dirY,
+        List<SimSoundEvent> events)
+    {
+        var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
+        if (pc.Downed) return;
+
+        // Dodge i-frames completely evade damage!
+        if (pc.InvulnTimer > 0f)
+        {
+            RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.7f, "DODGED!", "#7EC8E3");
+            return;
+        }
+
+        // Textbook Block / Timed Parry
+        if (pc.IsBlocking)
+        {
+            if (pc.BlockHeldTime <= ParryWindowSeconds)
+            {
+                pc.ParryFlashTimer = 0.35f;
+                pc.InvulnTimer = 0.35f;
+                player.Stamina = Math.Min(player.MaxStamina, player.Stamina + 16f);
+                combat.ParriesLanded++;
+                if (source != null)
+                {
+                    source.StunTimer = Math.Max(source.StunTimer, 2.0f);
+                    source.AiState = EnemyAiState.Stunned;
+                    source.KnockbackVx -= dirX * 5.5f;
+                    source.KnockbackVy -= dirY * 5.5f;
+                }
+                TriggerHitStop(combat, 0.09f);
+                AddTrauma(combat, 0.55f);
+                SpawnParticles(combat, player.WorldX, player.WorldY - 0.2f, 12, "#F5C95B");
+                RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.8f, "PARRIED!", "#F5C95B");
+                events.Add(SimSoundEvent.BlockParry);
+                return;
+            }
+
+            var blockedDmg = MathF.Max(2f, MathF.Round(rawDamage * BlockDamageMultiplier));
+            player.Hp = Math.Max(0f, player.Hp - blockedDmg);
+            player.Stamina = Math.Max(0f, player.Stamina - 8f);
+            pc.InvulnTimer = 0.28f;
+            pc.KnockbackVx += dirX * 3.0f;
+            pc.KnockbackVy += dirY * 3.0f;
+            AddTrauma(combat, 0.18f);
+            RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.7f, $"BLOCKED -{blockedDmg}", "#7EC8E3");
+            events.Add(SimSoundEvent.BlockParry);
+        }
+        else
+        {
+            var finalDmg = MathF.Round(rawDamage);
+            player.Hp = Math.Max(0f, player.Hp - finalDmg);
+            pc.HurtFlashTimer = 0.25f;
+            pc.InvulnTimer = 0.36f;
+            pc.KnockbackVx += dirX * 6.5f;
+            pc.KnockbackVy += dirY * 6.5f;
+            TriggerHitStop(combat, 0.055f);
+            AddTrauma(combat, 0.42f);
+            SpawnParticles(combat, player.WorldX, player.WorldY, 8, "#E85C54");
+            RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.7f, $"-{finalDmg}", "#E85C54");
+            events.Add(SimSoundEvent.PlayerHurt);
+        }
+
+        if (player.Hp <= 0.01f)
+        {
+            player.Hp = 0f;
+            pc.Downed = true;
+            pc.ReviveProgress = 0f;
+            RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 0.9f, "DOWNED!", "#E85C54");
+        }
+    }
+
+    private static void StepAreaEffects(GameState state, CombatState combat, float dt, List<SimSoundEvent> events)
+    {
+        for (var i = combat.AreaEffects.Count - 1; i >= 0; i--)
+        {
+            var fx = combat.AreaEffects[i];
+            fx.Remaining -= dt;
+            if (fx.Remaining <= 0f)
+            {
+                combat.AreaEffects.RemoveAt(i);
+                continue;
+            }
+
+            if (fx.Kind == AreaEffectKind.StinkPellet)
+            {
+                fx.TickTimer -= dt;
+                if (fx.TickTimer <= 0f)
+                {
+                    fx.TickTimer = 0.6f;
+                    foreach (var enemy in combat.Enemies)
+                    {
+                        if (!enemy.IsAlive) continue;
+                        if (Hypot(enemy.WorldX - fx.WorldX, enemy.WorldY - fx.WorldY) <= fx.Radius)
+                        {
+                            enemy.SlowTimer = Math.Max(enemy.SlowTimer, 1.2f);
+                            enemy.Hp = Math.Max(0f, enemy.Hp - 7f);
+                            RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.6f, "-7 STINK", "#7FD87E");
+                            if (!enemy.IsAlive) combat.TotalEnemiesDefeated++;
+                        }
+                    }
+                }
+            }
+            else if (fx.Kind == AreaEffectKind.EnemyChalkBomb)
+            {
+                fx.TickTimer -= dt;
+                if (fx.TickTimer <= 0f)
+                {
+                    fx.TickTimer = 0.7f;
+                    foreach (var p in state.Players)
+                    {
+                        if (p.Zone != combat.Zone) continue;
+                        if (Hypot(p.WorldX - fx.WorldX, p.WorldY - fx.WorldY) <= fx.Radius)
+                        {
+                            ApplyDamageToPlayer(state, combat, p, null, 14f, 0f, 1f, events);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void StepCoopRevives(
+        GameState state,
+        CombatState combat,
+        List<PlayerState> activePlayers,
+        float dt,
+        List<SimSoundEvent> events)
+    {
+        foreach (var downed in activePlayers)
+        {
+            var dpc = combat.GetOrCreatePlayerCombat(downed.PlayerId);
+            if (!dpc.Downed) continue;
+
+            var helper = activePlayers.FirstOrDefault(p =>
+                p.PlayerId != downed.PlayerId &&
+                !combat.GetOrCreatePlayerCombat(p.PlayerId).Downed &&
+                Hypot(p.WorldX - downed.WorldX, p.WorldY - downed.WorldY) <= 1.8f);
+
+            if (helper != null)
+            {
+                dpc.ReviveProgress += dt / 1.15f;
+                if (dpc.ReviveProgress >= 1f)
+                {
+                    dpc.Downed = false;
+                    dpc.ReviveProgress = 0f;
+                    dpc.InvulnTimer = 1.2f;
+                    downed.Hp = MathF.Round(downed.MaxHp * 0.45f);
+                    downed.Stamina = MathF.Round(downed.MaxStamina * 0.5f);
+                    RpgSimulation.AddCallout(state, combat.Zone, downed.WorldX, downed.WorldY - 0.8f, "REVIVED!", "#7FD87E");
+                    events.Add(SimSoundEvent.SkillUp);
+                }
+            }
+            else
+            {
+                dpc.ReviveProgress = Math.Max(0f, dpc.ReviveProgress - dt * 0.5f);
+            }
+        }
+    }
+
+    private static void StepSoloSidekickAssist(GameState state, CombatState combat, float dt, List<SimSoundEvent> events)
+    {
+        var charmLv = SkillSystem.GetLevel(state, SkillId.Charm);
+        combat.SidekickAssistTimer -= dt;
+        if (combat.SidekickAssistTimer > 0f) return;
+
+        combat.SidekickAssistTimer = Math.Max(4.2f, 7.2f - (charmLv - 1) * 0.4f);
+        var nearest = combat.Enemies.FirstOrDefault(e => e.IsAlive && e.StunTimer <= 0f);
+        if (nearest == null) return;
+
+        nearest.StunTimer = Math.Max(nearest.StunTimer, 1.5f);
+        nearest.AiState = EnemyAiState.Stunned;
+        SpawnParticles(combat, nearest.WorldX, nearest.WorldY - 0.3f, 8, "#FFF6E4");
+        RpgSimulation.AddCallout(state, combat.Zone, nearest.WorldX, nearest.WorldY - 0.9f, "DANNY FLASH! STUNNED!", "#F5C95B");
+        events.Add(SimSoundEvent.GadgetThrow);
+    }
+
+    private static void ApplyInstantChalkStun(
+        GameState state,
+        CombatState combat,
+        float cx,
+        float cy,
+        float radius,
+        int playerId,
+        List<SimSoundEvent> events)
+    {
+        var hit = 0;
+        foreach (var enemy in combat.Enemies)
+        {
+            if (!enemy.IsAlive) continue;
+            if (Hypot(enemy.WorldX - cx, enemy.WorldY - cy) <= radius)
+            {
+                enemy.StunTimer = Math.Max(enemy.StunTimer, 2.6f);
+                enemy.AiState = EnemyAiState.Stunned;
+                enemy.LastHitByPlayerId = playerId;
+                enemy.LastHitTimer = 2.5f;
+                hit++;
+                RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.8f, "STUNNED!", "#FFF6E4");
+            }
+        }
+        if (hit > 0) events.Add(SimSoundEvent.EnemyHit);
+    }
+
+    private static void UpdateViperPhase(GameState state, CombatState combat, CombatEnemy viper, List<SimSoundEvent> events)
+    {
+        var ratio = viper.Hp / Math.Max(1f, viper.MaxHp);
+        if (viper.BossPhase == 1 && ratio <= 0.65f)
+        {
+            viper.BossPhase = 2;
+            viper.MoveSpeed = 3.8f;
+            combat.BossBannerText = "PHASE 2: Viper unleashes Mirror Decoys & Red Chalk Bombs!";
+            combat.BossBannerTimer = 3.5f;
+            TriggerHitStop(combat, 0.09f);
+            AddTrauma(combat, 0.55f);
+            RpgSimulation.AddCallout(state, combat.Zone, viper.WorldX, viper.WorldY - 1.0f, "PHASE 2!", "#E85C54");
+            events.Add(SimSoundEvent.SuspicionUp);
+        }
+        else if (viper.BossPhase == 2 && ratio <= 0.35f)
+        {
+            viper.BossPhase = 3;
+            viper.MoveSpeed = 4.2f;
+            combat.BossBannerText = "PHASE 3: Fairground Frenzy - Uncle Lou is firing the Confetti Cannon!";
+            combat.BossBannerTimer = 4.0f;
+            TriggerHitStop(combat, 0.1f);
+            AddTrauma(combat, 0.65f);
+            if (combat.FairMaze != null) SchoolFairMaze.FireConfettiCannon(state, combat, events, manual: false);
+        }
+    }
+
+    private static void CheckEncounterOutcome(
+        GameState state,
+        CombatState combat,
+        List<PlayerState> activePlayers,
+        List<SimSoundEvent> events)
+    {
+        var anyEnemyAlive = combat.Enemies.Any(e => e.IsAlive);
+        var anyPlayerStanding = activePlayers.Any(p => !combat.GetOrCreatePlayerCombat(p.PlayerId).Downed);
+
+        if (!anyEnemyAlive)
+        {
+            ResolveVictory(state, combat, activePlayers, events);
+            return;
+        }
+
+        if (activePlayers.Count > 0 && !anyPlayerStanding)
+        {
+            ResolveDefeat(state, combat, activePlayers, events);
+        }
+    }
+
+    private static void ResolveVictory(
+        GameState state,
+        CombatState combat,
+        List<PlayerState> activePlayers,
+        List<SimSoundEvent> events)
+    {
+        combat.Active = false;
+        combat.LastOutcomeVictory = true;
+        state.ActiveEncounterId = null;
+        var leadId = activePlayers.FirstOrDefault()?.PlayerId ?? 0;
+        events.Add(SimSoundEvent.BossVictory);
+
+        switch (combat.EncounterId)
+        {
+            case CombatEncounterId.EarlyBullyAmbush:
+                CaseBoard.AddClue(state, "rocco_turf", "Rocco's Courtyard Ambush",
+                    "You traded blows with Rocco in the Courtyard - he's impressed enough to demand a real Rooftop showdown!",
+                    ZoneId.Courtyard, leadId, events);
+                SkillSystem.AwardXp(state, SkillId.Combat, 25, events);
+                CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, leadId, events);
+                RpgSimulation.RefreshNpcSchedules(state);
+                RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Courtyard Clash", 11,
+                [
+                    "Whoa - lucky shot, transfer! Nobody shrugs off my Willow Suplex! Train up and meet me on the Rooftop for a REAL match!"
+                ]);
+                break;
+
+            case CombatEncounterId.RooftopShowdown:
+                CaseBoard.AddClue(state, "viper_shed", "Rocco's Shed Key",
+                    "After a clean Rooftop Showdown, Rocco handed over the hedge-gate key to Viper Crane's Red Chalk Hangout.",
+                    ZoneId.Rooftop, leadId, events);
+                state.WorldFlags.Add("shed_gate_unlocked");
+                state.WorldFlags.Add("rocco_ally");
+                SkillSystem.AwardXp(state, SkillId.Combat, 35, events);
+                CaseBoard.CompleteMilestone(state, MilestoneId.RooftopShowdown, leadId, events);
+                var roccoNpc = state.Npcs.FirstOrDefault(n => n.Id == NpcId.Rocco);
+                if (roccoNpc != null) roccoNpc.FriendshipHearts = Math.Max(roccoNpc.FriendshipHearts, 3);
+                RpgSimulation.RefreshNpcSchedules(state);
+                RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Rooftop Ally", 11,
+                [
+                    "You actually countered my Willow Suplex?! *Bows dramatically* Respect! Nobody's stood toe-to-toe with me since sophomore year!",
+                    "Take this rusty iron key - Victor 'Viper' Crane and the Red Chalk Syndicate are hiding in the boiler shed behind the Courtyard east hedge.",
+                    "From now on, Brick Kowalski has your back! (+20% Combat training XP & Courtyard Shed Gate unlocked!)"
+                ]);
+                break;
+
+            case CombatEncounterId.GangHangoutRaid:
+                state.WorldFlags.Add("gang_shed_cleared");
+                CaseBoard.AddClue(state, "fair_maze_map", "Viper's Fairground Ledger",
+                    "Cleared the Red Chalk Shed and grabbed Viper's ledger marking a badge handoff inside the Autumn School Fair Maze!",
+                    ZoneId.GangHangout, leadId, events);
+                SkillSystem.AwardXp(state, SkillId.Combat, 30, events);
+                SkillSystem.AwardXp(state, SkillId.Investigation, 20, events);
+                CaseBoard.CompleteMilestone(state, MilestoneId.GangLeaderLead, leadId, events);
+                RpgSimulation.RefreshNpcSchedules(state);
+                RpgSimulation.OpenDialogue(state, leadId, "Viper's Lockbox", "Breakthrough Lead", state.GetPlayer(leadId).SpriteRow,
+                [
+                    "Red Chalk crew down! Inside Viper's lockbox sits an empty velvet badge case and a red-chalk map of the Autumn School Fair Maze!",
+                    "Head to the Courtyard Fairground Arch (or talk to Uncle Lou) whenever you're ready for the Act 1 Finale!"
+                ]);
+                break;
+
+            case CombatEncounterId.SchoolFairFinale:
+                CaseBoard.AddClue(state, "badge_recovered", "Mayor's Star Badge Recovered",
+                    "Defeated Victor 'Viper' Crane inside the School Fair Maze with Uncle Lou, Danny, and Rocco!",
+                    ZoneId.SchoolFairMaze, leadId, events);
+                CaseBoard.CompleteMilestone(state, MilestoneId.SchoolFairFinale, leadId, events);
+                state.Money += 150;
+                SkillSystem.AwardXp(state, SkillId.Combat, 40, events);
+                SkillSystem.AwardXp(state, SkillId.Charm, 25, events);
+                state.Act1Victory = SchoolFairMaze.BuildVictorySummary(state, combat);
+                // Return players safely to Courtyard once they dismiss the victory screen
+                foreach (var p in state.Players)
+                {
+                    p.Hp = p.MaxHp;
+                    p.Stamina = p.MaxStamina;
+                }
+                RpgSimulation.RefreshNpcSchedules(state);
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(combat.EncounterId), combat.EncounterId, null);
+        }
+    }
+
+    private static void ResolveDefeat(
+        GameState state,
+        CombatState combat,
+        List<PlayerState> activePlayers,
+        List<SimSoundEvent> events)
+    {
+        combat.Active = false;
+        combat.LastOutcomeVictory = false;
+        state.ActiveEncounterId = null;
+        var leadId = activePlayers.FirstOrDefault()?.PlayerId ?? 0;
+
+        foreach (var p in activePlayers)
+        {
+            p.Hp = MathF.Round(p.MaxHp * 0.65f);
+            p.Stamina = p.MaxStamina;
+            combat.GetOrCreatePlayerCombat(p.PlayerId).Downed = false;
+        }
+
+        if (combat.EncounterId == CombatEncounterId.EarlyBullyAmbush)
+        {
+            // Canonical comedic non-fatal defeat wake-up -> motivates training!
+            CaseBoard.AddClue(state, "rocco_turf", "Rocco's Courtyard Ambush",
+                "Rocco floored you in two seconds flat - he's tough, honor-bound, and spars on the Rooftop every afternoon.",
+                ZoneId.Courtyard, leadId, events);
+            SkillSystem.AwardXp(state, SkillId.Combat, 15, events);
+            CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, leadId, events);
+            RpgSimulation.RefreshNpcSchedules(state);
+            RpgSimulation.OpenDialogue(state, leadId, "Rocco Kowalski", "Courtyard Ambush", 11,
+            [
+                "*WHAM!* Welcome to Willow Creek, transfer! You just ate the famous Willow Suplex!",
+                "No hard feelings - punch that heavy bag in Dorm Room 204, learn to dodge [Space] & block [L/Q], and challenge me on the Rooftop when you're Combat Lv 2+!",
+                "(Zero Game Over! Take as many days as you want to train, join clubs, and stock up on gadgets.)"
+            ]);
+            return;
+        }
+
+        // Non-fatal Clinic / Dorm recovery for other fights so player can retry anytime
+        if (combat.EncounterId == CombatEncounterId.SchoolFairFinale)
+        {
+            foreach (var p in activePlayers)
+            {
+                p.Zone = ZoneId.Courtyard;
+                p.WorldX = 16.5f;
+                p.WorldY = 12.2f;
+            }
+            state.ZoneTransitionCounter++;
+        }
+
+        state.ToastMessage = "Knocked out! Catch your breath, train up, and retry whenever you're ready.";
+        state.ToastTimer = 4.5f;
+        events.Add(SimSoundEvent.Sleep);
+    }
+
+    private static CombatEnemy CreateEnemy(
+        string id,
+        string name,
+        EnemyArchetype archetype,
+        int spriteRow,
+        bool isBoss,
+        float x,
+        float y)
+    {
+        var (hp, speed, dmg, range) = archetype switch
+        {
+            EnemyArchetype.EarlyRocco => (170f, 4.1f, 28f, 1.7f),
+            EnemyArchetype.RooftopRocco => (210f, 3.25f, 18f, 1.65f),
+            EnemyArchetype.RedChalkGoon => (72f, 2.9f, 11f, 1.45f),
+            EnemyArchetype.RedChalkLieutenant => (135f, 2.65f, 16f, 1.6f),
+            EnemyArchetype.ViperCraneBoss => (320f, 3.4f, 19f, 1.85f),
+            _ => throw new ArgumentOutOfRangeException(nameof(archetype), archetype, null)
+        };
+
+        return new CombatEnemy
+        {
+            Id = id,
+            Name = name,
+            Archetype = archetype,
+            SpriteRow = spriteRow,
+            IsBoss = isBoss,
+            WorldX = x,
+            WorldY = y,
+            Hp = hp,
+            MaxHp = hp,
+            MoveSpeed = speed,
+            BaseDamage = dmg,
+            AttackRange = range
+        };
+    }
+
+    private static void PositionForEncounter(
+        GameState state,
+        ZoneId zone,
+        float x,
+        float y,
+        int initiatorPlayerId,
+        bool bringPartner)
+    {
+        var initiator = state.GetPlayer(initiatorPlayerId);
+        initiator.Zone = zone;
+        initiator.WorldX = x;
+        initiator.WorldY = y;
+        initiator.Facing = Direction.E;
+
+        foreach (var other in state.Players)
+        {
+            if (other.PlayerId == initiatorPlayerId) continue;
+            if (bringPartner || other.Zone == zone)
+            {
+                other.Zone = zone;
+                other.WorldX = x - 1.0f;
+                other.WorldY = y + 0.6f;
+                other.Facing = Direction.E;
+            }
+        }
+
+        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
+        {
+            state.Sidekick.Zone = zone;
+            state.Sidekick.WorldX = Math.Max(2.2f, x - 1.4f);
+            state.Sidekick.WorldY = y + 0.5f;
+        }
+    }
+
+    private static void StepVisualEffects(CombatState combat, float dt)
+    {
+        for (var i = combat.SlashArcs.Count - 1; i >= 0; i--)
+        {
+            combat.SlashArcs[i].Remaining -= dt;
+            if (combat.SlashArcs[i].Remaining <= 0f) combat.SlashArcs.RemoveAt(i);
+        }
+
+        for (var i = combat.Particles.Count - 1; i >= 0; i--)
+        {
+            var pt = combat.Particles[i];
+            pt.Remaining -= dt;
+            if (pt.Remaining <= 0f)
+            {
+                combat.Particles.RemoveAt(i);
+                continue;
+            }
+            pt.WorldX += pt.Vx * dt;
+            pt.WorldY += pt.Vy * dt;
+            pt.Vx *= MathF.Exp(-4f * dt);
+            pt.Vy *= MathF.Exp(-4f * dt);
+        }
+    }
+
+    private static void SpawnParticles(CombatState combat, float x, float y, int count, string colorHex)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var angle = (MathF.PI * 2f / Math.Max(1, count)) * i + (combat.ElapsedSeconds * 3f);
+            var speed = 1.6f + (i % 3) * 0.9f;
+            combat.Particles.Add(new CombatParticle
+            {
+                WorldX = x,
+                WorldY = y,
+                Vx = MathF.Cos(angle) * speed,
+                Vy = MathF.Sin(angle) * speed,
+                Remaining = 0.36f,
+                Duration = 0.36f,
+                ColorHex = colorHex,
+                SizePx = 4f + (i % 3)
+            });
+        }
+    }
+
+    public static float Hypot(float dx, float dy) => MathF.Sqrt(dx * dx + dy * dy);
+
+    public static (float X, float Y) DirectionVector(Direction dir) => dir switch
+    {
+        Direction.N => (0f, -1f),
+        Direction.E => (1f, 0f),
+        Direction.S => (0f, 1f),
+        Direction.W => (-1f, 0f),
+        _ => throw new ArgumentOutOfRangeException(nameof(dir), dir, null)
+    };
+}

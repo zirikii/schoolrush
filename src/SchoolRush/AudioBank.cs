@@ -81,6 +81,14 @@ public sealed class AudioBank : IDisposable
                 case SimSoundEvent.Sleep: Play("bell", 0.5f); break;
                 case SimSoundEvent.DialogueAdvance: Play("click", 0.35f); break;
                 case SimSoundEvent.Error: Play("dash", 0.3f); break;
+                case SimSoundEvent.AttackLight: Play("click", 0.55f); break;
+                case SimSoundEvent.AttackHeavy: Play("place", 0.7f); break;
+                case SimSoundEvent.DodgeRoll: Play("dash", 0.55f); break;
+                case SimSoundEvent.BlockParry: Play("bell", 0.65f); break;
+                case SimSoundEvent.GadgetThrow: Play("quiz", 0.6f); break;
+                case SimSoundEvent.EnemyHit: Play("place", 0.65f); break;
+                case SimSoundEvent.PlayerHurt: Play("dash", 0.75f); break;
+                case SimSoundEvent.BossVictory: Play("fanfare", 0.85f); break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(events), ev, null);
             }

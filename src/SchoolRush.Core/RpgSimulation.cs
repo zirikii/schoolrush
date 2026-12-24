@@ -97,9 +97,19 @@ public static class RpgSimulation
             if (state.Callouts[i].Age >= state.Callouts[i].Duration) state.Callouts.RemoveAt(i);
         }
 
+        if (state.Act1Victory is { Showing: true })
+        {
+            if (inputs.Values.Any(i => i.InteractPressed || i.ActionPressed))
+            {
+                DismissAct1Victory(state);
+            }
+            return;
+        }
+
         var prevHour = state.Clock.Hour;
         var soloTalking = state.Mode == MultiplayerMode.Solo && HasActiveDialogue(state, 0);
-        if (!soloTalking)
+        var inCombat = state.Combat is { Active: true };
+        if (!soloTalking && !inCombat)
         {
             state.Clock.Advance(dt, minutesPerSecond);
         }
@@ -111,7 +121,7 @@ public static class RpgSimulation
             state.ToastTimer = 5f;
         }
 
-        if (state.Clock.IsPassOut)
+        if (state.Clock.IsPassOut && !inCombat)
         {
             HandleMidnightPassOut(state, events);
             return;
@@ -122,9 +132,15 @@ public static class RpgSimulation
             RefreshNpcSchedules(state);
         }
 
+        if (inCombat)
+        {
+            CombatSystem.Step(state, inputs, dt, events);
+        }
+
         foreach (var player in state.Players)
         {
             if (!player.IsConnected) continue;
+            if (state.Combat is { Active: true } activeCombat && player.Zone == activeCombat.Zone) continue;
             if (player.PortalCooldown > 0f) player.PortalCooldown = Math.Max(0f, player.PortalCooldown - dt);
             var input = inputs.TryGetValue(player.PlayerId, out var found) ? found : default;
             StepPlayer(state, player, input, dt, events);
@@ -143,6 +159,24 @@ public static class RpgSimulation
             CaseBoard.CompleteMilestone(state, MilestoneId.TrainAndLevelUp, state.LocalPlayerId, events);
             RefreshNpcSchedules(state);
         }
+    }
+
+    public static void DismissAct1Victory(GameState state)
+    {
+        if (state.Act1Victory != null) state.Act1Victory.Showing = false;
+        foreach (var p in state.Players)
+        {
+            if (p.Zone == ZoneId.SchoolFairMaze)
+            {
+                p.Zone = ZoneId.Courtyard;
+                p.WorldX = 16.5f;
+                p.WorldY = 12.2f;
+                p.Facing = Direction.S;
+            }
+        }
+        state.ZoneTransitionCounter++;
+        state.ToastMessage = "Free-roam unlocked! Keep exploring Willow Creek - Act 2 awaits!";
+        state.ToastTimer = 4.5f;
     }
 
     public static bool HasActiveDialogue(GameState state, int playerId) =>
@@ -461,6 +495,11 @@ public static class RpgSimulation
                     pages.Add("Chief Vance is losing her mind. Whoever swiped her Mayor's Star Badge left red chalk dust in the hallway trophy case.");
                     pages.Add("Keep your Suspicion under 100, attend Ms. Mercer's Homeroom 2B so you blend in, and pin every lead to your Dorm corkboard!");
                 }
+                else if (CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale))
+                {
+                    CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
+                    return;
+                }
                 else if (!state.JanitorAlibiUsedToday && state.Suspicion > 5f)
                 {
                     state.JanitorAlibiUsedToday = true;
@@ -529,20 +568,13 @@ public static class RpgSimulation
             case NpcId.Rocco:
                 if (CaseBoard.CanComplete(state, MilestoneId.EarlyBullyBeatdown))
                 {
-                    CaseBoard.AddClue(state, "rocco_turf", "Rocco's Courtyard Ambush",
-                        "Rocco floored you in two seconds flat - he's tough, honor-bound, and spars on the Rooftop every afternoon.",
-                        player.Zone, player.PlayerId, events);
-                    player.Hp = Math.Max(20f, player.Hp - 45f);
-                    SkillSystem.AwardXp(state, SkillId.Combat, 15, events);
-                    CaseBoard.CompleteMilestone(state, MilestoneId.EarlyBullyBeatdown, player.PlayerId, events);
-                    RefreshNpcSchedules(state);
-                    pages.Add("Hey, transfer! Think you can poke around MY courtyard lockers? Taste the Willow Creek Double-Noogie!");
-                    pages.Add("*WHAM!* ...Whoa, okay, you took a tumble. Train up at your dorm punching bag and meet me on the Rooftop when you're actually strong!");
-                    pages.Add("Hint: Reach Combat Lv 2 AND Investigation or Stealth Lv 2 - take as many days as you want.");
+                    CombatSystem.StartEncounter(state, CombatEncounterId.EarlyBullyAmbush, player.PlayerId, events);
+                    return;
                 }
                 else if (CaseBoard.CanComplete(state, MilestoneId.RooftopShowdown) && player.Zone == ZoneId.Rooftop)
                 {
-                    CompleteRooftopShowdown(state, player, events, pages);
+                    CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, player.PlayerId, events);
+                    return;
                 }
                 else if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown))
                 {
@@ -588,7 +620,13 @@ public static class RpgSimulation
             case NpcId.ViperCrane:
                 if (CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale) && player.Zone == ZoneId.Courtyard)
                 {
-                    CompleteSchoolFairFinale(state, player, events, pages);
+                    CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
+                    return;
+                }
+                else if (CaseBoard.CanComplete(state, MilestoneId.GangLeaderLead) && player.Zone == ZoneId.GangHangout)
+                {
+                    CombatSystem.StartEncounter(state, CombatEncounterId.GangHangoutRaid, player.PlayerId, events);
+                    return;
                 }
                 else if (player.Zone == ZoneId.GangHangout)
                 {
@@ -784,16 +822,16 @@ public static class RpgSimulation
             case PropKind.SparringMat:
                 if (CaseBoard.CanComplete(state, MilestoneId.RooftopShowdown))
                 {
-                    var pages = new List<string>();
-                    CompleteRooftopShowdown(state, player, events, pages);
-                    OpenDialogue(state, player.PlayerId, "Rocco Kowalski", "Rooftop Showdown", 11, pages);
+                    CombatSystem.StartEncounter(state, CombatEncounterId.RooftopShowdown, player.PlayerId, events);
                 }
                 else
                 {
                     if (!SpendStamina(state, player, 12f, events)) return;
-                    SkillSystem.AwardXp(state, SkillId.Combat, 24, events);
-                    AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, "+24 Combat", "#F28C52");
-                    state.ToastMessage = "Shadow-boxed in the rooftop chalk ring (+24 Combat XP).";
+                    var roccoBonus = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown) ? 5 : 0;
+                    var gain = 24 + roccoBonus;
+                    SkillSystem.AwardXp(state, SkillId.Combat, gain, events);
+                    AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, $"+{gain} Combat", "#F28C52");
+                    state.ToastMessage = $"Shadow-boxed in the rooftop chalk ring (+{gain} Combat XP).";
                     state.ToastTimer = 3f;
                     events.Add(SimSoundEvent.Interact);
                 }
@@ -802,16 +840,7 @@ public static class RpgSimulation
             case PropKind.BadgeLockbox:
                 if (CaseBoard.CanComplete(state, MilestoneId.GangLeaderLead))
                 {
-                    CaseBoard.AddClue(state, "fair_maze_map", "Viper's Fairground Ledger",
-                        "Viper moved Chief Vance's badge out of the shed - his ledger marks a handoff inside the Courtyard School Fair Maze!",
-                        player.Zone, player.PlayerId, events);
-                    CaseBoard.CompleteMilestone(state, MilestoneId.GangLeaderLead, player.PlayerId, events);
-                    RefreshNpcSchedules(state);
-                    OpenDialogue(state, player.PlayerId, "Viper's Lockbox", "Breakthrough Lead", player.SpriteRow,
-                        [
-                            "Cracked the lockbox! Inside is a velvet badge case - empty - plus Viper's red-chalk map of the Courtyard School Fair Maze!",
-                            "Viper Crane just bolted for the Courtyard Fairground Arch! Head back through the Courtyard and corner him!"
-                        ]);
+                    CombatSystem.StartEncounter(state, CombatEncounterId.GangHangoutRaid, player.PlayerId, events);
                 }
                 else
                 {
@@ -824,9 +853,7 @@ public static class RpgSimulation
             case PropKind.FairgroundArch:
                 if (CaseBoard.CanComplete(state, MilestoneId.SchoolFairFinale))
                 {
-                    var pages = new List<string>();
-                    CompleteSchoolFairFinale(state, player, events, pages);
-                    OpenDialogue(state, player.PlayerId, "Autumn School Fair Finale", "Act 1 Climax", 7, pages);
+                    CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
                 }
                 else if (state.WorldFlags.Contains("act1_complete"))
                 {
@@ -842,40 +869,25 @@ public static class RpgSimulation
                 }
                 return;
 
+            case PropKind.DunkTank:
+                if (state.Combat is { Active: true }) SchoolFairMaze.TriggerDunkTank(state, state.Combat, events);
+                return;
+
+            case PropKind.ConfettiCannon:
+                if (state.Combat is { Active: true }) SchoolFairMaze.FireConfettiCannon(state, state.Combat, events, manual: true);
+                return;
+
             case PropKind.WillowTree:
             case PropKind.FlowerPlanter:
             case PropKind.WaterTower:
             case PropKind.CrateBarricade:
+            case PropKind.CottonCandyStall:
+            case PropKind.FunhouseMirror:
                 return;
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(prop.Kind), prop.Kind, null);
         }
-    }
-
-    private static void CompleteRooftopShowdown(GameState state, PlayerState player, List<SimSoundEvent> events, List<string> pages)
-    {
-        CaseBoard.AddClue(state, "viper_shed", "Rocco's Shed Key",
-            "After a clean Rooftop Showdown, Rocco handed over the hedge-gate key to Viper Crane's Red Chalk Hangout.",
-            player.Zone, player.PlayerId, events);
-        state.WorldFlags.Add("shed_gate_unlocked");
-        SkillSystem.AwardXp(state, SkillId.Combat, 30, events);
-        CaseBoard.CompleteMilestone(state, MilestoneId.RooftopShowdown, player.PlayerId, events);
-        pages.Add("You actually countered my Willow Suplex?! *Bows dramatically* Nobody's stood toe-to-toe with me since sophomore year!");
-        pages.Add("Take this rusty iron key - the real troublemaker is Victor 'Viper' Crane hiding in the boiler shed behind the Courtyard east hedge.");
-        pages.Add("From now on, Brick Kowalski has your back! (Courtyard Shed Gate unlocked!)");
-    }
-
-    private static void CompleteSchoolFairFinale(GameState state, PlayerState player, List<SimSoundEvent> events, List<string> pages)
-    {
-        CaseBoard.AddClue(state, "badge_recovered", "Mayor's Star Badge Recovered",
-            "Recovered Chief Harriet Vance's ceremonial badge inside the School Fair Maze with Uncle Lou, Danny, and Rocco!",
-            player.Zone, player.PlayerId, events);
-        CaseBoard.CompleteMilestone(state, MilestoneId.SchoolFairFinale, player.PlayerId, events);
-        state.Money += 150;
-        pages.Add("Viper Crane dashes through the funhouse mirrors - straight into Uncle Lou's runaway confetti cannon and Rocco's textbook clothesline!");
-        pages.Add("Chief Harriet Vance's solid-brass Mayor's Star Badge lands squarely in your hand while Danny snaps the front-page photo!");
-        pages.Add("ACT 1 COMPLETE! Willow Creek Boarding High is safe. Feel free to keep exploring, training, and hanging out - Act 2 (Harbourview Academy) awaits!");
     }
 
     private static bool SpendStamina(GameState state, PlayerState player, float cost, List<SimSoundEvent> events)
@@ -920,7 +932,7 @@ public static class RpgSimulation
         events.Add(SimSoundEvent.Sleep);
     }
 
-    private static void OpenDialogue(GameState state, int playerId, string speaker, string role, int portraitRow, List<string> pages)
+    public static void OpenDialogue(GameState state, int playerId, string speaker, string role, int portraitRow, List<string> pages)
     {
         state.ActiveDialogueByPlayer[playerId] = new DialogueState
         {
@@ -932,7 +944,7 @@ public static class RpgSimulation
         };
     }
 
-    private static void AddCallout(GameState state, ZoneId zone, float x, float y, string text, string colorHex)
+    public static void AddCallout(GameState state, ZoneId zone, float x, float y, string text, string colorHex)
     {
         state.Callouts.Add(new FloatingCallout
         {

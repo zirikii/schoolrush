@@ -65,6 +65,11 @@ public sealed class NetMessage
     public bool? Interact { get; set; }
     public bool? Action { get; set; }
     public bool? Dodge { get; set; }
+    public bool? LightAttack { get; set; }
+    public bool? HeavyAttack { get; set; }
+    public bool? Block { get; set; }
+    public bool? Gadget { get; set; }
+    public int? HotbarSelect { get; set; }
     public RpgSnapshot? Snapshot { get; set; }
 
     public RpgInputState ToInput() => new(
@@ -75,7 +80,12 @@ public sealed class NetMessage
         Sprint == true,
         Interact == true,
         Action == true,
-        Dodge == true);
+        Dodge == true,
+        LightAttack == true,
+        HeavyAttack == true,
+        Block == true,
+        Gadget == true,
+        HotbarSelect ?? -1);
 
     public static NetMessage FromInput(int playerId, RpgInputState input) => new()
     {
@@ -88,7 +98,12 @@ public sealed class NetMessage
         Sprint = input.Sprint,
         Interact = input.InteractPressed,
         Action = input.ActionPressed,
-        Dodge = input.DodgePressed
+        Dodge = input.DodgePressed,
+        LightAttack = input.LightAttackPressed,
+        HeavyAttack = input.HeavyAttackPressed,
+        Block = input.BlockHeld,
+        Gadget = input.GadgetPressed,
+        HotbarSelect = input.HotbarSelect >= 0 ? input.HotbarSelect : null
     };
 }
 
@@ -114,6 +129,9 @@ public sealed class RpgSnapshot
     public int ZoneTransitionCounter { get; set; }
     public List<FloatingCallout> Callouts { get; set; } = [];
     public DialogueState? GuestDialogue { get; set; }
+    public string? ActiveEncounterId { get; set; }
+    public CombatState? Combat { get; set; }
+    public Act1VictorySummary? Act1Victory { get; set; }
 
     public static RpgSnapshot Pack(GameState state) => new()
     {
@@ -132,7 +150,10 @@ public sealed class RpgSnapshot
         ToastTimer = state.ToastTimer,
         ZoneTransitionCounter = state.ZoneTransitionCounter,
         Callouts = state.Callouts,
-        GuestDialogue = RpgSimulation.GetDialogue(state, 1)
+        GuestDialogue = RpgSimulation.GetDialogue(state, 1),
+        ActiveEncounterId = state.ActiveEncounterId,
+        Combat = state.Combat,
+        Act1Victory = state.Act1Victory
     };
 
     public void ApplyToGuest(GameState state)
@@ -153,5 +174,8 @@ public sealed class RpgSnapshot
         state.ZoneTransitionCounter = ZoneTransitionCounter;
         state.Callouts = Callouts;
         state.ActiveDialogueByPlayer[1] = GuestDialogue;
+        state.ActiveEncounterId = ActiveEncounterId;
+        state.Combat = Combat;
+        state.Act1Victory = Act1Victory;
     }
 }

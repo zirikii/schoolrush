@@ -5,12 +5,14 @@ namespace SchoolRush;
 public sealed class LaunchOptions
 {
     public string? CaptureDir { get; init; }
+    public string? CaptureCombatDir { get; init; }
     public bool Mute { get; init; }
     public float CaptureViewScale { get; init; } = 1f;
 
     public static LaunchOptions Parse(string[] args)
     {
         string? capture = null;
+        string? captureCombat = null;
         var mute = false;
         var viewScale = 1f;
         for (var i = 0; i < args.Length; i++)
@@ -19,6 +21,9 @@ public sealed class LaunchOptions
             {
                 case "--capture" when i + 1 < args.Length:
                     capture = args[++i];
+                    break;
+                case "--capture-combat" when i + 1 < args.Length:
+                    captureCombat = args[++i];
                     break;
                 case "--view-scale" when i + 1 < args.Length:
                     if (float.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
@@ -31,6 +36,12 @@ public sealed class LaunchOptions
                     break;
             }
         }
-        return new LaunchOptions { CaptureDir = capture, Mute = mute, CaptureViewScale = viewScale };
+        return new LaunchOptions
+        {
+            CaptureDir = capture,
+            CaptureCombatDir = captureCombat,
+            Mute = mute,
+            CaptureViewScale = viewScale
+        };
     }
 }
