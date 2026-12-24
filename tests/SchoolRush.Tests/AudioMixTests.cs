@@ -17,7 +17,9 @@ public class AudioMixTests
             [ZoneId.Courtyard] = MusicTrack.CampusDay,
             [ZoneId.SchoolFairMaze] = MusicTrack.CampusDay,
             [ZoneId.Rooftop] = MusicTrack.StealthInvestigation,
-            [ZoneId.GangHangout] = MusicTrack.StealthInvestigation
+            [ZoneId.GangHangout] = MusicTrack.StealthInvestigation,
+            [ZoneId.CivicDay] = MusicTrack.ClassroomStudy,
+            [ZoneId.SchoolGate] = MusicTrack.ClassroomStudy
         };
         var state = Campaign();
         foreach (var zone in Enum.GetValues<ZoneId>())

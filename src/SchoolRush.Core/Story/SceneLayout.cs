@@ -49,7 +49,7 @@ public static class SceneLayout
 
     /// <summary>On a call the toast lies on the Chief's desk, so it does not cover her face.</summary>
     public static UiRect Toast(SceneBackdrop backdrop) =>
-        new(Width / 2 - 270, backdrop == SceneBackdrop.VideoCall ? CallScreen.Bottom - 39 : 250, 540, 38);
+        new(Width / 2 - 270, backdrop == SceneBackdrop.VideoCall ? CallScreen.Bottom - 39 : 264, 540, 38);
 
     public static UiRect CallScreen => new(290, 60, 1020, 680);
 

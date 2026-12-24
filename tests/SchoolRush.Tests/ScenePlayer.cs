@@ -9,7 +9,7 @@ public sealed class ScenePlayer(GameState state)
 
     private int _ticks;
 
-    /// <summary>Which answer to give, by scene and by how many choices it has asked before.</summary>
+    /// <summary>Which answer to give. Past the end means the last one.</summary>
     public Func<DialogueState, int> Pick { get; init; } = _ => 0;
 
     /// <summary>What everyone who is not leading holds down.</summary>
@@ -55,7 +55,7 @@ public sealed class ScenePlayer(GameState state)
     private RpgInputState Answer(DialogueState line)
     {
         var press = _ticks % 12 == 0;
-        return line.Choices.Count > 0 ? new RpgInputState(HotbarSelect: press ? Pick(line) : -1) : new RpgInputState(InteractPressed: press);
+        return line.Choices.Count > 0 ? new RpgInputState(HotbarSelect: press ? Math.Min(Pick(line), line.Choices.Count - 1) : -1) : new RpgInputState(InteractPressed: press);
     }
 
     private RpgInputState Walk(SceneState scene)

@@ -97,7 +97,8 @@ public static class SceneDirector
         var beat = Current(scene);
         if (!Applies(state, beat)) return true;
         if (!scene.BeatEntered) Enter(stage, beat);
-        var lead = inputs.GetValueOrDefault(scene.LeaderId);
+        // The zero value of an input would press hotbar key 1, which is an answer here.
+        var lead = inputs.TryGetValue(scene.LeaderId, out var input) ? input : new RpgInputState(HotbarSelect: -1);
 
         switch (beat)
         {

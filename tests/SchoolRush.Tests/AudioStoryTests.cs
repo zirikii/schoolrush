@@ -36,10 +36,10 @@ public class AudioStoryTests
         var ear = new Listener(state, isNew: false);
         TalkTo(state, NpcId.UncleLou);
         Assert.Equal([VoiceLine.LouBriefing], ear.Wait(0.5f));
-        RpgSimulation.Interact(state, 0, []);
+        var scene = new ScenePlayer(state);
+        Assert.True(scene.PlayUntil(s => RpgSimulation.GetDialogue(s, 0)?.Voice == VoiceLine.LouCase));
         Assert.Equal([VoiceLine.LouCase], ear.Wait(0.5f));
-        RpgSimulation.Interact(state, 0, []);
-        RpgSimulation.Interact(state, 0, []);
+        Assert.True(scene.PlayScene(SceneId.PelicanBriefing));
         Assert.Empty(ear.Wait(12f));
 
         TalkTo(state, NpcId.UncleLou);
@@ -161,7 +161,7 @@ public class AudioStoryTests
         TalkTo(host, NpcId.UncleLou, playerId: 1);
         Sync(host, guest, []);
         Assert.Equal([VoiceLine.LouBriefing], ear.Wait(4f));
-        host.ActiveDialogueByPlayer.Clear();
+        Assert.True(new ScenePlayer(host).PlayScene(SceneId.PelicanBriefing));
 
         host.GetPlayer(1).Zone = ZoneId.Rooftop;
         CombatSystem.StartEncounter(host, CombatEncounterId.RooftopShowdown, 0, []);
@@ -213,7 +213,9 @@ public class AudioStoryTests
         Assert.Contains(SimSoundEvent.Error, heard);
         Assert.Equal(hallway.Id, state.LocalPlayer.Zone);
         heard.UnionWith(TalkTo(state, NpcId.UncleLou));
-        RpgSimulation.Interact(state, 0, events);
+        var briefing = new ScenePlayer(state);
+        Assert.True(briefing.PlayScene(SceneId.PelicanBriefing));
+        heard.UnionWith(briefing.Events);
         RpgSimulation.Sleep(state, 0, events);
         SuspicionSystem.Add(state, 200f, "test", events);
 
@@ -314,6 +316,7 @@ public class AudioStoryTests
         var player = state.GetPlayer(playerId);
         (player.Zone, player.WorldX, player.WorldY, player.Facing) = (npc.Zone, npc.WorldX, npc.WorldY + 0.8f, Direction.N);
         RpgSimulation.Interact(state, playerId, events);
+        if (state.Scene != null) events.AddRange(Step(state, default));
         Assert.Equal(npc.Name, RpgSimulation.GetDialogue(state, playerId)?.Speaker ?? "nobody");
         return events;
     }
