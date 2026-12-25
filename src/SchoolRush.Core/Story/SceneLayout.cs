@@ -48,6 +48,9 @@ public static class SceneLayout
     /// <summary>A photo held up above the talk, clear of its answers.</summary>
     public static UiRect Photo => new(960, 104, 400, 432);
 
+    /// <summary>The goodbye photo fills the screen above the talk.</summary>
+    public static UiRect GroupPhoto => new(Width / 2 - 500, 44, 1000, 640);
+
     public static UiRect CallScreen => new(290, 34, 1020, 644);
 
     /// <summary>The Chief sits to the left of the picture, because the answers come up on the right.</summary>

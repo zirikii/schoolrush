@@ -16,7 +16,9 @@ public static class WorldCamera
         // Lifts the room so its bottom row clears the editor bar.
         if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) return (x, -18f);
         var y = Along(player.WorldY, zone.Height, Constants.LogicalHeight);
-        return (x, IsTalkingTime(state) ? Math.Max(y, LiftFor(state, player)) : y);
+        if (IsTalkingTime(state)) return (x, Math.Max(y, LiftFor(state, player)));
+        if (CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)) return (x, Math.Max(y, LiftAbove(DialogueLayout.FightClearAbove, player.WorldY)));
+        return (x, y);
     }
 
     /// <summary>
@@ -35,8 +37,10 @@ public static class WorldCamera
         var lowest = people
             .Where(p => CombatSystem.Hypot(p.X - player.WorldX, p.Y - player.WorldY) < WithinEarshot)
             .Select(p => p.Y).Append(player.WorldY).Max();
-        return lowest * WorldGeometry.Tile + NameBelowFeet - (float)DialogueLayout.ClearAbove / Constants.DefaultZoom;
+        return LiftAbove(DialogueLayout.ClearAbove, lowest);
     }
+
+    private static float LiftAbove(int line, float worldY) => worldY * WorldGeometry.Tile + NameBelowFeet - (float)line / Constants.DefaultZoom;
 
     private static float Along(float at, int tiles, int view)
     {

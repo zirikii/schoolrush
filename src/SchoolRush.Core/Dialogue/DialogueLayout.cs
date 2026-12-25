@@ -38,6 +38,9 @@ public static class DialogueLayout
     /// <summary>The panel for something said in the middle of a fight. The gadget hotbar keeps its place to the right of it.</summary>
     public static UiRect RemarkPanel => new(Left, Bottom - 132, Width - CombatHotbar.W - 14, 132);
 
+    /// <summary>The top of what a remark covers, name included. A fight stays above this line whether or not anyone is talking.</summary>
+    public static int FightClearAbove => RemarkPanel.Y - PlateOverhang;
+
     public static UiRect CombatHotbar
     {
         get

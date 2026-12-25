@@ -866,8 +866,8 @@ public sealed class SchoolRushGame : Game
             Left: InputMap.Down(keys, _settings, GameAction.MoveLeft) || pad.ThumbSticks.Left.X < -0.4f || pad.DPad.Left == ButtonState.Pressed,
             Right: InputMap.Down(keys, _settings, GameAction.MoveRight) || pad.ThumbSticks.Left.X > 0.4f || pad.DPad.Right == ButtonState.Pressed,
             Sprint: InputMap.Down(keys, _settings, GameAction.Dash) || pad.Buttons.B == ButtonState.Pressed,
-            InteractPressed: clicksOn || !inCombat && (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released))
-                || (inCombat && Pressed(keys, Keys.E)),
+            InteractPressed: clicksOn || (inCombat ? Pressed(keys, Keys.E) : InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact))
+                || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released),
             ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz),
             DodgePressed: (inCombat && (Pressed(keys, Keys.Space) || (pad.Buttons.B == ButtonState.Pressed && _prevPad.Buttons.B == ButtonState.Released)))
                 || Pressed(keys, Keys.LeftShift),
@@ -1080,10 +1080,7 @@ public sealed class SchoolRushGame : Game
         // Scene 5 (15.2..17.2s): Act 1 Complete Victory Dossier!
         else if (t >= 15.2f && !_capture.StageTriggered(5))
         {
-            if (state.Combat != null)
-            {
-                foreach (var e in state.Combat.Enemies) e.Hp = 0f;
-            }
+            WinAndSkipTheGoodbyes(state, events);
         }
 
         RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input }, dt, events);
@@ -1424,20 +1421,26 @@ public sealed class SchoolRushGame : Game
         {
             if (!_capture.StageTriggered(8))
             {
-                if (state.Combat != null)
-                {
-                    state.Combat.HitStopTimer = 0f;
-                    foreach (var enemy in state.Combat.Enemies)
-                    {
-                        enemy.Hp = 0f;
-                    }
-                }
-                RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = default }, 0.05f, events);
+                WinAndSkipTheGoodbyes(state, events);
             }
         }
 
         SmoothCameraToLocalPlayer(dt);
         if (t > 21.8f) Exit();
+    }
+
+    private static void WinAndSkipTheGoodbyes(GameState state, List<SimSoundEvent> events)
+    {
+        if (state.Combat is not { } combat) return;
+        combat.HitStopTimer = 0f;
+        foreach (var enemy in combat.Enemies) enemy.Hp = 0f;
+        do
+        {
+            // Skipping stops at a choice, which has to be answered.
+            var isChoosing = RpgSimulation.GetDialogue(state, 0) is { Choices.Count: > 0 };
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(SkipPressed: !isChoosing, HotbarSelect: isChoosing ? 0 : -1) }, 0.05f, events);
+        }
+        while (state.Scene != null);
     }
 
     private sealed class CaptureDirector(string dir, CaptureMode mode)

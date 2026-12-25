@@ -32,15 +32,15 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
         }
         if (covered) return;
 
+        if (scene.Photo != ScenePhoto.None) DrawPhoto(state, scene.Photo);
         if (RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId)) panel.DrawTalk(state, settings, talk, mouseX, mouseY, time);
         else if (SceneDirector.RhythmMarker(state) is { } marker) DrawRhythm(scene, settings, marker);
         else if (scene.Goal != null) DrawGoal(scene, settings, SceneLayout.GoalSitsLow(state));
         else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
-        if (scene.Photo != ScenePhoto.None) DrawPhoto(scene.Photo, SceneLayout.Photo);
         if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
-        if (state.ToastMessage is { } toast) DrawCard(SceneLayout.Toast(scene.Backdrop), UiSkin.Trim(toast, SceneLayout.ToastChars));
+        if (state.ToastMessage is { } toast && scene.Photo != ScenePhoto.Group) DrawCard(SceneLayout.Toast(scene.Backdrop), UiSkin.Trim(toast, SceneLayout.ToastChars));
         if (CanSkip(state, settings)) DrawCard(SceneLayout.SkipHint, SceneLayout.SkipText);
     }
 
@@ -67,9 +67,15 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
     }
 
     /// <summary>A print held up for the players, put together from the same pictures the scenes themselves use.</summary>
-    private void DrawPhoto(ScenePhoto photo, UiRect card)
+    private void DrawPhoto(GameState state, ScenePhoto photo)
     {
         const int edge = 20;
+        if (photo == ScenePhoto.Group)
+        {
+            DrawGroupPhoto(state);
+            return;
+        }
+        var card = SceneLayout.Photo;
         var picture = new UiRect(card.X + edge, card.Y + edge, card.W - edge * 2, card.W - edge * 2 - 16);
         skin.Fill(card.X + 8, card.Y + 10, card.W, card.H, UiSkin.Ink * 0.35f);
         skin.Fill(card.Inset(-3), UiSkin.Ink);
@@ -81,7 +87,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
         string note;
         switch (photo)
         {
-            case ScenePhoto.None:
+            case ScenePhoto.None or ScenePhoto.Group:
                 return;
             case ScenePhoto.Thumb:
                 skin.Fill(picture.X + 96, picture.Y + 60, 264, picture.H - 60, new Color(226, 158, 122));
@@ -127,6 +133,42 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
                 throw new ArgumentOutOfRangeException(nameof(photo), photo, null);
         }
         skin.Text(note, card.CenterX - UiSkin.TextWidth(note, 2) / 2, picture.Bottom + 22, 2, UiSkin.Ink);
+    }
+
+    /// <summary>
+    /// Everybody at the front gate, on the same evening picture the scene itself is set in, three times the size. The
+    /// players look the way they really look.
+    /// </summary>
+    private void DrawGroupPhoto(GameState state)
+    {
+        const int edge = 22, scale = 4, note = 58;
+        var card = SceneLayout.GroupPhoto;
+        var picture = new UiRect(card.X + edge, card.Y + edge, card.W - edge * 2, card.H - edge - note);
+        skin.Fill(skin.View.Covered, UiSkin.Ink * 0.55f);
+        skin.Fill(card.X + 10, card.Y + 12, card.W, card.H, UiSkin.Ink * 0.4f);
+        skin.Fill(card.Inset(-3), UiSkin.Ink);
+        skin.Fill(card, new Color(250, 246, 234));
+        skin.GateView(picture);
+
+        foreach (var person in GroupPhoto.LineUp(state).OrderBy(p => p.Row))
+        {
+            var facing = person.Facing;
+            var size = person.Key == SceneCast.FirstYear ? scale - 1 : scale;
+            var (w, h) = (WorldGeometry.ActorWidth * size, WorldGeometry.ActorHeight * size);
+            var x = picture.CenterX + (int)(person.X * (picture.W / 2 - w / 2)) - w / 2;
+            var y = picture.Bottom - 16 - h - (2 - person.Row) * 54;
+            var sheet = person.Player is { } id ? players.Sheet(id) : players.SheetOf(SceneCast.Get(person.Key).Look);
+            skin.Fill(x + 7 * size, y + h - 5 * size, 18 * size, 4 * size, UiSkin.Ink * 0.28f);
+            if (person.Running)
+                for (var trail = 3; trail > 0; trail--) skin.Image(sheet.Texture, sheet.WalkFrame(facing, 3), x + (facing == Direction.E ? -1 : 1) * trail * 9, y, size, Color.White * 0.16f);
+            skin.Image(sheet.Texture, sheet.WalkFrame(facing, person.Running ? 3 : 0), x, y, size, Color.White);
+            if (person.Close) skin.Heart(x + w / 2 - 12, y - 14, true, 2);
+        }
+        // The low sun comes in from the left and lands on everyone.
+        for (var i = 0; i < 6; i++) skin.Fill(picture.X, picture.Y, picture.W * (6 - i) / 9, picture.H, new Color(255, 190, 96) * 0.035f);
+        skin.Stroke(picture, UiSkin.Ink * 0.5f);
+        var caption = GroupPhoto.Caption(state);
+        skin.Text(caption, card.CenterX - UiSkin.TextWidth(caption, 2) / 2, picture.Bottom + 20, 2, UiSkin.Ink);
     }
 
     private void DrawCard(UiRect card, string text)

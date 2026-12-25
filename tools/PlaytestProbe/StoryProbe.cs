@@ -13,18 +13,8 @@ internal sealed class StoryProbe : Game
 {
     private readonly string _folder;
     private readonly ScreenView _view;
-    private readonly GameSettings _settings = new();
     private readonly Conversation _conversation = new();
-    private SpriteBatch _batch = null!;
-    private PlayerSprites _players = null!;
-    private UiSkin _skin = null!;
-    private ZoneRenderer _zones = null!;
-    private CombatRenderer _combat = null!;
-    private MinigameOverlay _overlay = null!;
-    private RpgHud _hud = null!;
-    // The graphics card only frees a picture between frames, and this whole run is one frame, so every shot reuses these.
-    private RenderTarget2D _world = null!;
-    private RenderTarget2D _window = null!;
+    private ScreenPainter _painter = null!;
 
     public StoryProbe(string folder, int width, int height)
     {
@@ -32,23 +22,11 @@ internal sealed class StoryProbe : Game
         _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 320, PreferredBackBufferHeight = 240, GraphicsProfile = GraphicsProfile.HiDef };
     }
 
-    protected override void LoadContent()
-    {
-        _batch = new SpriteBatch(GraphicsDevice);
-        var art = new ContentBank(GraphicsDevice);
-        _players = new PlayerSprites(GraphicsDevice, art);
-        _skin = new UiSkin(_batch, art, _players) { View = _view };
-        _zones = new ZoneRenderer(_batch, art, _players);
-        _combat = new CombatRenderer(_batch, art, _skin);
-        _overlay = new MinigameOverlay(_batch, art, _skin, new CustomizerScreen(GraphicsDevice, art, _skin, _players));
-        _hud = new RpgHud(_skin, _players);
-        _world = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
-        _window = new RenderTarget2D(GraphicsDevice, _view.WindowW, _view.WindowH);
-    }
+    protected override void LoadContent() => _painter = new ScreenPainter(GraphicsDevice, _view);
 
     protected override void Update(GameTime gameTime)
     {
-        foreach (var scene in Enum.GetValues<SceneId>()) _settings.SeenScenes.Add(scene);
+        foreach (var scene in Enum.GetValues<SceneId>()) _painter.Settings.SeenScenes.Add(scene);
         for (var pick = 0; pick < 3; pick++) PlayTheScenes($"answer{pick + 1}", MultiplayerMode.Solo, pick);
         PlayTheScenes("coop-caught", MultiplayerMode.Host, 1, careless: true);
         Exit();
@@ -133,6 +111,28 @@ internal sealed class StoryProbe : Game
             Play($"{name}-{part}", state, pick);
         }
         Save($"{name}-o-after", state);
+        PlayTheFair(name, state, pick);
+    }
+
+    /// <summary>The evening before the fair, the fair, all three rounds with Viper, and the goodbyes.</summary>
+    private void PlayTheFair(string name, GameState state, int pick)
+    {
+        SceneDirector.Start(state, SceneId.SettingUp, 0);
+        Play($"{name}-p-lanterns", state, pick);
+        SceneDirector.Start(state, SceneId.FairOpens, 0);
+        Play($"{name}-q-fair", state, pick);
+        for (var i = 0; state.Combat is { Active: true, Fair: { } fair } combat; i++)
+        {
+            var viper = combat.Enemies.First(e => e.IsBoss);
+            state.LocalPlayer.Hp = state.LocalPlayer.MaxHp;
+            if (i % 600 == 599) viper.Hp = MathF.Max(0f, FairRounds.MinimumHealth(combat, viper));
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(Up: i < 60, Left: i % 180 is > 20 and < 30, Right: i % 180 is > 110 and < 120, InteractPressed: i % 200 == 150, LightAttackPressed: i % 14 == 0, HotbarSelect: -1) }, ScenePlayer.TickSeconds, []);
+            if (i % 60 == 40) Save($"{name}-r-rounds-{i / 60:000}-round{fair.Round + 1}", state);
+        }
+        Play($"{name}-s-goodbyes", state, pick);
+        Save($"{name}-t-summary", state);
+        RpgSimulation.DismissAct1Victory(state);
+        Save($"{name}-u-after", state);
     }
 
     /// <summary>Plays a scene that can be put off, and if this answer does, plays it again with the first one.</summary>
@@ -196,29 +196,11 @@ internal sealed class StoryProbe : Game
 
     private void Save(string name, GameState state)
     {
-        foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
-        var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
-        var (camX, camY) = WorldCamera.Target(state);
         _conversation.Update(state, 1f / 60f);
         _conversation.Finish();
-
-        GraphicsDevice.SetRenderTarget(_world);
-        GraphicsDevice.Clear(Color.Black);
-        _batch.Begin(samplerState: SamplerState.PointClamp);
-        _zones.DrawZone(state, zone, camX, camY, 1f, null, _overlay, _combat);
-        _batch.End();
-
-        GraphicsDevice.SetRenderTarget(_window);
-        GraphicsDevice.Clear(new Color(44, 28, 18));
-        var fit = Matrix.CreateScale(_view.Scale) * Matrix.CreateTranslation(_view.OffsetX, _view.OffsetY, 0f);
-        _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: fit);
-        _batch.Draw(_world, new Rectangle(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight), Color.White);
-        var busy = SchoolLifeSystems.HasActiveSession(state, 0);
-        _hud.DrawWorldChrome(state, _settings, _conversation, null, 0, 0, busy, 1f, _combat);
-        if (busy) _overlay.DrawOverlay(state, 0, 0, 1f);
-        _batch.End();
-        GraphicsDevice.SetRenderTarget(null);
+        var (cameraX, cameraY) = WorldCamera.Target(state);
+        _painter.Paint(state, _conversation, cameraX, cameraY, 1f);
         using var file = File.Create(Path.Combine(_folder, name + ".png"));
-        _window.SaveAsPng(file, _window.Width, _window.Height);
+        _painter.Picture.SaveAsPng(file, _painter.Picture.Width, _painter.Picture.Height);
     }
 }

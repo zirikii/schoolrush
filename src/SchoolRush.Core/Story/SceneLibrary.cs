@@ -50,7 +50,12 @@ public static partial class SceneLibrary
         [SceneId.ViperGetsAway] = ViperGetsAway(),
         [SceneId.DannyFindsTheBadge] = DannyFindsTheBadge(),
         [SceneId.EmptySeat] = EmptySeat(),
-        [SceneId.FullBench] = FullBench()
+        [SceneId.FullBench] = FullBench(),
+        [SceneId.SettingUp] = SettingUp(),
+        [SceneId.LanternNight] = LanternNight(),
+        [SceneId.FairOpens] = FairOpens(),
+        [SceneId.VipersShow] = VipersShow(),
+        [SceneId.Goodbyes] = Goodbyes()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];

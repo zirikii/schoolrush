@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SchoolRush\SchoolRush.csproj" />
     <Compile Include="..\..\tests\SchoolRush.Tests\ScenePlayer.cs" />
+    <Compile Include="..\..\tests\SchoolRush.Tests\FairFighter.cs" />
   </ItemGroup>
 </Project>

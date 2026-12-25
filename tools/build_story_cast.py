@@ -375,6 +375,49 @@ def empty_case():
     return im
 
 
+def full_case():
+    """The same velvet box, with the star back where the dent was."""
+    im = empty_case()
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((12, 38, 51, 54), 3, fill=(156, 44, 66, 255), outline=(92, 26, 44, 255))
+    d.rectangle((15, 40, 48, 41), fill=(192, 72, 92, 255))
+    im.alpha_composite(icons.crop((0, 16, 32, 48)).resize((22, 22), Image.LANCZOS).point(lambda v: v), (21, 34))
+    out = Image.new("RGBA", (64, 64))
+    for y in range(64):
+        for x in range(64):
+            p = im.getpixel((x, y))
+            if p[3] > 128:
+                out.putpixel((x, y), p[:3] + (255,))
+    return out
+
+
+def lantern(paper):
+    """A round paper lantern on its loop, five shades of paper from the lit middle to the ribs. It hangs from (32, 40)."""
+    im = Image.new("RGBA", (64, 64))
+    d = ImageDraw.Draw(im)
+    deep, dark, mid, light, core = paper
+    d.line((32, 40, 32, 43), fill=INK)
+    d.ellipse((23, 44, 40, 59), fill=deep, outline=INK)
+    d.ellipse((24, 45, 39, 58), fill=dark)
+    d.ellipse((25, 46, 38, 57), fill=mid)
+    d.ellipse((27, 47, 36, 56), fill=light)
+    d.ellipse((29, 49, 34, 54), fill=core)
+    for x0, x1, y in ((27, 36, 47), (25, 38, 50), (25, 38, 53), (27, 36, 56)):
+        for x in range(x0, x1 + 1):
+            p = im.getpixel((x, y))
+            im.putpixel((x, y), dark if p in (mid, dark) else mid if p == light else light)
+    d.rectangle((28, 43, 35, 44), fill=GOLD_DARK, outline=INK)
+    d.rectangle((29, 59, 34, 60), fill=GOLD_DARK, outline=INK)
+    d.line((31, 61, 31, 62), fill=deep)
+    d.line((32, 61, 32, 63), fill=dark)
+    return im
+
+
+AMBER = ((158, 66, 28, 255), (206, 98, 36, 255), (240, 150, 56, 255), (252, 204, 104, 255), (255, 244, 196, 255))
+ROSE = ((122, 30, 46, 255), (170, 48, 60, 255), (218, 84, 80, 255), (246, 146, 118, 255), (255, 226, 190, 255))
+UNLIT = ((84, 58, 52, 255), (112, 80, 66, 255), (140, 104, 82, 255), (160, 124, 98, 255), (174, 140, 112, 255))
+
+
 def police_badge():
     """A detective's wallet, open on the floor."""
     im = Image.new("RGBA", (64, 64))
@@ -484,7 +527,7 @@ rows = [
     lambda i: child(i, 4),
 ]
 pieces = [badge_stand(True), badge_stand(False), fallen_mascot(), trunk(), chalk(*CHALK_ARROW), chalk(*CHALK_SNAKE), chalk(*CHALK_TALLY),
-          empty_case(), police_badge(), lost_tuba_case()]
+          empty_case(), police_badge(), lost_tuba_case(), lantern(AMBER), lantern(ROSE), lantern(UNLIT), full_case()]
 crew = [(5, 7, bruiser), (4, 8, enforcer), (1, 17, lieutenant)]
 FIGHTING = 20
 

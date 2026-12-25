@@ -363,15 +363,17 @@ public sealed class DialogueTests
                 if (combat.Rounds != null && i % 600 == 599) combat.Enemies[0].Hp = RooftopRounds.MinimumHealth(combat, combat.Enemies[0]);
                 RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(LightAttackPressed: i % 14 == 0, HotbarSelect: -1) }, Tick, []);
                 foreach (var remark in combat.Remarks)
-                {
-                    if (!heard.Add(remark.Text)) continue;
-                    Assert.True(DialogueLayout.Wrap(remark.Text, DialogueLayout.RemarkChars).Count <= DialogueLayout.RemarkLines, remark.Text);
-                    Assert.DoesNotContain("\"", remark.Text, StringComparison.Ordinal);
-                    SceneCast.Get(remark.Who);
-                }
+                    if (heard.Add(remark.Text)) AssertFits(remark);
             }
         }
         Assert.True(heard.Count >= 10, string.Join(" / ", heard));
+    }
+
+    internal static void AssertFits(CombatRemark remark)
+    {
+        Assert.True(DialogueLayout.Wrap(remark.Text, DialogueLayout.RemarkChars).Count <= DialogueLayout.RemarkLines, remark.Text);
+        Assert.DoesNotContain("\"", remark.Text, StringComparison.Ordinal);
+        SceneCast.Get(remark.Who);
     }
 
     [Fact]

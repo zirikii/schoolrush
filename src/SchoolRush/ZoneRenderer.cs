@@ -18,6 +18,7 @@ public sealed class ZoneRenderer
     private readonly ContentBank _art;
     private readonly PlayerSprites _players;
     private readonly List<(string Text, int CenterX, int Y, Color Color)> _nameplates = [];
+    private Texture2D? _glow;
 
     public ZoneRenderer(SpriteBatch batch, ContentBank art, PlayerSprites players)
     {
@@ -43,7 +44,7 @@ public sealed class ZoneRenderer
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy, state.Clock.Hour >= NightHour);
         if (zone.Id == ZoneId.ClassroomsHallway) DrawFairPosters(state, ox, oy);
-        DrawPortals(state, zone, ox, oy, time);
+        if (state.Scene == null) DrawPortals(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
         _nameplates.Clear();
@@ -169,7 +170,7 @@ public sealed class ZoneRenderer
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
         foreach (var entry in draws) entry.Draw();
-        foreach (var plate in _nameplates) DrawNameplate(plate.Text, plate.CenterX, plate.Y, plate.Color);
+        DrawNameplates();
 
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
@@ -199,6 +200,7 @@ public sealed class ZoneRenderer
 
         DrawCallouts(state, zone.Id, ox, oy);
         DrawTimeOfDayTint(state, zone, ox, oy);
+        DrawLanterns(state, zone.Id, ox, oy, time, people);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
@@ -862,6 +864,98 @@ public sealed class ZoneRenderer
         _batch.Draw(_art.Act1Story, new Rectangle(ox + foot.CenterX - size / 2, oy + foot.Bottom - size, size, size), new Rectangle((int)piece * size, SetPieceRow * WorldGeometry.ActorHeight, size, size), Color.White);
     }
 
+    /// <summary>
+    /// The lanterns hang above everyone, and their light goes on after the evening has been painted over the ground, so
+    /// they push it back: a halo around each one and a pool on the ground below. A lantern in front of someone's face or
+    /// name thins out until they have gone by.
+    /// </summary>
+    private void DrawLanterns(GameState state, ZoneId zone, int ox, int oy, float time, List<(float X, float Y)> people)
+    {
+        const int cell = 64;
+        var strength = state.Clock.Hour >= NightHour ? 1f : state.Clock.Hour >= 17 ? 0.55f : 0.12f;
+        // The strings on the roof hang close together, and all that light at once would bleach whoever is under it.
+        if (zone == ZoneId.Rooftop) strength *= 0.5f;
+        if (state.Combat is { Active: true } fight && fight.Zone == zone) people = [.. people, .. fight.Enemies.Where(e => e.Hp > 0f).Select(e => (e.WorldX, e.WorldY))];
+        var number = 0;
+        foreach (var line in LanternStrings.For(zone, state))
+        {
+            const int links = 28;
+            for (var i = 0; i < links; i++)
+            {
+                var (from, to) = (line.At(i / (float)links), line.At((i + 1f) / links));
+                DrawCord(ox + (int)(from.X * T), oy + (int)(from.Y * T), ox + (int)(to.X * T), oy + (int)(to.Y * T));
+            }
+            foreach (var at in line.Hanging())
+            {
+                number++;
+                var sway = MathF.Sin(time * 1.1f + number * 1.7f) * 1.5f;
+                var (x, y) = (ox + (int)MathF.Round(at.X * T + sway), oy + (int)MathF.Round(at.Y * T));
+                var rose = number % 3 == 0;
+                if (line.Lit)
+                {
+                    var flicker = 0.92f + 0.08f * MathF.Sin(time * 3.1f + number * 2.3f);
+                    var light = rose ? new Color(255, 104, 62, 0) : new Color(255, 146, 52, 0);
+                    Glow(x, y + 12, 104, 104, light * (0.36f * strength * flicker));
+                    Glow(x, y + 62, 150, 62, light * (0.20f * strength * flicker));
+                }
+                var piece = !line.Lit ? SetPiece.LanternDark : rose ? SetPiece.LanternRose : SetPiece.LanternAmber;
+                _batch.Draw(_art.Act1Story, new Rectangle(x - cell / 2, y - 40, cell, cell), new Rectangle((int)piece * cell, SetPieceRow * WorldGeometry.ActorHeight, cell, cell), Color.White * LanternAlpha(at, people));
+            }
+        }
+    }
+
+    private static float LanternAlpha(ScenePoint at, List<(float X, float Y)> people)
+    {
+        const float faint = 0.22f, edge = 0.35f;
+        var clear = 1f;
+        foreach (var (x, y) in people)
+        {
+            // How far the lantern is outside the box from the top of the head to the bottom of the name, in tiles.
+            var sideways = MathF.Max(0f, MathF.Abs(at.X - x) - 0.7f);
+            var upright = MathF.Max(0f, MathF.Max(y - 1.7f - at.Y, at.Y - (y + 1f)));
+            clear = MathF.Min(clear, MathF.Max(sideways, upright) / edge);
+        }
+        return faint + (1f - faint) * clear;
+    }
+
+    private void DrawCord(int x0, int y0, int x1, int y1)
+    {
+        var steps = Math.Max(1, Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)));
+        for (var i = 0; i < steps; i++) Fill(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, 1, 1, new Color(46, 28, 24));
+    }
+
+    private void Glow(int cx, int cy, int w, int h, Color light) =>
+        _batch.Draw(_glow ??= PaintGlow(_batch.GraphicsDevice), new Rectangle(cx - w / 2, cy - h / 2, w, h), light);
+
+    /// <summary>A round light in steps, with the edges between them dithered like the rest of the art.</summary>
+    private static Texture2D PaintGlow(GraphicsDevice device)
+    {
+        const int size = 52, steps = 7;
+        int[] dither = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        var pixels = new Color[size * size];
+        for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var away = CombatSystem.Hypot(x + 0.5f - size / 2f, y + 0.5f - size / 2f) / (size / 2f);
+                var level = MathF.Pow(Math.Clamp(1f - away, 0f, 1f), 1.5f) * steps;
+                pixels[y * size + x] = Color.White * (MathF.Floor(level + dither[y % 4 * 4 + x % 4] / 16f) / steps);
+            }
+        var texture = new Texture2D(device, size, size);
+        texture.SetData(pixels);
+        return texture;
+    }
+
+    /// <summary>One drop of something wet, up and over.</summary>
+    private void DrawSplash(SceneEffect effect, float life, int ox, int oy)
+    {
+        var x = ox + (int)MathF.Round(effect.X * T + (effect.X % 1f - 0.5f) * 60f * life);
+        var y = oy + (int)MathF.Round(effect.Y * T - MathF.Sin(life * MathF.PI) * 44f);
+        var fade = Math.Min(1f, (1f - life) * 3f);
+        Fill(x - 4, y - 6, 8, 11, new Color(70, 142, 190) * fade);
+        Fill(x - 3, y - 5, 6, 8, new Color(126, 200, 232) * fade);
+        Fill(x - 2, y - 4, 2, 3, new Color(236, 250, 255) * fade);
+    }
+
     /// <summary>Danny follows the player around, so he only has the mark where his next scene can start.</summary>
     private static bool IsDannyWaiting(GameState state, ZoneId here)
     {
@@ -880,6 +974,11 @@ public sealed class ZoneRenderer
             if (effect.Kind == SceneEffectKind.Note)
             {
                 DrawNote(effect, life, ox, oy);
+                continue;
+            }
+            if (effect.Kind == SceneEffectKind.Splash)
+            {
+                DrawSplash(effect, life, ox, oy);
                 continue;
             }
             if (effect.Kind == SceneEffectKind.Sponge)
@@ -935,6 +1034,26 @@ public sealed class ZoneRenderer
             Fill(x - 4 - grow, y + 4 - grow, 5 + grow * 2, 4 + grow * 2, color * fade);
             Fill(x - grow, y - 6 - grow, 2 + grow * 2, 12 + grow * 2, color * fade);
             Fill(x - grow, y - 6 - grow, 6 + grow * 2, 3 + grow * 2, color * fade);
+        }
+    }
+
+    /// <summary>Whoever stands further back keeps their name where it is, and a name that would run into it goes one line lower.</summary>
+    private void DrawNameplates()
+    {
+        const int line = 12, gap = 8;
+        var placed = new List<(int X, int Y, int W)>();
+        foreach (var (text, centerX, wanted, color) in _nameplates)
+        {
+            var (y, width) = (wanted, text.Length * 7 + gap);
+            for (var tries = 0; tries < 3; tries++)
+            {
+                var at = y;
+                var taken = placed.Where(p => Math.Abs(p.Y - at) < line && Math.Abs(p.X - centerX) * 2 < p.W + width).ToList();
+                if (taken.Count == 0) break;
+                y = taken.Max(p => p.Y) + line;
+            }
+            placed.Add((centerX, y, width));
+            DrawNameplate(text, centerX, y, color);
         }
     }
 

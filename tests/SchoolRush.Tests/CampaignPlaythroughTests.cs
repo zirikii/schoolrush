@@ -96,10 +96,19 @@ public sealed class CampaignPlaythroughTests
             player.Talk(NpcId.MsMercer);
             player.Go(ZoneId.Courtyard);
             player.Talk(NpcId.Danny);
-            SleepOnIt(player, state, MilestoneId.SchoolFairFinale);
+
+            Assert.Equal("Setting Up the Fair", StoryPlan.Next(state).Title);
+            player.Talk(NpcId.Nadia);
+            Assert.True(StoryPlan.Played(state, SceneId.LanternNight));
+            Assert.Equal((ZoneId.DormRoom, true), (state.LocalPlayer.Zone, StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale)));
+            player.Go(ZoneId.ClassroomsHallway);
             player.Go(ZoneId.Courtyard);
             player.Use("courtyard_fair_arch");
+            Assert.True(StoryPlan.Played(state, SceneId.FairOpens));
             player.Fight(CombatEncounterId.SchoolFairFinale);
+            Assert.True(StoryPlan.Played(state, SceneId.Goodbyes) && state.Act1Victory is { Showing: true });
+            RpgSimulation.DismissAct1Victory(state);
+            player.Go(ZoneId.ClassroomsHallway);
             Assert.Equal(9, CaseBoard.CompletedCount(state.CaseBoard));
             Console.WriteLine($"Answer {pick + 1}: {player.Seconds:0} seconds at the controls and {player.Words} words to read, ending {state.Clock.FormatDayStamp()} {state.Clock.FormatTime()}");
         }

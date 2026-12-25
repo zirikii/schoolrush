@@ -118,19 +118,21 @@ public class CaseBoardAndCoopTests
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead));
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "fair_maze_map"));
 
-        foreach (var id in new[] { SceneId.DannyFindsTheBadge, SceneId.EmptySeat, SceneId.FullBench })
+        foreach (var id in new[] { SceneId.DannyFindsTheBadge, SceneId.EmptySeat, SceneId.FullBench, SceneId.SettingUp })
         {
             SceneDirector.Start(state, id, 0);
             Assert.True(new ScenePlayer(state).PlayScene(id), $"{id}");
         }
-        RpgSimulation.Sleep(state, 0, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.LanternNight));
 
         // 9. SchoolFairFinale: enter School Fair Maze at Courtyard Fairground Arch & defeat Viper!
         p.Zone = ZoneId.Courtyard;
         (p.WorldX, p.WorldY) = WillowCreekWorld.FairArchFront;
         RpgSimulation.Interact(state, 0, events);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
         Assert.Equal(ZoneId.SchoolFairMaze, p.Zone);
         ResolveActiveCombat(state, win: true, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.Goodbyes));
         RpgSimulation.DismissAct1Victory(state);
         ClearDialogue(state, 0);
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale));

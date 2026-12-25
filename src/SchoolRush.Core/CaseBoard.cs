@@ -134,7 +134,7 @@ public static class CaseBoard
                 Id = MilestoneId.SchoolFairFinale,
                 Order = 9,
                 Title = "Chaos at the School Fair",
-                ObjectiveText = "Confront Viper at the Courtyard Fairground Arch to recover the badge!",
+                ObjectiveText = "Go to the School Fair with everybody you know, and get the badge back.",
                 TargetZone = ZoneId.Courtyard,
                 RequiredPrevious = MilestoneId.GangLeaderLead,
                 RequiredClues = ["fair_maze_map"]

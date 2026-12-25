@@ -353,6 +353,7 @@ public sealed class StorySceneTests
         AssertApart(canvas, [talk, toast, .. choices]);
         AssertApart(canvas, [talk, SceneLayout.Suspicion, SceneLayout.SkipHint]);
         AssertApart(canvas, [talk, SceneLayout.Photo, toast, SceneLayout.SkipHint, .. choices]);
+        AssertApart(canvas, [talk, SceneLayout.GroupPhoto, SceneLayout.SkipHint]);
         AssertApart(canvas, [talk, SceneLayout.Caption(SceneBackdrop.World), toast, .. choices]);
         AssertApart(canvas, [SceneLayout.Goal(low: false), SceneLayout.Goal(low: true), SceneLayout.Rhythm, SceneLayout.Suspicion, SceneLayout.SkipHint, SceneLayout.Caption(SceneBackdrop.World), toast]);
         AssertApart(canvas, [SceneLayout.CallScreen, talk, SceneLayout.SkipHint]);
