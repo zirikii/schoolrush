@@ -214,7 +214,7 @@ public class PlayerAppearanceTests
         Assert.False(SchoolLifeSystems.HasActiveSession(state, 0));
 
         state = RpgSimulation.CreateNewCampaign();
-        RpgSimulation.OpenDialogue(state, 0, "Danny", "Roommate", 4, ["Hey."]);
+        RpgSimulation.OpenDialogue(state, 0, SceneCast.Danny, SceneCast.Get(SceneCast.Danny), ["Hey."]);
         Assert.False(CharacterCustomization.CanOpen(state, 0));
     }
 

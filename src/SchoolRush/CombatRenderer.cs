@@ -368,11 +368,10 @@ public sealed class CombatRenderer
                 foreach (var mark in FairRounds.BarMarks) _skin.Fill(barBox.X + 17 + (int)((barBox.W - 36) * mark), barBox.Y + 38, 3, 20, UiSkin.Ink);
         }
 
-        // What people shout is at the bottom, where they talk in every other part of the game
         var banner = combat.BossBannerText;
         if (!string.IsNullOrEmpty(banner))
         {
-            var rect = new UiRect(410, HudLayout.DesignHeight - 122 - 42, 780, 34);
+            var rect = new UiRect(410, 96, 780, 34);
             _skin.TooltipCard(rect, false);
             var clipped = UiSkin.Trim(banner, 84);
             _skin.HudText(clipped, rect.CenterX - UiSkin.TextWidth(clipped, 1) / 2, rect.Y + 9, 1, UiSkin.Ink);
@@ -380,7 +379,7 @@ public sealed class CombatRenderer
 
         if (combat.Lesson is { } lesson)
         {
-            var card = new UiRect(410, 96, 780, 52);
+            var card = new UiRect(410, 136, 780, 52);
             var (title, text) = FightLesson.Prompt(lesson.Step);
             var needed = FightLesson.Needed(lesson.Step);
             _skin.TooltipCard(card, true);
@@ -396,7 +395,7 @@ public sealed class CombatRenderer
 
         if (combat.Rounds is { } rounds)
         {
-            var card = new UiRect(410, 96, 780, 52);
+            var card = new UiRect(410, 136, 780, 52);
             var (title, text) = RooftopRounds.Prompt(rounds);
             _skin.TooltipCard(card, true);
             _skin.HudText(title, card.X + 20, card.Y + 15, 2, UiSkin.WoodDark);
@@ -427,12 +426,16 @@ public sealed class CombatRenderer
         // Bottom Combat Gadget Hotbar + Control Legend
         var player = state.LocalPlayer;
         var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
-        var controlsPill = HudLayout.FightControls;
-        _skin.TooltipCard(controlsPill, false);
-        const string controls = "[J/LMB] Combo  |  [K/RMB] Heavy  |  [Space] Dodge  |  [L/Q] Block/Parry  |  [F] Gadget  |  [1-5] Select";
-        _skin.HudText(controls, controlsPill.CenterX - UiSkin.TextWidth(controls, 1) / 2, controlsPill.Y + 7, 1, UiSkin.Ink);
+        // The keys rest where people talk, and make room for whoever has something to say.
+        if (CombatRemarks.LineFor(state) == null)
+        {
+            var controlsPill = DialogueLayout.ControlsPill;
+            _skin.TooltipCard(controlsPill, false);
+            const string controls = "[J/LMB] Combo  |  [K/RMB] Heavy  |  [Space] Dodge  |  [L/Q] Block/Parry  |  [F] Gadget  |  [1-5] Select";
+            _skin.HudText(controls, controlsPill.CenterX - UiSkin.TextWidth(controls, 1) / 2, controlsPill.Y + 7, 1, UiSkin.Ink);
+        }
 
-        var bar = HudLayout.Hotbar();
+        var bar = DialogueLayout.CombatHotbar;
         _skin.Window(bar);
         for (var i = 0; i < CombatSystem.HotbarGadgets.Length; i++)
         {
@@ -552,9 +555,8 @@ public sealed class CombatRenderer
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
 
         // A reflection has no shadow, which is how to tell. So the real one's is easy to see while there are any.
-        var amongMirrors = combat.Fair is { Post: FairPost.Mirrors } && enemy.IsBoss;
-        if (amongMirrors) Fill(dest.X + 3, dest.Bottom - 8, 26, 8, new Color(24, 12, 10) * 0.62f);
-        else if (!enemy.IsDecoy) Fill(dest.X + 6, dest.Bottom - 6, 20, 5, new Color(30, 18, 12) * 0.35f);
+        if (!enemy.IsDecoy) Act1Fixtures.DrawActorShadow(_batch, _art, dest);
+        if (combat.Fair is { Post: FairPost.Mirrors } && enemy.IsBoss) Act1Fixtures.DrawShadow(_batch, _art, new Rectangle(dest.X - 2, dest.Bottom - 11, dest.Width + 4, 16));
 
         if (finisher != null)
         {
@@ -723,7 +725,7 @@ public sealed class CombatRenderer
     {
         var rect = WorldGeometry.ActorRect(x, y);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
-        Fill(dest.X + 7, dest.Bottom - 6, 18, 5, new Color(30, 18, 12) * 0.28f);
+        Act1Fixtures.DrawActorShadow(_batch, _art, dest);
         var sheet = _skin.SheetOf(SceneCast.Get(key).Look);
         _batch.Draw(sheet.Texture, dest, sheet.WalkFrame(facing, frame), Color.White);
         return dest;

@@ -14,6 +14,46 @@ public static class PropLayout
     }
 
     /// <summary>
+    /// True when someone standing here could put a hand on the prop: no wall in between, and not from behind something
+    /// that has a front. Distance is up to the caller.
+    /// </summary>
+    public static bool IsWithinReach(ZoneDefinition zone, ZoneProp prop, float worldX, float worldY)
+    {
+        const float clear = 0.05f;
+        var foot = WorldGeometry.FootY(worldY) - WorldGeometry.FootDepth * 0.5f;
+        var (left, top, right, bottom) = (prop.TileX + clear, prop.TileY + clear, prop.TileX + prop.TileW - clear, prop.TileY + prop.TileH - clear);
+        if (prop.Solid)
+        {
+            (left, top) = (prop.Colliders.Min(s => s.X), prop.Colliders.Min(s => s.Y));
+            (right, bottom) = (prop.Colliders.Max(s => s.Right), prop.Colliders.Max(s => s.Bottom));
+        }
+        var behind = prop.View.UseSide switch
+        {
+            null => false,
+            Direction.S => foot < top,
+            Direction.N => foot > bottom,
+            Direction.E => worldX < left,
+            Direction.W => worldX > right,
+            _ => throw new ArgumentOutOfRangeException(nameof(prop), prop.View.UseSide, null)
+        };
+        if (behind) return false;
+
+        var (x, y) = (Math.Clamp(worldX, left, right), Math.Clamp(foot, top, bottom));
+        // A prop on a wall is used from the floor in front of it.
+        if (prop.Definition.Mount == PropMount.Wall)
+        {
+            (x, y) = prop.View.UseSide switch
+            {
+                Direction.S => (x, prop.TileY + prop.TileH + clear),
+                Direction.E => (prop.TileX + prop.TileW + clear, y),
+                Direction.W => (prop.TileX - clear, y),
+                _ => (x, y)
+            };
+        }
+        return ZoneSweeps.HasClearLine(zone, worldX, worldY, x, WorldGeometry.WorldYForFoot(y + WorldGeometry.FootDepth * 0.5f), []);
+    }
+
+    /// <summary>
     /// True when a fading prop would hide this actor: the actor stands behind its depth line and
     /// the sprite overlaps the actor's body.
     /// </summary>

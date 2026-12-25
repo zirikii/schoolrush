@@ -36,10 +36,18 @@ namespace Microsoft.Xna.Framework.Input
             window.MouseState.HorizontalScrollWheelValue = ScrollX;
             window.MouseState.ScrollWheelValue = ScrollY;
 
-            window.MouseState.X = x - clientBounds.X;
-            window.MouseState.Y = y - clientBounds.Y;
+            // School Rush: the pointer is in window points, and the game draws in back buffer pixels.
+            int drawableWidth, drawableHeight;
+            Sdl.GL.GetDrawableSize(window.Handle, out drawableWidth, out drawableHeight);
+            window.MouseState.X = ToPixels(x - clientBounds.X, drawableWidth, clientBounds.Width);
+            window.MouseState.Y = ToPixels(y - clientBounds.Y, drawableHeight, clientBounds.Height);
 
             return window.MouseState;
+        }
+
+        private static int ToPixels(int point, int pixels, int points)
+        {
+            return pixels <= 0 || points <= 0 || pixels == points ? point : (int)Math.Floor(point * (double)pixels / points);
         }
 
         private static void PlatformSetPosition(int x, int y)

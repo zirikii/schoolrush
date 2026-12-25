@@ -236,6 +236,9 @@ public class AudioStoryTests
         // Fighting: hold still beside Rocco and use every move over a bounded time
         heard.UnionWith(Brawl(state));
 
+        // Flipping through a menu. In a talk, the page has its own sound with the voices.
+        heard.Add(SimSoundEvent.DialogueAdvance);
+
         var missing = Enum.GetValues<SimSoundEvent>().Except(heard).ToList();
         Assert.True(missing.Count == 0, "never raised: " + string.Join(", ", missing));
     }

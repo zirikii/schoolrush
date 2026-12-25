@@ -41,7 +41,7 @@ internal sealed class ScreenPainter
 
     public RenderTarget2D Picture { get; }
 
-    public void Paint(GameState state, float cameraX, float cameraY, float time, float fade = 0f)
+    public void Paint(GameState state, Conversation talk, float cameraX, float cameraY, float time, float fade = 0f)
     {
         foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
         var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
@@ -63,7 +63,7 @@ internal sealed class ScreenPainter
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: fit);
         _batch.Draw(_world, new Rectangle(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight), Color.White);
         if (fade > 0.01f) _skin.Dim(Math.Clamp(fade, 0f, 0.85f));
-        _hud.DrawWorldChrome(state, Settings, prompt, 0, 0, busy, time, _combat);
+        _hud.DrawWorldChrome(state, Settings, talk, prompt, 0, 0, busy, time, _combat);
         if (busy) _overlay.DrawOverlay(state, 0, 0, time);
         _batch.End();
         _device.SetRenderTarget(null);

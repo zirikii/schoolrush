@@ -14,6 +14,22 @@ Fit the HUD to the devices and inputs the game supports. Use this guide for layo
 scaling, focus, screen flow and how UI listens to game state. For a specific widget or
 engine property, start with the engine guide.
 
+## In School Rush
+
+The game is C# MonoGame, so use the ideas below and these owners in place of the engine snippets.
+
+- The HUD is laid out for 1600x960 in `HudLayout` and drawn by `RpgHud`, `SceneHud` and `UiSkin` from
+  `ui-kit.png`. Use those numbers where this guide says 1920x1080. `HudLayoutTests` checks for
+  overlaps, and `story <folder> <width> <height>` in `tools/PlaytestProbe` pictures scenes at any size.
+- **Speech has one home:** a clear panel at the bottom of the screen, for every speaker in every
+  scene. It never jumps to the top.
+- **Made by the school.** Panels look like paper, wood, pins and ID cards that a student could own.
+  Wording is short and friendly.
+- **Prompts tell the truth.** Offer an action only when the world allows it. `PropLayout.IsWithinReach`
+  decides, following the reach rules in `world-simulation`. Don't widen reach to make a prompt appear.
+- **Don't cover the world.** Panels stay off the player, the speaker and whatever a prompt names.
+- **Check it on film.** Watch panels open, change and close in the playtest video, not only in stills.
+
 ## When to use
 
 - Building a HUD, a menu, an inventory or shop screen, or any overlay.
@@ -185,6 +201,7 @@ func _on_health_changed(current: int, max_health: int) -> void:
 ## Related skills
 
 - `godot-ui-control`, `roblox-ui`: engine widgets, themes and styling; load alongside this one.
+- `world-simulation`: what can be used, from where, and what the HUD must leave visible.
 - `game-feel`: button pops, transitions and HUD juice on top of this layout.
 - `dialogue-systems`: conversation and choice logic inside this UI shell.
 - `input-systems`: device switching and rebinding screens.
@@ -207,3 +224,8 @@ Checked the safe-area calculations, modal focus and HUD headless on Godot 4.7.2 
   `InputSystemUIInputModule` replaces `StandaloneInputModule`
   (https://docs.unity3d.com/Packages/com.unity.inputsystem@1.19/manual/UISupport.html;
   https://packages.unity.com/com.unity.inputsystem).
+
+---
+
+From awesome-gamedev-agent-skills v3.1.0, Apache-2.0. School Rush added the "In School Rush" section and
+the `world-simulation` link. See `../LICENSE`, `../NOTICE` and `../SOURCE.txt`.

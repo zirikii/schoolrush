@@ -40,10 +40,12 @@ internal sealed class FilmProbe : Game
         var performance = new FairPerformance();
         var state = performance.State;
         var mixer = new SoundMixer(Path.Combine(ContentBank.ContentRoot, "audio"), state);
+        var talk = new Conversation();
         var (ticks, chapter) = (0, "");
         foreach (var events in performance.Play())
         {
-            mixer.Tick(state, events, FairPerformance.Tick);
+            talk.Update(state, FairPerformance.Tick);
+            mixer.Tick(state, events, talk, FairPerformance.Tick);
             var now = state.Scene is { } scene ? scene.Id.ToString() : state.Combat is { Active: true, Fair: { } fair } ? $"Round {fair.Round + 1}" : state.Act1Victory is { Showing: true } ? "Summary" : state.LocalPlayer.Zone.ToString();
             if (now != chapter) Console.WriteLine($"{TimeSpan.FromSeconds(ticks * FairPerformance.Tick):mm\\:ss\\.f} {chapter = now}");
             ticks++;
@@ -60,19 +62,21 @@ internal sealed class FilmProbe : Game
         var pixels = new byte[_painter.Picture.Width * _painter.Picture.Height * 4];
         var performance = new FairPerformance();
         var state = performance.State;
-        var (cameraX, cameraY) = ZoneCamera.Target(state);
+        var talk = new Conversation();
+        var (cameraX, cameraY) = WorldCamera.Target(state);
         var (tick, fade, cuts) = (0, 1f, state.ZoneTransitionCounter);
         foreach (var _ in performance.Play())
         {
             fade = Math.Max(0f, fade - FairPerformance.Tick * 3.8f);
-            var (toX, toY) = ZoneCamera.Target(state);
+            talk.Update(state, FairPerformance.Tick);
+            var (toX, toY) = WorldCamera.Target(state);
             if (cuts != state.ZoneTransitionCounter) (cuts, fade, cameraX, cameraY) = (state.ZoneTransitionCounter, 1f, toX, toY);
             else (cameraX, cameraY) = (cameraX + (toX - cameraX) * FairPerformance.Tick * 10f, cameraY + (toY - cameraY) * FairPerformance.Tick * 10f);
 
             var picture = tick / TicksPerPicture;
             if (tick++ % TicksPerPicture != 0 || picture < from) continue;
             if (picture >= to) break;
-            _painter.Paint(state, cameraX, cameraY, tick * FairPerformance.Tick, fade);
+            _painter.Paint(state, talk, cameraX, cameraY, tick * FairPerformance.Tick, fade);
             _painter.Picture.GetData(pixels);
             encoder.StandardInput.BaseStream.Write(pixels);
         }

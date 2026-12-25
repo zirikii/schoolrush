@@ -13,18 +13,21 @@ public sealed class RpgHud
     private readonly UiSkin _skin;
 
     private readonly PlayerSprites _players;
+    private readonly DialoguePanel _talk;
     private readonly SceneHud _scenes;
 
     public RpgHud(UiSkin skin, PlayerSprites players)
     {
         _skin = skin;
         _players = players;
-        _scenes = new SceneHud(skin, players);
+        _talk = new DialoguePanel(skin);
+        _scenes = new SceneHud(skin, players, _talk);
     }
 
     public void DrawWorldChrome(
         GameState state,
         GameSettings settings,
+        Conversation conversation,
         InteractablePrompt? prompt,
         int mouseX,
         int mouseY,
@@ -34,7 +37,7 @@ public sealed class RpgHud
     {
         if (state.Scene is { } scene)
         {
-            _scenes.Draw(state, scene, settings, mouseX, mouseY, menuOpen, time);
+            _scenes.Draw(state, scene, settings, conversation, mouseX, mouseY, menuOpen, time);
             return;
         }
         DrawVitals(state, time);
@@ -57,16 +60,16 @@ public sealed class RpgHud
             return;
         }
 
-        var dialogue = RpgSimulation.GetDialogue(state, state.LocalPlayerId);
-        if (dialogue != null)
+        if (RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId))
         {
-            DrawDialogue(dialogue);
+            _talk.DrawTalk(state, settings, conversation, mouseX, mouseY, time);
         }
         else if (!menuOpen)
         {
             if (inCombat)
             {
                 combatRenderer?.DrawCombatHud(state, mouseX, mouseY, time);
+                _talk.DrawRemark(state, conversation);
             }
             else
             {
@@ -222,21 +225,6 @@ public sealed class RpgHud
             _skin.HotbarSlot(r, slots[i].Key, i == state.LocalPlayer.HotbarIndex, hover);
             _skin.Glyph(slots[i].Glyph, r.X + 16, r.Y + 10, 24, UiSkin.Cream);
         }
-    }
-
-    private void DrawDialogue(DialogueState dlg)
-    {
-        var box = HudLayout.DialogueBox();
-        _skin.DialogueBox(box);
-        _skin.ParchmentPanel(new UiRect(box.X + 16, box.Y + 16, 68, 112));
-        _skin.Portrait(dlg.Look ?? new CastLook(CastSheet.Act1, dlg.PortraitRow), box.X + 20, box.Y + 24, 56, 100);
-        _skin.HudText(dlg.Speaker, box.X + 100, box.Y + 16, 2, UiSkin.Ink);
-        _skin.HudText(dlg.Role, box.X + 100, box.Y + 42, 1, UiSkin.WoodDark);
-        _skin.Wrapped(dlg.CurrentText, box.X + 100, box.Y + 62, 1, UiSkin.Ink, 86);
-        var footer = dlg.HasMore
-            ? $"[Space] Next ({dlg.PageIndex + 1}/{dlg.Pages.Count})"
-            : "[Space] Close";
-        _skin.HudText(footer, box.Right - UiSkin.TextWidth(footer, 1) - 20, box.Bottom - 26, 1, UiSkin.Confirm);
     }
 
     private void DrawCaseBoardTab(GameState state, UiRect body)
@@ -437,7 +425,7 @@ public sealed class RpgHud
         DrawSettingRow(body, 0, menu, $"Volume  {(int)MathF.Round(settings.Volume * 100)}%", mouseX, mouseY);
         DrawSettingRow(body, 1, menu, $"Mute    {(muted ? "On" : "Off")}", mouseX, mouseY);
         DrawSettingRow(body, 2, menu, $"Window size   {settings.WindowWidth} x {settings.WindowHeight}{(settings.Maximized ? " (maximized)" : "")}", mouseX, mouseY);
-        DrawSettingRow(body, 3, menu, $"Full screen   {(settings.Fullscreen ? "On" : "Off")}   [F11 or Alt+Enter]", mouseX, mouseY);
+        DrawSettingRow(body, 3, menu, $"Full screen   {(settings.Fullscreen ? "On" : "Off")}   {KeyHints.FullScreen}", mouseX, mouseY);
 
         for (var i = 0; i < GameSettings.BindableActions.Length; i++)
         {

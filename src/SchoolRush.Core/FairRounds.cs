@@ -42,8 +42,6 @@ public sealed class FairRoundsState
     public float RescueTimer { get; set; }
     public float RescueX { get; set; }
     public float RescueY { get; set; }
-    /// <summary>What somebody says once the current line is over.</summary>
-    public string? NextQuip { get; set; }
 
     [JsonIgnore]
     public FairPost Post => (FairPost)Round;
@@ -59,6 +57,7 @@ public static class FairRounds
     public const int Count = 3;
     public const float BreakSeconds = 4f;
     public const float DecoyHealth = 1f;
+    private const float QuipSeconds = 3f;
 
     /// <summary>What is left of him when each round ends. The last one is the longest, because it is the last one.</summary>
     private static readonly float[] LeftAfter = [0.7f, 0.42f, 0f];
@@ -87,7 +86,7 @@ public static class FairRounds
 
     private static readonly ScenePoint[][] PostSpots =
     [
-        [new(6.6f, 4.9f), new(5.4f, 5.0f), new(7.9f, 5.0f)],
+        [new(6.6f, 3.9f), new(5.4f, 4.0f), new(7.9f, 4.0f)],
         [new(19.5f, 11.8f), new(19.7f, 13.0f), new(20.9f, 13.4f)],
         [new(11.2f, 12.1f), new(14.8f, 12.1f), new(15.1f, 13.2f)]
     ];
@@ -166,7 +165,7 @@ public static class FairRounds
         var viper = combat.Enemies[0];
         viper.Hp = viper.MaxHp * (combat.Fair.Round == 0 ? 1f : LeftAfter[combat.Fair.Round - 1]);
         StartRound(state, combat, combat.Fair, viper);
-        if (lost != null) Say(combat, $"VIPER: \"Back again? I do admire that. Round {combat.Fair.Round + 1}, wasn't it?\"");
+        if (lost != null) combat.Remarks[0].Text = $"Back again? I do admire that. Round {combat.Fair.Round + 1}, wasn't it?";
     }
 
     public static int StrengthOf(GameState state, NpcId friend) =>
@@ -221,7 +220,7 @@ public static class FairRounds
         if (combat.Fair is not { Post: FairPost.Mirrors, Found: false } fair) return;
         fair.Found = true;
         fair.ShuffleTimer = Math.Min(fair.ShuffleTimer, FoundSeconds);
-        RpgSimulation.AddCallout(state, combat.Zone, viper.WorldX, viper.WorldY - 1.1f, "FOUND YOU!", "#7FD87E");
+        RpgSimulation.AddCallout(state, combat.Zone, viper.WorldX, viper.WorldY - 1.1f, "FOUND HIM!", "#7FD87E");
     }
 
     /// <summary>The friend from the night before turns up at the worst moment, once a fight. Returns whether they did.</summary>
@@ -246,15 +245,16 @@ public static class FairRounds
         }
         CombatSystem.AddTrauma(combat, 0.4f);
         CombatSystem.SpawnParticles(combat, player.WorldX, player.WorldY - 0.2f, 14, "#7FD87E");
-        RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 1.1f, "GOT YOU!", "#7FD87E");
-        Say(combat, friend switch
+        RpgSimulation.AddCallout(state, combat.Zone, player.WorldX, player.WorldY - 1.1f, "CAUGHT!", "#7FD87E");
+        var (who, words) = friend switch
         {
-            NpcId.Danny => "DANNY: \"I'm not letting you go home yet! I've still got film left!\"",
-            NpcId.Nadia => "NADIA: \"Falling over is NOT on the schedule! Up! Here's an orange!\"",
-            NpcId.Tessa => "TESSA: \"First one's free! Get up before I change my mind!\"",
-            NpcId.Rocco => "ROCCO: \"That's my BROTHER! Legally!\"",
+            NpcId.Danny => (SceneCast.Danny, "I'm not letting you go home yet! I've still got film left!"),
+            NpcId.Nadia => (SceneCast.Nadia, "Falling over is NOT on the schedule! Up! Here's an orange!"),
+            NpcId.Tessa => (SceneCast.Tessa, "First one's free! Get up before I change my mind!"),
+            NpcId.Rocco => (SceneCast.Rocco, "That's my BROTHER! Legally!"),
             _ => throw new ArgumentOutOfRangeException(nameof(state), friend, null)
-        });
+        };
+        CombatRemarks.Say(combat, who, words, QuipSeconds);
         events.Add(SimSoundEvent.SkillUp);
         return true;
     }
@@ -274,11 +274,6 @@ public static class FairRounds
         MakeRoomForHelpers(state, combat, fair, players, dt);
         fair.RescueTimer = Math.Max(0f, fair.RescueTimer - dt);
         fair.MarkTimer = Math.Max(0f, fair.MarkTimer - dt);
-        if (fair.NextQuip is { } next && combat.BossBannerText == null)
-        {
-            fair.NextQuip = null;
-            Say(combat, next);
-        }
 
         if (fair.BreakTimer > 0f)
         {
@@ -329,7 +324,7 @@ public static class FairRounds
         (viper.StunTimer, viper.AiState) = (Math.Max(viper.StunTimer, 0.8f), EnemyAiState.Stunned);
         if (fair.Post == FairPost.Mirrors) fair.MarkTimer = open;
         CombatSystem.SpawnParticles(combat, viper.WorldX, viper.WorldY - 0.3f, 10, "#FFF6E4");
-        RpgSimulation.AddCallout(state, combat.Zone, viper.WorldX, viper.WorldY - 1f, fair.Post == FairPost.Lights ? "LIT UP!" : "THAT ONE!", "#F5C95B");
+        RpgSimulation.AddCallout(state, combat.Zone, viper.WorldX, viper.WorldY - 1f, fair.Post == FairPost.Lights ? "LIT UP!" : "THE REAL ONE!", "#F5C95B");
         events.Add(SimSoundEvent.GadgetThrow);
     }
 
@@ -402,8 +397,8 @@ public static class FairRounds
     private static void SendRunner(GameState state, CombatState combat, List<SimSoundEvent> events)
     {
         combat.Enemies.Add(CombatSystem.CreateCrew("fair_goon_late", SceneCast.Runner, EnemyArchetype.RedChalkGoon, isBoss: false, 13.0f, 14.4f));
-        RpgSimulation.AddCallout(state, combat.Zone, RoccoSpot.X, RoccoSpot.Y - 1.2f, "ONE GOT PAST! SORRY!", "#F28C52");
-        Say(combat, "ROCCO: \"One got past me! He was SMALL! I nearly had his hat!\"");
+        RpgSimulation.AddCallout(state, combat.Zone, RoccoSpot.X, RoccoSpot.Y - 1.2f, "SLIPPED PAST!", "#F28C52");
+        CombatRemarks.Say(combat, SceneCast.Rocco, "One got past me! He was SMALL! I nearly had his hat!", QuipSeconds);
         events.Add(SimSoundEvent.SuspicionUp);
     }
 
@@ -417,21 +412,21 @@ public static class FairRounds
             case FairPost.Lights:
                 combat.Enemies.Add(CombatSystem.CreateCrew("fair_goon_w", SceneCast.LookOut, EnemyArchetype.RedChalkGoon, isBoss: false, 8.6f, 9.2f));
                 combat.Enemies.Add(CombatSystem.CreateCrew("fair_goon_e", SceneCast.Runner, EnemyArchetype.RedChalkGoon, isBoss: false, 17.4f, 9.2f));
-                Say(combat, "VIPER: \"Shall we? I do have a thing at four.\"");
-                fair.NextQuip = HelpQuip(fair);
+                CombatRemarks.Say(combat, SceneCast.Viper, "Shall we? I do have a thing at four.", QuipSeconds);
+                ShoutHelp(combat, fair);
                 break;
             case FairPost.Mirrors:
                 Shuffle(state, combat, fair, viper, state.Players.Where(p => p.Zone == combat.Zone).ToList());
-                Say(combat, "VIPER: \"Which one of me is real, Detective?\"");
-                fair.NextQuip = "NADIA: \"The one ruining MY FAIR!\"";
+                CombatRemarks.Say(combat, SceneCast.Viper, "Which one of me is real, Detective?", QuipSeconds);
+                CombatRemarks.Then(combat, SceneCast.Nadia, "The one ruining MY FAIR!", QuipSeconds);
                 break;
             case FairPost.Cannon:
                 if (combat.FairMaze is { } maze) maze.ConfettiTimer = 0f;
                 // The friends give the player the first shot. Nobody gets past Ms. Mercer.
                 fair.HelpTimer = 5f;
                 fair.RunnerTimer = fair.MercerAtTheGate ? -1f : RunnerSeconds;
-                Say(combat, "VIPER: \"Fine! No more tricks. Just rather a lot of chalk.\"");
-                fair.NextQuip = HelpQuip(fair);
+                CombatRemarks.Say(combat, SceneCast.Viper, "Fine! No more tricks. Just rather a lot of chalk.", QuipSeconds);
+                ShoutHelp(combat, fair);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(fair), fair.Post, null);
@@ -439,23 +434,22 @@ public static class FairRounds
     }
 
     /// <summary>What the first friend at this round's post shouts, or Lou when there is nobody.</summary>
-    private static string HelpQuip(FairRoundsState fair) => (fair.Post, fair.Helpers.FirstOrDefault(h => h.Post == fair.Post)?.Id) switch
+    private static (string Who, string Words) HelpQuip(FairRoundsState fair) => (fair.Post, fair.Helpers.FirstOrDefault(h => h.Post == fair.Post)?.Id) switch
     {
-        (FairPost.Lights, NpcId.Danny) => "DANNY: \"I'll find him! Then you hit him! Then I'll take a picture!\"",
-        (FairPost.Lights, NpcId.Nadia) => "NADIA: \"Left lamp! Right lamp! I've got a CHART!\"",
-        (FairPost.Lights, NpcId.Tessa) => "TESSA: \"I'm paying for this electricity! Hit him when he's lit!\"",
-        (FairPost.Lights, _) => "LOU: \"Chalk washes off, kid! Bring him over to the tank!\"",
-        (FairPost.Cannon, NpcId.Danny) => "DANNY: \"It's loaded! I think it's loaded! Which end is the front?\"",
-        (FairPost.Cannon, NpcId.Nadia) => "NADIA: \"Confetti is at TWO o'clock! It's two o'clock! It's TWO O'CLOCK!\"",
-        (FairPost.Cannon, NpcId.Tessa) => "TESSA: \"Forty dollars of confetti in there! Make it COUNT!\"",
-        (FairPost.Cannon, _) => "LOU: \"There's nobody on the cannon! I SAID I should do the cannon!\"",
+        (FairPost.Lights, NpcId.Danny) => (SceneCast.Danny, "I'll find him! Then you hit him! Then I'll take a picture!"),
+        (FairPost.Lights, NpcId.Nadia) => (SceneCast.Nadia, "Left lamp! Right lamp! I've got a CHART!"),
+        (FairPost.Lights, NpcId.Tessa) => (SceneCast.Tessa, "I'm paying for this electricity! Hit him when he's lit!"),
+        (FairPost.Lights, _) => (SceneCast.Lou, "Chalk washes off, kid! Bring him over to the tank!"),
+        (FairPost.Cannon, NpcId.Danny) => (SceneCast.Danny, "It's loaded! I think it's loaded! Which end is the front?"),
+        (FairPost.Cannon, NpcId.Nadia) => (SceneCast.Nadia, "Confetti is at TWO o'clock! It's two o'clock! It's TWO O'CLOCK!"),
+        (FairPost.Cannon, NpcId.Tessa) => (SceneCast.Tessa, "Forty dollars of confetti in there! Make it COUNT!"),
+        (FairPost.Cannon, _) => (SceneCast.Lou, "There's nobody on the cannon! I SAID I should do the cannon!"),
         _ => throw new ArgumentOutOfRangeException(nameof(fair), fair.Post, null)
     };
 
     private static void StartBreak(GameState state, CombatState combat, FairRoundsState fair, CombatEnemy viper, IReadOnlyList<PlayerState> players, List<SimSoundEvent> events)
     {
         fair.BreakTimer = BreakSeconds;
-        fair.NextQuip = null;
         combat.AreaEffects.Clear();
         combat.Enemies.RemoveAll(e => !e.IsBoss);
         (viper.AiState, viper.StunTimer, viper.VulnerableTimer, viper.SlowTimer, viper.WalkPhase) = (EnemyAiState.Chase, 0f, 0f, 0f, 0f);
@@ -466,22 +460,27 @@ public static class FairRounds
             player.Hp = Math.Min(player.MaxHp, player.Hp + player.MaxHp * BreakHeal);
             player.Stamina = player.MaxStamina;
         }
-        Say(combat, fair.Post == FairPost.Lights
-            ? "LOU: \"He's out of dust! And I'm out of dry socks!\""
-            : "NADIA: \"Those mirrors were RENTED!\"");
+        var (who, words) = fair.Post == FairPost.Lights
+            ? (SceneCast.Lou, "He's out of dust! And I'm out of dry socks!")
+            : (SceneCast.Nadia, "Those mirrors were RENTED!");
+        CombatRemarks.Say(combat, who, words, BreakSeconds);
         foreach (var helper in fair.Helpers)
         {
             var spot = SpotOf(state, helper.Id);
             RpgSimulation.AddCallout(state, combat.Zone, spot.X, spot.Y - 1f, helper.Id switch
             {
                 NpcId.Danny => "SNAP!",
-                NpcId.Nadia => "TICK!",
-                NpcId.Tessa => "SOLD!",
+                NpcId.Nadia => "tick!",
+                NpcId.Tessa => "ka-ching",
                 _ => throw new ArgumentOutOfRangeException(nameof(fair), helper.Id, null)
             }, "#7FD87E");
         }
         events.Add(SimSoundEvent.MilestoneComplete);
     }
 
-    public static void Say(CombatState combat, string quip) => (combat.BossBannerText, combat.BossBannerTimer) = (quip, BreakSeconds);
+    private static void ShoutHelp(CombatState combat, FairRoundsState fair)
+    {
+        var (who, words) = HelpQuip(fair);
+        CombatRemarks.Then(combat, who, words, QuipSeconds);
+    }
 }

@@ -49,6 +49,7 @@ public static class SceneDirector
         state.ActiveDialogueByPlayer.Clear();
         state.SchoolLife.ActiveByPlayer.Clear();
         (state.ToastMessage, state.ToastTimer) = (null, 0f);
+        NpcWalks.MakeWayForScene(state);
         state.Scene = new SceneState { Id = id, LeaderId = leaderId, Day = state.Clock.DayNumber };
     }
 
@@ -61,12 +62,11 @@ public static class SceneDirector
         if (state.Scene is not { } scene) return;
         if (inputs.GetValueOrDefault(scene.LeaderId).SkipPressed)
         {
-            events.Add(SimSoundEvent.DialogueAdvance);
             Skip(state);
             return;
         }
         var stage = new SceneStage(state, scene, events);
-        scene.CaptionTime = Math.Max(0f, scene.CaptionTime - dt);
+        scene.CaptionTime = scene.Photo == ScenePhoto.None ? Math.Max(0f, scene.CaptionTime - dt) : 0f;
         foreach (var effect in scene.Effects) effect.Age += dt;
         scene.Effects.RemoveAll(e => e.Age >= e.Duration);
         foreach (var actor in scene.Actors) StepActor(actor, dt);
@@ -166,7 +166,6 @@ public static class SceneDirector
         {
             case Say:
                 if (!lead.InteractPressed || scene.BeatTime < MinimumLineSeconds) return false;
-                stage.Events.Add(SimSoundEvent.DialogueAdvance);
                 return true;
 
             case Choose choose:
@@ -311,8 +310,9 @@ public static class SceneDirector
         };
         var line = new DialogueState
         {
+            Who = who,
             Speaker = member.Name,
-            Role = member.Role,
+            Role = who == SceneCast.You && text.StartsWith('(') ? "Thinking" : member.Role,
             Look = member.Look,
             Pages = [WithNames(state, scene, text)],
             Voice = voice,
@@ -343,10 +343,7 @@ public static class SceneDirector
 
         var vertical = (lead.Down ? 1 : 0) - (lead.Up ? 1 : 0);
         if (vertical != 0 && vertical != scene.HeldVertical)
-        {
             line.ChoiceIndex = (line.ChoiceIndex + vertical + choose.Options.Length) % choose.Options.Length;
-            stage.Events.Add(SimSoundEvent.DialogueAdvance);
-        }
         scene.HeldVertical = vertical;
 
         if (scene.BeatTime < MinimumChoiceSeconds) return false;
@@ -496,7 +493,7 @@ public static class SceneDirector
         if (patrol.ConeRange < ShortestBeam)
         {
             patrol.ConeRange = 0f;
-            stage.Callout(patrol.WorldX, patrol.WorldY - 1f, "*click* ...Batteries.", "#F6D476");
+            stage.Callout(patrol.WorldX, patrol.WorldY - 1f, "*click* (flat batteries)", "#F6D476");
         }
         stage.SendBack(slip.From);
         return false;

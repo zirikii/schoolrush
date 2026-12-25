@@ -181,6 +181,12 @@ public static class ActorBodies
             (player.WorldX, player.WorldY) = NudgePast(zone, colliders, player.WorldX, player.WorldY, moveX, moveY, speed, npc.WorldX, npc.WorldY, dt);
         }
 
+        foreach (var passer in state.Passersby)
+        {
+            if (passer.Zone != player.Zone) continue;
+            (player.WorldX, player.WorldY) = NudgePast(zone, colliders, player.WorldX, player.WorldY, moveX, moveY, speed, passer.WorldX, passer.WorldY, dt);
+        }
+
         foreach (var actor in state.Scene?.Actors ?? [])
         {
             if (!actor.InTheWay) continue;
@@ -196,6 +202,6 @@ public static class ActorBodies
         }
     }
 
-    private static bool IsFollowing(GameState state, NpcId id) =>
+    public static bool IsFollowing(GameState state, NpcId id) =>
         id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following;
 }

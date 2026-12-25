@@ -13,6 +13,7 @@ internal sealed class StoryProbe : Game
 {
     private readonly string _folder;
     private readonly ScreenView _view;
+    private readonly Conversation _conversation = new();
     private ScreenPainter _painter = null!;
 
     public StoryProbe(string folder, int width, int height)
@@ -195,8 +196,10 @@ internal sealed class StoryProbe : Game
 
     private void Save(string name, GameState state)
     {
-        var (cameraX, cameraY) = ZoneCamera.Target(state);
-        _painter.Paint(state, cameraX, cameraY, 1f);
+        _conversation.Update(state, 1f / 60f);
+        _conversation.Finish();
+        var (cameraX, cameraY) = WorldCamera.Target(state);
+        _painter.Paint(state, _conversation, cameraX, cameraY, 1f);
         using var file = File.Create(Path.Combine(_folder, name + ".png"));
         _painter.Picture.SaveAsPng(file, _painter.Picture.Width, _painter.Picture.Height);
     }

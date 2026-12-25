@@ -74,9 +74,6 @@ public static class HudLayout
         return new(width / 2 - w / 2, height - SafeInset - HotbarSlot - 16, w, HotbarSlot + 16);
     }
 
-    /// <summary>The line of fight controls above the gadgets.</summary>
-    public static UiRect FightControls => new(DesignWidth / 2 - 440, DesignHeight - 122, 880, 30);
-
     public static UiRect HotbarSlotAt(UiRect bar, int index) =>
         new(bar.X + 12 + index * (HotbarSlot + HotbarGap), bar.Y + 8, HotbarSlot, HotbarSlot);
 
@@ -85,9 +82,6 @@ public static class HudLayout
         var bar = Hotbar(5, width, height);
         return new(width / 2 - 190, bar.Y - 40, 380, 32);
     }
-
-    public static UiRect DialogueBox(int width = DesignWidth, int height = DesignHeight) =>
-        new(width / 2 - 420, height - SafeInset - 154, 840, 146);
 
     public static UiRect MenuWindow(int width = DesignWidth, int height = DesignHeight) =>
         new(width / 2 - 480, height / 2 - 300, 960, 610);

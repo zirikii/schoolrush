@@ -89,9 +89,7 @@ public static class SchoolFairMaze
                 }
                 else
                 {
-                    // Sawdust where people queue: in front of both stalls, and around the mirrors
-                    var sawdust = y is 5 && x is <= 5 or >= 20 || y is >= 11 and <= 13 && x is >= 2 and <= 5 or >= 20 and <= 23;
-                    tiles[y * Width + x] = sawdust ? ZoneTileKind.FairGround : (x * 7 + y * 11) % 13 == 0 ? ZoneTileKind.GrassLeaves : ZoneTileKind.Grass;
+                    tiles[y * Width + x] = IsTrodden(x, y) ? ZoneTileKind.FairGround : ZoneTileKind.Grass;
                 }
             }
         }
@@ -202,6 +200,15 @@ public static class SchoolFairMaze
         };
     }
 
+    /// <summary>Grass that a day of visitors has worn away: round the stalls, and along both sides of the mirrors.</summary>
+    private static bool IsTrodden(int x, int y)
+    {
+        var fromEdge = Math.Min(x, Width - 1 - x);
+        return fromEdge <= 5 && y is >= 2 and <= 5
+               || fromEdge is >= 4 and <= 9 && y is >= 5 and <= 7
+               || fromEdge is >= 2 and <= 8 && y is >= 11 and <= 13;
+    }
+
     public static FairMazeState CreateInitialState() => new()
     {
         MarchingBands =
@@ -216,7 +223,7 @@ public static class SchoolFairMaze
             new ShortcutBeacon { WorldX = 12.8f, WorldY = 7.4f, PointDir = Direction.N }
         ],
         DunkTankHoldTimer = 3.0f,
-        RoccoHoldTimer = 4.5f
+        RoccoHoldTimer = 7.5f
     };
 
     public static void Step(GameState state, CombatState combat, float dt, List<SimSoundEvent> events)
@@ -301,7 +308,11 @@ public static class SchoolFairMaze
             maze.ReinforcementsBlocked++;
             var mercersTurn = combat.Fair is { MercerAtTheGate: true } && maze.ReinforcementsBlocked % 2 == 0;
             var spot = mercersTurn ? FairRounds.MercerSpot : FairRounds.RoccoSpot;
-            RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, spot.X, spot.Y - 1.1f, mercersTurn ? "DETENTION!" : "FAIR'S FULL!", "#F28C52");
+            RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, spot.X, spot.Y - 1.1f, "BLOCKED!", "#F28C52");
+            // Each of them says it once. After that they are busy.
+            if (combat.Remarks.Count > 0 || maze.ReinforcementsBlocked != (mercersTurn ? 2 : 1)) return;
+            if (mercersTurn) CombatRemarks.Say(combat, SceneCast.Mercer, "Detention. Yes, all of you. Form a line.", 3f);
+            else CombatRemarks.Say(combat, SceneCast.Rocco, "None shall pass! I've always wanted to say that.", 3f);
         }
     }
 

@@ -16,6 +16,8 @@ internal sealed class SoundMixer
     private readonly AudioDirector _director;
     private int _voiceStarts;
     private int _voiceAt;
+    private (short[] Notes, int At, float Volume)? _phrase;
+    private float _phraseFade;
 
     public SoundMixer(string audioRoot, GameState state)
     {
@@ -26,14 +28,17 @@ internal sealed class SoundMixer
         _director.BeginCampaign(state, isNew: false);
     }
 
-    public void Tick(GameState state, IEnumerable<SimSoundEvent> events, float dt)
+    public void Tick(GameState state, IEnumerable<SimSoundEvent> events, Conversation talk, float dt)
     {
         _director.Sfx.Add(events);
-        foreach (var cue in _director.Update(dt, state))
+        foreach (var cue in _director.Update(dt, state, talk.IsTalking))
         {
             if (AudioCatalog.Locate(_root, AudioCatalog.AssetFor(cue.Clip)) is not { } path) continue;
             _effects.Add((Clip(path), 0, Math.Pow(2, AudioMix.PitchSpread(cue.Clip) * (_dice.NextSingle() * 2f - 1f)), cue.Volume));
         }
+
+        foreach (var sound in talk.Sounds)
+            _effects.Add((Clip(Path.Combine(_root, TalkVoice.Folder, sound.File)), 0, Math.Pow(2, sound.Pitch), sound.Volume * _director.TalkGain));
 
         var mix = new float[(int)MathF.Round(Rate * dt) * 2];
         foreach (var file in _director.Music.Audible)
@@ -51,6 +56,7 @@ internal sealed class SoundMixer
             for (var i = 0; i < mix.Length && _voiceAt < clip.Length; i++) mix[i] += clip[_voiceAt++] * _director.VoiceGain;
         }
 
+        AddPhrase(mix, talk, dt);
         for (var e = _effects.Count - 1; e >= 0; e--)
         {
             var (clip, at, step, volume) = _effects[e];
@@ -60,6 +66,26 @@ internal sealed class SoundMixer
             else _effects[e] = (clip, at, step, volume);
         }
         foreach (var sample in mix) _out.Add((short)(Math.Clamp(sample * 0.8f, -1f, 1f) * short.MaxValue));
+    }
+
+    /// <summary>The words' own sound, which fades quickly when they are hurried along.</summary>
+    private void AddPhrase(float[] mix, Conversation talk, float dt)
+    {
+        const float fadeSeconds = 0.06f;
+        if (talk.Phrase is { } next)
+        {
+            var note = WavHeader.TryReadSamples(Path.Combine(_root, TalkVoice.Folder, next.Voice.File))!;
+            (_phrase, _phraseFade) = ((next.Render(note, TalkVoice.SampleRate, _dice), 0, next.Volume), 1f);
+        }
+        if (_phrase is not { } phrase) return;
+        if (!talk.IsTalking) _phraseFade = Math.Max(0f, _phraseFade - dt / fadeSeconds);
+        var gain = phrase.Volume * _director.TalkGain * _phraseFade / 32768f;
+        for (var i = 0; i < mix.Length; i++)
+        {
+            var at = phrase.At + i / 2;
+            if (at < phrase.Notes.Length) mix[i] += phrase.Notes[at] * gain;
+        }
+        _phrase = phrase with { At = phrase.At + mix.Length / 2 };
     }
 
     public void Save(string path)

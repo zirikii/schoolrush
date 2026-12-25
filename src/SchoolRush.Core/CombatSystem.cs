@@ -215,6 +215,10 @@ public sealed class CombatState
     public bool LastOutcomeVictory { get; set; }
     public string? BossBannerText { get; set; }
     public float BossBannerTimer { get; set; }
+    /// <summary>What is being said, first, and what will be said after it. See <see cref="CombatRemarks"/>.</summary>
+    public List<CombatRemark> Remarks { get; set; } = [];
+    /// <summary>Counts remarks as they come up, so the same words said twice are two remarks.</summary>
+    public int RemarksMade { get; set; }
 
     public PlayerCombatState GetOrCreatePlayerCombat(int playerId)
     {
@@ -406,6 +410,8 @@ public static class CombatSystem
                 combat.Zone = ZoneId.SchoolFairMaze;
                 combat.EncounterTitle = "School Fair Maze Finale: Victor 'Viper' Crane";
                 combat.FairMaze = SchoolFairMaze.CreateInitialState();
+                CombatRemarks.Say(combat, SceneCast.Danny, "The shortcut lanes are lit! Follow the arrows!", 3f);
+                CombatRemarks.Then(combat, SceneCast.Lou, "And nobody touch that big red cannon button!", 3f);
                 combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 9, true, 12.8f, 7.5f));
                 PositionForEncounter(state, ZoneId.SchoolFairMaze, 13.0f, 14.2f, initiatorPlayerId, bringPartner: true);
                 // After the players are in place, because he never steps out of a mirror right next to one.
@@ -454,6 +460,7 @@ public static class CombatSystem
         {
             combat.Trauma = Math.Max(0f, combat.Trauma - TraumaDecayPerSec * clampedDt);
         }
+        CombatRemarks.Step(combat, clampedDt);
         if (combat.BossBannerTimer > 0f)
         {
             combat.BossBannerTimer = Math.Max(0f, combat.BossBannerTimer - clampedDt);

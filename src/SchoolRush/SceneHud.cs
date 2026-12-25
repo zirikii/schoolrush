@@ -4,7 +4,7 @@ using SchoolRush.Core;
 namespace SchoolRush;
 
 /// <summary>What is on screen while a story scene plays: the caption, the goal, the talk with its choices, and what fills the screen when it is not the world.</summary>
-public sealed class SceneHud(UiSkin skin, PlayerSprites players)
+public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel panel)
 {
     private static readonly Color CallWall = new(38, 46, 78);
     private static readonly Color CallBlind = new(62, 78, 124);
@@ -15,19 +15,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
     public static bool CanSkip(GameState state, GameSettings settings) =>
         state.Scene is { } scene && scene.LeaderId == state.LocalPlayerId && settings.SeenScenes.Contains(scene.Id);
 
-    /// <summary>The choice under the mouse, or -1.</summary>
-    public static int ChoiceAt(GameState state, int mouseX, int mouseY)
-    {
-        if (state.Scene is not { } scene || scene.LeaderId != state.LocalPlayerId) return -1;
-        if (RpgSimulation.GetDialogue(state, state.LocalPlayerId) is not { } line) return -1;
-        for (var i = 0; i < line.Choices.Count; i++)
-        {
-            if (SceneLayout.Choice(i, line.Choices.Count).Contains(mouseX, mouseY)) return i;
-        }
-        return -1;
-    }
-
-    public void Draw(GameState state, SceneState scene, GameSettings settings, int mouseX, int mouseY, bool covered, float time)
+    public void Draw(GameState state, SceneState scene, GameSettings settings, Conversation talk, int mouseX, int mouseY, bool covered, float time)
     {
         switch (scene.Backdrop)
         {
@@ -44,46 +32,16 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players)
         }
         if (covered) return;
 
-        if (RpgSimulation.GetDialogue(state, state.LocalPlayerId) is { } line) DrawTalk(state, scene, settings, line, ChoiceAt(state, mouseX, mouseY));
+        if (scene.Photo != ScenePhoto.None) DrawPhoto(state, scene.Photo);
+        if (RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId)) panel.DrawTalk(state, settings, talk, mouseX, mouseY, time);
         else if (SceneDirector.RhythmMarker(state) is { } marker) DrawRhythm(scene, settings, marker);
         else if (scene.Goal != null) DrawGoal(scene, settings, SceneLayout.GoalSitsLow(state));
         else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
-        if (scene.Photo != ScenePhoto.None) DrawPhoto(state, scene.Photo);
-        if (scene.CaptionTime > 0f && scene.Caption is { } caption && scene.Photo != ScenePhoto.Group) DrawCaption(scene, caption);
+        if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
         if (state.ToastMessage is { } toast && scene.Photo != ScenePhoto.Group) DrawCard(SceneLayout.Toast(scene.Backdrop), UiSkin.Trim(toast, SceneLayout.ToastChars));
         if (CanSkip(state, settings)) DrawCard(SceneLayout.SkipHint, SceneLayout.SkipText);
-    }
-
-    private void DrawTalk(GameState state, SceneState scene, GameSettings settings, DialogueState line, int hovered)
-    {
-        var box = SceneLayout.Talk;
-        skin.DialogueBox(box);
-        if (line.Look is { } look)
-        {
-            var frame = SceneLayout.TalkPortrait(box);
-            skin.ParchmentPanel(frame);
-            skin.Face(look, frame.X + 4, frame.Y + 4, SceneLayout.PortraitScale);
-        }
-        var x = box.X + SceneLayout.TalkTextX;
-        skin.HudText(line.Speaker, x, box.Y + 16, 2, UiSkin.Ink);
-        skin.HudText(line.Role, x, box.Y + 42, 1, UiSkin.WoodDark);
-        skin.Wrapped(line.CurrentText, x, box.Y + SceneLayout.TalkTextY, 1, UiSkin.Ink, SceneLayout.TalkChars);
-
-        var leads = scene.LeaderId == state.LocalPlayerId;
-        var hint = !leads ? $"{state.GetPlayer(scene.LeaderId).Name} is {(line.Choices.Count > 0 ? "choosing" : "talking")}..."
-            : line.Choices.Count > 0 ? $"[{Short(settings.KeyName(GameAction.MoveUp))}/{Short(settings.KeyName(GameAction.MoveDown))}] Pick   [{Short(settings.KeyName(GameAction.Interact))}] Say it"
-            : $"[{Short(settings.KeyName(GameAction.Interact))}] Next";
-        skin.HudText(hint, box.Right - UiSkin.TextWidth(hint, 1) - 20, box.Y + 18, 1, leads ? UiSkin.Confirm : UiSkin.WoodDark);
-
-        for (var i = 0; i < line.Choices.Count; i++)
-        {
-            var r = SceneLayout.Choice(i, line.Choices.Count);
-            skin.TooltipCard(r, i == line.ChoiceIndex);
-            skin.HudText($"{i + 1}.", r.X + 14, r.Y + 14, 1, UiSkin.WoodDark);
-            skin.HudText(line.Choices[i], r.X + SceneLayout.ChoiceTextX, r.Y + 14, 1, i == hovered ? UiSkin.Confirm : UiSkin.Ink);
-        }
     }
 
     private void DrawGoal(SceneState scene, GameSettings settings, bool low)

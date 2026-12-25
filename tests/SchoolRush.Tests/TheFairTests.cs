@@ -351,7 +351,10 @@ public sealed class TheFairTests
                 var combat = CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, 0);
                 var fighter = new FairFighter(state, seed);
                 for (; combat.Active && combat.ElapsedSeconds < 240f; seconds += Tick)
+                {
                     RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = fighter.Next(Tick) }, Tick, [], minutesPerSecond: 0f);
+                    if (combat.Remarks.Count > 0) DialogueTests.AssertFits(combat.Remarks[0]);
+                }
                 if (combat is { Active: false, LastOutcomeVictory: true }) won++;
             }
             Assert.True(won >= 8, $"{name}: {won} of 10");
@@ -513,7 +516,7 @@ public sealed class TheFairTests
     [Fact]
     public void TalkIsAlwaysAtTheBottomAndNeverOverAnyone()
     {
-        Assert.True(SceneLayout.Talk.Y > HudLayout.DesignHeight / 2 && SceneLayout.Talk.Bottom <= HudLayout.DesignHeight);
+        Assert.True(DialogueLayout.ClearAbove > HudLayout.DesignHeight / 2 && DialogueLayout.Panel.Bottom <= HudLayout.DesignHeight);
         foreach (var id in FairScenes)
         {
             var state = At(id);
@@ -522,18 +525,18 @@ public sealed class TheFairTests
             {
                 if (s.Scene?.Id != id) return true;
                 if (s.Scene.Backdrop != SceneBackdrop.World || s.Scene.Photo != ScenePhoto.None || RpgSimulation.GetDialogue(s, 0) is not { } line) return false;
-                var (_, cameraY) = ZoneCamera.Target(s);
+                var (_, cameraY) = WorldCamera.Target(s);
                 float Feet(float y) => ((y + 0.5f) * WorldGeometry.Tile - cameraY) * HudLayout.DesignHeight / Constants.LogicalHeight;
-                Assert.True(Feet(s.LocalPlayer.WorldY) <= SceneLayout.Talk.Y, $"{id}, beat {s.Scene.Beat}: the talk is over the player");
+                Assert.True(Feet(s.LocalPlayer.WorldY) <= DialogueLayout.ClearAbove, $"{id}, beat {s.Scene.Beat}: the talk is over the player");
                 foreach (var speaker in s.Scene.Actors.Where(a => a.Name == line.Speaker))
-                    Assert.True(Feet(speaker.Y) <= SceneLayout.Talk.Y, $"{id}, beat {s.Scene.Beat}: the talk is over {speaker.Name}");
+                    Assert.True(Feet(speaker.Y) <= DialogueLayout.ClearAbove, $"{id}, beat {s.Scene.Beat}: the talk is over {speaker.Name}");
                 return false;
             }));
         }
     }
 
     [Fact]
-    public void NobodyFightsBehindTheControls()
+    public void NobodyFightsBehindARemark()
     {
         var state = At(SceneId.VipersShow);
         CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, 0);
@@ -541,9 +544,9 @@ public sealed class TheFairTests
         for (var y = 2f; y <= zone.Height - 2f; y += 0.25f)
         {
             state.LocalPlayer.WorldY = y;
-            var (_, cameraY) = ZoneCamera.Target(state);
+            var (_, cameraY) = WorldCamera.Target(state);
             var feet = ((y + 0.5f) * WorldGeometry.Tile - cameraY) * HudLayout.DesignHeight / Constants.LogicalHeight;
-            Assert.InRange(feet, 0f, HudLayout.FightControls.Y);
+            Assert.InRange(feet, 0f, DialogueLayout.FightClearAbove);
         }
     }
 
@@ -713,7 +716,11 @@ public sealed class TheFairTests
         Assert.True(by.IsAlive);
     }
 
-    private static void Wait(GameState state) => RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), Tick, [], minutesPerSecond: 0f);
+    private static void Wait(GameState state)
+    {
+        RpgSimulation.Step(state, new Dictionary<int, RpgInputState>(), Tick, [], minutesPerSecond: 0f);
+        if (state.Combat is { Remarks: [var remark, ..] }) DialogueTests.AssertFits(remark);
+    }
 
     private static void Lose(GameState state)
     {
