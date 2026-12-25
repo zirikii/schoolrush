@@ -4,6 +4,6 @@
 press F7
 press F7
 press F10
-play 440
+play 710
 press F10
 wait 2
