@@ -16,7 +16,7 @@ public static partial class SceneLibrary
 
         SceneBeat[] LookFor(int left) =>
         [
-            new TalkTo($"Search the courtyard for red chalk: {left} to find  [{{talk}}]", marks) { EachTick = (s, _) => s.Follow(Danny) },
+            new TalkTo($"Search the courtyard for red chalk: {left} to find  [{{talk}}]", marks) { EachTick = (s, dt) => s.Follow(Danny, dt) },
             new Act(s =>
             {
                 var mark = s.Actor(s.Scene.Found!);
@@ -139,7 +139,7 @@ public static partial class SceneLibrary
         }
 
         string[] posters = [.. WillowCreekWorld.FairPosters.Select(p => p.Flag)];
-        TalkTo HangOne(int left) => new($"Put up Victor's posters: {left} to go  [{{talk}}]", posters) { EachTick = (s, _) => s.Follow(Danny) };
+        TalkTo HangOne(int left) => new($"Put up Victor's posters: {left} to go  [{{talk}}]", posters) { EachTick = (s, dt) => s.Follow(Danny, dt) };
 
         return new SceneScript(MusicTrack.ClassroomStudy, null,
         [
@@ -152,8 +152,8 @@ public static partial class SceneLibrary
                 s.Place(Drummer, 1.9f, 4.0f);
                 s.Place(Trumpeter, 3.2f, 4.4f);
                 s.Place(TubaPlayer, 4.6f, 4.2f);
-                s.Place(Danny, 10.4f, 4.2f, Direction.W);
-                s.Actor(Mercer).X = 9.2f;
+                s.Place(Danny, 8.7f, 3.1f, Direction.W);
+                s.Actor(Mercer).X = 10.2f;
                 s.Caption("Band practice", "Homeroom 2B. The desks have been warned.");
             }),
             new Say(Mercer, "You have the room for one hour. There is to be no marching. I have just had this floor waxed."),
@@ -191,7 +191,7 @@ public static partial class SceneLibrary
             new Say(Nadia, "If you liked that, come to Music Club. All the clubs are on the board in the hallway. Join one. Join all of them. I did."),
 
             new Act(s => s.Place(Victor, 13.6f, 6.0f, Direction.W)),
-            new Walk(Victor, new(11.4f, 5.9f), new(9.6f, 4.0f)) { Wait = true, Speed = 3.4f },
+            new Walk(Victor, new(11.4f, 5.7f), new(10.1f, 4.3f)) { Wait = true, Speed = 3.4f },
             new Act(s => s.Meet(Victor)),
             new Say(Victor, "I heard music. I thought I'd come to the wrong school."),
             new Say(Nadia, "Victor's family is paying for the whole fair. The tents, the lights, the mirror maze. I cried on him a bit."),
@@ -204,14 +204,13 @@ public static partial class SceneLibrary
             new Say(Victor, "I've got a LOT of tape.") { When = Chose(tape) },
             new Say(Victor, "When to come, and where to stand. People like being told where to stand.") { When = Chose(curious) },
             new Say(Victor, "It was the piano. My doctor says no more posters.") { When = Chose(grumble) },
-            new Walk(Victor, new(11.4f, 5.9f), new(14.0f, 6.2f), new(16.4f, 13.6f)) { Speed = 4.2f },
+            new Walk(Victor, new(11.4f, 5.7f), new(14.0f, 6.2f), new(17.6f, 10.0f), new(16.6f, 13.6f)) { Speed = 4.2f, Leaves = true },
             new Act(s =>
             {
                 foreach (var poster in WillowCreekWorld.FairPosters) s.MarkSpot(poster.Flag, poster.StandX, poster.StandY);
             }),
             HangOne(3),
             new Act(PutUp),
-            new Act(s => s.Remove(Victor)),
             new Say(You, "(Corner, corner, corner, corner. The academy never covered this.)"),
             HangOne(2),
             new Act(PutUp),
@@ -249,11 +248,8 @@ public static partial class SceneLibrary
             new Say(You, "(Stay undercover. Don't get involved. It's one cookie. It's not even your cookie.)"),
             new Walk(Danny, new ScenePoint(5.6f, 9.4f)) { Speed = 2.4f },
             new Say(Danny, "You're going over there, aren't you? I can tell by your knees."),
-            new Act(s =>
-            {
-                s.Leader.WorldX = 9.6f;
-                s.Meet(Rocco);
-            }),
+            new Carry((s, player) => player == s.Leader ? new(9.8f, 8.2f) : new(player.WorldX, player.WorldY), 3.4f),
+            new Act(s => s.Meet(Rocco)),
             new Say(You, "Hey!"),
             new Choose(Rocco, "You got a problem, new kid?",
                 new("\"Give the kid the cookies back.\"", cookies),
@@ -297,9 +293,8 @@ public static partial class SceneLibrary
             new Say(Rocco, "Here. Cookies. It's only the one bite."),
             new Say(FirstYear, "...Thank you?"),
             new Say(Rocco, "I've got a mat on the roof. When you're actually good, come and find me. We'll do it properly."),
-            new Walk(Rocco, new(12.0f, 6.0f), new(12.0f, 3.4f)) { Speed = 3.6f },
+            new Walk(Rocco, new(12.0f, 6.0f), new(12.0f, 2.2f)) { Speed = 3.6f, Leaves = true },
             new Walk(FirstYear, new ScenePoint(11.0f, 8.6f)) { Wait = true, Speed = 3f },
-            new Act(s => s.Remove(Rocco)),
             new Say(FirstYear, "You were very brave. For, like, nine seconds."),
             new Choose(FirstYear, "Does it hurt?",
                 new("\"Only the parts I can feel.\"", exist),
@@ -335,7 +330,7 @@ public static partial class SceneLibrary
                 s.Caption("Ice pack", "The rooftop, at sunset");
             }),
             new Pause(1.2f),
-            new Walk(Lou, new(6.4f, 5.4f), new(9.8f, 4.4f), new(14.8f, 4.4f), new(14.8f, 3.6f)) { Wait = true, Speed = 4.6f },
+            new Walk(Lou, new(6.4f, 5.4f), new(9.8f, 4.4f), new(13.6f, 4.4f), new(14.8f, 3.6f)) { Wait = true, Speed = 4.6f },
             new Act(s => s.Meet(Lou)),
             new Say(Lou, "Here. It's frozen peas. I told the cafeteria they were for a floor."),
             new Say(You, "They let you have peas for a floor?"),

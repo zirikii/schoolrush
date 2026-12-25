@@ -76,6 +76,7 @@ public readonly record struct TalkVoice(TalkTone Tone, int Pitch, float Pace = T
         SceneCast.Runner => new(TalkTone.Whisper, 5, 50f),
         SceneCast.Vance => new(TalkTone.Bright, -5, 43f),
         SceneCast.Kid => new(TalkTone.Bright, 7, 44f),
+        SceneCast.ProudVisitor => new(TalkTone.Bright, 0, 47f),
         SceneCast.TubaPlayer => new(TalkTone.Soft, -7),
         SceneCast.Drummer => new(TalkTone.Mellow, 5),
         SceneCast.Trumpeter => new(TalkTone.Soft, 7),

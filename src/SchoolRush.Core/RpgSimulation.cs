@@ -518,48 +518,10 @@ public static class RpgSimulation
             WarpSidekickNearPlayer(state, p1);
             return;
         }
-        var d = Dist(state.Sidekick.WorldX, state.Sidekick.WorldY, p1.WorldX, p1.WorldY);
         var zone = WillowCreekWorld.GetZone(state.Sidekick.Zone);
-        var colliders = ZoneCollision.GetColliders(zone, state);
-        if (d <= 1.35f)
-        {
-            if (d < ActorBodies.ContactDistance) StepSidekickAside(state, p1, zone, colliders, dt);
-            // Keeping pace with a walking player means pausing for odd ticks; hold the stride through those
-            else if (p1.WalkPhase == 0f) state.Sidekick.WalkPhase = 0f;
-            return;
-        }
-
-        var nav = ZoneCollision.NavGrid(zone, colliders);
-        var (wx, wy) = ZoneCollision.NextWaypoint(zone, nav, state.Sidekick.WorldX, state.Sidekick.WorldY, p1.WorldX, p1.WorldY);
-        WalkSidekick(state.Sidekick, zone, colliders, wx - state.Sidekick.WorldX, wy - state.Sidekick.WorldY, dt);
-    }
-
-    /// <summary>Danny never blocks anyone: when the player walks into him he moves to the freer side.</summary>
-    private static void StepSidekickAside(GameState state, PlayerState player, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float dt)
-    {
         var danny = state.Sidekick;
-        var (fx, fy) = CombatSystem.DirectionVector(player.Facing);
-        var side = (danny.WorldX - player.WorldX) * -fy + (danny.WorldY - player.WorldY) * fx >= 0f ? 1f : -1f;
-        var reach = ActorBodies.ContactDistance;
-        if (!ZoneSweeps.CanWalkStraight(zone, danny.WorldX, danny.WorldY, danny.WorldX - fy * side * reach, danny.WorldY + fx * side * reach, colliders))
-            side = -side;
-        WalkSidekick(danny, zone, colliders, -fy * side, fx * side, dt);
-    }
-
-    private static void WalkSidekick(SidekickState danny, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float dx, float dy, float dt)
-    {
-        var len = MathF.Sqrt(dx * dx + dy * dy);
-        if (len < 0.001f)
-        {
-            danny.WalkPhase = 0f;
-            return;
-        }
-        var step = Math.Min(len, Constants.SidekickSpeed * dt);
-        var (nx, ny) = ZoneCollision.Move(zone, danny.WorldX, danny.WorldY, dx / len * step, dy / len * step, colliders);
-        danny.WalkPhase = ActorMotion.AdvanceWalk(danny.WalkPhase, danny.WorldX, danny.WorldY, nx, ny);
-        danny.WorldX = nx;
-        danny.WorldY = ny;
-        danny.Facing = ActorMotion.FacingFor(dx, dy);
+        var at = Companion.Step(zone, ZoneCollision.GetColliders(zone, state), new(danny.WorldX, danny.WorldY, danny.Facing, danny.WalkPhase, danny.Via), p1, Constants.SidekickSpeed, dt);
+        (danny.WorldX, danny.WorldY, danny.Facing, danny.WalkPhase, danny.Via) = (at.X, at.Y, at.Facing, at.WalkPhase, at.Via);
     }
 
     private static void WarpSidekickNearPlayer(GameState state, PlayerState player)
@@ -568,6 +530,7 @@ public static class RpgSimulation
         var colliders = ZoneCollision.GetColliders(zone, state);
         var (sx, sy) = ZoneCollision.NearestFree(zone, player.WorldX - 1.0f, player.WorldY + 0.4f, colliders);
         state.Sidekick.Zone = player.Zone;
+        state.Sidekick.Via = null;
         state.Sidekick.WorldX = sx;
         state.Sidekick.WorldY = sy;
         state.Sidekick.Facing = player.Facing;

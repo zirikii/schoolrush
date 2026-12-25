@@ -82,9 +82,17 @@ public sealed class SceneActor
     /// <summary>Whether players walk around it, like they do around any bystander.</summary>
     public bool InTheWay { get; set; } = true;
     public bool Seated { get; set; }
+    /// <summary>Keeping up with the leader for this beat, so they have no path of their own.</summary>
+    public bool Following { get; set; }
+    /// <summary>The corner a follower is walking to on their way round something, if they are.</summary>
+    public ScenePoint? Via { get; set; }
+    /// <summary>On their way out: they are gone once they get to the end of their path.</summary>
+    public bool Leaving { get; set; }
 }
 
 public readonly record struct ScenePoint(float X, float Y);
+
+public readonly record struct CameraMove(ScenePoint From, ScenePoint To, float Seconds, bool HandsBack, float Elapsed = 0f);
 
 public sealed class SceneEffect
 {
@@ -130,6 +138,18 @@ public sealed class SceneState
     public string? Caption { get; set; }
     public string? CaptionDetail { get; set; }
     public float CaptionTime { get; set; }
+    /// <summary>What the picture is centred on while the scene films something other than the player, or null.</summary>
+    public ScenePoint? Camera { get; set; }
+    /// <summary>How far the black bars of a film have slid in, from 0 to 1. They are there whenever the scene has the camera.</summary>
+    public float Bars { get; set; }
+    /// <summary>How dark the picture is, from 0 to 1 for black.</summary>
+    public float Shade { get; set; }
+    /// <summary>What the storyteller is saying over the picture.</summary>
+    public string? Narration { get; set; }
+
+    /// <summary>The camera move that is under way, if there is one.</summary>
+    [JsonIgnore]
+    public CameraMove? Move { get; set; }
 
     /// <summary>The sweep of the rhythm bar that already had its tap, so every sweep gets one try.</summary>
     [JsonIgnore]
@@ -178,15 +198,41 @@ public sealed record Act(Action<SceneStage> Do) : SceneBeat;
 
 /// <summary>
 /// Sends someone along a path. The scene carries on meanwhile unless <see cref="Wait"/> is set. With no path it
-/// only waits for a walk that has already started.
+/// only waits for a walk that has already started. <see cref="To"/> works the path out when the walk begins, for going up
+/// to someone who could be standing anywhere.
 /// </summary>
 public sealed record Walk(string Who, params ScenePoint[] Path) : SceneBeat
 {
     public float Speed { get; init; } = 3.4f;
     public bool Wait { get; init; }
+    /// <summary>They walk off stage. The path should end at a doorway or out of sight.</summary>
+    public bool Leaves { get; init; }
+    public Func<SceneStage, ScenePoint[]>? To { get; init; }
 }
 
+/// <summary>
+/// Takes the players the last few steps somewhere, whatever keys they hold, until everyone is there or can get no closer.
+/// </summary>
+public sealed record Carry(Func<SceneStage, PlayerState, ScenePoint> To, float Speed) : SceneBeat;
+
 public sealed record Pause(float Seconds) : SceneBeat;
+
+/// <summary>
+/// A line from the storyteller over a filmed part of a scene. It moves on by itself, or at once when the leader presses talk.
+/// </summary>
+public sealed record Narrate(string Text, float Seconds) : SceneBeat
+{
+    public Action<SceneStage, float>? EachTick { get; init; }
+}
+
+/// <summary>
+/// Glides the camera somewhere, easing in and out. The scene carries on meanwhile. With no place to go it
+/// glides to the leader, and the scene waits until the players have the picture back.
+/// </summary>
+public sealed record Pan(ScenePoint? To, float Seconds) : SceneBeat;
+
+/// <summary>Darkens the picture to black at 1, or clears it at 0.</summary>
+public sealed record Fade(float To, float Seconds) : SceneBeat;
 
 /// <summary>Gives the players control until the goal is met.</summary>
 public sealed record Explore(string Goal, Func<SceneStage, bool> Done) : SceneBeat
@@ -249,7 +295,7 @@ public sealed record SlipPast(string Goal, string Spot, ScenePoint From, PatrolS
     public Action<SceneStage, float>? EachTick { get; init; }
 }
 
-/// <summary>Opens the student ID form for every player and waits until all of them have filled it in.</summary>
+/// <summary>Opens the student ID form, which is the character customizer, for every player and waits until all of them have filled it in.</summary>
 public sealed record FillInStudentId : SceneBeat;
 
 /// <summary>Music is the sneaking track when the scene is about staying undercover, and the school track otherwise. Fights bring their own.</summary>

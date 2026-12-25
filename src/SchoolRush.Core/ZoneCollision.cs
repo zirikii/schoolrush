@@ -156,6 +156,34 @@ public static class ZoneCollision
         return grid;
     }
 
+    /// <summary>
+    /// The furthest spot along the way to a target that a body can walk straight to from exactly where it stands. Cutting
+    /// corners like this, it never steps back to the middle of a tile it has already passed.
+    /// </summary>
+    public static (float X, float Y) FurthestWaypoint(ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float x, float y, float targetX, float targetY)
+    {
+        var grid = NavGrid(zone, colliders);
+        var toGo = Distances(zone, grid, FootTile(zone, targetX, targetY));
+        var at = FootTile(zone, x, y);
+        var left = toGo[at.X, at.Y] < 0 ? int.MaxValue : toGo[at.X, at.Y];
+        (float X, float Y)? furthest = null;
+        while (left > 0)
+        {
+            var next = at;
+            foreach (var (ox, oy) in Neighbours)
+            {
+                var (nx, ny) = (at.X + ox, at.Y + oy);
+                if (nx < 0 || ny < 0 || nx >= zone.Width || ny >= zone.Height || toGo[nx, ny] < 0 || toGo[nx, ny] >= left) continue;
+                (next, left) = ((nx, ny), toGo[nx, ny]);
+            }
+            if (next == at) break;
+            at = next;
+            var (wx, wy) = (at.X + 0.5f, WorldGeometry.WorldYForFoot(at.Y + 0.5f));
+            if (ZoneSweeps.CanWalkStraight(zone, x, y, wx, wy, colliders)) furthest = (wx, wy);
+        }
+        return furthest ?? NextWaypoint(zone, grid, x, y, targetX, targetY);
+    }
+
     public static (float X, float Y) NextWaypoint(
         ZoneDefinition zone,
         bool[,] grid,

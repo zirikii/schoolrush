@@ -115,7 +115,8 @@ public static class WillowCreekWorld
         [ZoneId.GangHangout] = BuildGangHangout(),
         [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone(),
         [ZoneId.CivicDay] = BuildCivicDay(),
-        [ZoneId.SchoolGate] = BuildSchoolGate()
+        [ZoneId.SchoolGate] = BuildSchoolGate(),
+        [ZoneId.PoliceStation] = PoliceStation.BuildZone()
     };
 
     /// <summary>Where players come back to when they leave the School Fair: on the path, just north of the arch.</summary>
@@ -281,7 +282,7 @@ public static class WillowCreekWorld
         Seated = seated
     };
 
-    private static ZoneTileKind[] FillGrid(int w, int h, ZoneTileKind floor, ZoneTileKind wall, ZoneTileKind topTrim)
+    internal static ZoneTileKind[] FillGrid(int w, int h, ZoneTileKind floor, ZoneTileKind wall, ZoneTileKind topTrim)
     {
         var tiles = new ZoneTileKind[w * h];
         for (var y = 0; y < h; y++)
@@ -297,7 +298,7 @@ public static class WillowCreekWorld
         return tiles;
     }
 
-    private static void PaintRect(ZoneTileKind[] tiles, int w, int x0, int y0, int rw, int rh, ZoneTileKind kind)
+    internal static void PaintRect(ZoneTileKind[] tiles, int w, int x0, int y0, int rw, int rh, ZoneTileKind kind)
     {
         for (var y = y0; y < y0 + rh; y++)
             for (var x = x0; x < x0 + rw; x++)
@@ -621,15 +622,21 @@ public static class WillowCreekWorld
         };
     }
 
-    /// <summary>A long lawn dressed for Civic Day. The stalls and crates make the chase along the path a slalom.</summary>
+    /// <summary>
+    /// A long lawn dressed for Civic Day. The path swings south round two old willows and ends at a gap in the hedge. Stalls
+    /// and benches stand back from it with their fronts to the crowd, so the way along it is always clear.
+    /// </summary>
     private static ZoneDefinition BuildCivicDay()
     {
-        const int w = 48, h = 15;
+        const int w = 72, h = 15;
         var tiles = FillGrid(w, h, ZoneTileKind.Grass, ZoneTileKind.HedgeWall, ZoneTileKind.BrickWall);
         for (var x = 0; x < w; x++) tiles[x] = ZoneTileKind.BrickWall;
-        PaintRect(tiles, w, 1, 6, w - 2, 4, ZoneTileKind.CobblePath);
-        foreach (var x in new[] { 6, 24, 42 }) PaintRect(tiles, w, x, 11, 4, 3, ZoneTileKind.GrassLeaves);
-        foreach (var x in new[] { 18, 30 }) PaintRect(tiles, w, x, 3, 4, 2, ZoneTileKind.GrassLeaves);
+        foreach (var x in new[] { 4, 13, 27, 34, 45, 54, 63 }) PaintRect(tiles, w, x, 12, 4, 2, ZoneTileKind.GrassLeaves);
+        for (var x = 1; x < w; x++)
+        {
+            var south = x switch { < 21 => 0, < 24 => 1, < 38 => 2, < 41 => 1, _ => 0 };
+            PaintRect(tiles, w, x, 6 + south, 1, 4, ZoneTileKind.CobblePath);
+        }
 
         return new ZoneDefinition
         {
@@ -646,19 +653,22 @@ public static class WillowCreekWorld
                 Scenery("civic_bench_1", PropKind.TrainingBench, 4, 3),
                 Scenery("civic_planter_1", PropKind.FlowerPlanter, 8, 4),
                 Scenery("civic_planter_2", PropKind.FlowerPlanter, 11, 4),
-                Scenery("civic_stall_1", PropKind.CottonCandyStall, 15, 6),
-                Scenery("civic_tree_1", PropKind.WillowTree, 19, 4),
-                Scenery("civic_crates_1", PropKind.CrateBarricade, 21, 8),
-                Scenery("civic_crates_2", PropKind.CrateBarricade, 21, 9),
+                Scenery("civic_stall_1", PropKind.CottonCandyStall, 16, 4),
+                Scenery("civic_crates_1", PropKind.CrateBarricade, 19, 4),
                 Scenery("civic_bench_2", PropKind.TrainingBench, 23, 3),
-                Scenery("civic_stall_2", PropKind.CottonCandyStall, 27, 6),
-                Scenery("civic_tree_2", PropKind.WillowTree, 31, 4),
-                Scenery("civic_crates_3", PropKind.CrateBarricade, 33, 8),
-                Scenery("civic_crates_4", PropKind.CrateBarricade, 33, 9),
-                Scenery("civic_bench_3", PropKind.TrainingBench, 37, 3),
+                Scenery("civic_tree_1", PropKind.WillowTree, 26, 6),
+                Scenery("civic_planter_3", PropKind.FlowerPlanter, 29, 6),
+                Scenery("civic_planter_4", PropKind.FlowerPlanter, 32, 6),
+                Scenery("civic_tree_2", PropKind.WillowTree, 34, 6),
+                Scenery("civic_bench_3", PropKind.TrainingBench, 38, 3),
+                Scenery("civic_stall_2", PropKind.CottonCandyStall, 45, 4),
+                Scenery("civic_crates_2", PropKind.CrateBarricade, 48, 4),
+                Scenery("civic_bench_4", PropKind.TrainingBench, 54, 3),
+                Scenery("civic_planter_5", PropKind.FlowerPlanter, 67, 4),
+                Scenery("civic_planter_6", PropKind.FlowerPlanter, 69, 4),
                 Scenery("civic_tree_3", PropKind.WillowTree, 7, 12),
-                Scenery("civic_tree_4", PropKind.WillowTree, 25, 12),
-                Scenery("civic_tree_5", PropKind.WillowTree, 43, 12)
+                Scenery("civic_tree_4", PropKind.WillowTree, 47, 12),
+                Scenery("civic_tree_5", PropKind.WillowTree, 65, 12)
             ]
         };
 

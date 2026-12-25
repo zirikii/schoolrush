@@ -30,18 +30,49 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
             default:
                 throw new ArgumentOutOfRangeException(nameof(scene), scene.Backdrop, null);
         }
+        if (scene.Shade > 0f) skin.Dim(scene.Shade);
+        if (scene.Bars > 0f) DrawBars(scene.Bars);
         if (covered) return;
+        if (scene.Narration is { } narration) DrawNarration(state, scene, settings, narration);
 
         if (scene.Photo != ScenePhoto.None) DrawPhoto(state, scene.Photo);
         if (RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId)) panel.DrawTalk(state, settings, talk, mouseX, mouseY, time);
         else if (SceneDirector.RhythmMarker(state) is { } marker) DrawRhythm(scene, settings, marker);
         else if (scene.Goal != null) DrawGoal(scene, settings, SceneLayout.GoalSitsLow(state));
-        else if (scene.Backdrop == SceneBackdrop.VideoCall) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
+        else if (SceneDirector.WaitsForAnotherForm(state)) DrawCard(SceneLayout.Goal(low: false), "Waiting for the other student ID...");
 
         if (scene.CaptionTime > 0f && scene.Caption is { } caption) DrawCaption(scene, caption);
         if (scene.ShowsSuspicion) DrawSuspicion(state, time);
         if (state.ToastMessage is { } toast && scene.Photo != ScenePhoto.Group) DrawCard(SceneLayout.Toast(scene.Backdrop), UiSkin.Trim(toast, SceneLayout.ToastChars));
         if (CanSkip(state, settings)) DrawCard(SceneLayout.SkipHint, SceneLayout.SkipText);
+    }
+
+    /// <summary>The black bars of a film, sliding in from past the edges of the window.</summary>
+    private void DrawBars(float shown)
+    {
+        var view = skin.View.Covered;
+        var (top, bottom) = (SceneLayout.FilmBar(top: true), SceneLayout.FilmBar(top: false));
+        var hidden = 1f - shown * shown * (3f - 2f * shown);
+        skin.Fill(view.X, view.Y, view.W, top.Bottom - view.Y - (int)(top.H * hidden), Color.Black);
+        var y = bottom.Y + (int)(bottom.H * hidden);
+        skin.Fill(view.X, y, view.W, view.Bottom - y, Color.Black);
+    }
+
+    private void DrawNarration(GameState state, SceneState scene, GameSettings settings, string text)
+    {
+        const float fadeSeconds = 0.4f;
+        var strength = Math.Clamp(scene.BeatTime / fadeSeconds, 0f, 1f);
+        var bar = SceneLayout.FilmBar(top: false);
+        var lines = SceneLayout.NarrationLines(text);
+        var y = bar.CenterY - lines.Count * SceneLayout.NarrationStep / 2;
+        foreach (var line in lines)
+        {
+            skin.Body(line, bar.CenterX - line.Length * DialogueLayout.TextAdvance / 2, y, DialogueLayout.TextPx, DialogueLayout.TextAdvance, UiSkin.Cream * strength);
+            y += SceneLayout.NarrationStep;
+        }
+        if (scene.LeaderId != state.LocalPlayerId) return;
+        var hint = $"[{Short(settings.KeyName(GameAction.Interact))}] Next";
+        skin.HudText(hint, bar.Right - HudLayout.SafeInset - UiSkin.TextWidth(hint, 1), bar.Bottom - 30, 1, UiSkin.WoodLite * 0.8f);
     }
 
     private void DrawGoal(SceneState scene, GameSettings settings, bool low)

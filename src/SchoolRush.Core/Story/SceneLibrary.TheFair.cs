@@ -15,6 +15,20 @@ public static partial class SceneLibrary
         (1, new(4.4f, 14.6f), Direction.E), (0, new(21.4f, 15.2f), Direction.W)
     ];
 
+    /// <summary>
+    /// How the audience clears off before the fight: down between the booths and out of the gate past Rocco, one line from
+    /// each side. They set off together, and the ways are different lengths, so nobody runs into anybody.
+    /// </summary>
+    private static readonly (int Row, ScenePoint[] Way)[] WaysOut =
+    [
+        (1, [new(9.7f, 14.4f), .. WestLine]), (9, [new(5.3f, 14.4f), .. WestLine]), (5, [new(1.7f, 14.4f), .. WestLine]), (3, [new(2.5f, 14.4f), .. WestLine]),
+        (0, [new(16.5f, 14.4f), .. EastLine]), (6, [new(24.1f, 14.4f), .. EastLine]), (10, [new(23.2f, 7.6f), new(23.2f, 14.4f), .. EastLine]),
+        (12, [new(21.9f, 5.4f), new(23.2f, 7.6f), new(23.2f, 14.4f), .. EastLine])
+    ];
+
+    private static ScenePoint[] WestLine => [new(12.6f, 14.4f), new(12.6f, 16.5f)];
+    private static ScenePoint[] EastLine => [new(13.4f, 14.4f), new(13.4f, 16.5f)];
+
     private static Func<GameState, bool> NightWith(NpcId friend) => Chose(FairRounds.CompanionFlag(friend));
 
     private static Func<GameState, bool> NoneOf(params string[] flags) => state => !flags.Any(state.WorldFlags.Contains);
@@ -37,17 +51,8 @@ public static partial class SceneLibrary
 
         void SendToPost(SceneStage s, NpcId friend)
         {
-            var actor = s.Actor(FairRounds.KeyOf(friend));
-            var post = FairRounds.PostOf(s.State, friend);
-            var spot = FairRounds.SpotOf(s.State, friend);
-            actor.Speed = 4.6f;
-            actor.Path = post switch
-            {
-                FairPost.Lights => [new(9.7f, 7.4f), new(9.7f, 5.1f), spot],
-                FairPost.Mirrors => [new(16.6f, 9.6f), new(19.6f, 9.6f), spot],
-                FairPost.Cannon => [new(spot.X, 10.4f), spot],
-                _ => throw new ArgumentOutOfRangeException(nameof(friend), post, null)
-            };
+            var who = FairRounds.KeyOf(friend);
+            s.Send(who, 4.6f, s.WayTo(who, FairRounds.SpotOf(s.State, friend)));
         }
 
         Choose AskWhere(string who, NpcId friend, string line) => new(who, line,
@@ -140,7 +145,7 @@ public static partial class SceneLibrary
             }),
 
             new Say(Lou, "Right. Cannon. Somebody ought to check it works. I'll stand very near it, and somebody else can be sensible."),
-            new Walk(Lou, new(15.4f, 10.0f), new(15.0f, 11.9f)) { Wait = true },
+            new Walk(Lou) { To = s => s.WayTo(Lou, new(15.0f, 11.9f)), Wait = true },
             new Act(s => s.Actor(Lou).Facing = Direction.W),
             new KeepTime("Pump up the cannon: tap [{talk}] in the middle", 3, 0.8f, (s, hit) =>
             {
@@ -156,7 +161,7 @@ public static partial class SceneLibrary
             new Pause(1.8f),
             new Say(Tessa, "That was forty dollars. You are all wearing forty dollars."),
             new Say(Lou, "It works!"),
-            new Walk(Lou, new(16.4f, 11.0f), new(16.6f, 8.6f), new(15.8f, 7.6f)),
+            new Walk(Lou) { To = s => s.WayTo(Lou, new(15.8f, 7.6f)) },
 
             new Say(Nadia, "Now, posts. He only wins if everybody's on their own. So nobody's on their own. {first}, you know us best. Put people where they shine."),
             new Say(Lou, "I shine near the cannon."),
@@ -338,8 +343,7 @@ public static partial class SceneLibrary
             new Say(Pembrook, "And I should tell the one who only sniffed the last cup that it is quite safe to swallow.") { When = Chose(TeaSniffedFlag) },
             new Say(Pembrook, "And I should tell the one who said no to the last cup that the offer stands.") { When = Chose(TeaRefusedFlag) },
             new Say(Pembrook, "Bed by half past. ...If there were anybody."),
-            new Walk(Pembrook, new(4.6f, 9.0f), new(2.4f, 9.8f)) { Speed = 2.6f, Wait = true },
-            new Act(s => s.Remove(Pembrook)),
+            new Walk(Pembrook, new(4.6f, 9.0f), new(2.4f, 9.8f)) { Speed = 2.6f, Wait = true, Leaves = true },
             new Pause(0.8f),
             new Say(You, "(I've done forty stake-outs. I've never wanted one to go on a bit longer.)"),
             new Act(s =>
@@ -517,14 +521,13 @@ public static partial class SceneLibrary
         new Say(Nadia, "Everybody else, to the tombola, please! In an ORDERLY LINE!"),
         new Act(s =>
         {
-            foreach (var visitor in s.Scene.Actors.Where(a => a.Look.Sheet == CastSheet.School))
+            foreach (var (row, way) in WaysOut)
             {
-                var east = visitor.X > 13f;
-                (visitor.Path, visitor.Speed) = ([new(east ? 23.8f : 1.8f, 9.4f), new(east ? 23.8f : 1.8f, 15.2f)], 6.5f);
+                s.Send(VisitorKey(row), 7f, way);
+                s.Actor(VisitorKey(row)).Leaving = true;
             }
         }),
-        new Pause(1.8f),
-        new Act(s => s.Scene.Actors.RemoveAll(a => a.Look.Sheet == CastSheet.School)),
+        new Pause(2.6f),
         new Say(Viper, "Such a shame. I'd have given you the star, you know. If you'd only asked me for something."),
         new Act(s => CombatSystem.StartEncounter(s.State, CombatEncounterId.SchoolFairFinale, s.Leader.PlayerId, s.Events))
     ]);

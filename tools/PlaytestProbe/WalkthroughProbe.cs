@@ -260,11 +260,12 @@ internal sealed class WalkthroughProbe : Game
         Begin(ZoneId.CivicDay, 3.4f, 7.6f, hour: 11);
         Say("Civic Day: along the path past the stalls, trees and crates");
         Go(9.4f, 6.8f);
-        Go(16.4f, 5.4f);
-        Go(20.0f, 6.6f);
-        Go(22.0f, 7.0f);
-        Hold(0.5f, down: true);
-        Go(26.4f, 8.6f);
+        Go(17.4f, 6.6f);
+        Hold(0.5f, up: true);
+        Go(24.6f, 8.6f);
+        Go(29.6f, 8.6f);
+        Hold(0.6f, up: true);
+        Go(40.0f, 8.0f);
     }
 
     private void AfterCurfew()

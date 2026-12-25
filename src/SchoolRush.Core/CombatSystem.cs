@@ -1101,7 +1101,7 @@ public static class CombatSystem
                 var inSight = ZoneSweeps.HasClearLine(zone, enemy.WorldX, enemy.WorldY, tx, ty, colliders);
                 if (distToTarget > 0.1f)
                 {
-                    enemy.Facing = ActorMotion.FacingFor(tx - enemy.WorldX, ty - enemy.WorldY);
+                    enemy.Facing = ActorMotion.Turn(enemy.Facing, tx - enemy.WorldX, ty - enemy.WorldY);
                     if (distToTarget > enemy.AttackRange * 0.85f || !inSight)
                     {
                         WalkEnemyToward(zone, colliders, nav, enemy, tx, ty, enemy.MoveSpeed * slowMult * dt);
@@ -1125,7 +1125,7 @@ public static class CombatSystem
                 {
                     enemy.TargetX = tx;
                     enemy.TargetY = ty;
-                    if (distToTarget > 0.1f) enemy.Facing = ActorMotion.FacingFor(tx - enemy.WorldX, ty - enemy.WorldY);
+                    if (distToTarget > 0.1f) enemy.Facing = ActorMotion.Turn(enemy.Facing, tx - enemy.WorldX, ty - enemy.WorldY);
                 }
                 if (enemy.StateTimer > 0f) break;
                 if (CombatShapes.IsDash(enemy.PendingMove))

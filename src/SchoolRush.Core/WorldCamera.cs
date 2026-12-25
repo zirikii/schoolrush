@@ -12,6 +12,7 @@ public static class WorldCamera
     {
         var player = state.LocalPlayer;
         var zone = WillowCreekWorld.GetZone(player.Zone);
+        if (state.Scene is { Camera: { } shot }) return (Along(shot.X, zone.Width, Constants.LogicalWidth), Along(shot.Y, zone.Height, Constants.LogicalHeight));
         var x = Along(player.WorldX, zone.Width, Constants.LogicalWidth);
         // Lifts the room so its bottom row clears the editor bar.
         if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) return (x, -18f);
@@ -32,7 +33,7 @@ public static class WorldCamera
     private static float LiftFor(GameState state, PlayerState player)
     {
         var people = state.Scene is { } scene
-            ? scene.Actors.Where(a => a.Look.Sheet is not (CastSheet.SetPiece or CastSheet.Unseen)).Select(a => (a.X, a.Y))
+            ? scene.Actors.Where(a => !a.Leaving && a.Look.Sheet is not (CastSheet.SetPiece or CastSheet.Unseen)).Select(a => (a.X, a.Y))
             : state.Npcs.Where(n => n.Zone == player.Zone).Select(n => (X: n.WorldX, Y: n.WorldY));
         var lowest = people
             .Where(p => CombatSystem.Hypot(p.X - player.WorldX, p.Y - player.WorldY) < WithinEarshot)

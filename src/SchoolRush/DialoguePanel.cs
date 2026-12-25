@@ -40,7 +40,7 @@ public sealed class DialoguePanel(UiSkin skin)
 
         var leader = state.Scene?.LeaderId ?? state.LocalPlayerId;
         var leads = leader == state.LocalPlayerId;
-        if (!leads) DrawHint(panel, $"{state.GetPlayer(leader).Name} is {(line.Choices.Count > 0 ? "choosing" : "talking")}...", UiSkin.WoodDark);
+        if (!leads) DrawHint(panel, $"{SceneCast.NameOf(state, state.GetPlayer(leader))} is {(line.Choices.Count > 0 ? "choosing" : "talking")}...", UiSkin.WoodDark);
         if (!talk.IsDone) return;
 
         if (line.Choices.Count > 0)

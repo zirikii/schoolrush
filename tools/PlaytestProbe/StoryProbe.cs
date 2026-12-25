@@ -185,7 +185,7 @@ internal sealed class StoryProbe : Game
         while (state.Scene is { } scene)
         {
             player.Tick();
-            var now = $"{scene.Id}|{RpgSimulation.GetDialogue(state, 0)?.CurrentText}|{scene.Goal}|{SchoolLifeSystems.HasActiveSession(state, 0)}";
+            var now = $"{scene.Id}|{RpgSimulation.GetDialogue(state, 0)?.CurrentText}|{scene.Goal}|{SchoolLifeSystems.HasActiveSession(state, 0)}|{scene.Narration}|{scene.Costume}";
             var settled = scene.BeatTime is > 0.1f and < 0.12f || scene.Goal != null && (int)(scene.BeatTime / ScenePlayer.TickSeconds) % 60 == 30;
             if (state.Scene != scene || !settled || now == shown && scene.Goal == null) continue;
             shown = now;
