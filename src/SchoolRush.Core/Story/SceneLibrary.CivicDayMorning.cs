@@ -5,7 +5,7 @@ namespace SchoolRush.Core;
 public static partial class SceneLibrary
 {
     /// <summary>Where the camera waits by the gate, and where it can see the badge with the dog still out of the picture.</summary>
-    private static ScenePoint GateShot => new(58.5f, 7.5f);
+    private static ScenePoint GateShot => new(55.5f, 7.5f);
     private static ScenePoint BadgeShot => new(17f, 7.5f);
     private static ScenePoint DogShot => new(12.5f, 7.5f);
 
