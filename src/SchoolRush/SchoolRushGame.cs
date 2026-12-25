@@ -1434,7 +1434,12 @@ public sealed class SchoolRushGame : Game
         if (state.Combat is not { } combat) return;
         combat.HitStopTimer = 0f;
         foreach (var enemy in combat.Enemies) enemy.Hp = 0f;
-        do RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(SkipPressed: true, HotbarSelect: RpgSimulation.GetDialogue(state, 0) is { Choices.Count: > 0 } ? 0 : -1) }, 0.05f, events);
+        do
+        {
+            // Skipping stops at a choice, which has to be answered.
+            var isChoosing = RpgSimulation.GetDialogue(state, 0) is { Choices.Count: > 0 };
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(SkipPressed: !isChoosing, HotbarSelect: isChoosing ? 0 : -1) }, 0.05f, events);
+        }
         while (state.Scene != null);
     }
 
