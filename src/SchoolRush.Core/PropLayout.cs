@@ -10,7 +10,7 @@ public static class PropLayout
     {
         if (state == null) return zone.Props;
         if (zone.Id == ZoneId.DormRoom) return DormCustomization.ArrangedProps(state);
-        return zone.Props.Where(p => p.UnlocksOnFlag == null || !state.WorldFlags.Contains(p.UnlocksOnFlag)).ToList();
+        return zone.Props.Where(p => (p.UnlocksOnFlag == null || !state.WorldFlags.Contains(p.UnlocksOnFlag)) && p.Tiers?.Includes(state) != false).ToList();
     }
 
     /// <summary>

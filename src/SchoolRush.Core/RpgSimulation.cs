@@ -433,8 +433,8 @@ public static class RpgSimulation
         FreeBlockedPlayers(state);
     }
 
-    /// <summary>Steps players aside when the hour seats a classmate where they stand.</summary>
-    private static void FreeBlockedPlayers(GameState state)
+    /// <summary>Steps players aside when a classmate sits down, or something new is built, where they stand.</summary>
+    internal static void FreeBlockedPlayers(GameState state)
     {
         foreach (var p in state.Players)
         {
@@ -1058,6 +1058,7 @@ public static class RpgSimulation
                 return;
 
             default:
+                if (GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events)) return;
                 throw new ArgumentOutOfRangeException(nameof(prop.Kind), prop.Kind, null);
         }
     }

@@ -184,6 +184,7 @@ public static class SchoolLifeSystems
         state.SchoolLife.ClubAttendedToday = false;
         state.SchoolLife.OddJobDoneToday = false;
         state.SchoolLife.GiftedToday.Clear();
+        CozyLife.StartNewDay(state);
     }
 
     public static PlayerActivitySession? GetSession(GameState state, int playerId) =>
@@ -896,6 +897,15 @@ public static class SchoolLifeSystems
 
     public static bool HasItem(GameState state, string itemId) =>
         state.Inventory.Any(i => i.ItemId == itemId && i.Quantity > 0);
+
+    /// <summary>Uses up one of an item, and returns false when there is none.</summary>
+    public static bool TakeInventoryItem(GameState state, string itemId)
+    {
+        if (state.Inventory.FirstOrDefault(i => i.ItemId == itemId && i.Quantity > 0) is not { } stack) return false;
+        stack.Quantity--;
+        if (stack.Quantity <= 0) state.Inventory.Remove(stack);
+        return true;
+    }
 
     public static void AddInventoryItem(GameState state, string itemId, string label, string description, int qty, bool isContraband)
     {
