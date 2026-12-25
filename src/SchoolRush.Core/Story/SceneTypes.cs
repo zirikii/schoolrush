@@ -33,7 +33,12 @@ public enum SceneId
     ViperGetsAway,
     DannyFindsTheBadge,
     EmptySeat,
-    FullBench
+    FullBench,
+    SettingUp,
+    LanternNight,
+    FairOpens,
+    VipersShow,
+    Goodbyes
 }
 
 /// <summary>What fills the screen behind a scene: the zone the players stand in, the Chief's video call, or the corkboard up close.</summary>
@@ -42,10 +47,13 @@ public enum SceneBackdrop { World, VideoCall, CaseBoard }
 /// <summary>What every player wears for a scene instead of their own clothes.</summary>
 public enum SceneCostume { None, Mascot }
 
-public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge }
+public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge, Splash }
 
-/// <summary>The photo someone is holding up for the players to see. Danny takes most of them. The posters are Viper's.</summary>
-public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve, Posters }
+/// <summary>
+/// The photo someone is holding up for the players to see. Danny takes most of them. The posters are Viper's. The group
+/// photo is bigger than the rest, because everybody is in it. See <see cref="GroupPhoto"/>.
+/// </summary>
+public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve, Posters, Group }
 
 /// <summary>
 /// Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear. Unseen is for
@@ -56,7 +64,7 @@ public enum CastSheet { Act1, School, Story, SetPiece, Unseen, Crew }
 public readonly record struct CastLook(CastSheet Sheet, int Row);
 
 /// <summary>The order of the 64x64 pictures in the last row of Content/act1-story.png.</summary>
-public enum SetPiece { BadgeStand, EmptyStand, FallenMascot, Trunk, ChalkArrow, ChalkSnake, ChalkTally, EmptyCase, PoliceBadge, TubaCase }
+public enum SetPiece { BadgeStand, EmptyStand, FallenMascot, Trunk, ChalkArrow, ChalkSnake, ChalkTally, EmptyCase, PoliceBadge, TubaCase, LanternAmber, LanternRose, LanternDark, FullCase }
 
 /// <summary>Someone or something on stage for a scene. A regular on stage hides their everyday self.</summary>
 public sealed class SceneActor
@@ -122,6 +130,8 @@ public sealed class SceneState
     public ScenePhoto Photo { get; set; }
     /// <summary>The last person or spot a player went up to, when there was more than one to choose from.</summary>
     public string? Found { get; set; }
+    /// <summary>People who have had their turn. They stay on stage, but nobody is sent to talk to them again.</summary>
+    public List<string> Met { get; set; } = [];
     public string? Goal { get; set; }
     /// <summary>How far along a timed goal is, from 0 to 1, or null when it has no timer.</summary>
     public float? GoalProgress { get; set; }

@@ -62,8 +62,90 @@ public class ZoneLayoutTests
 
                 foreach (var npc in state.Npcs.Where(n => n.Zone == zoneId))
                 {
-                    Assert.False(ZoneCollision.FeetBlocked(zone, npc.WorldX, npc.WorldY, colliders), $"{where}: {npc.Name} stands inside something");
+                    Assert.True(npc.Seated || !ZoneCollision.FeetBlocked(zone, npc.WorldX, npc.WorldY, colliders), $"{where}: {npc.Name} stands inside something");
                     Assert.True(CanTalkTo(reach, npc), $"{where}: can't get to {npc.Name}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void NothingCanBeUsedOrTalkedToThroughAWall()
+    {
+        foreach (var hour in new[] { 9, 14, 22 })
+        {
+            foreach (var zoneId in Enum.GetValues<ZoneId>())
+            {
+                var state = At(0, DayOfWeekId.Mon, hour);
+                var zone = WillowCreekWorld.GetZone(zoneId);
+                var colliders = ZoneCollision.GetColliders(zone, state);
+                var player = state.LocalPlayer;
+                player.Zone = zoneId;
+                for (var y = 1f; y < zone.Height; y += 0.25f)
+                {
+                    for (var x = 0.5f; x < zone.Width; x += 0.25f)
+                    {
+                        if (ZoneCollision.FeetBlocked(zone, x, y, colliders)) continue;
+                        (player.WorldX, player.WorldY) = (x, y);
+                        if (RpgSimulation.FindNearbyInteractable(state, 0) is not { } prompt) continue;
+                        var prop = zone.Props.FirstOrDefault(p => p.Id == prompt.PropId);
+                        // Something that hangs on a wall is reached from the floor below it.
+                        var toY = prop?.Definition.Mount == PropMount.Wall ? prop.TileY + prop.TileH + 0.2f - WorldGeometry.FootBelow : prompt.WorldY;
+                        Assert.True(ZoneSweeps.HasClearLine(zone, x, y, prompt.WorldX, toY, []), $"{zoneId} at {hour}:00: '{prompt.Label}' from ({x}, {y})");
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void TheHallwayNoticeBoardIsReadFromTheHallwayOnly()
+    {
+        var state = At(0, DayOfWeekId.Sat, 14);
+        var player = state.LocalPlayer;
+        player.Zone = ZoneId.ClassroomsHallway;
+        (player.WorldX, player.WorldY) = (10f, 11f);
+        Assert.True(RpgSimulation.FindNearbyInteractable(state, 0) is { PropId: "hall_notice" });
+        var board = WillowCreekWorld.GetZone(player.Zone).Props.Single(p => p.Id == "hall_notice");
+        Assert.False(PropLayout.IsWithinReach(WillowCreekWorld.GetZone(player.Zone), board, 10.5f, 8.4f));
+    }
+
+    [Fact]
+    public void ABenchIsUsedFromTheFrontNotFromBehind()
+    {
+        var zone = WillowCreekWorld.GetZone(ZoneId.Courtyard);
+        var bench = zone.Props.Single(p => p.Id == "courtyard_bench");
+        Assert.True(PropLayout.IsWithinReach(zone, bench, bench.CenterX, WorldGeometry.WorldYForFoot(12.4f)));
+        Assert.False(PropLayout.IsWithinReach(zone, bench, bench.CenterX, WorldGeometry.WorldYForFoot(11.2f)));
+    }
+
+    [Fact]
+    public void NobodyWalksThroughAnEmptyChair()
+    {
+        var state = At(0, DayOfWeekId.Sat, 14);
+        var zone = WillowCreekWorld.GetZone(ZoneId.ClassroomsHallway);
+        var colliders = ZoneCollision.GetColliders(zone, state);
+        foreach (var chair in zone.Props.Where(p => p.Kind == PropKind.HomeroomChair))
+        {
+            var y = WorldGeometry.WorldYForFoot(chair.TileY + 0.7f);
+            var (stopped, _) = ZoneCollision.Move(zone, chair.CenterX + 1f, y, -2f, 0f, colliders);
+            Assert.True(stopped > chair.CenterX, $"walked through {chair.Id}");
+        }
+    }
+
+    [Fact]
+    public void WallPropsFitOnTheWallTheyHangOn()
+    {
+        foreach (var zoneId in Enum.GetValues<ZoneId>())
+        {
+            var zone = WillowCreekWorld.GetZone(zoneId);
+            foreach (var prop in zone.Props.Where(p => p.Definition.Mount == PropMount.Wall && p.Facing == Direction.S))
+            {
+                foreach (var part in prop.View.Parts)
+                {
+                    var art = prop.PartRect(part);
+                    for (var x = art.X / 32; x <= (art.Right - 1) / 32; x++)
+                        Assert.True(art.Y >= 0 && WillowCreekWorld.IsWallTile(zone.TileAt(x, art.Y / 32)), $"{prop.Id} sticks up past the top of its wall");
                 }
             }
         }

@@ -1,8 +1,27 @@
 # School Rush
 
-Native C# / MonoGame DesktopGL rewrite of School Rush for Windows (.NET 8).
+Native C# / MonoGame DesktopGL rewrite of School Rush for Windows, Ubuntu and Mac (.NET 8).
 
 Run a classroom, arrange furniture around the daily forecast, teach a 60–75 second period, survive the hallway bell, then sit Exam Day and pick upgrades. Solo play pits you against a quirky AI rival teacher. Two players can host or join a LAN room with a 4-letter code.
+
+## Download and play
+
+Every change to `main` puts new builds on the [latest release](https://github.com/zirikii/schoolrush/releases/tag/latest). Each one is the whole game, with nothing else to install.
+
+| Computer | Download | First start |
+| --- | --- | --- |
+| Windows 10 or 11 | `SchoolRush-win-x64-selfcontained.zip` | Extract everything, then open `SchoolRush.exe`. If SmartScreen appears, choose More info, then Run anyway |
+| Ubuntu 22.04 or newer | `SchoolRush-linux-x64.tar.gz` | `tar -xzf SchoolRush-linux-x64.tar.gz`, then `./SchoolRush/SchoolRush` |
+| Mac with Apple silicon, macOS 12 or newer | `SchoolRush-mac-apple-silicon.zip` | Open the zip, move `SchoolRush.app` to Applications, and see below |
+| Mac with Intel, macOS 12 or newer | `SchoolRush-mac-intel.zip` | Same as above |
+
+macOS blocks the first start because the game is not notarized by Apple. Open it once, then choose System Settings > Privacy & Security > Open Anyway. Running `xattr -dr com.apple.quarantine /Applications/SchoolRush.app` in Terminal does the same. The first time you host or join a LAN room, macOS asks to use the local network; choose Allow.
+
+Saves and settings are kept apart from the game, so a new download carries on where you left off:
+
+- Windows: `%LOCALAPPDATA%\SchoolRush`
+- Ubuntu: `~/.local/share/SchoolRush`
+- Mac: `~/Library/Application Support/SchoolRush`
 
 ## Controls
 
@@ -13,61 +32,68 @@ Run a classroom, arrange furniture around the daily forecast, teach a 60–75 se
 - Year: four terms, then a Year Finale. Enter starts the next year
 - First term shows a dismissible parchment hint near the object it talks about
 - Esc, E, or Tab opens the pause menu (Students, Forecast, Layout, Upgrades, Map, Rival, Settings, Help)
-- F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too
+- F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too. On a Mac, where F11 shows the desktop, use Ctrl+Cmd+F or Option+Enter
+- Ctrl sneaks. On a Mac, Option does too, because Ctrl with an arrow key switches spaces
 - The window can be resized or maximized, and its size and mode are remembered
 - Settings covers volume, mute, window size, full screen, and key bindings
 - M toggles audio
 - Customize on the title screen, the Dorm Room wardrobe, or the pause menu opens the character customizer: arrows or WASD choose, Tab changes page, Q and E turn the preview, Space walks, N edits the alias, R randomizes, X resets, Z undoes, Enter keeps the look, Esc goes back
-- Story scenes: Space turns the page, W/S and Space or 1 to 3 or a click answers, Backspace skips a scene you have already seen once. The scene still stops for its questions. Some goals ask you to hold a key, such as S to read a crib sheet. In co-op both players watch, and whoever started the talk answers
+- Talking: words appear as the character says them. Space or a click shows the rest of the line, then turns the page
+- Story scenes: W/S and Space or 1 to 3 or a click answers, Backspace skips a scene you have already seen once. The scene still stops for its questions. Some goals ask you to hold a key, such as S to read a crib sheet. In co-op both players watch, and whoever started the talk answers
 - Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs
 
 ## Run from source
 
-Requires the .NET 8 SDK.
+Requires the .NET SDK named in `global.json` (8.0.428, or a newer 8.0 patch). The commands are the same on every system, and need no internet.
 
 ```bash
 dotnet build SchoolRush.sln -c Release
 dotnet test SchoolRush.sln -c Release
-dotnet run --project src/SchoolRush/SchoolRush.csproj -c Release
+dotnet run --project src/SchoolRush -c Release
 ```
 
 Optional flags:
 
-- `--period-seconds 65` (clamped 3–180)
 - `--mute`
-- `--capture <folder>` writes screenshots and frames, then exits
-- `--hud-capture` with `--capture` tours each menu tab before the first bell
+- `--capture-final <folder>` saves a picture of the main places in the game, then exits
+- `--self-check <folder>` tries drawing, window modes, the mouse, sound, saving and a LAN room on this computer, writes pictures and `self-check.json`, then exits. The exit code is 1 if anything failed
 
-On Linux, native SDL2/OpenAL libraries are copied next to the build. If the machine has no sound device, the game continues silently.
+If the machine has no sound device, the game says so in the terminal and continues silently.
 
-## Windows build
+## Publish
 
-Requires the .NET 8 SDK.
+Name the platform to get a complete game that needs no .NET installed. The first time, this downloads the .NET runtime for that platform from nuget.org.
 
 ```bash
-dotnet test SchoolRush.sln -c Release
-dotnet publish src/SchoolRush/SchoolRush.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet publish src/SchoolRush -c Release -r win-x64
+dotnet publish src/SchoolRush -c Release -r linux-x64
+dotnet publish src/SchoolRush -c Release -r osx-arm64
+dotnet publish src/SchoolRush -c Release -r osx-x64
 ```
 
-The publish output is under `src/SchoolRush/bin/Release/net8.0/win-x64/publish/`. Launch `SchoolRush.exe` from that folder.
+The result is in `src/SchoolRush/bin/Release/net8.0/<platform>/publish/`. Add `-o <folder>` to put it elsewhere. Keep the SDL2 and OpenAL libraries beside the program, because MonoGame loads them from there; `native/README.md` says where they come from.
 
-Keep `SDL2.dll`, `openal.dll`, and `soft_oal.dll` beside `SchoolRush.exe`. MonoGame loads those native libraries from the executable directory, so do not move the exe out of the publish folder or drop the DLLs.
+Any system can publish for any other, with one exception: `SchoolRush.app` has to be signed on a Mac before Apple silicon will start it. Publishing on a Mac does that. Otherwise run `codesign --force --deep --sign - SchoolRush.app` there.
+
+`.github/workflows/release.yml` builds, tests, packages and starts the game on all four platforms for every pull request, and replaces the latest release after every push to `main`. If one platform fails, the release stays as it was. When GitHub has no free machine for a job, `retry.yml` runs that job again, up to five times. The pictures each run took are attached to it.
 
 ## LAN multiplayer
 
-Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 24766 as `SRUSH|CODE|PORT`. The guest looks for that beacon, then connects. If broadcast is blocked, join falls back to localhost so two copies on one PC still work. The host simulates the match and sends snapshots; the guest sends input.
+Create Room starts a host on TCP port 24765 and broadcasts UDP beacons on port 24766 as `SRUSH|CODE|PORT`, on every network the computer is connected to. The guest looks for that beacon, then connects. The beacon also goes to the computer itself, so two copies on one machine work without a network. Windows, Ubuntu and Mac players can join each other. If a firewall asks, allow School Rush on private networks. The host simulates the match and sends snapshots; the guest sends input.
 
 ## Story
 
-A new campaign opens on Civic Day with a short film of the fair (`Narrate`, `Pan` and `Fade` beats), then the theft and the chase. The players are the "Dog Mascot" to everyone until the mask comes off in the Chief's office, where the student ID form is the character customizer. After that come the school gate and Monday morning in the dorm. Monday itself is Uncle Lou's briefing, Ms. Mercer's pop quiz and Danny at the lockers, and ends when you go to bed in the dorm, or are home from 20:00. Tuesday is lunch with Danny at the Courtyard bleachers, then band practice with Nadia outside Homeroom. On Wednesday Rocco teaches guard, dodge and strike before the first fight, which the story means you to lose, and the evening ends with Uncle Lou on the roof. After that come three afternoons of training with friends, one friend a day out of Lou, Nadia, Tessa and Danny, and then the night Rocco sneaks out past Mr. Pembrook. The rooftop rematch is three rounds, each about something one of those friends taught you, and ends with what Rocco owes. The next days are the case. Nadia, Tessa and Danny each have a loose end, in any order, and with all three you pin a suspect on the corkboard. Ms. Mercer wants a word after class, and the day after that Rocco waits at the shed gate, where you sneak in or walk in with him. That evening Danny finds the police badge in your trunk. He stays away until you have sat the term exam and found him at the bleachers, and the School Fair opens the morning after. `FightLesson` runs the three lessons and `RooftopRounds` the three rounds. `StoryPlan` decides what is ready: big moments wait until the players have slept, and once ready they wait for as long as the players like. The scenes live in `src/SchoolRush.Core/Story`: `SceneLibrary` holds the scripts as lists of beats (lines, choices, walks, goals), `SceneDirector` runs them, and `SceneLayout` places their HUD. Every answer is kept as a world flag so later scenes can bring it up. Each script names its music track, so swapping a track is one word, and a script marked `Hushed` turns the music down for a serious talk.
+A new campaign opens on Civic Day with a short film of the fair (`Narrate`, `Pan` and `Fade` beats), then the theft and the chase. The players are the "Dog Mascot" to everyone until the mask comes off in the Chief's office, where the student ID form is the character customizer. After that come the school gate and Monday morning in the dorm. Monday itself is Uncle Lou's briefing, Ms. Mercer's pop quiz and Danny at the lockers, and ends when you go to bed in the dorm, or are home from 20:00. Tuesday is lunch with Danny at the Courtyard bleachers, then band practice with Nadia outside Homeroom. On Wednesday Rocco teaches guard, dodge and strike before the first fight, which the story means you to lose, and the evening ends with Uncle Lou on the roof. After that come three afternoons of training with friends, one friend a day out of Lou, Nadia, Tessa and Danny, and then the night Rocco sneaks out past Mr. Pembrook. The rooftop rematch is three rounds, each about something one of those friends taught you, and ends with what Rocco owes. The next days are the case. Nadia, Tessa and Danny each have a loose end, in any order, and with all three you pin a suspect on the corkboard. Ms. Mercer wants a word after class, and the day after that Rocco waits at the shed gate, where you sneak in or walk in with him. That evening Danny finds the police badge in your trunk. He stays away until you have sat the term exam and found him at the bleachers, and the last two days follow. Everybody hangs lanterns at the fairground at dusk, you give each friend a post for tomorrow, and you sit with one of them under the lanterns on the roof. In the morning the School Fair opens, with booths to visit before Viper's show. His fight is three rounds, chalk, mirrors and confetti: each friend helps from the post you gave them, better the more you trained with them, and Ms. Mercer holds the gate if you told her the truth. If you lose, you go back in at the round you reached with full health. Then come the goodbyes, the group photo and the Chief's phone call, and the school stays open to walk around in. `FightLesson` runs the three lessons, `RooftopRounds` the three rounds on the roof and `FairRounds` the three at the fair. `StoryPlan` decides what is ready: big moments wait until the players have slept, and once ready they wait for as long as the players like. The scenes live in `src/SchoolRush.Core/Story`: `SceneLibrary` holds the scripts as lists of beats (lines, choices, walks, goals), `SceneDirector` runs them, and `SceneLayout` places their HUD. Everything anyone says, in a scene, a free-roam chat or a fight, goes through one panel along the bottom of the screen: `DialogueLayout` places it, `Conversation` reveals the words and `DialoguePanel` draws it. `WorldCamera` lifts the picture while people talk or fight so nobody is behind the panel. Every answer is kept as a world flag so later scenes can bring it up. Each script names its music track, so swapping a track is one word, and a script marked `Hushed` turns the music down for a serious talk.
 
 ## Art
 
-World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Provenance is in `ASSET-PROVENANCE.md`.
+World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. Provenance is in `ASSET-PROVENANCE.md`.
 
 ## Audio
 
 `src/SchoolRush/Content/audio/elevenlabs/` holds the Act 1 music, effects and voices, listed in `audio-manifest.json`. `AudioCatalog` in `SchoolRush.Core` maps each clip to its file and each `SimSoundEvent` to its clip, and `AudioMix` holds the levels. `AudioDirector` picks the music, voice lines and effects for each frame, and `AudioBank` plays them.
+
+While someone's words appear, a small round note repeats softly on an even beat, like a felt mallet on a wooden bar. The notes are in `Content/audio/talk/`, made by `python3 tools/build_talk_voices.py` (needs numpy). `TalkVoice` gives each character a tone and a pitch from one shared scale, and `TalkPhrase` renders each run of words, from a breath to the next, as a single clip so the beat never stutters. The notes stay quiet while a recorded voice line plays, and the music dips a little under them. `AudioMix.TalkLevel` sets how loud they are.
 
 To check the output on a machine with no speakers, point OpenAL Soft at a config with `drivers=wave` through the `ALSOFT_CONF` environment variable. It records what the game plays to a WAV file.
 
@@ -75,4 +101,4 @@ To check the output on a machine with no speakers, point OpenAL Soft at a config
 
 Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates.
 
-`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots, and `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size; `.cursor/skills/physics-tuning/SKILL.md` has the commands.
+`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots. `walk <file.mp4>` films a player walking through every Act 1 map, bumping into things and going through each door (it needs `ffmpeg`). `film <file.mp4> <part> <parts>` films the last two days from the lanterns to free roam; run every part at once, then join them with the sound that part 0 saves. `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size; `.cursor/skills/physics-tuning/SKILL.md` has the commands, and `.cursor/skills/world-simulation/SKILL.md` has the rules for a believable world and the video checklist.

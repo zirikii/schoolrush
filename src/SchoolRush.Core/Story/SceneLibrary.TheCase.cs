@@ -10,7 +10,7 @@ public static partial class SceneLibrary
     public const string SuspectTessaFlag = "pin_tessa";
     /// <summary>Walking in with Rocco takes one of the crew out of the fight, on every try.</summary>
     public const string ShedFrontDoorFlag = "shed_front_door";
-    private const string MercerTruthFlag = "mercer_truth";
+    public const string MercerTruthFlag = "mercer_truth";
     private const string MercerLieFlag = "mercer_lie";
     private const string MercerWeekFlag = "mercer_week";
     private const string EmptyCaseKey = "empty_case";
@@ -154,7 +154,7 @@ public static partial class SceneLibrary
     private static SceneScript ChalkCuffLead()
     {
         const string warden = "cuff_pembrook", hope = "cuff_hope", tease = "cuff_danny";
-        string[] shots = ["Blurry!", "Closer!", "SNAP!"];
+        string[] shots = ["snap", "snap", "SNAP!"];
 
         return new SceneScript(MusicTrack.StealthInvestigation, null,
         [

@@ -108,6 +108,8 @@ public sealed class CombatEnemy
     /// <summary>The sheet the row is on: the cast, or Viper's crew.</summary>
     public CastSheet Sheet { get; set; } = CastSheet.Act1;
     public bool IsBoss { get; set; }
+    /// <summary>One of Viper's reflections. It walks like him, but it cannot hurt anyone and any hit pops it. See FairRounds.</summary>
+    public bool IsDecoy { get; set; }
     public float WorldX { get; set; }
     public float WorldY { get; set; }
     public Direction Facing { get; set; } = Direction.S;
@@ -200,6 +202,8 @@ public sealed class CombatState
     public FightLessonState? Lesson { get; set; }
     /// <summary>The three rounds of the rooftop fight, or null in every other fight. See RooftopRounds.</summary>
     public RooftopRoundsState? Rounds { get; set; }
+    /// <summary>The three rounds at the fair and who is helping, or null in every other fight. See FairRounds.</summary>
+    public FairRoundsState? Fair { get; set; }
     public float HitStopTimer { get; set; }
     public float Trauma { get; set; }
     public float ElapsedSeconds { get; set; }
@@ -211,6 +215,10 @@ public sealed class CombatState
     public bool LastOutcomeVictory { get; set; }
     public string? BossBannerText { get; set; }
     public float BossBannerTimer { get; set; }
+    /// <summary>What is being said, first, and what will be said after it. See <see cref="CombatRemarks"/>.</summary>
+    public List<CombatRemark> Remarks { get; set; } = [];
+    /// <summary>Counts remarks as they come up, so the same words said twice are two remarks.</summary>
+    public int RemarksMade { get; set; }
 
     public PlayerCombatState GetOrCreatePlayerCombat(int playerId)
     {
@@ -401,13 +409,13 @@ public static class CombatSystem
             case CombatEncounterId.SchoolFairFinale:
                 combat.Zone = ZoneId.SchoolFairMaze;
                 combat.EncounterTitle = "School Fair Maze Finale: Victor 'Viper' Crane";
-                combat.BossBannerText = "ACT 1 FINALE - Corner Viper Crane & Recover Chief Vance's Badge!";
-                combat.BossBannerTimer = 4.0f;
                 combat.FairMaze = SchoolFairMaze.CreateInitialState();
+                CombatRemarks.Say(combat, SceneCast.Danny, "The shortcut lanes are lit! Follow the arrows!", 3f);
+                CombatRemarks.Then(combat, SceneCast.Lou, "And nobody touch that big red cannon button!", 3f);
                 combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 9, true, 12.8f, 7.5f));
-                combat.Enemies.Add(CreateEnemy("fair_goon_w", "Fairground Look-Out", EnemyArchetype.RedChalkGoon, 5, false, 7.8f, 9.2f));
-                combat.Enemies.Add(CreateEnemy("fair_goon_e", "Red Chalk Runner", EnemyArchetype.RedChalkGoon, 4, false, 17.8f, 9.2f));
-                PositionForEncounter(state, ZoneId.SchoolFairMaze, 12.5f, 14.8f, initiatorPlayerId, bringPartner: true);
+                PositionForEncounter(state, ZoneId.SchoolFairMaze, 13.0f, 14.2f, initiatorPlayerId, bringPartner: true);
+                // After the players are in place, because he never steps out of a mirror right next to one.
+                FairRounds.Begin(state, combat, prevStats);
                 state.ZoneTransitionCounter++;
                 break;
 
@@ -420,7 +428,8 @@ public static class CombatSystem
             var pc = combat.GetOrCreatePlayerCombat(p.PlayerId);
             pc.Downed = false;
             pc.InvulnTimer = 0.35f;
-            if (p.Hp < p.MaxHp * 0.6f) p.Hp = p.MaxHp;
+            // Another go at a fight that was lost starts from full health, not from what was left over.
+            if (p.Hp < p.MaxHp * 0.6f || prevStats is { Active: false, LastOutcomeVictory: false } && prevStats.EncounterId == encounterId) p.Hp = p.MaxHp;
             p.Stamina = p.MaxStamina;
         }
 
@@ -451,6 +460,7 @@ public static class CombatSystem
         {
             combat.Trauma = Math.Max(0f, combat.Trauma - TraumaDecayPerSec * clampedDt);
         }
+        CombatRemarks.Step(combat, clampedDt);
         if (combat.BossBannerTimer > 0f)
         {
             combat.BossBannerTimer = Math.Max(0f, combat.BossBannerTimer - clampedDt);
@@ -494,7 +504,7 @@ public static class CombatSystem
 
         // Step Solo Danny sidekick camera-flash support
         var dannyIsCoaching = combat.Rounds is { } rounds && (RooftopRounds.HoldsBack(combat) || RooftopRounds.Coach(rounds) == NpcId.Danny);
-        if (combat.Finisher == null && combat.Lesson == null && !dannyIsCoaching && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
+        if (combat.Finisher == null && combat.Lesson == null && combat.Fair == null && !dannyIsCoaching && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == combat.Zone)
         {
             StepSoloSidekickAssist(state, combat, clampedDt, events);
         }
@@ -527,6 +537,7 @@ public static class CombatSystem
         ActorBodies.SeparateFighters(combat, activePlayers, zone, colliders);
         FightLesson.Step(state, combat, activePlayers, clampedDt, events);
         RooftopRounds.Step(state, combat, activePlayers, clampedDt, events);
+        FairRounds.Step(state, combat, activePlayers, clampedDt, events);
         RoccoFinisher.BeginIfDue(state, combat, activePlayers, events);
 
         // Check Victory or Defeat
@@ -971,7 +982,7 @@ public static class CombatSystem
                 damage *= 0.65f;
             }
 
-            var (gotThrough, open) = RooftopRounds.Weigh(combat, enemy, player, kind);
+            var (gotThrough, open) = combat.Fair != null ? FairRounds.Weigh(combat, enemy) : RooftopRounds.Weigh(combat, enemy, player, kind);
             var finalDmg = MathF.Round(damage * gotThrough);
             DamageEnemy(combat, enemy, finalDmg);
             enemy.HurtFlashTimer = 0.18f;
@@ -992,8 +1003,9 @@ public static class CombatSystem
             }
 
             SpawnParticles(combat, enemy.WorldX, enemy.WorldY - 0.2f, kind == AttackKind.Heavy ? 12 : 6, "#F5C95B");
+            if (enemy.IsDecoy) continue;
             var label = open || combat.Rounds == null && enemy.VulnerableTimer > 0f ? $"-{finalDmg} CRIT!"
-                : combat.Rounds != null ? $"-{finalDmg} guarded"
+                : combat.Rounds != null || gotThrough < 1f ? $"-{finalDmg} guarded"
                 : $"-{finalDmg}";
             RpgSimulation.AddCallout(state, combat.Zone, enemy.WorldX, enemy.WorldY - 0.7f, label,
                 kind == AttackKind.Heavy ? "#F28C52" : "#FFF6E4");
@@ -1007,7 +1019,7 @@ public static class CombatSystem
             }
             else if (enemy.Archetype == EnemyArchetype.ViperCraneBoss)
             {
-                UpdateViperPhase(state, combat, enemy, events);
+                FairRounds.NoteFound(state, combat, enemy);
             }
         }
 
@@ -1051,7 +1063,7 @@ public static class CombatSystem
             return;
         }
 
-        if (RooftopRounds.HoldsBack(combat))
+        if (RooftopRounds.HoldsBack(combat) || FairRounds.HoldsBack(combat))
         {
             enemy.WalkPhase = 0f;
             return;
@@ -1100,7 +1112,7 @@ public static class CombatSystem
                     }
                 }
 
-                if (enemy.AttackCooldown <= 0f && !FightLesson.HoldsBack(combat) && inSight && distToTarget <= AttackTriggerRange(enemy))
+                if (enemy.AttackCooldown <= 0f && !enemy.IsDecoy && !FightLesson.HoldsBack(combat) && inSight && distToTarget <= AttackTriggerRange(enemy))
                 {
                     BeginEnemyWindup(state, combat, enemy, tx, ty);
                 }
@@ -1289,8 +1301,13 @@ public static class CombatSystem
             case EnemyArchetype.ViperCraneBoss:
                 enemy.PendingMove = enemy.BossPhase switch
                 {
-                    1 => enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.CaneWhip : EnemyMoveKind.ChargeTackle,
-                    2 => enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.ChalkBombToss : EnemyMoveKind.MirrorDash,
+                    1 => (enemy.MoveCycle % 3) switch
+                    {
+                        0 => EnemyMoveKind.ChalkBombToss,
+                        1 => EnemyMoveKind.CaneWhip,
+                        _ => EnemyMoveKind.ChargeTackle
+                    },
+                    2 => enemy.MoveCycle % 2 == 0 ? EnemyMoveKind.CaneWhip : EnemyMoveKind.MirrorDash,
                     _ => (enemy.MoveCycle % 3) switch
                     {
                         0 => EnemyMoveKind.ChalkBombToss,
@@ -1372,6 +1389,7 @@ public static class CombatSystem
         }
 
         if (combat.Lesson != null) rawDamage *= FightLesson.DamageScale;
+        rawDamage *= FairRounds.DamageScale(combat);
 
         // Textbook Block / Timed Parry
         if (pc.IsBlocking)
@@ -1428,6 +1446,7 @@ public static class CombatSystem
         }
 
         if (player.Hp <= 0.01f && (combat.Lesson != null || RoccoFinisher.KeepsStanding(state, combat, player))) player.Hp = 1f;
+        if (player.Hp <= 0.01f && FairRounds.CatchFall(state, combat, player, events)) return;
         if (player.Hp <= 0.01f)
         {
             player.Hp = 0f;
@@ -1558,9 +1577,9 @@ public static class CombatSystem
         return true;
     }
 
-    private static void DamageEnemy(CombatState combat, CombatEnemy enemy, float amount)
+    internal static void DamageEnemy(CombatState combat, CombatEnemy enemy, float amount)
     {
-        var floor = Math.Min(enemy.Hp, Math.Max(RoccoFinisher.MinimumHealth(enemy), RooftopRounds.MinimumHealth(combat, enemy)));
+        var floor = Math.Min(enemy.Hp, Math.Max(RoccoFinisher.MinimumHealth(enemy), Math.Max(RooftopRounds.MinimumHealth(combat, enemy), FairRounds.MinimumHealth(combat, enemy))));
         enemy.Hp = Math.Max(floor, enemy.Hp - amount);
     }
 
@@ -1589,39 +1608,14 @@ public static class CombatSystem
         if (hit > 0) events.Add(SimSoundEvent.EnemyHit);
     }
 
-    private static void UpdateViperPhase(GameState state, CombatState combat, CombatEnemy viper, List<SimSoundEvent> events)
-    {
-        var ratio = viper.Hp / Math.Max(1f, viper.MaxHp);
-        if (viper.BossPhase == 1 && ratio <= 0.65f)
-        {
-            viper.BossPhase = 2;
-            viper.MoveSpeed = 3.8f;
-            combat.BossBannerText = "PHASE 2: Viper unleashes Mirror Decoys & Red Chalk Bombs!";
-            combat.BossBannerTimer = 3.5f;
-            TriggerHitStop(combat, 0.09f);
-            AddTrauma(combat, 0.55f);
-            RpgSimulation.AddCallout(state, combat.Zone, viper.WorldX, viper.WorldY - 1.0f, "PHASE 2!", "#E85C54");
-            events.Add(SimSoundEvent.SuspicionUp);
-        }
-        else if (viper.BossPhase == 2 && ratio <= 0.35f)
-        {
-            viper.BossPhase = 3;
-            viper.MoveSpeed = 4.2f;
-            combat.BossBannerText = "PHASE 3: Fairground Frenzy - Uncle Lou is firing the Confetti Cannon!";
-            combat.BossBannerTimer = 4.0f;
-            TriggerHitStop(combat, 0.1f);
-            AddTrauma(combat, 0.65f);
-            if (combat.FairMaze != null) SchoolFairMaze.FireConfettiCannon(state, combat, events, manual: false);
-        }
-    }
-
     private static void CheckEncounterOutcome(
         GameState state,
         CombatState combat,
         List<PlayerState> activePlayers,
         List<SimSoundEvent> events)
     {
-        var anyEnemyAlive = combat.Enemies.Any(e => e.IsAlive);
+        // Nobody carries on for Viper once he is down.
+        var anyEnemyAlive = combat is { Fair: not null, PrimaryBoss: { } viper } ? viper.IsAlive : combat.Enemies.Any(e => e.IsAlive);
         var anyPlayerStanding = activePlayers.Any(p => !combat.GetOrCreatePlayerCombat(p.PlayerId).Downed);
 
         if (!anyEnemyAlive)
@@ -1681,7 +1675,7 @@ public static class CombatSystem
 
             case CombatEncounterId.SchoolFairFinale:
                 CaseBoard.AddClue(state, "badge_recovered", "Mayor's Star Badge Recovered",
-                    "Defeated Victor 'Viper' Crane inside the School Fair Maze with Uncle Lou, Danny, and Rocco!",
+                    "It was in Viper's pocket the whole time. Everybody he had been nice to helped to get it out.",
                     ZoneId.SchoolFairMaze, leadId, events);
                 if (!state.Inventory.Any(i => i.ItemId == "mayors_star_badge"))
                 {
@@ -1689,7 +1683,7 @@ public static class CombatSystem
                     {
                         ItemId = "mayors_star_badge",
                         Label = "Mayor's Star Badge",
-                        Description = "Chief Vance's recovered golden star badge - proof Act 1 is complete!",
+                        Description = "Chief Vance's own badge. Slightly chalky. It goes back in the case, and not in anyone's pocket.",
                         Quantity = 1
                     });
                 }
@@ -1697,14 +1691,14 @@ public static class CombatSystem
                 state.Money += 150;
                 SkillSystem.AwardXp(state, SkillId.Combat, 40, events);
                 SkillSystem.AwardXp(state, SkillId.Charm, 25, events);
-                state.Act1Victory = SchoolFairMaze.BuildVictorySummary(state, combat);
-                // Return players safely to Courtyard once they dismiss the victory screen
                 foreach (var p in state.Players)
                 {
                     p.Hp = p.MaxHp;
                     p.Stamina = p.MaxStamina;
+                    combat.GetOrCreatePlayerCombat(p.PlayerId).Downed = false;
                 }
                 RpgSimulation.RefreshNpcSchedules(state);
+                SceneDirector.Start(state, SceneId.Goodbyes, leadId);
                 break;
 
             default:
@@ -1749,16 +1743,14 @@ public static class CombatSystem
         // Non-fatal Clinic / Dorm recovery for other fights so player can retry anytime
         if (combat.EncounterId == CombatEncounterId.SchoolFairFinale)
         {
+            var (archX, archY) = WillowCreekWorld.FairArchFront;
             foreach (var p in activePlayers)
-            {
-                p.Zone = ZoneId.Courtyard;
-                p.WorldX = 16.5f;
-                p.WorldY = 12.2f;
-            }
+                (p.Zone, p.WorldX, p.WorldY, p.Facing) = (ZoneId.Courtyard, p.PlayerId == leadId ? archX : archX - 1f, archY, Direction.S);
             state.ZoneTransitionCounter++;
+            state.ToastMessage = $"They got you out. Round {(combat.Fair?.Round ?? 0) + 1} is waiting: go back in the arch!";
         }
 
-        if (combat.EncounterId == CombatEncounterId.GangHangoutRaid)
+        else if (combat.EncounterId == CombatEncounterId.GangHangoutRaid)
         {
             PositionForEncounter(state, ZoneId.Courtyard, 17.8f, 8.2f, leadId, bringPartner: false);
             foreach (var p in activePlayers.Where(p => p.PlayerId != leadId))
@@ -1772,7 +1764,7 @@ public static class CombatSystem
         RpgSimulation.RefreshNpcSchedules(state);
     }
 
-    private static CombatEnemy CreateCrew(string id, string key, EnemyArchetype archetype, bool isBoss, float x, float y)
+    internal static CombatEnemy CreateCrew(string id, string key, EnemyArchetype archetype, bool isBoss, float x, float y)
     {
         var member = SceneCast.Get(key);
         var enemy = CreateEnemy(id, member.Name, archetype, member.Look.Row, isBoss, x, y);
@@ -1780,7 +1772,7 @@ public static class CombatSystem
         return enemy;
     }
 
-    private static CombatEnemy CreateEnemy(
+    internal static CombatEnemy CreateEnemy(
         string id,
         string name,
         EnemyArchetype archetype,
@@ -1795,7 +1787,7 @@ public static class CombatSystem
             EnemyArchetype.RooftopRocco => (780f, 3.25f, 18f, 1.65f),
             EnemyArchetype.RedChalkGoon => (72f, 2.9f, 11f, 1.45f),
             EnemyArchetype.RedChalkLieutenant => (135f, 2.65f, 16f, 1.6f),
-            EnemyArchetype.ViperCraneBoss => (410f, 3.4f, 19f, 1.85f),
+            EnemyArchetype.ViperCraneBoss => (1150f, 3.4f, 19f, 1.85f),
             _ => throw new ArgumentOutOfRangeException(nameof(archetype), archetype, null)
         };
 

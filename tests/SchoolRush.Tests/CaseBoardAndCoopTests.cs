@@ -118,19 +118,21 @@ public class CaseBoardAndCoopTests
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead));
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "fair_maze_map"));
 
-        foreach (var id in new[] { SceneId.DannyFindsTheBadge, SceneId.EmptySeat, SceneId.FullBench })
+        foreach (var id in new[] { SceneId.DannyFindsTheBadge, SceneId.EmptySeat, SceneId.FullBench, SceneId.SettingUp })
         {
             SceneDirector.Start(state, id, 0);
             Assert.True(new ScenePlayer(state).PlayScene(id), $"{id}");
         }
-        RpgSimulation.Sleep(state, 0, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.LanternNight));
 
         // 9. SchoolFairFinale: enter School Fair Maze at Courtyard Fairground Arch & defeat Viper!
         p.Zone = ZoneId.Courtyard;
         (p.WorldX, p.WorldY) = WillowCreekWorld.FairArchFront;
         RpgSimulation.Interact(state, 0, events);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
         Assert.Equal(ZoneId.SchoolFairMaze, p.Zone);
         ResolveActiveCombat(state, win: true, events);
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.Goodbyes));
         RpgSimulation.DismissAct1Victory(state);
         ClearDialogue(state, 0);
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale));
@@ -209,6 +211,17 @@ public class CaseBoardAndCoopTests
         Assert.Contains(0, node.CompletedByPlayers);
         Assert.Contains(1, node.CompletedByPlayers);
         Assert.Equal(moneyBefore + 45, state.Money); // $25 milestone + $20 tag-team bonus
+    }
+
+    [Fact]
+    public void RoomBeaconReachesEveryoneOnTheNetwork()
+    {
+        Assert.Equal("192.168.1.255", Broadcast("192.168.1.23", "255.255.255.0"));
+        Assert.Equal("10.4.255.255", Broadcast("10.4.7.9", "255.255.0.0"));
+        Assert.Equal("172.20.10.15", Broadcast("172.20.10.2", "255.255.255.240"));
+
+        static string Broadcast(string address, string mask) =>
+            Protocol.BroadcastAddress(System.Net.IPAddress.Parse(address), System.Net.IPAddress.Parse(mask)).ToString();
     }
 
     [Fact]

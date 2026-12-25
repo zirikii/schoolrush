@@ -230,7 +230,7 @@ public sealed class SidekickState
     public ScenePoint? Via { get; set; }
 }
 
-public sealed class NpcState
+public sealed class NpcState : IWalker
 {
     public NpcId Id { get; set; }
     public string Name { get; set; } = "";
@@ -242,6 +242,7 @@ public sealed class NpcState
     public Direction Facing { get; set; } = Direction.S;
     public bool Seated { get; set; }
     public float WalkPhase { get; set; }
+    public float WalkSeconds { get; set; }
     public bool TalkedToday { get; set; }
     public int FriendshipHearts { get; set; }
     public int FriendshipPoints { get; set; }
@@ -251,8 +252,9 @@ public sealed class DialogueState
 {
     public string Speaker { get; set; } = "";
     public string Role { get; set; } = "";
-    public int PortraitRow { get; set; }
-    /// <summary>Set by story scenes, whose people come from more than one sheet. It takes the place of <see cref="PortraitRow"/>.</summary>
+    /// <summary>The <see cref="SceneCast"/> key of whoever is talking, or null when a thing is only being described.</summary>
+    public string? Who { get; set; }
+    /// <summary>The portrait to show, or null for a thing.</summary>
     public CastLook? Look { get; set; }
     /// <summary>The recording of this line, if there is one.</summary>
     public VoiceLine? Voice { get; set; }
@@ -319,6 +321,8 @@ public sealed class GameState
     public List<PlayerState> Players { get; set; } = [];
     public SidekickState Sidekick { get; set; } = new();
     public List<NpcState> Npcs { get; set; } = [];
+    /// <summary>Classmates on their way out. Empty except just after class.</summary>
+    public List<Passerby> Passersby { get; set; } = [];
     public Dictionary<SkillId, SkillProgress> Skills { get; set; } = [];
     public float Suspicion { get; set; }
     public int CoverBlownCount { get; set; }

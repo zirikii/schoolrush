@@ -13,6 +13,21 @@ Make a working action feel as good as it plays. A footfall sound, a moment of st
 or a small puff of dust can tell the player exactly when they landed. Keep visual changes
 off collision bodies. Hit-stop changes simulation time, so test input and timers too.
 
+## In School Rush
+
+The game is C# MonoGame, so use the ideas below and these owners in place of the engine snippets.
+
+- `CombatSystem` holds trauma, `TriggerHitStop` (at most 0.14 s, one at a time) and shake.
+  `CombatRenderer` draws the effects and `SimSoundEvent` triggers the sounds.
+- **Feedback follows the world.** Dust rises where feet touch, a shove moves someone only as far as
+  the wall behind them, and an effect starts at the thing that caused it. `physics-tuning` decides
+  whether contact happened and `world-simulation` what was there. Effects never fake either one.
+- **Keep it cozy.** Most of the day is small and soft: a leaf stirred, a seat creaking, a friend's
+  heart. Save shake, flashes and freezes for fights and real surprises. Slapstick is welcome;
+  brutality is not.
+- **Check it on film.** Step through the video frame by frame at the moment of contact. The effect,
+  the pose and the sound should share a frame, and everything should return to rest.
+
 ## When to use
 
 - A hit, jump, landing, dash, pickup, death or button press works but feels weak.
@@ -228,6 +243,7 @@ func _exit_tree() -> void:
 - `game-visuals` can help choose between an event burst and an ambient glint, keeping pickups distinct.
 - In Phaser, use `phaser-core` for scene restarts. Cancel pending pickup tweens and reset
   the sound streak so a previous run cannot play a chime over the next one.
+- `world-simulation`: surfaces, shadows and objects that effects must agree with.
 - `camera-systems`: owns follow and framing; this skill only writes the shake offset.
 - `godot-animation`, `unity-animation`: the tween, AnimationPlayer and particle APIs.
 - `audio-design`: the sound layer of each feedback bundle.
@@ -249,3 +265,8 @@ Godot examples tested headless on 4.7.2 and 4.8 on 2026-12-14. Unity code needs 
   (https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
 - Trauma-based shake follows Squirrel Eiserloh's GDC 2016 talk "Math for Game Programmers:
   Juicing Your Cameras With Math".
+
+---
+
+From awesome-gamedev-agent-skills v3.1.0, Apache-2.0. School Rush added the "In School Rush" section and
+the `world-simulation` link. See `../LICENSE`, `../NOTICE` and `../SOURCE.txt`.

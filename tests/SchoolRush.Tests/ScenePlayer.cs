@@ -10,12 +10,16 @@ public sealed class ScenePlayer(GameState state)
     private const float FormSeconds = 0.2f;
 
     private int _ticks;
+    private int _shownAt;
 
     /// <summary>Which answer to give. Past the end means the last one.</summary>
     public Func<DialogueState, int> Pick { get; init; } = _ => 0;
 
     /// <summary>Keeps reading the crib sheet even when the teacher looks.</summary>
     public bool Careless { get; init; }
+
+    /// <summary>How fast they read, or 0 for as fast as the game lets them.</summary>
+    public float WordsPerSecond { get; init; }
 
     /// <summary>What everyone who is not leading holds down.</summary>
     public RpgInputState Follower { get; init; }
@@ -49,7 +53,11 @@ public sealed class ScenePlayer(GameState state)
                 CharacterCustomization.Apply(state, player.PlayerId, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = player.Appearance, Alias = player.Name });
         }
         var line = RpgSimulation.GetDialogue(state, scene.LeaderId);
-        if (line != null && (Lines.Count == 0 || !ReferenceEquals(Lines[^1], line))) Lines.Add(line);
+        if (line != null && (Lines.Count == 0 || !ReferenceEquals(Lines[^1], line)))
+        {
+            Lines.Add(line);
+            _shownAt = _ticks;
+        }
 
         var inputs = state.Players.Where(p => p.IsConnected).ToDictionary(p => p.PlayerId, _ => Follower);
         inputs[scene.LeaderId] = line != null ? Answer(line) : scene.Goal != null ? Walk(scene) : default;
@@ -59,7 +67,8 @@ public sealed class ScenePlayer(GameState state)
 
     private RpgInputState Answer(DialogueState line)
     {
-        var press = _ticks % 12 == 0;
+        var words = line.CurrentText.Split(' ').Length + line.Choices.Sum(c => c.Split(' ').Length);
+        var press = _ticks % 12 == 0 && (WordsPerSecond == 0f || (_ticks - _shownAt) * TickSeconds > 0.9f + words / WordsPerSecond);
         return line.Choices.Count > 0 ? new RpgInputState(HotbarSelect: press ? Math.Min(Pick(line), line.Choices.Count - 1) : -1) : new RpgInputState(InteractPressed: press);
     }
 
@@ -115,7 +124,8 @@ public sealed class ScenePlayer(GameState state)
     private (float X, float Y) NextStepTo(PlayerState player, SceneActor target)
     {
         var zone = WillowCreekWorld.GetZone(player.Zone);
-        return ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, ZoneCollision.GetColliders(zone, state)), player.WorldX, player.WorldY, target.X, target.Y);
+        var bystanders = state.Scene!.Actors.Where(a => a.InTheWay && a != target && SceneStage.Distance(player, a.X, a.Y) > 0.7f).Select(a => WorldGeometry.FootBox(a.X, a.Y));
+        return ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, [.. ZoneCollision.GetColliders(zone, state), .. bystanders]), player.WorldX, player.WorldY, target.X, target.Y);
     }
 
     /// <summary>The Civic Day path swings south round the willows and back up again.</summary>

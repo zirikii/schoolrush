@@ -14,6 +14,9 @@
     <IsTrimmable>false</IsTrimmable>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <DebugType>embedded</DebugType>
+    <!-- Players do not need .NET installed: naming a platform with -r always gives a complete game. -->
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <AllowedReferenceRelatedFileExtensions Condition="'$(RuntimeIdentifier)' != ''">none</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\SchoolRush.Core\SchoolRush.Core.csproj" />
@@ -23,5 +26,11 @@
     <None Include="Content\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\native\win-x64\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == ''" />
     <None Include="..\..\native\linux-x64\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == ''" />
+    <None Include="..\..\native\osx\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="$(RuntimeIdentifier.StartsWith('osx-')) Or '$(RuntimeIdentifier)' == ''" />
   </ItemGroup>
+  <Target Name="CheckPlatform" BeforeTargets="PrepareForBuild" Condition="'$(RuntimeIdentifier)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' And '$(RuntimeIdentifier)' != 'linux-x64' And '$(RuntimeIdentifier)' != 'osx-x64' And '$(RuntimeIdentifier)' != 'osx-arm64'"
+           Text="There are no SDL2 and OpenAL libraries for $(RuntimeIdentifier). Use win-x64, linux-x64, osx-x64 or osx-arm64, or add them under native/." />
+  </Target>
+  <Import Project="macos\AppBundle.targets" />
 </Project>

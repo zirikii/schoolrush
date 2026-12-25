@@ -31,6 +31,8 @@ public static class SceneCast
     public const string Boulder = "boulder";
     public const string Flash = "flash";
     public const string Ledger = "ledger";
+    public const string LookOut = "look_out";
+    public const string Runner = "runner";
 
     public static readonly CastLook Mascot = new(CastSheet.Story, 0);
     public static readonly CastLook VictorLook = new(CastSheet.Story, 6);
@@ -59,6 +61,8 @@ public static class SceneCast
         Boulder => new("Boulder", "Viper's crew", BoulderLook),
         Flash => new("Flash", "Viper's crew", FlashLook),
         Ledger => new("Ledger", "Viper's crew. Keeps the book.", LedgerLook),
+        LookOut => new("Look-Out", "Started on Tuesday", FlashLook),
+        Runner => new("Runner", "Started this morning", BoulderLook),
         Vance => new("Chief Vance", "Chief of Police", new(CastSheet.Story, 5)),
         Kid => new("Small Visitor", "Age seven", new(CastSheet.Story, 7)),
         ProudVisitor => new("Proud Visitor", "Here since nine", new(CastSheet.School, 8)),
@@ -88,6 +92,20 @@ public static class SceneCast
         return (victor.Name, victor.Role, victor.Look);
     }
 
+    /// <summary>The key a friend, or not quite a friend, speaks under outside the scenes.</summary>
+    public static string KeyOf(GameState state, NpcId id) => id switch
+    {
+        NpcId.UncleLou => Lou,
+        NpcId.MsMercer => Mercer,
+        NpcId.Danny => Danny,
+        NpcId.Rocco => Rocco,
+        NpcId.MrPembrook => Pembrook,
+        NpcId.Tessa => Tessa,
+        NpcId.Nadia => Nadia,
+        NpcId.ViperCrane => IsViperUnmasked(state) ? Viper : Victor,
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
     public static bool IsViperUnmasked(GameState state) =>
         StoryPlan.Played(state, SceneId.InsideTheShed) || CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead);
 
@@ -95,5 +113,6 @@ public static class SceneCast
     public static string WhereIs(GameState state, NpcState npc) =>
         npc.Zone != WillowCreekWorld.OutOfSight.Zone ? WillowCreekWorld.GetZone(npc.Zone).DisplayName
         : npc.Id == NpcId.ViperCrane && !IsViperUnmasked(state) ? "Around campus"
+        : StoryPlan.FairIsHoldingOut(state) && npc.Id != NpcId.ViperCrane ? "At the fair"
         : "Nobody has seen them";
 }

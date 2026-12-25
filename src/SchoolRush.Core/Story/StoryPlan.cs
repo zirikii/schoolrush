@@ -43,7 +43,7 @@ public static class StoryPlan
         MilestoneId.EarlyBullyBeatdown => FirstNightIsDue(state) || LunchIsDue(state) || BandPracticeIsDue(state) || PlayedToday(state, SceneId.BandPractice),
         MilestoneId.RooftopShowdown => ReachedToday(state, id),
         MilestoneId.GangLeaderLead => IsOnTheCase(state) && !ShedIsDue(state),
-        MilestoneId.SchoolFairFinale => ReachedToday(state, id) || Played(state, SceneId.ViperGetsAway) && !Played(state, SceneId.FullBench) || PlayedToday(state, SceneId.FullBench),
+        MilestoneId.SchoolFairFinale => ReachedToday(state, id) || Played(state, SceneId.ViperGetsAway) && !Played(state, SceneId.LanternNight) || PlayedToday(state, SceneId.LanternNight),
         MilestoneId.TransferArrival or MilestoneId.HandlerBriefing or MilestoneId.CaughtCheating
             or MilestoneId.CoverForSidekick or MilestoneId.TrainAndLevelUp => false,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
@@ -109,6 +109,21 @@ public static class StoryPlan
     public static bool BenchIsDue(GameState state) =>
         Played(state, SceneId.EmptySeat) && !Played(state, SceneId.FullBench);
 
+    /// <summary>The evening after the bench, the fairground needs lanterns, a cannon that works, and somebody at every post.</summary>
+    public static bool SettingUpIsDue(GameState state) =>
+        Played(state, SceneId.FullBench) && !Played(state, SceneId.LanternNight)
+        && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale);
+
+    /// <summary>What the arch leads to right now: the evening before, the fair itself, or another go at Viper after a loss.</summary>
+    public static SceneId? FairScene(GameState state) =>
+        SettingUpIsDue(state) ? SceneId.SettingUp
+        : IsReady(state, MilestoneId.SchoolFairFinale) && !Played(state, SceneId.VipersShow) ? SceneId.FairOpens
+        : null;
+
+    /// <summary>Viper has shown himself and is still at it. Between tries, everyone stays at their post except Tessa, who has a shop to run.</summary>
+    public static bool FairIsHoldingOut(GameState state) =>
+        Played(state, SceneId.VipersShow) && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale);
+
     /// <summary>Danny knows, and nobody has talked to him about it yet. He follows nobody, and helps nobody.</summary>
     public static bool DannyIsAway(GameState state) =>
         Played(state, SceneId.DannyFindsTheBadge) && !Played(state, SceneId.FullBench);
@@ -164,6 +179,14 @@ public static class StoryPlan
             return new("The Term Exam", "It's exam day, and there's no sign of Danny. See Ms. Mercer in Homeroom 2B.", ZoneId.ClassroomsHallway, NpcId.MsMercer);
         if (BenchIsDue(state))
             return new("An Empty Seat", "Find Danny at the Courtyard bleachers, and tell him the truth.", ZoneId.Courtyard, NpcId.Danny);
+        if (SettingUpIsDue(state))
+            return new("Setting Up the Fair", "There are lanterns to hang. Meet everyone at the Fairground Arch in the Courtyard.", ZoneId.Courtyard, NpcId.Nadia);
+        if (state.Combat is { Active: true, Fair: { } fair })
+            return new(active.Title, $"Round {fair.Round + 1} of {FairRounds.Count}. Everybody is at their post. Get the badge back!", ZoneId.SchoolFairMaze);
+        if (active.Id == MilestoneId.SchoolFairFinale && IsReady(state, active.Id))
+            return new(active.Title, Played(state, SceneId.VipersShow)
+                ? "Viper is still in there, and your friends are holding on. Go back in through the Fairground Arch!"
+                : "The fair is open! Go in through the Fairground Arch in the Courtyard, and keep your eyes open.", ZoneId.Courtyard);
         if (WaitsForTomorrow(state, active.Id))
             return new(active.Title, "That's for tomorrow. Enjoy the rest of the day, then sleep in Dorm Room 204.", ZoneId.DormRoom);
         return new(active.Title, active.ObjectiveText, active.TargetZone, active.Id switch
@@ -172,8 +195,7 @@ public static class StoryPlan
             MilestoneId.CaughtCheating => NpcId.MsMercer,
             MilestoneId.CoverForSidekick => NpcId.Danny,
             MilestoneId.EarlyBullyBeatdown or MilestoneId.RooftopShowdown => NpcId.Rocco,
-            MilestoneId.SchoolFairFinale => NpcId.ViperCrane,
-            MilestoneId.TransferArrival or MilestoneId.TrainAndLevelUp or MilestoneId.GangLeaderLead => null,
+            MilestoneId.TransferArrival or MilestoneId.TrainAndLevelUp or MilestoneId.GangLeaderLead or MilestoneId.SchoolFairFinale => null,
             _ => throw new ArgumentOutOfRangeException(nameof(state), active.Id, null)
         });
     }

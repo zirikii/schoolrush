@@ -71,6 +71,7 @@ public sealed class ContentBank : IDisposable
     public Texture2D? Act1Tiles { get; }
     public Texture2D? Act1Props { get; }
     public Texture2D? Act1Facings { get; }
+    public Texture2D Fixtures { get; }
     public Texture2D? Act1Characters { get; }
     public PlayerLayers PlayerLayers { get; }
     public Texture2D? Act1Vfx { get; }
@@ -98,6 +99,7 @@ public sealed class ContentBank : IDisposable
         Act1Tiles = TryLoad(device, "act1-tiles.png");
         Act1Props = TryLoad(device, "act1-props.png");
         Act1Facings = TryLoad(device, "act1-prop-facings.png");
+        Fixtures = Load(device, "act1-fixtures.png");
         Act1Characters = TryLoad(device, "act1-characters.png");
         PlayerLayers = new PlayerLayers(LoadPixels(device, PlayerLayers.BodyFile), LoadPixels(device, PlayerLayers.HeadsFile));
         Act1Vfx = TryLoad(device, "act1-vfx.png");
@@ -114,6 +116,9 @@ public sealed class ContentBank : IDisposable
             var baseDir = AppContext.BaseDirectory;
             var candidate = Path.Combine(baseDir, "Content");
             if (Directory.Exists(candidate)) return candidate;
+            // In a macOS app the program is in Contents/MacOS and its files are in Contents/Resources.
+            var bundled = Path.Combine(baseDir, "..", "Resources", "Content");
+            if (Directory.Exists(bundled)) return Path.GetFullPath(bundled);
             var walk = new DirectoryInfo(baseDir);
             while (walk != null)
             {

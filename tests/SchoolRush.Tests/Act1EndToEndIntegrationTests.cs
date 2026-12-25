@@ -146,8 +146,10 @@ public sealed class Act1EndToEndIntegrationTests
         CombatSystem.Step(state, new Dictionary<int, RpgInputState>(), 0.1f, events);
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale));
         Assert.True(state.WorldFlags.Contains("act1_complete"));
-        Assert.True(state.Act1Victory != null && state.Act1Victory.Showing);
         Assert.True(state.Inventory.Any(i => i.ItemId == "mayors_star_badge"));
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.Goodbyes));
+        Assert.True(state.Act1Victory != null && state.Act1Victory.Showing);
+        Assert.False(state.Inventory.Any(i => i.ItemId == "mayors_star_badge"), "the badge goes back in its case");
 
         // 10. Full cross-slice JSON Save/Load round-trip!
         var json = SaveSystem.Serialize(state);
@@ -158,7 +160,7 @@ public sealed class Act1EndToEndIntegrationTests
         Assert.True(loaded.ExamsPassed >= 1);
         Assert.True(loaded.WorldFlags.Contains("act1_complete"));
         Assert.True(loaded.Act1Victory != null);
-        Assert.True(loaded.Inventory.Any(i => i.ItemId == "mayors_star_badge"));
+        Assert.True(loaded.Inventory.Any(i => i.ItemId == "group_photo"));
     }
 
     [Fact]

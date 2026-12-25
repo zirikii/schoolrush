@@ -88,6 +88,7 @@ namespace Microsoft.Xna.Framework
             while (true)
             {
                 SdlRunLoop();
+                _view.SyncBackBuffer();
                 Game.Tick();
                 Threading.Run();
                 GraphicsDevice.DisposeContexts();
@@ -228,7 +229,7 @@ namespace Microsoft.Xna.Framework
                         {
                             case Sdl.Window.EventId.Resized:
                             case Sdl.Window.EventId.SizeChanged:
-                                _view.ClientResize(ev.Window.Data1, ev.Window.Data2);
+                                _view.SyncBackBuffer();
                                 break;
                             case Sdl.Window.EventId.FocusGained:
                                 IsActive = true;

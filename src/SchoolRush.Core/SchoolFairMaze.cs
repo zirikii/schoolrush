@@ -31,13 +31,11 @@ public sealed class FairMazeState
     public float DunkSplashTimer { get; set; }
     public float ConfettiCannonX { get; set; } = 13.0f;
     public float ConfettiCannonY { get; set; } = 11.5f;
-    public float ConfettiTimer { get; set; } = 6.5f;
+    /// <summary>Seconds until the cannon is loaded again, or 0 when it is ready to fire.</summary>
+    public float ConfettiTimer { get; set; }
     public float ConfettiBurstTimer { get; set; }
-    public float ViperVulnerableTimer { get; set; }
     public float RoccoHoldTimer { get; set; } = 5.0f;
     public int ReinforcementsBlocked { get; set; }
-    public string? CameoBanner { get; set; }
-    public float CameoBannerTimer { get; set; }
 }
 
 public sealed class Act1VictorySummary
@@ -53,7 +51,7 @@ public sealed class Act1VictorySummary
     public Dictionary<SkillId, int> SkillLevels { get; set; } = [];
     public List<string> TopFriendships { get; set; } = [];
     public string NextActTeaser { get; set; } =
-        "ACT 2 TEASER: Chief Vance just called - an anonymous saboteur is targeting Harbourview International Academy's Sports Day & Model UN Summit, and Uncle Lou got promoted to Acting Discipline Master!";
+        "NEXT TIME: Chief Vance would like to know how you feel about boats. Somebody at Harbourview International Academy keeps sinking them, and Uncle Lou has already bought the hat.";
 }
 
 /// <summary>
@@ -64,6 +62,10 @@ public static class SchoolFairMaze
 {
     public const int Width = 26;
     public const int Height = 18;
+
+    private const float BurstRadius = 4.5f;
+    /// <summary>Before the last round the cannon is only a nice surprise. Loading it takes this long.</summary>
+    private const float EarlyLoadSeconds = 20f;
 
     public static ZoneDefinition BuildZone()
     {
@@ -87,7 +89,7 @@ public static class SchoolFairMaze
                 }
                 else
                 {
-                    tiles[y * Width + x] = (x + y) % 3 == 0 ? ZoneTileKind.FairGround : ZoneTileKind.Grass;
+                    tiles[y * Width + x] = IsTrodden(x, y) ? ZoneTileKind.FairGround : ZoneTileKind.Grass;
                 }
             }
         }
@@ -128,7 +130,7 @@ public static class SchoolFairMaze
                     TargetY = WillowCreekWorld.FairArchFront.Y,
                     TargetFacing = Direction.N,
                     RequiredFlag = "act1_complete",
-                    LockedMessage = "Viper Crane is still inside the Fair Maze! Corner him and recover Chief Vance's badge!"
+                    LockedMessage = "Viper is still in here somewhere, and he's got the badge!"
                 }
             ],
             Props =
@@ -158,7 +160,7 @@ public static class SchoolFairMaze
                     Id = "fair_mirror_north",
                     Kind = PropKind.FunhouseMirror,
                     Label = "Funhouse Mirror",
-                    Hint = "Watch out for Viper's decoys",
+                    Hint = "Makes everybody look like they're up to something",
                     TileX = 3,
                     TileY = 11,
                     Interactive = false
@@ -198,6 +200,15 @@ public static class SchoolFairMaze
         };
     }
 
+    /// <summary>Grass that a day of visitors has worn away: round the stalls, and along both sides of the mirrors.</summary>
+    private static bool IsTrodden(int x, int y)
+    {
+        var fromEdge = Math.Min(x, Width - 1 - x);
+        return fromEdge <= 5 && y is >= 2 and <= 5
+               || fromEdge is >= 4 and <= 9 && y is >= 5 and <= 7
+               || fromEdge is >= 2 and <= 8 && y is >= 11 and <= 13;
+    }
+
     public static FairMazeState CreateInitialState() => new()
     {
         MarchingBands =
@@ -212,10 +223,7 @@ public static class SchoolFairMaze
             new ShortcutBeacon { WorldX = 12.8f, WorldY = 7.4f, PointDir = Direction.N }
         ],
         DunkTankHoldTimer = 3.0f,
-        ConfettiTimer = 5.5f,
-        RoccoHoldTimer = 4.5f,
-        CameoBanner = "Danny: Shortcut lanes lit! Uncle Lou: Don't touch that red cannon button!",
-        CameoBannerTimer = 5.0f
+        RoccoHoldTimer = 7.5f
     };
 
     public static void Step(GameState state, CombatState combat, float dt, List<SimSoundEvent> events)
@@ -227,12 +235,7 @@ public static class SchoolFairMaze
         if (maze.DunkTankHoldTimer > 0f) maze.DunkTankHoldTimer = Math.Max(0f, maze.DunkTankHoldTimer - dt);
         if (maze.DunkSplashTimer > 0f) maze.DunkSplashTimer = Math.Max(0f, maze.DunkSplashTimer - dt);
         if (maze.ConfettiBurstTimer > 0f) maze.ConfettiBurstTimer = Math.Max(0f, maze.ConfettiBurstTimer - dt);
-        if (maze.ViperVulnerableTimer > 0f) maze.ViperVulnerableTimer = Math.Max(0f, maze.ViperVulnerableTimer - dt);
-        if (maze.CameoBannerTimer > 0f)
-        {
-            maze.CameoBannerTimer -= dt;
-            if (maze.CameoBannerTimer <= 0f) maze.CameoBanner = null;
-        }
+        maze.ConfettiTimer = Math.Max(0f, maze.ConfettiTimer - dt);
 
         // 1. Roaming marching band parades bump players & enemies with brass slapstick knockback
         foreach (var band in maze.MarchingBands)
@@ -288,7 +291,7 @@ public static class SchoolFairMaze
         {
             foreach (var enemy in combat.Enemies)
             {
-                if (!enemy.IsAlive) continue;
+                if (!enemy.IsAlive || enemy.IsDecoy) continue;
                 if (CombatSystem.Hypot(enemy.WorldX - maze.DunkTankX, enemy.WorldY - maze.DunkTankY) < 1.35f)
                 {
                     TriggerDunkTank(state, combat, events);
@@ -297,26 +300,19 @@ public static class SchoolFairMaze
             }
         }
 
-        // 3. Uncle Lou's Runaway Confetti Cannon opens Viper's vulnerability window!
-        maze.ConfettiTimer -= dt;
-        if (maze.ConfettiTimer <= 0f)
-        {
-            maze.ConfettiTimer = 10.5f;
-            FireConfettiCannon(state, combat, events, manual: false);
-        }
-
-        // 4. Rocco holds back Syndicate reinforcements at the southern fairground arch
+        // 3. Rocco, and Ms. Mercer if she knows, keep the rest of the crew outside
         maze.RoccoHoldTimer -= dt;
         if (maze.RoccoHoldTimer <= 0f)
         {
             maze.RoccoHoldTimer = 9.0f;
             maze.ReinforcementsBlocked++;
-            RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, 12.8f, 15.0f, "ROCCO: NONE SHALL PASS!", "#F28C52");
-            if (maze.CameoBanner == null)
-            {
-                maze.CameoBanner = "Rocco Kowalski clotheslined incoming Red Chalk reinforcements at the arch!";
-                maze.CameoBannerTimer = 3.6f;
-            }
+            var mercersTurn = combat.Fair is { MercerAtTheGate: true } && maze.ReinforcementsBlocked % 2 == 0;
+            var spot = mercersTurn ? FairRounds.MercerSpot : FairRounds.RoccoSpot;
+            RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, spot.X, spot.Y - 1.1f, "BLOCKED!", "#F28C52");
+            // Each of them says it once. After that they are busy.
+            if (combat.Remarks.Count > 0 || maze.ReinforcementsBlocked != (mercersTurn ? 2 : 1)) return;
+            if (mercersTurn) CombatRemarks.Say(combat, SceneCast.Mercer, "Detention. Yes, all of you. Form a line.", 3f);
+            else CombatRemarks.Say(combat, SceneCast.Rocco, "None shall pass! I've always wanted to say that.", 3f);
         }
     }
 
@@ -325,7 +321,8 @@ public static class SchoolFairMaze
         var maze = combat.FairMaze;
         if (maze == null || maze.DunkTankCooldown > 0f) return;
 
-        maze.DunkTankCooldown = 7.0f;
+        // Lou spent an evening teaching this student to fall over. He would hate to waste a splash.
+        maze.DunkTankCooldown = StoryPlan.Played(state, SceneId.TrainWithLou) ? 5.0f : 7.0f;
         maze.DunkSplashTimer = 1.4f;
         combat.AreaEffects.Add(new CombatAreaEffect
         {
@@ -345,27 +342,40 @@ public static class SchoolFairMaze
             if (!enemy.IsAlive) continue;
             if (CombatSystem.Hypot(enemy.WorldX - maze.DunkTankX, enemy.WorldY - maze.DunkTankY) <= 2.8f)
             {
-                enemy.Hp = Math.Max(1f, enemy.Hp - 22f);
+                CombatSystem.DamageEnemy(combat, enemy, enemy.IsDecoy ? enemy.Hp : Math.Min(22f, enemy.Hp - 1f));
+                if (enemy.IsDecoy) continue;
                 enemy.StunTimer = Math.Max(enemy.StunTimer, 2.0f);
                 enemy.SlowTimer = Math.Max(enemy.SlowTimer, 4.0f);
-                RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, enemy.WorldX, enemy.WorldY - 0.8f, "SOAKED! -22", "#7EC8E3");
+                var chalkCameOff = enemy.IsBoss && combat.Fair is { Post: FairPost.Lights };
+                if (chalkCameOff) enemy.VulnerableTimer = Math.Max(enemy.VulnerableTimer, 4.5f);
+                RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, enemy.WorldX, enemy.WorldY - 0.8f, chalkCameOff ? "SOAKED! NO CHALK!" : "SOAKED! -22", "#7EC8E3");
             }
         }
     }
+
+    /// <summary>Whether someone is inside the circle of confetti that <see cref="FireConfettiCannon"/> draws.</summary>
+    public static bool CannonReaches(FairMazeState maze, CombatEnemy enemy) =>
+        CombatSystem.Hypot(enemy.WorldX - maze.ConfettiCannonX, enemy.WorldY - (maze.ConfettiCannonY - 1.5f)) <= BurstRadius;
 
     public static void FireConfettiCannon(GameState state, CombatState combat, List<SimSoundEvent> events, bool manual)
     {
         var maze = combat.FairMaze;
         if (maze == null) return;
+        if (maze.ConfettiTimer > 0f)
+        {
+            RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, maze.ConfettiCannonX, maze.ConfettiCannonY - 0.9f, $"LOADING... {MathF.Ceiling(maze.ConfettiTimer)}", "#FFF6E4");
+            events.Add(SimSoundEvent.Error);
+            return;
+        }
 
+        maze.ConfettiTimer = combat.Fair is { Post: not FairPost.Cannon } ? EarlyLoadSeconds : FairRounds.LoadSeconds(combat.Fair);
         maze.ConfettiBurstTimer = 2.2f;
-        maze.ViperVulnerableTimer = 5.0f;
         combat.AreaEffects.Add(new CombatAreaEffect
         {
             Kind = AreaEffectKind.ConfettiBurst,
             WorldX = maze.ConfettiCannonX,
             WorldY = maze.ConfettiCannonY - 1.5f,
-            Radius = 4.5f,
+            Radius = BurstRadius,
             Remaining = 2.2f,
             Duration = 2.2f
         });
@@ -375,26 +385,25 @@ public static class SchoolFairMaze
 
         foreach (var enemy in combat.Enemies)
         {
-            if (!enemy.IsAlive) continue;
-            if (enemy.Archetype == EnemyArchetype.ViperCraneBoss)
+            if (!enemy.IsAlive || !CannonReaches(maze, enemy)) continue;
+            if (enemy.IsDecoy)
+            {
+                CombatSystem.DamageEnemy(combat, enemy, enemy.Hp);
+            }
+            else if (enemy.Archetype == EnemyArchetype.ViperCraneBoss)
             {
                 enemy.StunTimer = Math.Max(enemy.StunTimer, 2.2f);
-                enemy.VulnerableTimer = Math.Max(enemy.VulnerableTimer, 5.0f);
-                RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, enemy.WorldX, enemy.WorldY - 0.9f, "CONFETTI STUN! VULNERABLE!", "#F5C95B");
+                enemy.VulnerableTimer = Math.Max(enemy.VulnerableTimer, 3.0f);
+                RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, enemy.WorldX, enemy.WorldY - 0.9f, manual ? "BOOM! WIDE OPEN!" : "BOOM! HIT HIM!", "#F5C95B");
             }
-            else if (CombatSystem.Hypot(enemy.WorldX - maze.ConfettiCannonX, enemy.WorldY - maze.ConfettiCannonY) <= 5.5f)
+            else
             {
                 enemy.StunTimer = Math.Max(enemy.StunTimer, 1.8f);
             }
         }
-
-        maze.CameoBanner = manual
-            ? "BOOM! You triggered Uncle Lou's Confetti Cannon - Viper Crane is wide open!"
-            : "Uncle Lou tripped on the Confetti Cannon! Viper Crane is stunned & vulnerable (1.6x dmg)!";
-        maze.CameoBannerTimer = 4.5f;
     }
 
-    public static Act1VictorySummary BuildVictorySummary(GameState state, CombatState combat)
+    public static Act1VictorySummary BuildVictorySummary(GameState state, CombatState? combat)
     {
         var skills = new Dictionary<SkillId, int>();
         foreach (var skill in SkillSystem.AllSkills)
@@ -416,9 +425,9 @@ public static class SchoolFairMaze
             WeekReached = state.Clock.Week,
             CoverBlownCount = state.CoverBlownCount,
             CluesCollected = state.CaseBoard.Clues.Count,
-            EnemiesDefeated = combat.TotalEnemiesDefeated,
-            GadgetsUsed = combat.TotalGadgetsUsed,
-            TagTeamAssists = combat.TagTeamAssists,
+            EnemiesDefeated = combat?.TotalEnemiesDefeated ?? 0,
+            GadgetsUsed = combat?.TotalGadgetsUsed ?? 0,
+            TagTeamAssists = combat?.TagTeamAssists ?? 0,
             SkillLevels = skills,
             TopFriendships = topFriends
         };

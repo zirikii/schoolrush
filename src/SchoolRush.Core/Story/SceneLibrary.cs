@@ -50,7 +50,12 @@ public static partial class SceneLibrary
         [SceneId.ViperGetsAway] = ViperGetsAway(),
         [SceneId.DannyFindsTheBadge] = DannyFindsTheBadge(),
         [SceneId.EmptySeat] = EmptySeat(),
-        [SceneId.FullBench] = FullBench()
+        [SceneId.FullBench] = FullBench(),
+        [SceneId.SettingUp] = SettingUp(),
+        [SceneId.LanternNight] = LanternNight(),
+        [SceneId.FairOpens] = FairOpens(),
+        [SceneId.VipersShow] = VipersShow(),
+        [SceneId.Goodbyes] = Goodbyes()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];
@@ -74,7 +79,7 @@ public static partial class SceneLibrary
                 s.Place(Thief, SceneCast.Get(TubaPlayer).Name, SceneCast.Get(Thief).Look, 13.6f, 5.2f);
                 s.Place(Kid, 71.2f, 8.3f, Direction.W);
                 foreach (var (who, x, waitsAt, _, _) in Band) s.Place(who, x, waitsAt);
-                foreach (var (row, x, y, facing, _, _) in Visitors) s.Place(VisitorKey(row), "", new CastLook(CastSheet.School, row), x, y, facing);
+                foreach (var (row, x, y, facing, _, _) in Visitors) PlaceVisitor(s, row, x, y, facing);
             }),
             .. CivicDayMorning(),
             new Say(LouRadio, "Big day, kid. You're guarding the Mayor's Star Badge. All you have to do is stand next to it and wag.") { When = Alone },
@@ -195,6 +200,9 @@ public static partial class SceneLibrary
     ];
 
     private static string VisitorKey(int row) => $"visitor_{row}";
+
+    private static void PlaceVisitor(SceneStage stage, int row, float x, float y, Direction facing) =>
+        stage.Place(VisitorKey(row), "", new CastLook(CastSheet.School, row), x, y, facing);
 
     /// <summary>
     /// Keeps the thief just out of reach but never out of sight, trailing red chalk. He eases off as his lead grows instead

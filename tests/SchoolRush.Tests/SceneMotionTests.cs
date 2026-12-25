@@ -144,7 +144,8 @@ public sealed class SceneMotionTests
             var zone = WillowCreekWorld.GetZone(you.Zone);
             var solids = ZoneCollision.GetColliders(zone, state);
             if (!scene.PlayersSeated && ZoneCollision.FeetBlocked(zone, you.WorldX, you.WorldY, solids)) Report("the player stands in something solid");
-            var people = scene.Actors.Where(a => a.Look.Sheet is not (CastSheet.Unseen or CastSheet.SetPiece)).ToList();
+            // Lou on the dunk tank is in no one's way. He sits in it, and falls in.
+            var people = scene.Actors.Where(a => a.InTheWay && a.Look.Sheet is not (CastSheet.Unseen or CastSheet.SetPiece)).ToList();
             foreach (var actor in people)
             {
                 var goingOut = actor.Leaving && actor.X > zone.Width - 1.4f;

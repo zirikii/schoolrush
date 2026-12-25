@@ -143,6 +143,11 @@ namespace Microsoft.Xna.Framework
                 Sdl.Window.State.InputFocus |
                 Sdl.Window.State.MouseFocus;
 
+            // School Rush: macOS and Wayland measure windows in points, and draw at one pixel per point unless asked.
+            // On Windows the DPI-aware manifest already gives pixels.
+            if (CurrentPlatform.OS != OS.Windows)
+                initflags |= Sdl.Window.State.AllowHighDPI;
+
             if (_handle != IntPtr.Zero)
                 Sdl.Window.Destroy(_handle);
 
@@ -302,10 +307,20 @@ namespace Microsoft.Xna.Framework
             _wasMoved = true;
         }
 
-        public void ClientResize(int width, int height)
+        /// <summary>
+        /// School Rush: matches the back buffer to the pixels behind the window. They differ from the window size
+        /// on a Retina or scaled Wayland screen, and can change without a resize event.
+        /// </summary>
+        public void SyncBackBuffer()
         {
-            // SDL reports many resize events even if the Size didn't change.
-            // Only call the code below if it actually changed.
+            int width, height;
+            Sdl.GL.GetDrawableSize(Handle, out width, out height);
+            if (width <= 0 || height <= 0)
+                return;
+
+            Sdl.Window.GetSize(Handle, out _width, out _height);
+
+            // Only call the code below if the size actually changed.
             if (_game.GraphicsDevice.PresentationParameters.BackBufferWidth == width &&
                 _game.GraphicsDevice.PresentationParameters.BackBufferHeight == height)
             {
@@ -316,8 +331,6 @@ namespace Microsoft.Xna.Framework
             _game.GraphicsDevice.PresentationParameters.BackBufferHeight = height;
             _game.GraphicsDevice.Viewport = new Viewport(0, 0, width, height);
             _game.GraphicsDevice.ScissorRectangle = new Rectangle(0, 0, width, height);
-
-            Sdl.Window.GetSize(Handle, out _width, out _height);
 
             OnClientSizeChanged();
         }

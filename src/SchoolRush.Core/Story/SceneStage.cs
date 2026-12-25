@@ -83,6 +83,27 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
         return OpenFloor(Leader.Zone, Leader.WorldX + away, Leader.WorldY);
     }
 
+    /// <summary>The corners someone turns on their way to a spot, round the furniture and everybody who is standing about.</summary>
+    public ScenePoint[] WayTo(string key, ScenePoint to)
+    {
+        // Feet are thin from front to back, so with less room than this a step from one tile to the next could pass right through somebody.
+        const float elbowRoom = 0.3f;
+        const int mostCorners = 12;
+        var zone = WillowCreekWorld.GetZone(Leader.Zone);
+        var people = scene.Actors.Where(a => a.Key != key && a.InTheWay).Select(a => (a.X, a.Y)).Concat(Players.Select(p => (X: p.WorldX, Y: p.WorldY)))
+            .Select(p => WorldGeometry.FootBox(p.X, p.Y))
+            .Select(b => new WorldRect(b.X - elbowRoom, b.Y - elbowRoom, b.W + elbowRoom * 2f, b.H + elbowRoom * 2f));
+        List<WorldRect> colliders = [.. ZoneCollision.GetColliders(zone, state), .. people];
+        var path = new List<ScenePoint>();
+        var at = new ScenePoint(Actor(key).X, Actor(key).Y);
+        while (path.Count < mostCorners && !ZoneSweeps.CanWalkStraight(zone, at.X, at.Y, to.X, to.Y, colliders))
+        {
+            var (x, y) = ZoneCollision.FurthestWaypoint(zone, colliders, at.X, at.Y, to.X, to.Y);
+            path.Add(at = new ScenePoint(x, y));
+        }
+        return [.. path, to];
+    }
+
     /// <summary>Has someone keep up with the leader, around whatever is in the way.</summary>
     public void Follow(string key, float dt)
     {

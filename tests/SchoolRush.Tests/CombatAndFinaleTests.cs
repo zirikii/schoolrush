@@ -314,7 +314,7 @@ public class CombatAndFinaleTests
         // Verify Uncle Lou's Confetti Cannon opens Viper's Vulnerability Window (1.6x damage!)
         var viper = combat.Enemies.First(e => e.Archetype == EnemyArchetype.ViperCraneBoss);
         SchoolFairMaze.FireConfettiCannon(state, combat, events, manual: true);
-        Assert.True(viper.VulnerableTimer >= 4.5f);
+        Assert.True(viper.VulnerableTimer >= 2.9f);
         Assert.True(viper.StunTimer >= 1.8f);
 
         // Verify Dunk Tank splashes an enemy near the pad
@@ -329,7 +329,7 @@ public class CombatAndFinaleTests
         // Fight & defeat all Fair Maze enemies -> Viper transitions through Phases 2 & 3 -> Act 1 Complete!
         var p = state.GetPlayer(0);
         var sawPhase2Or3 = false;
-        for (var i = 0; i < 650 && combat.Active; i++)
+        for (var i = 0; i < 4000 && combat.Active; i++)
         {
             var target = combat.Enemies.FirstOrDefault(e => e.IsAlive);
             if (target == null) break;
@@ -355,6 +355,7 @@ public class CombatAndFinaleTests
         Assert.True(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale));
         Assert.Contains("act1_complete", state.WorldFlags);
         Assert.True(CaseBoard.HasClue(state.CaseBoard, "badge_recovered"));
+        Assert.True(new ScenePlayer(state).PlayScene(SceneId.Goodbyes));
         Assert.True(state.Act1Victory != null && state.Act1Victory.Showing);
         Assert.Contains("Harbourview", state.Act1Victory!.NextActTeaser);
 

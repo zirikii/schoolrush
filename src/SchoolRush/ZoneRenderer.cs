@@ -18,6 +18,7 @@ public sealed class ZoneRenderer
     private readonly ContentBank _art;
     private readonly PlayerSprites _players;
     private readonly List<(string Text, int CenterX, int Y, Color Color)> _nameplates = [];
+    private Texture2D? _glow;
 
     public ZoneRenderer(SpriteBatch batch, ContentBank art, PlayerSprites players)
     {
@@ -43,7 +44,7 @@ public sealed class ZoneRenderer
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy, state.Clock.Hour >= NightHour);
         if (zone.Id == ZoneId.ClassroomsHallway) DrawFairPosters(state, ox, oy);
-        DrawPortals(state, zone, ox, oy, time);
+        if (state.Scene == null) DrawPortals(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
         _nameplates.Clear();
@@ -59,7 +60,23 @@ public sealed class ZoneRenderer
         foreach (var prop in props)
         {
             foreach (var solid in prop.Colliders)
-                Fill(ox + (int)(solid.X * T), oy + (int)(solid.Bottom * T) - 6, (int)(solid.W * T), 7, new Color(30, 18, 12) * 0.25f);
+            {
+                var (left, bottom, width) = (ox + (int)(solid.X * T), oy + (int)(solid.Bottom * T), (int)(solid.W * T));
+                var depth = Math.Clamp((int)(solid.H * T), 12, 26);
+                // Leaves shade far more ground than the trunk stands on.
+                if (prop.Kind == PropKind.WillowTree) Act1Fixtures.DrawShadow(_batch, _art, new Rectangle(left + width / 2 - 52, bottom - 24, 104, 34), 0.8f);
+                Act1Fixtures.DrawShadow(_batch, _art, new Rectangle(left - 6, bottom - depth, width + 12, depth + 5));
+            }
+        }
+
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                if (zone.TileAt(x, y) != ZoneTileKind.MirrorWall) continue;
+                var (tileX, tileY) = (x, y);
+                draws.Add((y + 1f, draws.Count, () => DrawMirrorWall(zone, tileX, tileY, ox, oy)));
+            }
         }
 
         var people = PeopleIn(state, zone.Id);
@@ -75,6 +92,12 @@ public sealed class ZoneRenderer
         foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state))
         {
             draws.Add((WorldGeometry.ActorSortY(student.WorldY), draws.Count, () => DrawClassmate(student, ox, oy, time)));
+        }
+
+        foreach (var passer in state.Passersby.Where(p => p.Zone == zone.Id))
+        {
+            draws.Add((WorldGeometry.ActorSortY(passer.WorldY), draws.Count, () =>
+                DrawActor(passer.SpriteRow, passer.Facing, passer.WalkPhase, passer.WorldX, passer.WorldY, ox, oy, "", hasQuest: false, isPlayer: false, combatPoseCol: null, time, sheet: _players.SheetOf(new CastLook(CastSheet.School, passer.SpriteRow)))));
         }
 
         var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
@@ -147,7 +170,7 @@ public sealed class ZoneRenderer
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
         foreach (var entry in draws) entry.Draw();
-        foreach (var plate in _nameplates) DrawNameplate(plate.Text, plate.CenterX, plate.Y, plate.Color);
+        DrawNameplates();
 
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
@@ -177,6 +200,7 @@ public sealed class ZoneRenderer
 
         DrawCallouts(state, zone.Id, ox, oy);
         DrawTimeOfDayTint(state, zone, ox, oy);
+        DrawLanterns(state, zone.Id, ox, oy, time, people);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
@@ -199,9 +223,137 @@ public sealed class ZoneRenderer
             {
                 var dest = new Rectangle(ox + x * T, oy + y * T, T, T);
                 var kind = zone.TileAt(x, y);
-                DrawTile(zone, kind, x, y, dest, time);
+                if (IsWallTop(zone, kind, x, y)) DrawWallTop(zone, kind, x, y, dest);
+                else DrawTile(zone, kind, x, y, dest, time);
+                if (kind is ZoneTileKind.PaintedGround || WillowCreekWorld.IsWallTile(kind)) continue;
+                DrawPathEdges(zone, kind, x, y, dest);
+                DrawLeaves(zone, x, y, dest);
+                // The foot of a wall keeps the light off the floor in front of it.
+                if (!WillowCreekWorld.IsWallTile(zone.TileAt(x, y - 1)) || zone.TileAt(x, y - 1) == ZoneTileKind.MirrorWall) continue;
+                Fill(dest.X, dest.Y, T, 3, new Color(30, 18, 12) * 0.30f);
+                Fill(dest.X, dest.Y + 3, T, 4, new Color(30, 18, 12) * 0.14f);
             }
         }
+    }
+
+    /// <summary>
+    /// The camera looks down from the south, so a wall shows its face only where there is floor below it, and its top
+    /// everywhere else. A face is as tall as the wall: two tiles for buildings, one for a hedge.
+    /// </summary>
+    private static bool IsWallTop(ZoneDefinition zone, ZoneTileKind kind, int x, int y)
+    {
+        if (!WillowCreekWorld.IsWallTile(kind) || kind is ZoneTileKind.PaintedWall or ZoneTileKind.MirrorWall or ZoneTileKind.BrickWall) return false;
+        if (IsFloor(zone, x, y + 1)) return false;
+        return kind == ZoneTileKind.HedgeWall || !IsFloor(zone, x, y + 2);
+    }
+
+    private static bool IsFloor(ZoneDefinition zone, int x, int y) =>
+        x >= 0 && y >= 0 && x < zone.Width && y < zone.Height && !WillowCreekWorld.IsWallTile(zone.TileAt(x, y));
+
+    private void DrawWallTop(ZoneDefinition zone, ZoneTileKind kind, int x, int y, Rectangle dest)
+    {
+        var (top, edge) = kind switch
+        {
+            ZoneTileKind.HedgeWall => (Act1Fixtures.CapHedge, new Color(112, 118, 52)),
+            ZoneTileKind.RoofParapet => (Act1Fixtures.CapStone, new Color(196, 190, 178)),
+            ZoneTileKind.ShedWall => (Act1Fixtures.CapShed, new Color(112, 96, 88)),
+            _ => (Act1Fixtures.CapWood, new Color(150, 94, 52))
+        };
+        _batch.Draw(_art.Fixtures, dest, top, Color.White);
+        var ink = new Color(42, 24, 16);
+        if (IsFloor(zone, x + 1, y))
+        {
+            Fill(dest.Right - 3, dest.Y, 2, T, edge);
+            Fill(dest.Right - 1, dest.Y, 1, T, ink);
+        }
+        if (IsFloor(zone, x - 1, y))
+        {
+            Fill(dest.X + 1, dest.Y, 2, T, edge);
+            Fill(dest.X, dest.Y, 1, T, ink);
+        }
+        if (IsFloor(zone, x, y - 1))
+        {
+            Fill(dest.X, dest.Y + 1, T, 2, edge);
+            Fill(dest.X, dest.Y, T, 1, ink);
+        }
+    }
+
+    /// <summary>Grass leans over the edge of a path, so the join isn't a ruled line.</summary>
+    private void DrawPathEdges(ZoneDefinition zone, ZoneTileKind kind, int x, int y, Rectangle dest)
+    {
+        if (kind is not (ZoneTileKind.CobblePath or ZoneTileKind.FairGround)) return;
+        var fringe = Act1Fixtures.GrassFringe;
+        if (IsGrass(zone, x, y - 1)) _batch.Draw(_art.Fixtures, new Vector2(dest.X, dest.Y), fringe, Color.White);
+        if (IsGrass(zone, x, y + 1)) _batch.Draw(_art.Fixtures, new Vector2(dest.X, dest.Bottom - fringe.Height), fringe, Color.White, 0f, Vector2.Zero, 1f, SpriteEffects.FlipVertically, 0f);
+        if (IsGrass(zone, x - 1, y)) _batch.Draw(_art.Fixtures, new Vector2(dest.X, dest.Bottom), fringe, Color.White, -MathF.PI / 2f, Vector2.Zero, 1f, SpriteEffects.None, 0f);
+        if (IsGrass(zone, x + 1, y)) _batch.Draw(_art.Fixtures, new Vector2(dest.Right, dest.Y), fringe, Color.White, MathF.PI / 2f, Vector2.Zero, 1f, SpriteEffects.None, 0f);
+    }
+
+    private static bool IsGrass(ZoneDefinition zone, int x, int y) => zone.TileAt(x, y) is ZoneTileKind.Grass or ZoneTileKind.GrassLeaves;
+
+    /// <summary>Fallen leaves, thick in the middle of a patch and thinning out past its edge.</summary>
+    private void DrawLeaves(ZoneDefinition zone, int x, int y, Rectangle dest)
+    {
+        var around = 0;
+        for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+                if ((dx != 0 || dy != 0) && zone.TileAt(x + dx, y + dy) == ZoneTileKind.GrassLeaves) around++;
+        var here = zone.TileAt(x, y) == ZoneTileKind.GrassLeaves;
+        if (!here && around == 0) return;
+        var region = !here ? Act1Fixtures.LeavesStray : around >= 5 ? Act1Fixtures.LeavesThick : Act1Fixtures.LeavesThin;
+        var flip = (SpriteEffects)(Scatter(x, y) % 3);
+        _batch.Draw(_art.Fixtures, dest, region, Color.White, 0f, Vector2.Zero, flip, 0f);
+    }
+
+    /// <summary>A fixed number from 0 to 99 for a tile. A sum of its coordinates would lay variants out in stripes.</summary>
+    private static int Scatter(int x, int y)
+    {
+        var h = (uint)(x * 374761393 + y * 668265263);
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return (int)((h ^ (h >> 16)) % 100);
+    }
+
+    private void DrawDroppedConfetti(int x, int y, Rectangle dest)
+    {
+        Color[] paper = [new(206, 84, 62), new(74, 126, 168), new(250, 238, 206), new(92, 144, 74)];
+        for (var i = 0; i < 4; i++)
+        {
+            var at = Scatter(x * 5 + i, y * 7 - i);
+            if (at < 45) Fill(dest.X + at * 13 % (T - 2), dest.Y + at * 29 % (T - 2), 2, 1 + at % 2, paper[at % paper.Length]);
+        }
+    }
+
+    /// <summary>One frame round a whole patch of floor covering, however many tiles it is made of.</summary>
+    private void DrawFramed(ZoneDefinition zone, int x, int y, Rectangle dest)
+    {
+        const int half = T / 2;
+        var kind = zone.TileAt(x, y);
+        var (left, right, up, down) = (zone.TileAt(x - 1, y) != kind, zone.TileAt(x + 1, y) != kind, zone.TileAt(x, y - 1) != kind, zone.TileAt(x, y + 1) != kind);
+        var mat = Act1Atlas.TileRect(3, 0);
+        for (var qy = 0; qy < 2; qy++)
+        {
+            for (var qx = 0; qx < 2; qx++)
+            {
+                var srcX = qx == 0 && left ? 0 : qx == 1 && right ? half : half / 2;
+                var srcY = qy == 0 && up ? 0 : qy == 1 && down ? half : half / 2;
+                _batch.Draw(_art.Act1Tiles!, new Rectangle(dest.X + qx * half, dest.Y + qy * half, half, half), new Rectangle(mat.X + srcX, mat.Y + srcY, half, half), Color.White);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A length of the mirror maze. Its top is drawn as far up the screen as the wall is tall, so people behind it
+    /// are hidden to the waist and the solid tile is exactly the ground it stands on.
+    /// </summary>
+    private void DrawMirrorWall(ZoneDefinition zone, int x, int y, int ox, int oy)
+    {
+        var face = Act1Fixtures.MirrorWall;
+        var bottom = oy + (y + 1) * T;
+        _batch.Draw(_art.Fixtures, new Rectangle(ox + x * T, bottom - face.Height - T, T, T), Act1Fixtures.MirrorTop, Color.White);
+        if (zone.TileAt(x, y - 1) != ZoneTileKind.MirrorWall) Fill(ox + x * T, bottom - face.Height - T, T, 1, new Color(42, 24, 16));
+        if (zone.TileAt(x - 1, y) != ZoneTileKind.MirrorWall) Fill(ox + x * T, bottom - face.Height - T, 1, T, new Color(42, 24, 16));
+        if (zone.TileAt(x + 1, y) != ZoneTileKind.MirrorWall) Fill(ox + (x + 1) * T - 1, bottom - face.Height - T, 1, T, new Color(42, 24, 16));
+        if (zone.TileAt(x, y + 1) != ZoneTileKind.MirrorWall) _batch.Draw(_art.Fixtures, new Rectangle(ox + x * T, bottom - face.Height, T, face.Height), face, Color.White);
     }
 
     private void DrawTile(ZoneDefinition zone, ZoneTileKind kind, int x, int y, Rectangle dest, float time)
@@ -217,7 +369,7 @@ public sealed class ZoneRenderer
             case ZoneTileKind.DormRug:
                 if (hasAct1)
                 {
-                    BlitAct1Tile(3, 0, dest);
+                    DrawFramed(zone, x, y, dest);
                 }
                 else
                 {
@@ -227,8 +379,9 @@ public sealed class ZoneRenderer
                 break;
 
             case ZoneTileKind.DormWall:
-                if (hasAct1) BlitAct1Tile(y == 1 ? 5 : 4, 1, dest);
-                else BlitTile(6, dest, new Color(236, 220, 196));
+            case ZoneTileKind.IndoorWall:
+            case ZoneTileKind.IndoorWainscot:
+                _batch.Draw(_art.Fixtures, dest, IsFloor(zone, x, y + 1) ? Act1Fixtures.WallLower : Act1Fixtures.WallUpper, Color.White);
                 break;
 
             case ZoneTileKind.ClassroomPlank:
@@ -240,33 +393,23 @@ public sealed class ZoneRenderer
                 BlitTile(4 + ((x + y) & 1), dest, Color.White);
                 break;
 
-            case ZoneTileKind.IndoorWall:
-                if (hasAct1) BlitAct1Tile(4, 1, dest);
-                else BlitTile(6, dest, Color.White);
-                break;
-
-            case ZoneTileKind.IndoorWainscot:
-                if (hasAct1) BlitAct1Tile(5, 1, dest);
-                else BlitTile(7, dest, Color.White);
-                break;
-
             case ZoneTileKind.Grass:
                 if (hasAct1) BlitAct1Tile(4 + (((x * 3 + y * 5) % 5 == 0) ? 1 : 0), 0, dest);
                 else DrawGrassTile(dest, x, y, autumnLeaves: false);
                 break;
 
             case ZoneTileKind.GrassLeaves:
-                if (hasAct1) BlitAct1Tile(6 + ((x + y) & 1), 0, dest);
+                if (hasAct1) BlitAct1Tile(4, 0, dest);
                 else DrawGrassTile(dest, x, y, autumnLeaves: true);
                 break;
 
             case ZoneTileKind.CobblePath:
-                if (hasAct1) BlitAct1Tile(8 + ((x * 2 + y) % 3), 0, dest);
+                if (hasAct1) BlitAct1Tile(Scatter(x, y) < 12 ? 9 : 8, 0, dest);
                 else BlitTile(4 + ((x + y) & 1), dest, new Color(216, 200, 174));
                 break;
 
             case ZoneTileKind.BrickWall:
-                if (hasAct1) BlitAct1Tile((x % 4 == 1 && y == 1) ? 7 : 6, 1, dest);
+                if (hasAct1) BlitAct1Tile(HasIvyArch(zone, x, y) ? 7 : 6, 1, dest);
                 else BlitTile(15, dest, new Color(214, 152, 134));
                 break;
 
@@ -276,7 +419,7 @@ public sealed class ZoneRenderer
                 break;
 
             case ZoneTileKind.RoofConcrete:
-                if (hasAct1) BlitAct1Tile(12 + ((x * 3 + y * 7) & 3), 0, dest);
+                if (hasAct1) BlitAct1Tile(Scatter(x, y) is var worn && worn < 8 ? 14 : worn < 40 ? 13 : 12, 0, dest);
                 else Fill(dest.X, dest.Y, T, T, new Color(146, 154, 166));
                 break;
 
@@ -329,9 +472,8 @@ public sealed class ZoneRenderer
             case ZoneTileKind.ShedConcrete:
                 if (hasAct1)
                 {
-                    var oil = (x * 7 + y * 13) % 11 == 0;
-                    var col = oil ? 1 : ((x + y) % 3 == 0 ? 2 : ((x + y) % 3 == 1 ? 0 : 3));
-                    BlitAct1Tile(col, 1, dest);
+                    var spot = Scatter(x, y);
+                    BlitAct1Tile(spot < 3 ? 1 : spot < 50 ? 0 : 3, 1, dest);
                 }
                 else
                 {
@@ -345,28 +487,25 @@ public sealed class ZoneRenderer
                 break;
 
             case ZoneTileKind.StairsUp:
-                if (hasAct1) BlitAct1Tile(12, 1, dest);
-                else Fill(dest.X, dest.Y, T, T, new Color(168, 122, 76));
+                // DrawWallDecor puts one whole staircase over these.
+                BlitTile(4 + ((x + y) & 1), dest, Color.White);
                 break;
 
             case ZoneTileKind.StairsDown:
-                if (hasAct1) BlitAct1Tile(13, 1, dest);
-                else Fill(dest.X, dest.Y, T, T, new Color(128, 92, 56));
+                Fill(dest.X, dest.Y, T, T, new Color(42, 24, 16));
                 break;
 
             case ZoneTileKind.PortalMat:
-                if (hasAct1) BlitAct1Tile(3, 0, dest);
+                if (hasAct1) DrawFramed(zone, x, y, dest);
                 else BlitTile(4, dest, new Color(224, 198, 148));
-                var pulse = 0.25f + 0.2f * MathF.Sin(time * 4f);
-                Fill(dest.X + 4, dest.Y + 4, T - 8, T - 8, new Color(246, 212, 118) * pulse);
-                Stroke(dest.X + 4, dest.Y + 4, T - 8, T - 8, new Color(103, 42, 19));
+                Fill(dest.X, dest.Y, T, T, new Color(246, 212, 118) * (0.14f + 0.12f * MathF.Sin(time * 4f)));
                 break;
 
             case ZoneTileKind.FairGround:
                 if (hasAct1)
                 {
-                    var fairCol = y == 2 ? 6 : (((x * 5 + y * 3) % 7 == 0) ? 5 : (((x + y) % 5 == 0) ? 7 : 4));
-                    BlitAct1Tile(fairCol, 2, dest);
+                    BlitAct1Tile(4, 2, dest);
+                    DrawDroppedConfetti(x, y, dest);
                 }
                 else
                 {
@@ -375,10 +514,8 @@ public sealed class ZoneRenderer
                 break;
 
             case ZoneTileKind.MirrorWall:
-                Fill(dest.X, dest.Y, T, T, new Color(96, 142, 178));
-                Fill(dest.X + 3, dest.Y + 3, T - 6, T - 6, new Color(184, 224, 246));
-                Fill(dest.X + 6, dest.Y + 6, 8, T - 12, new Color(244, 252, 255) * 0.85f);
-                Stroke(dest.X, dest.Y, T, T, new Color(164, 112, 48));
+                // It stands up with the people, so DrawMirrorWall draws it in depth order. This is the ground under it.
+                BlitAct1Tile(4, 2, dest);
                 break;
 
             case ZoneTileKind.PaintedGround:
@@ -407,39 +544,35 @@ public sealed class ZoneRenderer
         {
             case ZoneId.DormRoom:
                 DrawWindow(ox + 6 * T, oy + 6, night);
-                BlitTile(13, new Rectangle(ox + 10 * T, oy + 4, T, T), Color.White);
+                DrawFixture(Act1Fixtures.Clock, ox + 10 * T, oy + 8);
                 break;
             case ZoneId.ClassroomsHallway:
                 DrawWindow(ox + 2 * T, oy + 6, night);
                 DrawWindow(ox + 8 * T, oy + 6, night);
-                BlitTile(13, new Rectangle(ox + 16 * T, oy + 4, T, T), Color.White);
-                BlitTile(10, new Rectangle(ox + 1 * T, oy + 20, T, T), Color.White);
+                DrawFixture(Act1Fixtures.Clock, ox + 16 * T, oy + 8);
+                DrawFixture(Act1Fixtures.Chalkboard, ox + 6 * T - Act1Fixtures.Chalkboard.Width / 2, oy + 6);
+                _batch.Draw(_art.Tiles, new Rectangle(ox + 10 * T + 14, oy + 12, T - 4, T - 4), new Rectangle(11 * T + 2, 2, T - 4, T - 4), Color.White);
+                DrawFixture(Act1Fixtures.StairsUp, ox + 22 * T, oy + 4 * T - Act1Fixtures.StairsUp.Height);
+                DrawFixture(Act1Fixtures.InsideExit, ox + 15 * T, oy + 15 * T, night ? new Color(92, 104, 150) : null);
                 break;
             case ZoneId.Courtyard:
-                for (var wx = 2; wx <= 20; wx += 4)
-                {
-                    // The stair door and the notice board take these stretches of wall.
-                    if (wx is 6 or 10) continue;
-                    DrawWindow(ox + wx * T, oy + 6, night);
-                }
+                // The vending machine, the notice board and the doors take the rest of the wall.
+                foreach (var wx in new[] { 8, 14, 18 }) DrawWindow(ox + wx * T, oy + 6, night);
+                DrawFixture(Act1Fixtures.DoubleDoor, ox + 12 * T - Act1Fixtures.DoubleDoor.Width / 2, oy + 2 * T - Act1Fixtures.DoubleDoor.Height);
+                // The path runs on through the fair arch, so the hedge behind it has a gate.
+                for (var gx = 11; gx <= 12; gx++) BlitAct1Tile(15, 1, new Rectangle(ox + gx * T, oy + 15 * T, T, T));
                 break;
             case ZoneId.Rooftop:
+                DrawFixture(Act1Fixtures.StairsDown, ox + T, oy + 10 * T);
+                break;
             case ZoneId.GangHangout:
                 break;
             case ZoneId.SchoolFairMaze:
-                if (_art.Act1Tiles != null)
-                {
-                    for (var bx = 2; bx < zone.Width - 2; bx += 2)
-                        BlitAct1Tile(6, 2, new Rectangle(ox + bx * T, oy + T, T, T));
-                }
+                for (var bx = 1; bx < zone.Width - 1; bx++) DrawFixture(Act1Fixtures.Bunting, ox + bx * T, oy + T);
                 break;
             case ZoneId.CivicDay:
-                for (var wx = 3; wx < zone.Width - 3; wx += 5) DrawWindow(ox + wx * T, oy - 14, night);
-                if (_art.Act1Tiles != null)
-                {
-                    for (var bx = 1; bx < zone.Width - 1; bx++)
-                        BlitAct1Tile(6, 2, new Rectangle(ox + bx * T, oy + T, T, T));
-                }
+                for (var wx = 2; wx < zone.Width - 3; wx += 4) DrawWindow(ox + wx * T, oy + 14, night);
+                for (var bx = 0; bx < zone.Width; bx++) DrawFixture(Act1Fixtures.Bunting, ox + bx * T, oy);
                 break;
             case ZoneId.SchoolGate:
                 break;
@@ -452,6 +585,13 @@ public sealed class ZoneRenderer
                 throw new ArgumentOutOfRangeException(nameof(zone.Id), zone.Id, null);
         }
     }
+
+    /// <summary>The walled-up ivy arches between the windows, where nothing else is on the wall.</summary>
+    private static bool HasIvyArch(ZoneDefinition zone, int x, int y) =>
+        y == 1 && x % 4 == 1 && (zone.Id != ZoneId.Courtyard || x is 5 or 17);
+
+    private void DrawFixture(Rectangle region, int x, int y, Color? tint = null) =>
+        _batch.Draw(_art.Fixtures, new Rectangle(x, y, region.Width, region.Height), region, tint ?? Color.White);
 
     /// <summary>A framed boarding school window, 2x1.5 tiles, golden by day and starry at night.</summary>
     private void DrawWindow(int x, int y, bool night)
@@ -521,6 +661,7 @@ public sealed class ZoneRenderer
         var people = state.Players.Where(p => p.IsConnected && p.Zone == zone).Select(p => (p.WorldX, p.WorldY)).ToList();
         if (state.Scene is { } scene) people.AddRange(scene.Actors.Where(a => a.Look.Sheet is not (CastSheet.SetPiece or CastSheet.Unseen)).Select(a => (a.X, a.Y)));
         people.AddRange(state.Npcs.Where(n => n.Zone == zone && state.Scene?.Hides(n.Id) != true).Select(n => (n.WorldX, n.WorldY)));
+        people.AddRange(state.Passersby.Where(p => p.Zone == zone).Select(p => (p.WorldX, p.WorldY)));
         if (state.Sidekick is { Recruited: true, Following: true } sidekick && sidekick.Zone == zone) people.Add((sidekick.WorldX, sidekick.WorldY));
         if (state.Combat is { Active: true } combat && combat.Zone == zone) people.AddRange(combat.Enemies.Select(e => (e.WorldX, e.WorldY)));
         return people;
@@ -576,6 +717,7 @@ public sealed class ZoneRenderer
         PropSheet.Furniture => _art.Furniture,
         PropSheet.Act1Props => _art.Act1Props,
         PropSheet.Act1Facings => _art.Act1Facings,
+        PropSheet.Act1Fixtures => _art.Fixtures,
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 
@@ -620,8 +762,7 @@ public sealed class ZoneRenderer
         var rect = WorldGeometry.ActorRect(worldX, worldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
 
-        // Ground shadow under feet
-        Fill(dest.X + 7, dest.Bottom - 6, 18, 5, new Color(30, 18, 12) * 0.30f);
+        Act1Fixtures.DrawActorShadow(_batch, _art, dest);
 
         var cast = _art.Act1Characters ?? _art.Characters;
         var hasAct1Chars = _art.Act1Characters != null;
@@ -742,6 +883,98 @@ public sealed class ZoneRenderer
         _batch.Draw(_art.Act1Story, new Rectangle(ox + foot.CenterX - size / 2, oy + foot.Bottom - size, size, size), new Rectangle((int)piece * size, SetPieceRow * WorldGeometry.ActorHeight, size, size), Color.White);
     }
 
+    /// <summary>
+    /// The lanterns hang above everyone, and their light goes on after the evening has been painted over the ground, so
+    /// they push it back: a halo around each one and a pool on the ground below. A lantern in front of someone's face or
+    /// name thins out until they have gone by.
+    /// </summary>
+    private void DrawLanterns(GameState state, ZoneId zone, int ox, int oy, float time, List<(float X, float Y)> people)
+    {
+        const int cell = 64;
+        var strength = state.Clock.Hour >= NightHour ? 1f : state.Clock.Hour >= 17 ? 0.55f : 0.12f;
+        // The strings on the roof hang close together, and all that light at once would bleach whoever is under it.
+        if (zone == ZoneId.Rooftop) strength *= 0.5f;
+        if (state.Combat is { Active: true } fight && fight.Zone == zone) people = [.. people, .. fight.Enemies.Where(e => e.Hp > 0f).Select(e => (e.WorldX, e.WorldY))];
+        var number = 0;
+        foreach (var line in LanternStrings.For(zone, state))
+        {
+            const int links = 28;
+            for (var i = 0; i < links; i++)
+            {
+                var (from, to) = (line.At(i / (float)links), line.At((i + 1f) / links));
+                DrawCord(ox + (int)(from.X * T), oy + (int)(from.Y * T), ox + (int)(to.X * T), oy + (int)(to.Y * T));
+            }
+            foreach (var at in line.Hanging())
+            {
+                number++;
+                var sway = MathF.Sin(time * 1.1f + number * 1.7f) * 1.5f;
+                var (x, y) = (ox + (int)MathF.Round(at.X * T + sway), oy + (int)MathF.Round(at.Y * T));
+                var rose = number % 3 == 0;
+                if (line.Lit)
+                {
+                    var flicker = 0.92f + 0.08f * MathF.Sin(time * 3.1f + number * 2.3f);
+                    var light = rose ? new Color(255, 104, 62, 0) : new Color(255, 146, 52, 0);
+                    Glow(x, y + 12, 104, 104, light * (0.36f * strength * flicker));
+                    Glow(x, y + 62, 150, 62, light * (0.20f * strength * flicker));
+                }
+                var piece = !line.Lit ? SetPiece.LanternDark : rose ? SetPiece.LanternRose : SetPiece.LanternAmber;
+                _batch.Draw(_art.Act1Story, new Rectangle(x - cell / 2, y - 40, cell, cell), new Rectangle((int)piece * cell, SetPieceRow * WorldGeometry.ActorHeight, cell, cell), Color.White * LanternAlpha(at, people));
+            }
+        }
+    }
+
+    private static float LanternAlpha(ScenePoint at, List<(float X, float Y)> people)
+    {
+        const float faint = 0.22f, edge = 0.35f;
+        var clear = 1f;
+        foreach (var (x, y) in people)
+        {
+            // How far the lantern is outside the box from the top of the head to the bottom of the name, in tiles.
+            var sideways = MathF.Max(0f, MathF.Abs(at.X - x) - 0.7f);
+            var upright = MathF.Max(0f, MathF.Max(y - 1.7f - at.Y, at.Y - (y + 1f)));
+            clear = MathF.Min(clear, MathF.Max(sideways, upright) / edge);
+        }
+        return faint + (1f - faint) * clear;
+    }
+
+    private void DrawCord(int x0, int y0, int x1, int y1)
+    {
+        var steps = Math.Max(1, Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)));
+        for (var i = 0; i < steps; i++) Fill(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, 1, 1, new Color(46, 28, 24));
+    }
+
+    private void Glow(int cx, int cy, int w, int h, Color light) =>
+        _batch.Draw(_glow ??= PaintGlow(_batch.GraphicsDevice), new Rectangle(cx - w / 2, cy - h / 2, w, h), light);
+
+    /// <summary>A round light in steps, with the edges between them dithered like the rest of the art.</summary>
+    private static Texture2D PaintGlow(GraphicsDevice device)
+    {
+        const int size = 52, steps = 7;
+        int[] dither = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        var pixels = new Color[size * size];
+        for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var away = CombatSystem.Hypot(x + 0.5f - size / 2f, y + 0.5f - size / 2f) / (size / 2f);
+                var level = MathF.Pow(Math.Clamp(1f - away, 0f, 1f), 1.5f) * steps;
+                pixels[y * size + x] = Color.White * (MathF.Floor(level + dither[y % 4 * 4 + x % 4] / 16f) / steps);
+            }
+        var texture = new Texture2D(device, size, size);
+        texture.SetData(pixels);
+        return texture;
+    }
+
+    /// <summary>One drop of something wet, up and over.</summary>
+    private void DrawSplash(SceneEffect effect, float life, int ox, int oy)
+    {
+        var x = ox + (int)MathF.Round(effect.X * T + (effect.X % 1f - 0.5f) * 60f * life);
+        var y = oy + (int)MathF.Round(effect.Y * T - MathF.Sin(life * MathF.PI) * 44f);
+        var fade = Math.Min(1f, (1f - life) * 3f);
+        Fill(x - 4, y - 6, 8, 11, new Color(70, 142, 190) * fade);
+        Fill(x - 3, y - 5, 6, 8, new Color(126, 200, 232) * fade);
+        Fill(x - 2, y - 4, 2, 3, new Color(236, 250, 255) * fade);
+    }
+
     /// <summary>Danny follows the player around, so he only has the mark where his next scene can start.</summary>
     private static bool IsDannyWaiting(GameState state, ZoneId here)
     {
@@ -760,6 +993,11 @@ public sealed class ZoneRenderer
             if (effect.Kind == SceneEffectKind.Note)
             {
                 DrawNote(effect, life, ox, oy);
+                continue;
+            }
+            if (effect.Kind == SceneEffectKind.Splash)
+            {
+                DrawSplash(effect, life, ox, oy);
                 continue;
             }
             if (effect.Kind == SceneEffectKind.Sponge)
@@ -815,6 +1053,26 @@ public sealed class ZoneRenderer
             Fill(x - 4 - grow, y + 4 - grow, 5 + grow * 2, 4 + grow * 2, color * fade);
             Fill(x - grow, y - 6 - grow, 2 + grow * 2, 12 + grow * 2, color * fade);
             Fill(x - grow, y - 6 - grow, 6 + grow * 2, 3 + grow * 2, color * fade);
+        }
+    }
+
+    /// <summary>Whoever stands further back keeps their name where it is, and a name that would run into it goes one line lower.</summary>
+    private void DrawNameplates()
+    {
+        const int line = 12, gap = 8;
+        var placed = new List<(int X, int Y, int W)>();
+        foreach (var (text, centerX, wanted, color) in _nameplates)
+        {
+            var (y, width) = (wanted, text.Length * 7 + gap);
+            for (var tries = 0; tries < 3; tries++)
+            {
+                var at = y;
+                var taken = placed.Where(p => Math.Abs(p.Y - at) < line && Math.Abs(p.X - centerX) * 2 < p.W + width).ToList();
+                if (taken.Count == 0) break;
+                y = taken.Max(p => p.Y) + line;
+            }
+            placed.Add((centerX, y, width));
+            DrawNameplate(text, centerX, y, color);
         }
     }
 

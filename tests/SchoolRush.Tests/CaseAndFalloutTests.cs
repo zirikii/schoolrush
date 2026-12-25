@@ -196,7 +196,7 @@ public sealed class CaseAndFalloutTests
             Assert.True(state.Sidekick.Following && !StoryPlan.DannyIsAway(state));
             Assert.True(StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale));
             RpgSimulation.Sleep(state, 0, []);
-            Assert.True(StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale));
+            Assert.True(StoryPlan.SettingUpIsDue(state) && StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale), "sleeping does not hang the lanterns");
         }
     }
 
