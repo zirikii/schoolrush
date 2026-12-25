@@ -8,10 +8,10 @@ public static class AudioMix
     public const float HushedMusic = 0.3f;
     public const float HushSeconds = 1.6f;
     public const float SfxLevel = 0.60f;
-    /// <summary>The talking syllables. They repeat all through a scene, so they sit under everything that happens only once.</summary>
+    /// <summary>The talking notes. They repeat all through a scene, so they sit under everything that happens only once.</summary>
     public const float TalkLevel = 0.62f;
     /// <summary>How much of the music is left while someone is talking without a recording.</summary>
-    public const float MusicUnderTalk = 0.55f;
+    public const float MusicUnderTalk = 0.7f;
 
     /// <summary>Effects drop a little while someone is speaking, so a fanfare never buries the line it lands on.</summary>
     public const float SfxUnderVoice = 0.6f;

@@ -96,44 +96,86 @@ public sealed class DialogueTests
     }
 
     [Fact]
-    public void SyllablesFollowTheWordsWithoutBuzzingOrRepeating()
+    public void EachRunOfWordsIsOnePhraseThatEndsWithTheWords()
     {
-        const string text = "Good morning, class. Today we read about the harbour, the lighthouse and forty umbrellas!";
+        const string text = "Good morning, class. Today we read about the lighthouse and forty umbrellas!";
         foreach (var who in Everyone())
         {
             var state = Talking(text);
             Say(state, who, text);
             var talk = new Conversation();
-            var said = new List<(float At, TalkSound Sound)>();
-            for (var i = 0; !talk.IsDone || i == 0; i++)
+            var phrases = new List<(float At, TalkPhrase Phrase)>();
+            var steps = 0;
+            for (; !talk.IsDone || steps == 0; steps++)
             {
                 talk.Update(state, Tick);
-                said.AddRange(talk.Sounds.Where(s => s.File != TalkVoice.PageFile).Select(s => (i * Tick, s)));
+                if (talk.Phrase is { } phrase) phrases.Add((steps * Tick, phrase));
             }
-            var seconds = said[^1].At;
-            Assert.InRange(said.Count / seconds, 4f, 11.8f);
-            for (var i = 1; i < said.Count; i++)
+            Assert.Equal(3, phrases.Count);
+            Assert.Equal([true, false, false], phrases.Select(p => p.Phrase.StartsLine));
+            foreach (var ((at, phrase), next) in phrases.Zip(phrases.Skip(1).Select(p => p.At).Append(steps * Tick)))
             {
-                Assert.True(said[i].At - said[i - 1].At > TalkCadence.ShortestGapSeconds - Tick, $"{who}: {said[i].At}");
-                Assert.NotEqual(said[i - 1].Sound.File, said[i].Sound.File);
+                var lastNote = at + (phrase.Beats - 1) * TalkPhrase.BeatSeconds;
+                Assert.True(lastNote < next, $"{who} still sounds after the words");
+                Assert.True(next - lastNote < 0.4f, $"{who} falls silent too soon");
+                Assert.InRange(phrase.Volume, 0.3f, 1f);
             }
-            Assert.True(said.Select(s => s.Sound.Pitch).Distinct().Count() > said.Count / 2, "never the same note over and over");
-            Assert.True(said.All(s => s.Sound.Volume is > 0f and <= 1f && s.Sound.Pitch is >= -1f and <= 1f));
         }
     }
 
     [Fact]
-    public void QuestionsRiseAndStatementsFall()
+    public void NotesKeepAnEvenBeatAndStayInTune()
     {
-        Assert.True(LastPitch("You are coming to the fair?") > LastPitch("You are coming to the fair.") + 0.15f);
+        const int rate = TalkVoice.SampleRate;
+        // A single sample instead of a note shows exactly where each beat starts.
+        short[] click = [short.MaxValue / 2, 0];
+        var beats = new TalkPhrase(new TalkVoice(TalkTone.Soft, 0), 12, 1f).Render(click, rate, new Random(3));
+        var starts = Enumerable.Range(0, beats.Length).Where(i => beats[i] != 0 && (i == 0 || beats[i - 1] == 0)).ToList();
+        Assert.Equal(12, starts.Count);
+        Assert.Equal(12 * (int)(TalkPhrase.BeatSeconds * rate), beats.Length);
+        Assert.All(starts.Zip(starts.Skip(1)), p => Assert.Equal((int)(TalkPhrase.BeatSeconds * rate), p.Second - p.First));
+        Assert.True(starts.Select(i => beats[i]).Distinct().Count() > 6, "never exactly the same note over and over");
+        Assert.True(TalkPhrase.DriftSemitones <= 0.25f, "more than this sounds out of tune");
 
-        static float LastPitch(string text)
+        foreach (var who in Everyone())
         {
-            var cadence = new TalkCadence(1);
-            var last = 0f;
-            for (var i = 0; i < text.Length; i++)
-                if (cadence.Say(new TalkVoice(TalkBank.Mid, 0f, 0f), text, i, i + 1, 1f) is { } sound) last = sound.Pitch;
-            return last;
+            var voice = TalkVoice.For(new DialogueState { Who = who }, 0);
+            var note = WavHeader.TryReadSamples(Path.Combine(AudioAssetTests.AudioRoot(), TalkVoice.Folder, voice.File))!;
+            var sound = new TalkPhrase(voice, 6, 1f).Render(note, rate, new Random(3));
+            var peak = sound.Max(s => Math.Abs((int)s));
+            Assert.True(peak < short.MaxValue * 0.6f, $"{who} is too loud");
+            // Each note has all but died away when the next one starts, so they never blur into a hum.
+            for (var i = 1; i < 6; i++)
+            {
+                var start = (int)(i * TalkPhrase.BeatSeconds * rate);
+                Assert.True(sound[(start - 220)..start].Max(s => Math.Abs((int)s)) < peak * 0.12f, $"{who} hums");
+            }
+        }
+    }
+
+    [Fact]
+    public void SilenceIsSilent()
+    {
+        var state = Talking("...");
+        var talk = new Conversation();
+        for (var i = 0; !talk.IsDone || i == 0; i++)
+        {
+            talk.Update(state, Tick);
+            Assert.Null(talk.Phrase);
+            Assert.Empty(talk.Sounds);
+        }
+    }
+
+    [Fact]
+    public void AllVoicesShareOneScale()
+    {
+        // Steps of a major pentatonic, counted from the note in the files (G in the key of C).
+        int[] scale = [0, 2, 5, 7, 9];
+        foreach (var who in Everyone())
+        {
+            var voice = TalkVoice.For(new DialogueState { Who = who }, 0);
+            Assert.InRange(voice.Pitch, TalkVoice.LowestPitch, TalkVoice.HighestPitch);
+            Assert.Contains((voice.Pitch + 12) % 12, scale);
         }
     }
 
@@ -144,31 +186,35 @@ public sealed class DialogueTests
             .Select(w => (Who: w, Voice: TalkVoice.For(new DialogueState { Who = w, Look = SceneCast.Get(w).Look }, 0))).ToList();
         foreach (var a in voices)
             foreach (var b in voices.Where(b => b.Who != a.Who))
-                Assert.NotEqual((a.Voice.Bank, a.Voice.Pitch), (b.Voice.Bank, b.Voice.Pitch));
-        Assert.Equal(TalkBank.Muffled, TalkVoice.For(new DialogueState { Who = SceneCast.You, Look = SceneCast.Mascot }, 0).Bank);
+                Assert.NotEqual((a.Voice.Tone, a.Voice.Pitch), (b.Voice.Tone, b.Voice.Pitch));
+        Assert.Equal(TalkTone.Muffled, TalkVoice.For(new DialogueState { Who = SceneCast.You, Look = SceneCast.Mascot }, 0).Tone);
         Assert.True(TalkVoice.For(new DialogueState(), 0).Level < 1f, "things are read out quietly");
         foreach (var id in Enum.GetValues<NpcId>())
             Assert.Contains(SceneCast.KeyOf(RpgSimulation.CreateNewCampaign(), id), voices.Select(v => v.Who));
     }
 
     [Fact]
-    public void EverySyllableShipsAndIsShortAndSoft()
+    public void EveryTalkingNoteIsShortRoundAndSoft()
     {
         foreach (var file in TalkVoice.AllFiles)
         {
             var path = Path.Combine(AudioAssetTests.AudioRoot(), TalkVoice.Folder, file);
             var header = WavHeader.TryRead(path);
             Assert.True(header is { Channels: 1, SampleRate: 44100 }, file);
-            Assert.InRange(header!.Seconds, 0.05f, 0.15f);
+            Assert.InRange(header!.Seconds, 0.04f, 0.1f);
 
-            var bytes = File.ReadAllBytes(path);
-            var samples = Enumerable.Range(0, (bytes.Length - 44) / 2).Select(i => BitConverter.ToInt16(bytes, 44 + i * 2) / 32768f).ToArray();
+            var samples = Array.ConvertAll(WavHeader.TryReadSamples(path)!, s => s / 32768f);
             var peak = samples.Max(MathF.Abs);
-            Assert.InRange(peak, 0.2f, 0.85f);
-            // A key click starts at full strength. A voice takes a moment to open.
-            Assert.True(samples.Take(44).Max(MathF.Abs) < peak * 0.35f, $"{file} starts with a click");
-            Assert.True(samples.TakeLast(44).Max(MathF.Abs) < peak * 0.1f, $"{file} ends with a click");
+            Assert.InRange(peak, 0.15f, 0.55f);
+            // A key click starts at full strength. A soft mallet swells.
+            Assert.True(samples.Take(44).Max(MathF.Abs) < peak * 0.1f, $"{file} starts with a click");
+            Assert.True(samples.TakeLast(44).Max(MathF.Abs) < peak * 0.02f, $"{file} ends with a click");
+            // A buzz crosses zero far more often than the note under it.
+            var crossings = samples.Zip(samples.Skip(1), (a, b) => a < 0f != b < 0f).Count(c => c);
+            Assert.True(crossings / 2f / header.Seconds < 900f, $"{file} buzzes");
         }
+        var shipped = Directory.GetFiles(Path.Combine(AudioAssetTests.AudioRoot(), TalkVoice.Folder), "*.wav").Select(Path.GetFileName);
+        Assert.Equal(TalkVoice.AllFiles.Order(), shipped.Order());
     }
 
     [Fact]

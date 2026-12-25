@@ -70,7 +70,7 @@ World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `sr
 
 `src/SchoolRush/Content/audio/elevenlabs/` holds the Act 1 music, effects and voices, listed in `audio-manifest.json`. `AudioCatalog` in `SchoolRush.Core` maps each clip to its file and each `SimSoundEvent` to its clip, and `AudioMix` holds the levels. `AudioDirector` picks the music, voice lines and effects for each frame, and `AudioBank` plays them.
 
-Characters talk in soft, vowel-like blips while their words appear. The samples are in `Content/audio/talk/`, made by `python3 tools/build_talk_voices.py` (needs numpy). `TalkVoice` gives each character a voice and pitch, and `TalkCadence` varies it, lets it fall at a full stop and rise at a question mark. The blips stay quiet while a recorded voice line plays, and the music dips under them.
+While someone's words appear, a small round note repeats softly on an even beat, like a felt mallet on a wooden bar. The notes are in `Content/audio/talk/`, made by `python3 tools/build_talk_voices.py` (needs numpy). `TalkVoice` gives each character a tone and a pitch from one shared scale, and `TalkPhrase` renders each run of words, from a breath to the next, as a single clip so the beat never stutters. The notes stay quiet while a recorded voice line plays, and the music dips a little under them. `AudioMix.TalkLevel` sets how loud they are.
 
 To check the output on a machine with no speakers, point OpenAL Soft at a config with `drivers=wave` through the `ALSOFT_CONF` environment variable. It records what the game plays to a WAV file.
 

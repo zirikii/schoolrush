@@ -1,7 +1,7 @@
-"""Builds the talking sounds: soft made-up syllables that play while dialogue appears.
+"""Builds the talking sound: a small, round note that repeats softly while dialogue appears.
 
-Each voice says five short vowels. A syllable starts with closed lips, opens into the vowel and falls away, like a
-person mumbling kindly through a wall. TalkVoice in SchoolRush.Core picks the syllables and tunes them for each person.
+It is the sound of a felt mallet on a wooden bar. A note swells for a few milliseconds, rings with hardly any overtones
+and is gone before the next one. TalkVoice in SchoolRush.Core gives each person a tone and a pitch.
 
     python3 tools/build_talk_voices.py
 
@@ -15,38 +15,36 @@ from pathlib import Path
 import numpy as np
 
 RATE = 44100
-PEAK = 0.8
+PEAK = 0.5
 OUT = Path(__file__).resolve().parent.parent / "src/SchoolRush/Content/audio/talk"
 
-# Formant centres in Hz for an adult voice, and how strong each one is.
-VOWELS = {
-    "a": ((730, 1.0), (1150, 0.65), (2500, 0.16)),
-    "e": ((530, 1.0), (1750, 0.50), (2500, 0.18)),
-    "i": ((330, 1.0), (2050, 0.42), (2700, 0.16)),
-    "o": ((520, 1.0), (880, 0.65), (2400, 0.09)),
-    "u": ((350, 1.0), (800, 0.55), (2300, 0.07)),
-}
+NOTE = 392.0
+"""G4, where most of the voices sit. The game moves it up or down for each person."""
 
 
 @dataclass(frozen=True)
-class Bank:
-    pitch: float
-    """Hz at the start of the vowel."""
-    throat: float
-    """Moves the formants. A shorter throat sounds younger."""
-    seconds: float
-    breath: float
-    cutoff: float
-    lowest: float = 0.0
+class Tone:
+    overtones: tuple[float, ...]
+    """How strong the second, third... harmonics are, in dB below the note itself."""
+    swell: float = 0.008
+    fade: float = 0.0175
+    """Seconds for the note to fall to about a third. It lets go slowly at first, which keeps it full and round."""
+    note: float = NOTE
+    seconds: float = 0.062
+    breath: float = 0.0
 
 
-BANKS = {
-    "low": Bank(pitch=128, throat=0.94, seconds=0.120, breath=0.02, cutoff=2700),
-    "mid": Bank(pitch=196, throat=1.06, seconds=0.108, breath=0.03, cutoff=3000),
-    "bright": Bank(pitch=287, throat=1.17, seconds=0.100, breath=0.04, cutoff=3300),
-    "radio": Bank(pitch=132, throat=0.96, seconds=0.118, breath=0.10, cutoff=2400, lowest=420),
-    "whisper": Bank(pitch=200, throat=1.08, seconds=0.105, breath=1.0, cutoff=4200, lowest=300),
-    "muffled": Bank(pitch=170, throat=0.90, seconds=0.120, breath=0.01, cutoff=850),
+TONES = {
+    "soft": Tone(overtones=(-13, -30)),
+    "mellow": Tone(overtones=(-17, -36), swell=0.009, fade=0.0190),
+    "bright": Tone(overtones=(-11, -25), swell=0.007, fade=0.0160),
+    # Lou's walkie-talkie: thinner, as if from a small speaker, but no crackle.
+    "radio": Tone(overtones=(-5, -14, -24), swell=0.006, fade=0.0140),
+    "whisper": Tone(overtones=(-22,), swell=0.012, fade=0.0150, breath=0.22),
+    # From inside a police dog costume.
+    "muffled": Tone(overtones=(-32,), swell=0.012, fade=0.0190),
+    # A page turning: the same bar, an octave down.
+    "page": Tone(overtones=(-15, -30), fade=0.0250, note=NOTE / 2, seconds=0.090),
 }
 
 
@@ -54,58 +52,24 @@ def ease(x):
     return 0.5 - 0.5 * np.cos(np.pi * np.clip(x, 0.0, 1.0))
 
 
-def filtered(signal, cutoff, lowest):
-    """Smooth filtering in the frequency domain, padded so nothing wraps around."""
-    n = len(signal) * 2
-    freq = np.fft.rfftfreq(n, 1 / RATE)
-    gain = 1 / np.sqrt(1 + (freq / cutoff) ** 6)
-    if lowest:
-        gain *= 1 / np.sqrt(1 + (lowest / np.maximum(freq, 1.0)) ** 4)
-    return np.fft.irfft(np.fft.rfft(signal, n) * gain, n)[: len(signal)]
-
-
-def syllable(bank, vowel, rng):
-    n = int(bank.seconds * RATE)
+def pip(tone, rng):
+    n = int(tone.seconds * RATE)
     t = np.arange(n) / RATE
-    # Up a little as the mouth opens, then down: speech never holds a note.
-    glide = 1 + 0.05 * np.sin(np.pi * np.clip(t / (bank.seconds * 0.55), 0, 1)) - 0.09 * ease(t / bank.seconds)
-    phase = 2 * np.pi * np.cumsum(bank.pitch * glide) / RATE
-    opening = ease(t / 0.030)
-
-    voiced = np.zeros(n)
-    for k in range(1, int(5000 / bank.pitch) + 1):
-        f = k * bank.pitch
-        vowel_gain = sum(a / (1 + ((f - c * bank.throat) / (70 + 0.09 * c)) ** 2) for c, a in VOWELS[vowel]) + 0.02
-        hum_gain = 1.0 / (1 + (f / 260) ** 4)
-        # A soft throat: each harmonic is much quieter than the one before it.
-        voiced += k ** -0.75 * np.sin(phase * k + 0.35 * k) * (vowel_gain * opening + 0.45 * hum_gain * (1 - opening))
-
-    noise = rng.standard_normal(n)
-    spectrum = np.fft.rfft(noise)
-    freq = np.fft.rfftfreq(n, 1 / RATE)
-    spectrum *= sum(a / (1 + ((freq - c * bank.throat) / 220) ** 2) for c, a in VOWELS[vowel])
-    breath = np.fft.irfft(spectrum, n) * opening
-
-    voiced /= np.sqrt(np.mean(voiced**2))
-    breath /= np.sqrt(np.mean(breath**2))
-    share = min(bank.breath, 0.92)
-    sound = filtered((1 - share) * voiced + share * breath, bank.cutoff, bank.lowest)
-    if bank.lowest and bank.breath < 0.5:
-        sound = np.tanh(sound / np.max(np.abs(sound)) * 1.6)
-
-    fall = 1 - ease((t - bank.seconds * 0.35) / (bank.seconds * 0.65))
-    return sound * ease(t / 0.010) * fall
-
-
-def page():
-    """A knuckle on a wooden desk, for turning the page."""
-    t = np.arange(int(0.11 * RATE)) / RATE
-    knock = np.sin(2 * np.pi * 392 * t) * np.exp(-t * 48) + 0.30 * np.sin(2 * np.pi * 1036 * t) * np.exp(-t * 90)
-    return knock * ease(t / 0.004) * (1 - ease((t - 0.085) / 0.025))
+    sound = np.sin(2 * np.pi * tone.note * t)
+    for k, db in enumerate(tone.overtones, start=2):
+        # High overtones die first on a real bar, which is what keeps the note round.
+        sound += 10 ** (db / 20) * np.sin(2 * np.pi * tone.note * k * t) * np.exp(-t * 18 * (k - 1))
+    if tone.breath:
+        spectrum = np.fft.rfft(rng.standard_normal(n))
+        freq = np.fft.rfftfreq(n, 1 / RATE)
+        air = np.fft.irfft(spectrum * np.exp(-(((freq - 900) / 450) ** 2)), n)
+        sound += tone.breath * air / rms(air)
+    ring = np.exp(-((np.maximum(t - tone.swell, 0) / tone.fade) ** 1.4))
+    return sound * ease(t / tone.swell) * ring * (1 - ease((t - tone.seconds + 0.020) / 0.020))
 
 
 def loudness(sound):
-    """How loud ears find a sound (A-weighted), so a deep voice and a bright one can be made to match."""
+    """How loud ears find a sound (A-weighted), so all the tones can be made to match."""
     freq = np.fft.rfftfreq(len(sound), 1 / RATE)
     f2 = freq**2
     weight = 12194**2 * f2**2 / ((f2 + 20.6**2) * np.sqrt((f2 + 107.7**2) * (f2 + 737.9**2)) * (f2 + 12194**2))
@@ -122,20 +86,14 @@ def save(name, sound):
         out.setsampwidth(2)
         out.setframerate(RATE)
         out.writeframes((sound * 32767).round().astype("<i2").tobytes())
-    print(f"{name:24} {len(sound) / RATE * 1000:4.0f} ms  peak {np.max(np.abs(sound)):.2f}")
+    print(f"{name:20} {len(sound) / RATE * 1000:4.0f} ms  peak {np.max(np.abs(sound)):.2f}")
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(204)
-    sounds = {"talk_page.wav": page()}
-    sounds["talk_page.wav"] /= loudness(sounds["talk_page.wav"])
-    for name, bank in BANKS.items():
-        voice = {f"talk_{name}_{vowel}.wav": syllable(bank, vowel, rng) for vowel in VOWELS}
-        voice = {file: sound / rms(sound) for file, sound in voice.items()}
-        # One level for the whole voice, because an open vowel is naturally louder than a closed one.
-        level = np.mean([loudness(sound) for sound in voice.values()])
-        sounds |= {file: sound / level for file, sound in voice.items()}
+    sounds = {f"talk_{name}.wav": pip(tone, rng) for name, tone in TONES.items()}
+    sounds = {file: sound / loudness(sound) for file, sound in sounds.items()}
     loudest = max(np.max(np.abs(sound)) for sound in sounds.values())
     for file, sound in sounds.items():
         save(file, sound * PEAK / loudest)

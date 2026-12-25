@@ -1,10 +1,11 @@
 namespace SchoolRush.Core;
 
-/// <summary>A set of five recorded syllables that share a tone of voice. The files are talk_{bank}_{vowel}.wav.</summary>
-public enum TalkBank
+/// <summary>What the talking note is played on. The files are talk_{tone}.wav.</summary>
+public enum TalkTone
 {
-    Low,
-    Mid,
+    Soft,
+    /// <summary>Rounder and darker, for deep voices.</summary>
+    Mellow,
     Bright,
     /// <summary>Through a walkie-talkie the size of a sandwich.</summary>
     Radio,
@@ -13,28 +14,39 @@ public enum TalkBank
     Muffled
 }
 
-/// <summary>One short sound to start now. Pitch is in octaves, the way a sound effect takes it.</summary>
+/// <summary>One short sound of the panel itself, to start now. Pitch is in octaves, the way a sound effect takes it.</summary>
 public readonly record struct TalkSound(string File, float Volume, float Pitch);
 
 /// <summary>
-/// How someone sounds while their words appear. Pitch and Spread are in semitones: where the voice sits in its bank,
-/// and how far it wanders from there. Pace is letters a second.
+/// How someone sounds while their words appear: one small, round note, played softly on an even beat. Pitch is in whole
+/// semitones from the note in the file. Everyone stays close to that note and on one five-note scale, so the cast sounds
+/// like one instrument and a talk between two people never clashes. Pace is letters a second. It changes how fast the
+/// words appear, not the beat.
 /// </summary>
-public readonly record struct TalkVoice(TalkBank Bank, float Pitch, float Spread = 1f, float Pace = TalkVoice.UsualPace, float Level = 1f)
+public readonly record struct TalkVoice(TalkTone Tone, int Pitch, float Pace = TalkVoice.UsualPace, float Level = 1f)
 {
     public const float UsualPace = 46f;
+    /// <summary>Lower than this and one note rings into the next.</summary>
+    public const int LowestPitch = -7;
+    public const int HighestPitch = 7;
 
     /// <summary>For the soft knock of a page turning.</summary>
     public const string PageFile = "talk_page.wav";
     public const string Folder = "talk";
-    public const string Vowels = "aeiou";
+    public const int SampleRate = 44100;
 
-    private const float DescribingLevel = 0.6f;
+    private const float DescribingLevel = 0.7f;
+    private const float UsualVolume = 0.8f;
+    private const float DecibelsPerSemitone = 0.25f;
 
-    public static string FileFor(TalkBank bank, char vowel) => $"talk_{bank.ToString().ToLowerInvariant()}_{vowel}.wav";
+    public string File => FileFor(Tone);
 
-    public static IEnumerable<string> AllFiles =>
-        Enum.GetValues<TalkBank>().SelectMany(bank => Vowels.Select(vowel => FileFor(bank, vowel))).Append(PageFile);
+    /// <summary>Ears are duller to low notes, so those are played a little louder.</summary>
+    public float Volume => Level * UsualVolume * MathF.Pow(10f, -Pitch * DecibelsPerSemitone / 20f);
+
+    public static string FileFor(TalkTone tone) => $"talk_{tone.ToString().ToLowerInvariant()}.wav";
+
+    public static IEnumerable<string> AllFiles => Enum.GetValues<TalkTone>().Select(FileFor).Append(PageFile);
 
     /// <summary>
     /// The voice for a line. A thing nobody says out loud, such as the state of a trophy case, is the detective reading
@@ -43,108 +55,31 @@ public readonly record struct TalkVoice(TalkBank Bank, float Pitch, float Spread
     public static TalkVoice For(DialogueState line, int localPlayerId) => line.Who switch
     {
         null => Player(localPlayerId) with { Level = DescribingLevel },
-        SceneCast.You or SceneCast.Partner when line.Look == SceneCast.Mascot => new(TalkBank.Muffled, 0f, 1.2f),
+        SceneCast.You or SceneCast.Partner when line.Look == SceneCast.Mascot => new(TalkTone.Muffled, 0),
         SceneCast.You or SceneCast.Partner => Player(line.Look?.Row ?? localPlayerId),
-        SceneCast.Lou => new(TalkBank.Low, 0f, 1f, 42f),
-        SceneCast.LouRadio => new(TalkBank.Radio, 0f, 1f, 42f),
-        SceneCast.Mercer => new(TalkBank.Bright, -4.5f, 0.7f, 43f),
-        SceneCast.Danny => new(TalkBank.Mid, 2.5f, 1.6f, 52f),
-        SceneCast.DannyWhisper => new(TalkBank.Whisper, 2.5f, 1.3f, 50f),
-        SceneCast.Pembrook => new(TalkBank.Low, 3f, 0.6f, 40f),
-        SceneCast.Nadia => new(TalkBank.Bright, 1f, 1.5f, 52f),
-        SceneCast.Tessa => new(TalkBank.Bright, -2f, 0.6f, 48f),
-        SceneCast.Rocco => new(TalkBank.Low, -2f, 1.2f, 42f),
-        SceneCast.FirstYear => new(TalkBank.Bright, 4f, 1.4f, 48f),
-        SceneCast.Victor => new(TalkBank.Mid, -0.5f, 0.8f, 43f),
-        SceneCast.Viper => new(TalkBank.Mid, -3.5f, 0.8f, 40f),
-        SceneCast.Boulder => new(TalkBank.Low, -4f, 0.6f, 38f),
-        SceneCast.Flash => new(TalkBank.Mid, 3.5f, 1.4f, 52f),
-        SceneCast.Ledger => new(TalkBank.Mid, -2f, 0.5f, 43f),
-        SceneCast.Vance => new(TalkBank.Bright, -6f, 0.8f, 43f),
-        SceneCast.Kid => new(TalkBank.Bright, 5f, 1.6f, 44f),
-        SceneCast.TubaPlayer => new(TalkBank.Low, 1.5f),
-        SceneCast.Drummer => new(TalkBank.Mid, 0f),
-        SceneCast.Trumpeter => new(TalkBank.Bright, -1f),
-        SceneCast.Thief => new(TalkBank.Low, 1f, 0.6f, 42f, 0.8f),
+        SceneCast.Lou => new(TalkTone.Mellow, -5, 42f),
+        SceneCast.LouRadio => new(TalkTone.Radio, -5, 42f),
+        SceneCast.Mercer => new(TalkTone.Bright, -3, 43f),
+        SceneCast.Danny => new(TalkTone.Soft, 2, 50f),
+        SceneCast.DannyWhisper => new(TalkTone.Whisper, 2, 48f),
+        SceneCast.Pembrook => new(TalkTone.Mellow, 2, 40f),
+        SceneCast.Nadia => new(TalkTone.Bright, 2, 50f),
+        SceneCast.Tessa => new(TalkTone.Soft, -3, 47f),
+        SceneCast.Rocco => new(TalkTone.Mellow, -3, 42f),
+        SceneCast.FirstYear => new(TalkTone.Bright, 5, 47f),
+        SceneCast.Victor => new(TalkTone.Mellow, 0, 43f),
+        SceneCast.Viper => new(TalkTone.Soft, -5, 40f),
+        SceneCast.Boulder => new(TalkTone.Mellow, -7, 38f),
+        SceneCast.Flash => new(TalkTone.Soft, 5, 50f),
+        SceneCast.Ledger => new(TalkTone.Bright, -7, 43f),
+        SceneCast.Vance => new(TalkTone.Bright, -5, 43f),
+        SceneCast.Kid => new(TalkTone.Bright, 7, 44f),
+        SceneCast.TubaPlayer => new(TalkTone.Soft, -7),
+        SceneCast.Drummer => new(TalkTone.Mellow, 5),
+        SceneCast.Trumpeter => new(TalkTone.Soft, 7),
+        SceneCast.Thief => new(TalkTone.Whisper, -5, 42f),
         _ => throw new ArgumentOutOfRangeException(nameof(line), line.Who, null)
     };
 
-    private static TalkVoice Player(int playerId) => playerId == 0 ? new(TalkBank.Mid, 0.5f) : new(TalkBank.Bright, -2.5f);
-}
-
-/// <summary>
-/// Turns letters into speech as they appear: about one soft syllable for each syllable, coloured by its own vowel, with
-/// the pitch falling at the end of a sentence and rising at the end of a question.
-/// </summary>
-public sealed class TalkCadence(int seed)
-{
-    /// <summary>Syllables closer than this run together into a buzz.</summary>
-    public const float ShortestGapSeconds = 0.085f;
-
-    private const int EndingLetters = 9;
-    private const float FallSemitones = -1.8f;
-    private const float RiseSemitones = 3f;
-    private const float LiftSemitones = 1.2f;
-    private const float QuietLevel = 0.7f;
-
-    private readonly Random _random = new(seed);
-    private float _sinceLast = float.MaxValue;
-    private char _lastVowel;
-
-    /// <summary>The next line may start at once, even right after the last one.</summary>
-    public void Rest() => _sinceLast = float.MaxValue;
-
-    /// <summary>The syllable to say for the letters that have just appeared, if one is due.</summary>
-    public TalkSound? Say(TalkVoice voice, string text, int from, int to, float dt)
-    {
-        if (_sinceLast < float.MaxValue) _sinceLast += dt;
-        for (var i = from; i < to; i++)
-        {
-            if (_sinceLast < ShortestGapSeconds || !StartsSyllable(text, i)) continue;
-            _sinceLast = 0f;
-            return Syllable(voice, text, i);
-        }
-        return null;
-    }
-
-    public static bool StartsSyllable(string text, int i)
-    {
-        if (IsVowel(text[i])) return i == 0 || !IsVowel(text[i - 1]);
-        if (!char.IsLetterOrDigit(text[i])) return false;
-        // Numbers, and words like "Hmm", have no vowel to wait for.
-        var start = i;
-        while (start > 0 && char.IsLetterOrDigit(text[start - 1])) start--;
-        if (start != i) return false;
-        var end = i;
-        while (end < text.Length && char.IsLetterOrDigit(text[end])) end++;
-        return !text[start..end].Any(IsVowel);
-    }
-
-    private TalkSound Syllable(TalkVoice voice, string text, int i)
-    {
-        var vowel = char.ToLowerInvariant(text[i]);
-        if (!TalkVoice.Vowels.Contains(vowel)) vowel = vowel == 'y' ? 'i' : 'u';
-        // The same sample twice in a row is what makes a talking sound mechanical.
-        if (vowel == _lastVowel) vowel = TalkVoice.Vowels[(TalkVoice.Vowels.IndexOf(vowel) + 1 + _random.Next(TalkVoice.Vowels.Length - 1)) % TalkVoice.Vowels.Length];
-        _lastVowel = vowel;
-
-        var semitones = voice.Pitch + voice.Spread * (_random.NextSingle() * 2f - 1f) + Tune(text, i);
-        var volume = voice.Level * (0.88f + 0.12f * _random.NextSingle());
-        if (text[0] == '(') volume *= QuietLevel;
-        return new TalkSound(TalkVoice.FileFor(voice.Bank, vowel), volume, Math.Clamp(semitones / 12f, -1f, 1f));
-    }
-
-    private static float Tune(string text, int i)
-    {
-        var end = text.AsSpan(i).IndexOfAny('.', '!', '?');
-        if (end < 0 || end > EndingLetters) return 0f;
-        return text[i + end] switch
-        {
-            '?' => RiseSemitones * (1f - (float)end / EndingLetters),
-            '!' => LiftSemitones,
-            _ => FallSemitones * (1f - (float)end / EndingLetters)
-        };
-    }
-
-    private static bool IsVowel(char c) => char.ToLowerInvariant(c) is 'a' or 'e' or 'i' or 'o' or 'u' or 'y';
+    private static TalkVoice Player(int playerId) => playerId == 0 ? new(TalkTone.Soft, 0) : new(TalkTone.Bright, 0);
 }

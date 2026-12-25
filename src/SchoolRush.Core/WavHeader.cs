@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace SchoolRush.Core;
@@ -24,6 +25,23 @@ public sealed record WavHeader(int Channels, int SampleRate, int BitsPerSample, 
             return null;
         }
         catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The sound itself, channels interleaved, or null when the header is not one we can play.</summary>
+    public static short[]? TryReadSamples(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var stream = File.OpenRead(path);
+            using var reader = new BinaryReader(stream);
+            // Reading the header leaves the stream at the first sample.
+            return Read(reader, stream) is { } header ? MemoryMarshal.Cast<byte, short>(reader.ReadBytes((int)header.DataBytes)).ToArray() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }

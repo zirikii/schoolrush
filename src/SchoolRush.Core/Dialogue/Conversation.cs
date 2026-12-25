@@ -5,7 +5,7 @@ namespace SchoolRush.Core;
 /// <see cref="GameState"/>: each co-op player reads at their own speed, and a LAN guest hears every line although only
 /// snapshots reach them.
 /// </summary>
-public sealed class Conversation(int seed = 204)
+public sealed class Conversation
 {
     /// <summary>Answers rest this long once the question is out, so the press that hurried it along cannot also pick one.</summary>
     public const float ChoiceRestSeconds = 0.25f;
@@ -13,19 +13,20 @@ public sealed class Conversation(int seed = 204)
     private const float CommaSeconds = 0.09f;
     private const float SentenceSeconds = 0.22f;
     private const float DotSeconds = 0.10f;
-    private const float PageLevel = 0.55f;
-    private const float PickLevel = 0.4f;
-    private const float PickPitch = 0.35f;
+    private const float PageSeconds = 0.12f;
+    private const float PageLevel = 0.45f;
+    private const float PickLevel = 0.35f;
+    private const float PickPitch = 7f / 12f;
 
     private readonly record struct Place(SceneId? Scene, int Beat, int Remark, string? Who, string Speaker, int Page, string Text);
 
-    private readonly TalkCadence _cadence = new(seed);
     private readonly List<TalkSound> _sounds = [];
     private Place? _place;
     private string _text = "";
     private float _wait;
     private float _sinceDone;
     private int _choice;
+    private int _phraseEnd;
 
     /// <summary>What is being said to this player: their own talk, or a remark in the fight they are in.</summary>
     public DialogueState? Line { get; private set; }
@@ -37,7 +38,10 @@ public sealed class Conversation(int seed = 204)
     /// <summary>Whether a mouth should be moving.</summary>
     public bool IsTalking => Line != null && !IsDone;
 
-    /// <summary>Sounds to start this frame.</summary>
+    /// <summary>The run of words that began this frame, if one did.</summary>
+    public TalkPhrase? Phrase { get; private set; }
+
+    /// <summary>Sounds of the panel to start this frame.</summary>
     public IReadOnlyList<TalkSound> Sounds => _sounds;
 
     public bool CanAnswer => IsDone && _sinceDone >= ChoiceRestSeconds;
@@ -49,6 +53,7 @@ public sealed class Conversation(int seed = 204)
     public void Update(GameState? state, float dt)
     {
         _sounds.Clear();
+        Phrase = null;
         var line = state == null ? null : LineFor(state);
         if (state == null || line == null)
         {
@@ -63,9 +68,11 @@ public sealed class Conversation(int seed = 204)
         Line = line;
         if (place != _place)
         {
-            if (_place != null && !isRemark) _sounds.Add(new TalkSound(TalkVoice.PageFile, PageLevel, 0f));
-            (_place, _text, Shown, _wait, _sinceDone, _choice) = (place, line.CurrentText, 0, 0f, 0f, line.ChoiceIndex);
-            _cadence.Rest();
+            var turnsPage = _place != null && !isRemark;
+            if (turnsPage) _sounds.Add(new TalkSound(TalkVoice.PageFile, PageLevel, 0f));
+            // The first word waits until the page has turned.
+            (_place, _text, Shown, _wait, _sinceDone, _choice) = (place, line.CurrentText, 0, turnsPage ? PageSeconds : 0f, 0f, line.ChoiceIndex);
+            _phraseEnd = 0;
         }
         if (line.ChoiceIndex != _choice)
         {
@@ -79,14 +86,17 @@ public sealed class Conversation(int seed = 204)
             return;
         }
         var voice = TalkVoice.For(line, state.LocalPlayerId);
-        var before = Shown;
         _wait -= dt;
         while (_wait <= 0f && !IsDone)
         {
+            if (Shown == _phraseEnd)
+            {
+                do _phraseEnd++; while (_phraseEnd < _text.Length && PauseAfter(_text, _phraseEnd - 1) == 0f);
+                Phrase = TalkPhrase.For(voice, _text, Shown, _phraseEnd);
+            }
             _wait += 1f / voice.Pace + PauseAfter(_text, Shown);
             Shown++;
         }
-        if (_cadence.Say(voice, _text, before, Shown, dt) is { } syllable) _sounds.Add(syllable);
     }
 
     /// <summary>
@@ -109,6 +119,7 @@ public sealed class Conversation(int seed = 204)
     public void Reset()
     {
         _sounds.Clear();
+        Phrase = null;
         Forget();
     }
 
