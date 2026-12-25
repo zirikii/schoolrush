@@ -184,7 +184,7 @@ internal sealed class StoryProbe : Game
         while (state.Scene is { } scene)
         {
             player.Tick();
-            var now = $"{scene.Id}|{RpgSimulation.GetDialogue(state, 0)?.CurrentText}|{scene.Goal}|{SchoolLifeSystems.HasActiveSession(state, 0)}";
+            var now = $"{scene.Id}|{RpgSimulation.GetDialogue(state, 0)?.CurrentText}|{scene.Goal}|{SchoolLifeSystems.HasActiveSession(state, 0)}|{scene.Narration}|{scene.Costume}";
             var settled = scene.BeatTime is > 0.1f and < 0.12f || scene.Goal != null && (int)(scene.BeatTime / ScenePlayer.TickSeconds) % 60 == 30;
             if (state.Scene != scene || !settled || now == shown && scene.Goal == null) continue;
             shown = now;
@@ -200,7 +200,7 @@ internal sealed class StoryProbe : Game
         var mapW = zone.Width * WorldGeometry.Tile;
         var camX = mapW <= Constants.LogicalWidth
             ? -(Constants.LogicalWidth - mapW) * 0.5f
-            : Math.Clamp(state.LocalPlayer.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
+            : Math.Clamp(SceneDirector.LooksAt(state).X * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
 
         GraphicsDevice.SetRenderTarget(_world);
         GraphicsDevice.Clear(Color.Black);

@@ -138,7 +138,7 @@ public sealed class ZoneRenderer
             var combatPose = ResolvePlayerCombatPose(state, captured);
             var sheet = scene is { Costume: SceneCostume.Mascot } ? _players.SheetOf(SceneCast.Mascot) : _players.Sheet(p.PlayerId);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, captured.Name, false, isPlayer: true, combatPose, time, sheet: sheet)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, SceneCast.NameOf(state, captured), false, isPlayer: true, combatPose, time, sheet: sheet)));
         }
 
         draws.Sort((a, b) =>
@@ -443,6 +443,11 @@ public sealed class ZoneRenderer
                 break;
             case ZoneId.SchoolGate:
                 break;
+            case ZoneId.PoliceStation:
+                DrawWindow(ox + 2 * T, oy + 6, night);
+                DrawWindow(ox + 15 * T + 8, oy + 6, night);
+                DrawPoliceSign(ox + 7 * T + 8, oy + 8);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(zone.Id), zone.Id, null);
         }
@@ -469,6 +474,20 @@ public sealed class ZoneRenderer
         Fill(x + 2 + w / 2 - 2, y + 4, 4, h - 8, new Color(103, 56, 30));
         Fill(x + 6, y + h / 2 - 2, w - 8, 4, new Color(103, 56, 30));
         Stroke(x + 2, y, w, h, new Color(42, 24, 16));
+    }
+
+    /// <summary>The brass-edged board over the Chief's desk, with a star at each end.</summary>
+    private void DrawPoliceSign(int x, int y)
+    {
+        const string words = "WILLOW CREEK POLICE";
+        var w = words.Length * 7 + 44;
+        Fill(x, y, w, 20, new Color(42, 24, 16));
+        Fill(x + 1, y + 1, w - 2, 18, new Color(214, 168, 72));
+        Fill(x + 3, y + 3, w - 6, 14, new Color(38, 58, 104));
+        DrawPixelText(words, x + 22, y + 5, new Color(255, 244, 196));
+        if (_art.Act1Ui == null) return;
+        _batch.Draw(_art.Act1Ui, new Rectangle(x + 5, y + 3, 14, 14), Act1Atlas.UiMayorsStarBadge, Color.White);
+        _batch.Draw(_art.Act1Ui, new Rectangle(x + w - 19, y + 3, 14, 14), Act1Atlas.UiMayorsStarBadge, Color.White);
     }
 
     private void DrawPortals(GameState state, ZoneDefinition zone, int ox, int oy, float time)

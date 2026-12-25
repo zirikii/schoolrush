@@ -29,14 +29,120 @@ public sealed class StorySceneTests
     }
 
     [Fact]
-    public void ThePlayerHasTheControlsWithinTwentySeconds()
+    public void CivicDayOpensWithAFilmThatTakesItsTime()
     {
         const float secondsPerWord = 1f / 3.3f;
         var state = Opening();
+        var told = new List<string>();
+        var (east, west) = (0f, 100f);
         var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s =>
+        {
+            Assert.True(s.Scene!.Find(SceneCast.Stand) != null || s.Scene.Beat == 0, "The badge should still be on its stand");
+            if (s.Scene.Narration is { } text && !told.Contains(text)) told.Add(text);
+            if (s.Scene.Camera is { } at) (east, west) = (Math.Max(east, at.X), Math.Min(west, at.X));
+            return player.Lines.Count > 0;
+        }));
+
+        Assert.True(player.Seconds is > 25f and < 45f, $"The film lasts {player.Seconds:0.0} seconds");
+        Assert.True(east - west > 40f, $"It shows {east - west:0} tiles of the fair");
+        foreach (var part in new[] { "Willow Creek", "Mayor's Star Badge", "phoned the station", "Undercover" })
+            Assert.Contains(told, t => t.Contains(part, StringComparison.Ordinal));
+        Assert.True(state.Scene!.Camera == null, "The players should have the picture back before anyone talks to them");
         Assert.True(player.PlayUntil(s => s.Scene!.Goal != null));
         var reading = player.Lines.Sum(l => l.CurrentText.Split(' ').Length) * secondsPerWord;
-        Assert.True(player.Seconds + reading < 20f, $"{player.Seconds + reading:0.0} seconds");
+        Assert.True(player.Seconds + reading < 60f, $"The controls come after {player.Seconds + reading:0.0} seconds");
+    }
+
+    [Fact]
+    public void TheNarrationCanBeReadInTheTimeItIsUp()
+    {
+        const float wordsPerSecond = 4f;
+        foreach (var line in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).OfType<Narrate>())
+        {
+            Assert.True(line.Text.Split(' ').Length / wordsPerSecond < line.Seconds, line.Text);
+            Assert.True(SceneLayout.NarrationLines(line.Text) is { Count: <= 2 } lines && lines.All(l => l.Length <= SceneLayout.NarrationChars), line.Text);
+        }
+        Assert.True(SceneLayout.NarrationChars * 16 <= HudLayout.DesignWidth - 2 * HudLayout.SafeInset);
+        Assert.True(2 * SceneLayout.NarrationStep <= SceneLayout.FilmBar(top: false).H - 32);
+    }
+
+    [Fact]
+    public void SomeoneInAHurryCanPressThroughTheFilm()
+    {
+        var state = Opening();
+        var seconds = 0f;
+        while (RpgSimulation.GetDialogue(state, 0) == null && seconds < 60f)
+        {
+            Step(state, Idle with { InteractPressed = (int)(seconds * 60f) % 12 == 0 });
+            seconds += ScenePlayer.TickSeconds;
+        }
+        Assert.True(seconds < 12f, $"{seconds:0.0} seconds");
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+    }
+
+    [Fact]
+    public void NobodyKnowsWhoIsInTheDogUntilTheHeadComesOffAtTheStation()
+    {
+        foreach (var mode in new[] { MultiplayerMode.Solo, MultiplayerMode.Host })
+        {
+            var state = Opening(mode);
+            var player = new ScenePlayer(state);
+            Assert.True(player.PlayUntil(s =>
+            {
+                if (s.Scene is { Beat: > 0 } scene)
+                {
+                    Assert.Equal(SceneCostume.Mascot, scene.Costume);
+                    Assert.Equal("Dog Mascot", SceneCast.NameOf(s, s.GetPlayer(0)));
+                    if (mode == MultiplayerMode.Host) Assert.Equal("Dog Mascot 2", SceneCast.NameOf(s, s.GetPlayer(1)));
+                }
+                return SchoolLifeSystems.HasActiveSession(s, 0);
+            }), $"stuck in {state.Scene?.Id} at beat {state.Scene?.Beat}");
+
+            Assert.Equal((SceneId.StudentId, ZoneId.PoliceStation, SceneBackdrop.World), (state.Scene!.Id, state.LocalPlayer.Zone, state.Scene.Backdrop));
+            Assert.Contains(player.Lines, l => l.Speaker == "Dog Mascot" && l.Look == SceneCast.Mascot && l.CurrentText.Contains("out of the nose", StringComparison.Ordinal));
+            Assert.DoesNotContain(player.Lines, l => l.Speaker is "Sam" or "Jules" || l.CurrentText.Contains("Sam", StringComparison.Ordinal) || l.CurrentText.Contains("Jules", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void TheCustomizerIsWhatIsUnderTheMask()
+    {
+        var state = Opening(MultiplayerMode.Host);
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s => SchoolLifeSystems.HasActiveSession(s, 0)));
+
+        var look = PlayerAppearance.DefaultFor(1);
+        CharacterCustomization.Apply(state, 0, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = look, Alias = "Robin Vale" });
+        Step(state, Idle);
+        Assert.Equal(SceneCostume.Mascot, state.Scene!.Costume);
+        Assert.True(SceneDirector.WaitsForAnotherForm(state));
+        Assert.Equal("Dog Mascot", SceneCast.NameOf(state, state.LocalPlayer));
+
+        FillInTheForm(state, 1);
+        Step(state, Idle);
+        Assert.Equal(SceneCostume.None, state.Scene!.Costume);
+        Assert.Equal(("Robin Vale", look), (SceneCast.NameOf(state, state.LocalPlayer), state.LocalPlayer.Appearance));
+        Assert.Equal("Jules", SceneCast.NameOf(state, state.GetPlayer(1)));
+
+        var before = player.Lines.Count;
+        Assert.True(player.PlayUntil(s => s.Scene!.Id != SceneId.StudentId));
+        var said = player.Lines.Skip(before).ToList();
+        Assert.Contains(said, l => l.Speaker == "Robin Vale" && l.Look == new CastLook(CastSheet.Act1, 0));
+        Assert.DoesNotContain(said, l => l.Speaker.StartsWith("Dog Mascot", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ScenesThatFollowEachOtherNeverFlashTheLastPlaceInBetween()
+    {
+        var state = Opening();
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s =>
+        {
+            if (s.Scene is { Beat: 0, Id: SceneId.CivicDay or SceneId.StudentId or SceneId.TheGate } scene) Assert.Equal(1f, scene.Shade);
+            return s.Scene is not { Id: SceneId.CivicDay or SceneId.StudentId or SceneId.TheGate };
+        }));
+        Assert.True((state.Scene?.Shade ?? 0f) == 0f);
     }
 
     [Fact]
@@ -217,7 +323,7 @@ public sealed class StorySceneTests
     public void InCoopBothPlayersSeeTheSceneAndOnlyTheLeaderTurnsThePages()
     {
         var state = Opening(MultiplayerMode.Host);
-        Step(state, Idle);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => RpgSimulation.GetDialogue(s, 0) != null));
         var line = RpgSimulation.GetDialogue(state, 0)!;
         Assert.True(ReferenceEquals(line, RpgSimulation.GetDialogue(state, 1)));
         for (var i = 0; i < 60; i++) Step(state, Idle, new RpgInputState(InteractPressed: true, SkipPressed: true));
@@ -225,7 +331,7 @@ public sealed class StorySceneTests
 
         var player = new ScenePlayer(state) { Follower = new RpgInputState(Right: true, Sprint: true) };
         Assert.True(player.PlayUntil(s => s.Scene == null), $"stuck in {state.Scene?.Id} at beat {state.Scene?.Beat}");
-        Assert.Contains(player.Lines, l => l.Speaker == "Jules" && l.CurrentText.Contains("tripped over YOU", StringComparison.Ordinal));
+        Assert.Contains(player.Lines, l => l.Speaker == "Dog Mascot 2" && l.CurrentText.Contains("tripped over YOU", StringComparison.Ordinal));
         Assert.True(state.Players.All(p => p.Zone == ZoneId.DormRoom));
     }
 

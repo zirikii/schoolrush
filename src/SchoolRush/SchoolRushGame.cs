@@ -780,16 +780,16 @@ public sealed class SchoolRushGame : Game
 
     private static (float X, float Y) TargetCamera(GameState state)
     {
-        var player = state.LocalPlayer;
-        var zone = WillowCreekWorld.GetZone(player.Zone);
+        var at = SceneDirector.LooksAt(state);
+        var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
         var mapW = zone.Width * WorldGeometry.Tile;
         var mapH = zone.Height * WorldGeometry.Tile;
         var cx = mapW <= Constants.LogicalWidth
             ? -(Constants.LogicalWidth - mapW) * 0.5f
-            : Math.Clamp(player.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
+            : Math.Clamp(at.X * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
         var cy = mapH <= Constants.LogicalHeight
             ? -(Constants.LogicalHeight - mapH) * 0.5f
-            : Math.Clamp(player.WorldY * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
+            : Math.Clamp(at.Y * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
         // Lifts the room so its bottom row clears the editor bar.
         if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) cy = -18f;
         return (cx, cy);

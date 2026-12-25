@@ -26,6 +26,8 @@ public static class SceneDirector
     /// <summary>How long a training game goes on before it lets a player through who never gets the hang of it.</summary>
     private const float PatienceSeconds = 30f;
 
+    private const float BarsSlideSeconds = 0.7f;
+
     private const float CaughtSuspicion = 4f;
     private const float DimmerEachCatch = 0.75f;
     /// <summary>A torch dimmer than this goes out, so after a few catches anybody can walk past him.</summary>
@@ -39,7 +41,11 @@ public static class SceneDirector
     private const float RhythmFillsAfterSeconds = 24f;
 
     /// <summary>Opens a new campaign on Civic Day. The scenes end in the dorm on Monday morning, where the campaign starts without them.</summary>
-    public static void StartOpening(GameState state) => Start(state, SceneId.CivicDay, leaderId: 0);
+    public static void StartOpening(GameState state)
+    {
+        Start(state, SceneId.CivicDay, leaderId: 0);
+        state.Scene!.Shade = 1f;
+    }
 
     /// <summary>World flag for a campaign whose opening has been played.</summary>
     public const string OpeningDoneFlag = "opening_done";
@@ -73,6 +79,8 @@ public static class SceneDirector
         scene.Actors.RemoveAll(a => a is { Leaving: true, Path.Count: 0 });
         if (Current(scene) is not SlipPast && scene.Find(SceneCast.Pembrook) is { } warden) CurfewStealth.CarryLight(state.CurfewPatrol, warden);
 
+        StepCamera(scene, dt);
+
         scene.BeatTime += dt;
         while (state.Scene == scene && RunBeat(stage, inputs, dt)) Advance(stage);
     }
@@ -97,6 +105,8 @@ public static class SceneDirector
                 {
                     foreach (var player in stage.Players) (player.WorldX, player.WorldY) = carry.To(stage, player);
                 }
+                if (beat is Fade fade) scene.Shade = fade.To;
+                if (beat is Pan) FinishMove(scene);
                 if (beat is TalkTo) scene.Found = TalkTargets(state).First().Key;
             }
             Advance(stage);
@@ -110,6 +120,14 @@ public static class SceneDirector
         scene.LeaderId = 0;
         if (state.SchoolLife.ActiveByPlayer.ContainsKey(1)) SchoolLifeSystems.CloseSession(state, 1);
     }
+
+    /// <summary>What the picture is centred on: whatever the scene films, or else this player.</summary>
+    public static ScenePoint LooksAt(GameState state) =>
+        state.Scene?.Camera ?? new ScenePoint(state.LocalPlayer.WorldX, state.LocalPlayer.WorldY);
+
+    /// <summary>Whether a player who has filled in their ID form is waiting for the other one to finish.</summary>
+    public static bool WaitsForAnotherForm(GameState state) =>
+        state.Scene is { } scene && Current(scene) is FillInStudentId && !SchoolLifeSystems.HasActiveSession(state, state.LocalPlayerId);
 
     /// <summary>Everyone, or every spot, a scene is waiting for a player to go up to.</summary>
     public static IReadOnlyList<SceneActor> TalkTargets(GameState state) =>
@@ -188,6 +206,17 @@ public static class SceneDirector
 
             case Pause pause:
                 return scene.BeatTime >= pause.Seconds;
+
+            case Narrate narrate:
+                narrate.EachTick?.Invoke(stage, dt);
+                return scene.BeatTime >= narrate.Seconds || lead.InteractPressed && scene.BeatTime >= MinimumLineSeconds;
+
+            case Pan pan:
+                return pan.To != null || scene.Move == null;
+
+            case Fade fade:
+                scene.Shade = scene.Shade < fade.To ? Math.Min(fade.To, scene.Shade + dt / fade.Seconds) : Math.Max(fade.To, scene.Shade - dt / fade.Seconds);
+                return scene.Shade == fade.To;
 
             case Explore explore:
                 MovePlayers(stage, inputs, explore.Pace, dt);
@@ -284,7 +313,14 @@ public static class SceneDirector
             case FillInStudentId:
                 foreach (var player in stage.Players) CharacterCustomization.Open(state, player.PlayerId);
                 return;
-            case Pause or Carry:
+            case Narrate narrate:
+                scene.Narration = narrate.Text;
+                return;
+            case Pan pan:
+                var from = scene.Camera ?? LooksAt(state);
+                (scene.Camera, scene.Move) = (from, new CameraMove(from, pan.To ?? new(stage.Leader.WorldX, stage.Leader.WorldY), pan.Seconds, HandsBack: pan.To == null));
+                return;
+            case Pause or Carry or Fade:
                 return;
             default:
                 throw new ArgumentOutOfRangeException(nameof(beat), beat, null);
@@ -298,14 +334,19 @@ public static class SceneDirector
         state.ActiveDialogueByPlayer.Clear();
         foreach (var player in state.Players) player.WalkPhase = 0f;
         foreach (var actor in scene.Actors.Where(a => a.Following)) (actor.Following, actor.WalkPhase) = (false, 0f);
-        (scene.BeatEntered, scene.BeatTime, scene.Goal, scene.GoalProgress) = (false, 0f, null, null);
+        (scene.BeatEntered, scene.BeatTime, scene.Goal, scene.GoalProgress, scene.Narration) = (false, 0f, null, null, null);
         scene.Beat++;
         var script = SceneLibrary.Get(scene.Id);
         if (scene.Beat < script.Beats.Count) return;
 
         foreach (var player in state.Players) player.Stamina = player.MaxStamina;
         state.SceneDays[scene.Id] = scene.Day;
-        if (script.Next is { } next) Start(state, next, scene.LeaderId);
+        if (script.Next is { } next)
+        {
+            Start(state, next, scene.LeaderId);
+            // A scene that ends in the dark stays dark until the next one has set its stage.
+            state.Scene!.Shade = scene.Shade;
+        }
         else state.Scene = null;
         RpgSimulation.RefreshNpcSchedules(state);
     }
@@ -315,8 +356,8 @@ public static class SceneDirector
         var (state, scene) = (stage.State, stage.Scene);
         var member = who switch
         {
-            SceneCast.You => PlayerAsMember(stage.Leader, scene),
-            SceneCast.Partner => PlayerAsMember(stage.Players.First(p => p.PlayerId != scene.LeaderId), scene),
+            SceneCast.You => PlayerAsMember(state, stage.Leader, scene),
+            SceneCast.Partner => PlayerAsMember(state, stage.Players.First(p => p.PlayerId != scene.LeaderId), scene),
             _ => SceneCast.Get(who)
         };
         var line = new DialogueState
@@ -332,17 +373,17 @@ public static class SceneDirector
         foreach (var player in stage.Players) state.ActiveDialogueByPlayer[player.PlayerId] = line;
     }
 
-    private static SceneCast.Member PlayerAsMember(PlayerState player, SceneState scene) => scene switch
+    private static SceneCast.Member PlayerAsMember(GameState state, PlayerState player, SceneState scene) => scene switch
     {
-        { Costume: SceneCostume.Mascot } => new(player.Name, "Inside the police mascot", SceneCast.Mascot),
-        { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, "Junior officer", new(CastSheet.Act1, player.PlayerId)),
+        { Costume: SceneCostume.Mascot } => new(SceneCast.NameOf(state, player), "Willow Creek Police", SceneCast.Mascot),
+        { Id: SceneId.StudentId } or { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, "Junior officer", new(CastSheet.Act1, player.PlayerId)),
         _ => new(player.Name, "New student", new(CastSheet.Act1, player.PlayerId))
     };
 
     private static string WithNames(GameState state, SceneState scene, string text)
     {
-        var name = state.GetPlayer(scene.LeaderId).Name;
-        var partner = state.Players.FirstOrDefault(p => p.PlayerId != scene.LeaderId)?.Name;
+        var name = SceneCast.NameOf(state, state.GetPlayer(scene.LeaderId));
+        var partner = state.Players.FirstOrDefault(p => p.PlayerId != scene.LeaderId) is { } other ? SceneCast.NameOf(state, other) : null;
         return text.Replace("{partner}", partner).Replace("{name}", name).Replace("{first}", name.Split(' ')[0]);
     }
 
@@ -586,6 +627,25 @@ public static class SceneDirector
             left = 0f;
         }
         actor.WalkPhase = ActorMotion.AdvanceWalk(actor.WalkPhase, fromX, fromY, actor.X, actor.Y);
+    }
+
+    private static void StepCamera(SceneState scene, float dt)
+    {
+        var bars = scene.Camera == null ? -dt : dt;
+        scene.Bars = Math.Clamp(scene.Bars + bars / BarsSlideSeconds, 0f, 1f);
+        if (scene.Move is not { } move) return;
+        var elapsed = Math.Min(move.Seconds, move.Elapsed + dt);
+        var t = elapsed / move.Seconds;
+        var eased = t * t * (3f - 2f * t);
+        scene.Move = move with { Elapsed = elapsed };
+        scene.Camera = new ScenePoint(move.From.X + (move.To.X - move.From.X) * eased, move.From.Y + (move.To.Y - move.From.Y) * eased);
+        if (elapsed >= move.Seconds) FinishMove(scene);
+    }
+
+    private static void FinishMove(SceneState scene)
+    {
+        if (scene.Move is not { } move) return;
+        (scene.Camera, scene.Move) = (move.HandsBack ? null : move.To, null);
     }
 
     private static void FinishWalk(SceneStage stage, string who)

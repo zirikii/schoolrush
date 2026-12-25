@@ -53,6 +53,31 @@ public static class SceneLayout
     public static UiRect Caption(bool onTop, SceneBackdrop backdrop = SceneBackdrop.World) =>
         new(Width / 2 - 330, backdrop == SceneBackdrop.CaseBoard ? BoardStar.Bottom + 14 : onTop ? Talk(true).Bottom + 16 : 92, 660, 66);
 
+    public const int NarrationChars = 84;
+    public const int NarrationStep = 32;
+
+    /// <summary>The black bars above and below a filmed part of a scene. What the storyteller says goes in the lower one.</summary>
+    public static UiRect FilmBar(bool top) => top ? new(0, 0, Width, 56) : new(0, HudLayout.DesignHeight - 128, Width, 128);
+
+    /// <summary>The narration broken into as few lines as it takes, all about as long as each other.</summary>
+    public static IReadOnlyList<string> NarrationLines(string text)
+    {
+        var lines = Wrapped(text, NarrationChars);
+        for (var width = NarrationChars - 1; width > 0 && Wrapped(text, width) is var tighter && tighter.Count == lines.Count && tighter.All(l => l.Length <= width); width--) lines = tighter;
+        return lines;
+    }
+
+    private static List<string> Wrapped(string text, int width)
+    {
+        var lines = new List<string> { "" };
+        foreach (var word in text.Split(' '))
+        {
+            if (lines[^1].Length + word.Length + 1 > width) lines.Add("");
+            lines[^1] = lines[^1].Length == 0 ? word : $"{lines[^1]} {word}";
+        }
+        return lines;
+    }
+
     public const int SuspectScale = 5;
 
     /// <summary>The four faces pinned along the top of the corkboard, none of them quite level.</summary>

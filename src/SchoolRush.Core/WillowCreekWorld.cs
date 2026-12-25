@@ -115,7 +115,8 @@ public static class WillowCreekWorld
         [ZoneId.GangHangout] = BuildGangHangout(),
         [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone(),
         [ZoneId.CivicDay] = BuildCivicDay(),
-        [ZoneId.SchoolGate] = BuildSchoolGate()
+        [ZoneId.SchoolGate] = BuildSchoolGate(),
+        [ZoneId.PoliceStation] = PoliceStation.BuildZone()
     };
 
     /// <summary>Where players come back to when they leave the School Fair: on the path, just north of the arch.</summary>
@@ -279,7 +280,7 @@ public static class WillowCreekWorld
         Seated = seated
     };
 
-    private static ZoneTileKind[] FillGrid(int w, int h, ZoneTileKind floor, ZoneTileKind wall, ZoneTileKind topTrim)
+    internal static ZoneTileKind[] FillGrid(int w, int h, ZoneTileKind floor, ZoneTileKind wall, ZoneTileKind topTrim)
     {
         var tiles = new ZoneTileKind[w * h];
         for (var y = 0; y < h; y++)
@@ -295,7 +296,7 @@ public static class WillowCreekWorld
         return tiles;
     }
 
-    private static void PaintRect(ZoneTileKind[] tiles, int w, int x0, int y0, int rw, int rh, ZoneTileKind kind)
+    internal static void PaintRect(ZoneTileKind[] tiles, int w, int x0, int y0, int rw, int rh, ZoneTileKind kind)
     {
         for (var y = y0; y < y0 + rh; y++)
             for (var x = x0; x < x0 + rw; x++)

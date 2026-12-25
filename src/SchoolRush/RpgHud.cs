@@ -376,7 +376,7 @@ public sealed class RpgHud
             var py = r.Y + 52;
             foreach (var p in state.Players.Where(pl => pl.IsConnected && pl.Zone == zid))
             {
-                _skin.HudText($"P{p.PlayerId + 1}: {UiSkin.Trim(p.Name, 12)}", r.X + 10, py, 1, UiSkin.Confirm);
+                _skin.HudText($"P{p.PlayerId + 1}: {UiSkin.Trim(SceneCast.NameOf(state, p), 12)}", r.X + 10, py, 1, UiSkin.Confirm);
                 py += 16;
             }
         }

@@ -163,7 +163,7 @@ public sealed class CustomizerScreen : IDisposable
         _skin.Dim(0.6f);
         var window = CustomizerLayout.Window;
         _skin.Window(window);
-        _skin.HudText(asForm ? "Willow Creek Boarding High: Student ID Form" : "Student Wardrobe", window.X + 32, window.Y + 24, 2, UiSkin.Ink);
+        _skin.HudText(asForm ? "Mask Off! Willow Creek Student ID Form" : "Student Wardrobe", window.X + 32, window.Y + 24, 2, UiSkin.Ink);
 
         DrawPreview(draft, mx, my, time);
         DrawOptions(draft, mx, my);

@@ -21,7 +21,9 @@ public enum ZoneId
     /// <summary>Only story scenes happen here.</summary>
     CivicDay,
     /// <summary>Only story scenes happen here.</summary>
-    SchoolGate
+    SchoolGate,
+    /// <summary>Only story scenes happen here.</summary>
+    PoliceStation
 }
 
 public enum DayOfWeekId

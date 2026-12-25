@@ -68,19 +68,21 @@ public static partial class SceneLibrary
         [
             new Act(s =>
             {
-                s.CutTo(ZoneId.CivicDay, new(3.5f, 7.6f), new(2.4f, 8.6f), Direction.E);
+                s.CutTo(ZoneId.CivicDay, new(1.6f, 7.6f), new(1.6f, 8.8f), Direction.E);
                 s.Scene.Costume = SceneCostume.Mascot;
                 s.Place(Stand, 9.5f, 6.2f);
                 s.Place(Thief, SceneCast.Get(TubaPlayer).Name, SceneCast.Get(Thief).Look, 13.6f, 5.2f);
-                s.Place(Kid, 14.5f, 10.4f, Direction.W);
+                s.Place(Kid, 71.2f, 8.3f, Direction.W);
                 foreach (var (who, x, waitsAt, _, _) in Band) s.Place(who, x, waitsAt);
-                foreach (var (row, x, y, facing, _) in Visitors) s.Place(VisitorKey(row), "", new CastLook(CastSheet.School, row), x, y, facing);
-                s.Caption("Civic Day", "Sunday morning. One badge, one dog suit.");
+                foreach (var (row, x, y, facing, _, _) in Visitors) s.Place(VisitorKey(row), "", new CastLook(CastSheet.School, row), x, y, facing);
             }),
+            .. CivicDayMorning(),
             new Say(LouRadio, "Big day, kid. You're guarding the Mayor's Star Badge. All you have to do is stand next to it and wag.") { When = Alone },
             new Say(LouRadio, "Big day, kids. You're guarding the Mayor's Star Badge. All you have to do is stand next to it and wag.") { When = InCoop },
             new Explore("Walk to your post beside the badge  [{walk}]", s => s.AnyoneNear(Stand, 2f)),
+            .. PhotoWithTheDog(),
 
+            new Walk(Kid) { Wait = true },
             new Walk(Kid) { To = s => [s.BesideLeader(Kid)], Wait = true, Speed = 4.2f },
             new Act(s => s.Meet(Kid)),
             new Say(Kid, "Mister Dog! Are you a REAL police dog?"),
@@ -153,7 +155,8 @@ public static partial class SceneLibrary
             new Say(Partner, "I would like it noted that I tripped over YOU.") { When = InCoop },
             new Say(Drummer, "So that's not our tuba player. Our tuba player doesn't even own a case."),
             new Say(TubaPlayer, "It's just always on me."),
-            new Say(You, "Tell the Chief I'm in pursuit. Tell her I'm in pursuit from a lying-down position.")
+            new Say(You, "Tell the Chief I'm in pursuit. Tell her I'm in pursuit from a lying-down position."),
+            new Fade(1f, 0.9f)
         ]);
     }
 
@@ -174,15 +177,21 @@ public static partial class SceneLibrary
         (Trumpeter, 60.9f, 2.2f, 5.9f, new(61.6f, 5.6f))
     ];
 
-    /// <summary>People enjoying Civic Day, and what they shout as a police dog runs past.</summary>
-    private static readonly (int Row, float X, float Y, Direction Facing, string Cheer)[] Visitors =
+    /// <summary>People enjoying Civic Day, and what they shout as a small boy and then a police dog run past. The rest only look up.</summary>
+    private static readonly (int Row, float X, float Y, Direction Facing, string Hello, string Cheer)[] Visitors =
     [
-        (3, 6.4f, 4.6f, Direction.E, "Go on, boy!"),
-        (8, 11.2f, 10.6f, Direction.N, "Is this part of the show?"),
-        (10, 17.5f, 6.1f, Direction.N, "Ooh, is it a parade?"),
-        (5, 25.2f, 12.6f, Direction.N, "Run, doggy, run!"),
-        (12, 32.6f, 12.7f, Direction.N, "He went THAT way!"),
-        (6, 44.6f, 10.8f, Direction.N, "Who's a good boy?")
+        (3, 6.4f, 4.6f, Direction.S, "", "Go on, boy!"),
+        (8, 11.2f, 10.6f, Direction.N, "", "Is this part of the show?"),
+        (10, 17.5f, 6.1f, Direction.N, "By the badge, love!", "Ooh, is it a parade?"),
+        (5, 25.2f, 12.6f, Direction.N, "", "Run, doggy, run!"),
+        (12, 32.6f, 12.7f, Direction.N, "Careful of the pie!", "He went THAT way!"),
+        (6, 44.6f, 10.8f, Direction.N, "Morning! Slow down!", "Who's a good boy?"),
+        (1, 35.4f, 8.5f, Direction.W, "", ""),
+        (2, 36.6f, 8.5f, Direction.W, "", ""),
+        (0, 38.6f, 4.9f, Direction.S, "", ""),
+        (13, 39.9f, 4.9f, Direction.S, "", ""),
+        (9, 53.8f, 5f, Direction.S, "", ""),
+        (7, 55.1f, 5f, Direction.S, "", "")
     ];
 
     private static string VisitorKey(int row) => $"visitor_{row}";
@@ -220,12 +229,13 @@ public static partial class SceneLibrary
     {
         const float earshot = 6f;
         var dog = stage.Players.MaxBy(p => p.WorldX)!;
-        foreach (var (row, _, _, _, cheer) in Visitors)
+        foreach (var (row, _, _, _, _, cheer) in Visitors)
         {
             var visitor = stage.Actor(VisitorKey(row));
+            if (visitor.Path.Count > 0) continue;
             var was = visitor.Facing;
             stage.Watch(visitor, dog);
-            if (was == Direction.W && visitor.Facing != was && SceneStage.Distance(dog, visitor.X, visitor.Y) < earshot)
+            if (cheer.Length > 0 && was == Direction.W && visitor.Facing != was && SceneStage.Distance(dog, visitor.X, visitor.Y) < earshot)
                 stage.Shout(visitor, cheer);
         }
     }
@@ -257,32 +267,78 @@ public static partial class SceneLibrary
         return player.PlayerId == stage.Scene.LeaderId ? new(FallsAt, y) : new(FallsAt - 0.7f, y + 0.9f);
     }
 
-    /// <summary>P.2: the Chief's video call. The student ID form is the character creator.</summary>
+    /// <summary>
+    /// P.2: the Chief's office, still in the dog suit. The student ID form is the character creator, and it opens as the head
+    /// comes off, so whoever the player makes there is who was inside all along.
+    /// </summary>
     private static SceneScript StudentId() => new(MusicTrack.ClassroomStudy, SceneId.TheGate,
     [
         new Act(s =>
         {
-            (s.Scene.Backdrop, s.Scene.Costume) = (SceneBackdrop.VideoCall, SceneCostume.None);
-            s.Caption("Later that morning", "Incoming call: Chief Vance");
+            s.CutTo(ZoneId.PoliceStation, new(16.6f, 6.5f), new(16.6f, 5.2f), Direction.W);
+            (s.Scene.Costume, s.Scene.Shade) = (SceneCostume.Mascot, 1f);
+            s.Place(Vance, PoliceStation.BehindTheDesk.X, PoliceStation.BehindTheDesk.Y);
+            s.Place(Drummer, PoliceStation.InFrontOfTheDesk.X, PoliceStation.InFrontOfTheDesk.Y, Direction.N);
+            s.Caption("Later that morning", "Willow Creek Police Station");
         }),
-        new Say(Vance, "You lost my badge dressed as a dog. You look sixteen. Congratulations.") { When = Alone },
-        new Say(Vance, "You two lost my badge dressed as dogs. You look sixteen. Congratulations.") { When = InCoop },
-        new Say(You, "On the promotion?"),
-        new Say(Vance, "On being sixteen."),
+        new Fade(0f, 0.9f),
+        new Pause(0.8f),
+        new Say(Drummer, "...and then the dog ran straight INTO us. I would like that written down."),
+        new Say(Vance, "It is written down. Thank you for coming in."),
+        new Walk(Drummer, new(9f, 7.8f), new(14.6f, 8.1f)) { Wait = true, Speed = 3.2f },
+        new Act(s => s.Meet(Drummer)),
+        new Say(Drummer, "...Good boy."),
+        new Walk(Drummer, new(16.8f, 8.1f), PoliceStation.Doorway) { Wait = true, Speed = 3.2f, Leaves = true },
+        new Say(Vance, "Come in. Mind the tail."),
+        new Carry((s, p) => p.PlayerId == s.Scene.LeaderId ? PoliceStation.OnTheRug : PoliceStation.OnTheRugToo, 2.8f),
+        new Act(s => s.Meet(Vance)),
+        new Say(Vance, "You lost my badge dressed as a dog.") { When = Alone },
+        new Say(Vance, "You two lost my badge dressed as dogs.") { When = InCoop },
+        new Say(You, "In my defence, Chief, I can only see out of the nose."),
         new Say(Vance, "There is a video of the dance. Somebody has added music.") { When = Chose(DancedFlag) },
         new Say(Vance, "Witnesses say you saluted. The badge was leaving at the time.") { When = Chose(SalutedFlag) },
         new Say(Vance, "One witness, aged seven, states that you said the word \"woof\".") { When = Chose(WoofedFlag) },
-        new Say(Vance, "The thief left red chalk dust all the way to Willow Creek Boarding High. As of tonight, you're enrolled."),
-        new Say(You, "In high school. Again."),
-        new Say(Vance, "That suit did one thing right: nobody has seen your face. So this is who you are now. Fill in the form. Pick a name you'll answer to."),
+        new Say(Vance, "The thief left red chalk dust all the way to Willow Creek Boarding High. I need somebody inside that school. A student."),
+        new Say(You, "Where are you going to find a student?"),
+        new Walk(Vance, PoliceStation.RoundTheDesk) { Wait = true, Speed = 3f },
+        new Act(s => s.Meet(Vance)),
+        new Say(Vance, "That suit did one thing right: nobody has seen your face. Whoever comes out of there is whoever we say it is."),
+        new Say(Vance, "So. Head off, please. Fill in the form, and pick a name you'll answer to."),
+        new Act(s =>
+        {
+            foreach (var player in s.Players) player.Facing = Direction.S;
+        }),
+        new Pause(0.7f),
         new FillInStudentId(),
+        new Act(TakeTheHeadOff),
+        new Pause(1.8f),
+        new Say(Vance, "There you are. You look sixteen. Congratulations.") { When = Alone },
+        new Say(Vance, "There you both are. You look sixteen. Congratulations.") { When = InCoop },
+        new Act(s => s.Meet(Vance)),
+        new Say(You, "On the promotion?"),
+        new Say(Vance, "On being sixteen. As of tonight, you're enrolled."),
+        new Say(You, "In high school. Again."),
         new Say(Vance, "\"{name}.\" Hm. It's on the card now, so it's who you are."),
         new Say(Vance, "And \"{partner}.\" Fine. You've never met each other. Try to look like it.") { When = InCoop },
         new Say(Vance, "Lou is already inside, as the janitor. He tells me he's a natural. Find him on Monday."),
         new Say(You, "How long have I got?"),
         new Say(Vance, "As long as it takes. Go to class. Make friends. People who rush get caught. People who belong get told things."),
-        new Say(Vance, "Oh, and {first}? No dogs.")
+        new Say(Vance, "Oh, and {first}? No dogs."),
+        new Fade(1f, 0.7f)
     ]);
+
+    /// <summary>The suit ends up empty on the rug, and the player is standing there in their own face.</summary>
+    private static void TakeTheHeadOff(SceneStage stage)
+    {
+        stage.Scene.Costume = SceneCostume.None;
+        foreach (var player in stage.Players)
+        {
+            stage.MarkPicture($"suit_{player.PlayerId}", SetPiece.FallenMascot, player.WorldX + 0.2f, player.WorldY + 1.7f);
+            for (var i = 0; i < 5; i++) stage.Effect(SceneEffectKind.Confetti, player.WorldX - 0.9f + i * 0.45f, player.WorldY - 1.3f + i % 2 * 0.5f, 1.5f);
+            stage.Effect(SceneEffectKind.Stars, player.WorldX, player.WorldY - 1.8f, 1.6f);
+        }
+        stage.Events.Add(SimSoundEvent.ClueFound);
+    }
 
     /// <summary>P.3: drag the trunk to the gate, meet Nadia, and let a charming senior carry the bag.</summary>
     private static SceneScript TheGate()
@@ -296,11 +352,12 @@ public static partial class SceneLibrary
             new Act(s =>
             {
                 s.CutTo(ZoneId.SchoolGate, new(2.4f, 13.9f), new(3.6f, 13.9f), Direction.E);
-                s.Scene.Backdrop = SceneBackdrop.World;
+                s.Scene.Shade = 1f;
                 s.Place(Trunk, 1.3f, 13.9f);
                 s.Place(Nadia, 13.7f, 12.6f);
                 s.Caption("Willow Creek Boarding High", "Sunday, golden hour");
             }),
+            new Fade(0f, 0.9f),
             new TalkTo("Drag your trunk to the gate and talk to the girl with the clipboard  [{talk}]", Nadia)
             {
                 Pace = 0.62f,
