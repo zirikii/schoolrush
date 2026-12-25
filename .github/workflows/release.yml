@@ -1,0 +1,155 @@
+name: Build and release
+
+# Every pull request builds, tests and starts the game on Windows, Ubuntu and both kinds of Mac.
+# Every push to main does the same, then replaces the downloads on the "latest" release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A release is never cut off halfway: pushes to main wait their turn.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, rid: win-x64, runner: windows-latest, package: SchoolRush-win-x64-selfcontained.zip }
+          - { name: Ubuntu, rid: linux-x64, runner: ubuntu-latest, package: SchoolRush-linux-x64.tar.gz }
+          - { name: Mac with Apple silicon, rid: osx-arm64, runner: macos-latest, package: SchoolRush-mac-apple-silicon.zip }
+          - { name: Mac with Intel, rid: osx-x64, runner: macos-15-intel, package: SchoolRush-mac-intel.zip }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test SchoolRush.sln -c Release
+
+      - name: Publish
+        run: dotnet publish src/SchoolRush -c Release -r ${{ matrix.rid }} -o publish/SchoolRush
+
+      - name: Package
+        run: |
+          case ${{ matrix.rid }} in
+            win-x64)   (cd publish/SchoolRush && 7z a -bso0 "../../${{ matrix.package }}" .) ;;
+            # tar keeps the mark that lets the game be started, which zip tools on Linux often drop.
+            linux-x64) tar -czf "${{ matrix.package }}" -C publish SchoolRush ;;
+            # ditto keeps the signature.
+            osx-*)     ditto -c -k --keepParent publish/SchoolRush/SchoolRush.app "${{ matrix.package }}" ;;
+          esac
+          ls -l "${{ matrix.package }}"
+
+      # From here on everything uses an unpacked copy of the package, so what is checked is what players get.
+      - name: Unpack and check the files
+        run: |
+          mkdir unpacked
+          case ${{ matrix.rid }} in
+            win-x64)   7z x -bso0 -ounpacked "${{ matrix.package }}"; game=unpacked/SchoolRush.exe ;;
+            linux-x64) tar -xzf "${{ matrix.package }}" -C unpacked;  game=unpacked/SchoolRush/SchoolRush ;;
+            osx-*)     ditto -x -k "${{ matrix.package }}" unpacked;  game=unpacked/SchoolRush.app/Contents/MacOS/SchoolRush
+                       codesign --verify --deep --strict --verbose=2 unpacked/SchoolRush.app ;;
+          esac
+          echo "GAME=$PWD/$game" >> "$GITHUB_ENV"
+          python3 tools/check_package.py unpacked ${{ matrix.rid }}
+
+      # The Windows runner has no graphics driver. This software one goes only into the unpacked copy.
+      - name: Add a software graphics driver
+        if: matrix.rid == 'win-x64'
+        run: |
+          curl -sSfL --retry 3 -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/26.3.2/mesa3d-26.3.2-release-msvc.7z
+          echo "c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08  mesa.7z" | sha256sum -c
+          7z e -bso0 -ounpacked mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll
+          # Its first choice, Direct3D 12, stops the program on these runners.
+          echo "GALLIUM_DRIVER=llvmpipe" >> "$GITHUB_ENV"
+
+      - name: Use a normal screen size
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Start the game and check it
+        env:
+          # The runners have no speakers. The clips still load and play into nothing.
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          screen=()
+          if [ ${{ matrix.rid }} = linux-x64 ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri >/dev/null
+            screen=(xvfb-run -a -s '-screen 0 1920x1200x24')
+          fi
+          "${screen[@]}" "$GAME" --self-check "$PWD/pictures"
+          "${screen[@]}" "$GAME" --capture-final "$PWD/pictures/tour"
+          test "$(ls pictures/tour/*.png | wc -l)" -ge 9
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.rid }}
+          path: pictures
+          if-no-files-found: warn
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.rid }}
+          path: ${{ matrix.package }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Replace the latest release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+
+      - name: Update the release
+        run: |
+          cat > notes.md <<EOF
+          Built from ${GITHUB_SHA}. Each download is the whole game, with nothing else to install.
+
+          | Computer | Download | First start |
+          | --- | --- | --- |
+          | Windows 10 or 11 | \`SchoolRush-win-x64-selfcontained.zip\` | Extract everything, then open \`SchoolRush.exe\`. If SmartScreen appears, choose More info, then Run anyway. |
+          | Ubuntu 22.04 or newer | \`SchoolRush-linux-x64.tar.gz\` | \`tar -xzf SchoolRush-linux-x64.tar.gz\`, then \`./SchoolRush/SchoolRush\` |
+          | Mac with Apple silicon (M1 or newer) | \`SchoolRush-mac-apple-silicon.zip\` | See below. |
+          | Mac with Intel | \`SchoolRush-mac-intel.zip\` | See below. |
+
+          On a Mac (macOS 12 or newer), open the zip and move \`SchoolRush.app\` to Applications. macOS blocks the first start because the game is not notarized by Apple. Open it once, then choose System Settings > Privacy & Security > Open Anyway. Or run \`xattr -dr com.apple.quarantine /Applications/SchoolRush.app\` in Terminal.
+          EOF
+          gh release view latest >/dev/null 2>&1 \
+            || gh release create latest --prerelease --title 'Latest build' --notes-file notes.md --target "$GITHUB_SHA"
+          gh release upload latest packages/* --clobber
+          gh release edit latest --prerelease --title 'Latest build for Windows, Ubuntu and Mac' --notes-file notes.md
+          # GitHub may refuse this when the commit changes a workflow. The downloads are already right by then.
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true --silent \
+            || echo "::warning::The latest tag still points at an older commit."

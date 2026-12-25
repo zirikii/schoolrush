@@ -114,6 +114,9 @@ public sealed class ContentBank : IDisposable
             var baseDir = AppContext.BaseDirectory;
             var candidate = Path.Combine(baseDir, "Content");
             if (Directory.Exists(candidate)) return candidate;
+            // In a macOS app the program is in Contents/MacOS and its files are in Contents/Resources.
+            var bundled = Path.Combine(baseDir, "..", "Resources", "Content");
+            if (Directory.Exists(bundled)) return Path.GetFullPath(bundled);
             var walk = new DirectoryInfo(baseDir);
             while (walk != null)
             {

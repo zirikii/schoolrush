@@ -64,11 +64,12 @@ public sealed class SchoolRushGame : Game
 
     private readonly CaptureDirector? _capture;
     private int _frame;
+    private SelfCheck? _selfCheck;
 
     public SchoolRushGame(LaunchOptions options)
     {
         _options = options;
-        _settings = GameSettings.Load();
+        _settings = options.SelfCheckDir == null ? GameSettings.Load() : new GameSettings();
         var capturing = options.CaptureDir != null || options.CaptureSlice2Dir != null || options.CaptureCombatDir != null || options.CaptureFinalDir != null;
         _graphics = new GraphicsDeviceManager(this) { SynchronizeWithVerticalRetrace = true };
         _display = new DisplayWindow(Window, _graphics, _settings, capturing
@@ -112,6 +113,11 @@ public sealed class SchoolRushGame : Game
         _customizer = new CustomizerScreen(GraphicsDevice, _art, _skin, _players);
         _overlay = new MinigameOverlay(_batch, _art, _skin, _customizer);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
+        if (_options.SelfCheckDir is { } folder)
+        {
+            Directory.CreateDirectory(folder);
+            _selfCheck = new SelfCheck(folder, Window, _display, _audio, _settings);
+        }
     }
 
     protected override void Update(GameTime gameTime)
@@ -145,6 +151,10 @@ public sealed class SchoolRushGame : Game
                 default:
                     throw new ArgumentOutOfRangeException(nameof(_capture.Mode), _capture.Mode, "Unhandled capture mode.");
             }
+        }
+        else if (_selfCheck != null)
+        {
+            if (_selfCheck.Update(dt)) Exit();
         }
         else if (_screen == Screen.Title)
         {
@@ -180,12 +190,13 @@ public sealed class SchoolRushGame : Game
             _frame++;
             _capture.MaybeSave(GraphicsDevice, _screen, _state, _menu);
         }
+        _selfCheck?.AfterDraw(GraphicsDevice);
         base.Draw(gameTime);
     }
 
     protected override void UnloadContent()
     {
-        if (_capture == null) _settings.Save();
+        if (_capture == null && _selfCheck == null) _settings.Save();
         _lan?.Dispose();
         _worldTarget?.Dispose();
         _enlargedWorld?.Dispose();
@@ -821,9 +832,10 @@ public sealed class SchoolRushGame : Game
     {
         var keys = Keyboard.GetState();
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
-        if (_fullscreenShortcut.Update(keys.IsKeyDown(Keys.F11), alt, keys.IsKeyDown(Keys.Enter)) && _capture == null) ToggleFullscreen();
+        var macChord = InputMap.MacFullScreenDown(keys);
+        if (_fullscreenShortcut.Update(keys.IsKeyDown(Keys.F11) || macChord, alt, keys.IsKeyDown(Keys.Enter)) && _capture == null) ToggleFullscreen();
         return new KeyboardState(keys.GetPressedKeys()
-            .Where(k => k != Keys.F11 && !(k == Keys.Enter && _fullscreenShortcut.HidesEnter)).ToArray());
+            .Where(k => k != Keys.F11 && !(k == Keys.F && macChord) && !(k == Keys.Enter && _fullscreenShortcut.HidesEnter)).ToArray());
     }
 
     private void SyncView()
@@ -859,7 +871,7 @@ public sealed class SchoolRushGame : Game
             ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz),
             DodgePressed: (inCombat && (Pressed(keys, Keys.Space) || (pad.Buttons.B == ButtonState.Pressed && _prevPad.Buttons.B == ButtonState.Released)))
                 || Pressed(keys, Keys.LeftShift),
-            Sneak: !inCombat && (keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
+            Sneak: !inCombat && (InputMap.SneakDown(keys) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
             LightAttackPressed: inCombat && (Pressed(keys, Keys.J) || leftClick || (pad.Buttons.X == ButtonState.Pressed && _prevPad.Buttons.X == ButtonState.Released)),
             HeavyAttackPressed: inCombat && (Pressed(keys, Keys.K) || rightClick || (pad.Buttons.Y == ButtonState.Pressed && _prevPad.Buttons.Y == ButtonState.Released)),
             BlockHeld: inCombat && (keys.IsKeyDown(Keys.L) || keys.IsKeyDown(Keys.Q) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
@@ -1511,14 +1523,7 @@ public sealed class SchoolRushGame : Game
         private void SaveOnce(GraphicsDevice device, string file)
         {
             if (!_saved.Add(file)) return;
-            var w = device.PresentationParameters.BackBufferWidth;
-            var h = device.PresentationParameters.BackBufferHeight;
-            var data = new Color[w * h];
-            device.GetBackBufferData(data);
-            using var tex = new Texture2D(device, w, h);
-            tex.SetData(data);
-            using var fs = File.Create(Path.Combine(_dir, file));
-            tex.SaveAsPng(fs, w, h);
+            Screenshot.Save(device, Path.Combine(_dir, file));
         }
     }
 }
