@@ -1,0 +1,586 @@
+{
+  "saveVersion": 3,
+  "campaignName": "Act 1: Willow Creek Boarding High",
+  "mode": "host",
+  "localPlayerId": 0,
+  "clock": {
+    "week": 2,
+    "dayOfWeek": "tue",
+    "dayNumber": 9,
+    "minuteOfDay": 900,
+    "hour": 15,
+    "minute": 0,
+    "isWeekend": false,
+    "isCurfew": false,
+    "isPassOut": false
+  },
+  "players": [
+    {
+      "playerId": 0,
+      "name": "Ace",
+      "spriteRow": 0,
+      "appearance": {
+        "skin": "Honey",
+        "hair": "ClassicSam",
+        "hairColor": "Espresso",
+        "eyes": "DarkBrown",
+        "uniform": "ClassicBlazer",
+        "uniformColor": "Navy",
+        "accentColor": "Crimson",
+        "bottoms": "Slacks",
+        "bottomsColor": "Charcoal",
+        "shoes": "CreamTrainers",
+        "accessory": "None",
+        "accessoryColor": "Crimson",
+        "backpack": "None",
+        "backpackColor": "Leather"
+      },
+      "zone": "classroomsHallway",
+      "worldX": 24.5,
+      "worldY": 11.6,
+      "facing": "s",
+      "walkPhase": 0,
+      "hp": 115,
+      "maxHp": 115,
+      "stamina": 110,
+      "maxStamina": 110,
+      "hotbarIndex": 0,
+      "equippedGadget": null,
+      "isConnected": true,
+      "portalCooldown": 0,
+      "isSneaking": false,
+      "isHidden": false
+    },
+    {
+      "playerId": 1,
+      "name": "Bee",
+      "spriteRow": 1,
+      "appearance": {
+        "skin": "Peach",
+        "hair": "Bob",
+        "hairColor": "Chestnut",
+        "eyes": "DarkBrown",
+        "uniform": "ClassicBlazer",
+        "uniformColor": "Navy",
+        "accentColor": "Crimson",
+        "bottoms": "Skirt",
+        "bottomsColor": "Navy",
+        "shoes": "BrownLoafers",
+        "accessory": "None",
+        "accessoryColor": "Crimson",
+        "backpack": "MessengerBag",
+        "backpackColor": "Leather"
+      },
+      "zone": "courtyard",
+      "worldX": 1.4,
+      "worldY": 7.6,
+      "facing": "s",
+      "walkPhase": 0,
+      "hp": 115,
+      "maxHp": 115,
+      "stamina": 110,
+      "maxStamina": 110,
+      "hotbarIndex": 0,
+      "equippedGadget": null,
+      "isConnected": true,
+      "portalCooldown": 0,
+      "isSneaking": false,
+      "isHidden": false
+    }
+  ],
+  "sidekick": {
+    "npcId": "danny",
+    "recruited": false,
+    "following": false,
+    "zone": "classroomsHallway",
+    "worldX": 10.2,
+    "worldY": 8.2,
+    "facing": "s",
+    "walkPhase": 0,
+    "via": null
+  },
+  "npcs": [
+    {
+      "id": "uncleLou",
+      "name": "Uncle Lou",
+      "role": "Handler / Janitor",
+      "spriteRow": 2,
+      "zone": "courtyard",
+      "worldX": 10.2,
+      "worldY": 4.2,
+      "facing": "s",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 0,
+      "friendshipPoints": 0
+    },
+    {
+      "id": "msMercer",
+      "name": "Ms. Mercer",
+      "role": "Homeroom Teacher",
+      "spriteRow": 3,
+      "zone": "classroomsHallway",
+      "worldX": 6,
+      "worldY": 3.6,
+      "facing": "s",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 0,
+      "friendshipPoints": 0
+    },
+    {
+      "id": "danny",
+      "name": "Danny Okafor",
+      "role": "Photo Club / Sidekick",
+      "spriteRow": 4,
+      "zone": "courtyard",
+      "worldX": 8.5,
+      "worldY": 6.5,
+      "facing": "e",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 0,
+      "friendshipPoints": 0
+    },
+    {
+      "id": "rocco",
+      "name": "Rocco Kowalski",
+      "role": "Varsity Bully",
+      "spriteRow": 5,
+      "zone": "rooftop",
+      "worldX": 11,
+      "worldY": 5.6,
+      "facing": "s",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 0,
+      "friendshipPoints": 0
+    },
+    {
+      "id": "mrPembrook",
+      "name": "Mr. Pembrook",
+      "role": "Dorm Warden",
+      "spriteRow": 6,
+      "zone": "classroomsHallway",
+      "worldX": 7.2,
+      "worldY": 12.2,
+      "facing": "s",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 0,
+      "friendshipPoints": 0
+    },
+    {
+      "id": "tessa",
+      "name": "Tessa Nguyen",
+      "role": "Supply Exchange",
+      "spriteRow": 7,
+      "zone": "courtyard",
+      "worldX": 5.6,
+      "worldY": 4.6,
+      "facing": "s",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 0,
+      "friendshipPoints": 0
+    },
+    {
+      "id": "nadia",
+      "name": "Nadia Al-Mansoor",
+      "role": "Music \u0026 Fair Lead",
+      "spriteRow": 8,
+      "zone": "courtyard",
+      "worldX": 15.4,
+      "worldY": 11.4,
+      "facing": "w",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 4,
+      "friendshipPoints": 0
+    },
+    {
+      "id": "viperCrane",
+      "name": "Viper Crane",
+      "role": "Red Chalk Boss",
+      "spriteRow": 9,
+      "zone": "courtyard",
+      "worldX": 18.2,
+      "worldY": 12.2,
+      "facing": "w",
+      "seated": false,
+      "walkPhase": 0,
+      "walkSeconds": 0,
+      "talkedToday": false,
+      "friendshipHearts": 0,
+      "friendshipPoints": 0
+    }
+  ],
+  "passersby": [],
+  "skills": {
+    "academics": {
+      "level": 1,
+      "xp": 0,
+      "xpToNext": 40,
+      "progressRatio": 0
+    },
+    "combat": {
+      "level": 2,
+      "xp": 50,
+      "xpToNext": 75,
+      "progressRatio": 0.6666667
+    },
+    "stealth": {
+      "level": 1,
+      "xp": 0,
+      "xpToNext": 40,
+      "progressRatio": 0
+    },
+    "investigation": {
+      "level": 1,
+      "xp": 0,
+      "xpToNext": 40,
+      "progressRatio": 0
+    },
+    "charm": {
+      "level": 1,
+      "xp": 0,
+      "xpToNext": 40,
+      "progressRatio": 0
+    }
+  },
+  "suspicion": 31.5,
+  "coverBlownCount": 0,
+  "passOutCount": 0,
+  "janitorAlibiUsedToday": false,
+  "curfewWarnedToday": false,
+  "money": 275,
+  "caseBoard": {
+    "clues": [],
+    "milestones": [
+      {
+        "id": "transferArrival",
+        "order": 1,
+        "title": "New Kid on Campus",
+        "objectiveText": "Inspect your Dorm Clue Corkboard or step out into the Classrooms Hallway.",
+        "targetZone": "dormRoom",
+        "requiredPrevious": null,
+        "requiredClues": [],
+        "requiredSkills": {},
+        "completed": true,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "handlerBriefing",
+        "order": 2,
+        "title": "Mop Bucket Briefing",
+        "objectiveText": "Find your handler Uncle Lou by the Janitor Closet in Classrooms Hallway.",
+        "targetZone": "classroomsHallway",
+        "requiredPrevious": "transferArrival",
+        "requiredClues": [],
+        "requiredSkills": {},
+        "completed": true,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "caughtCheating",
+        "order": 3,
+        "title": "Red Pen Radar",
+        "objectiveText": "Report to Homeroom 2B and talk to Ms. Evelyn Mercer. Bring a pencil.",
+        "targetZone": "classroomsHallway",
+        "requiredPrevious": "handlerBriefing",
+        "requiredClues": [
+          "badge_stolen"
+        ],
+        "requiredSkills": {},
+        "completed": true,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "coverForSidekick",
+        "order": 4,
+        "title": "Take the Heat",
+        "objectiveText": "Ask Danny Okafor, at his desk in Homeroom 2B, about that crib sheet.",
+        "targetZone": "classroomsHallway",
+        "requiredPrevious": "caughtCheating",
+        "requiredClues": [
+          "mercer_probation"
+        ],
+        "requiredSkills": {},
+        "completed": true,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "earlyBullyBeatdown",
+        "order": 5,
+        "title": "Courtyard Ambush",
+        "objectiveText": "Follow Danny\u0027s locker tip into the Courtyard and confront Rocco Kowalski.",
+        "targetZone": "courtyard",
+        "requiredPrevious": "coverForSidekick",
+        "requiredClues": [
+          "locker_whisper"
+        ],
+        "requiredSkills": {},
+        "completed": true,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "trainAndLevelUp",
+        "order": 6,
+        "title": "Training Montage",
+        "objectiveText": "Spend three afternoons training with friends, then find out where Rocco goes at night.",
+        "targetZone": "dormRoom",
+        "requiredPrevious": "earlyBullyBeatdown",
+        "requiredClues": [
+          "rocco_turf"
+        ],
+        "requiredSkills": {
+          "combat": 2
+        },
+        "completed": true,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "rooftopShowdown",
+        "order": 7,
+        "title": "Showdown on the Roof",
+        "objectiveText": "Head to the Rooftop sparring mat and challenge Rocco to a fair rematch.",
+        "targetZone": "rooftop",
+        "requiredPrevious": "trainAndLevelUp",
+        "requiredClues": [],
+        "requiredSkills": {
+          "combat": 2
+        },
+        "completed": false,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "gangLeaderLead",
+        "order": 8,
+        "title": "Inside the Red Chalk Shed",
+        "objectiveText": "Find out who Viper is, then get into the shed behind the Courtyard hedge.",
+        "targetZone": "gangHangout",
+        "requiredPrevious": "rooftopShowdown",
+        "requiredClues": [
+          "viper_shed"
+        ],
+        "requiredSkills": {},
+        "completed": false,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      },
+      {
+        "id": "schoolFairFinale",
+        "order": 9,
+        "title": "Chaos at the School Fair",
+        "objectiveText": "Go to the School Fair with everybody you know, and get the badge back.",
+        "targetZone": "courtyard",
+        "requiredPrevious": "gangLeaderLead",
+        "requiredClues": [
+          "fair_maze_map"
+        ],
+        "requiredSkills": {},
+        "completed": false,
+        "completedDay": null,
+        "completedByPlayers": [],
+        "tagTeamBonus": false
+      }
+    ],
+    "incidentLog": [],
+    "objectiveCredits": [],
+    "pinnedMilestoneId": "transferArrival",
+    "combatReady": false
+  },
+  "worldFlags": [],
+  "sceneDays": {},
+  "inventory": [
+    {
+      "itemId": "detective_notebook",
+      "label": "Disguised Notebook",
+      "description": "Looks like algebra homework; holds Act 1 case notes.",
+      "quantity": 1,
+      "isContraband": false
+    },
+    {
+      "itemId": "precinct_snack",
+      "label": "Precinct Granola Bar",
+      "description": "Restores stamina during long training stretches.",
+      "quantity": 2,
+      "isContraband": false
+    },
+    {
+      "itemId": "willow_tea",
+      "label": "Willow Tea",
+      "description": "Warm.",
+      "quantity": 2,
+      "isContraband": false
+    }
+  ],
+  "dormDecor": [
+    {
+      "id": "starter_bed",
+      "kind": "bed",
+      "tileX": 2,
+      "tileY": 2,
+      "facing": "s"
+    },
+    {
+      "id": "starter_desk",
+      "kind": "studyDesk",
+      "tileX": 5,
+      "tileY": 2,
+      "facing": "s"
+    },
+    {
+      "id": "starter_corkboard",
+      "kind": "clueCorkboard",
+      "tileX": 8,
+      "tileY": 1,
+      "facing": "s"
+    },
+    {
+      "id": "starter_wardrobe",
+      "kind": "wardrobe",
+      "tileX": 11,
+      "tileY": 2,
+      "facing": "s"
+    },
+    {
+      "id": "starter_bag",
+      "kind": "punchingBag",
+      "tileX": 2,
+      "tileY": 8,
+      "facing": "s"
+    },
+    {
+      "id": "starter_stash",
+      "kind": "secretStash",
+      "tileX": 2,
+      "tileY": 4,
+      "facing": "s"
+    },
+    {
+      "id": "starter_poster",
+      "kind": "dormPoster",
+      "tileX": 13,
+      "tileY": 1,
+      "facing": "s"
+    }
+  ],
+  "dorm": {
+    "corkboardDisguised": false,
+    "secretStashHidden": true,
+    "studyDeskTier": 1,
+    "punchingBagTier": 1,
+    "lastInspectionDay": 0,
+    "inspectionsPassed": 0,
+    "inspectionsFailed": 0,
+    "ownedDecorIds": [
+      "poster_band"
+    ],
+    "lastInspection": null
+  },
+  "curfewPatrol": {
+    "active": false,
+    "zone": "classroomsHallway",
+    "worldX": 3.5,
+    "worldY": 11.5,
+    "facingAngleRad": 0,
+    "waypointIndex": 0,
+    "pauseTimer": 0,
+    "coneRange": 4.8,
+    "coneHalfAngleRad": 0.48,
+    "alertLevel": 0,
+    "caughtCount": 0,
+    "slipsPastCount": 0,
+    "slippedPlayerIdsTonight": [],
+    "excusedSeconds": {}
+  },
+  "schoolLife": {
+    "knowledge": 0,
+    "classAttendedToday": false,
+    "clubAttendedToday": false,
+    "oddJobDoneToday": false,
+    "quizzesPassed": 0,
+    "quizzesFailed": 0,
+    "termExamsPassed": 0,
+    "termExamsFailed": 0,
+    "martialArtsStatUps": 0,
+    "lastGrade": "A",
+    "giftedToday": []
+  },
+  "clubsJoined": [],
+  "examsPassed": 0,
+  "activeEncounterId": null,
+  "combat": null,
+  "scene": null,
+  "act1Victory": null,
+  "toastMessage": "Day 1 at Willow Creek! Check your Corkboard or explore.",
+  "toastTimer": 5,
+  "zoneTransitionCounter": 0,
+  "callouts": [],
+  "localPlayer": {
+    "playerId": 0,
+    "name": "Ace",
+    "spriteRow": 0,
+    "appearance": {
+      "skin": "Honey",
+      "hair": "ClassicSam",
+      "hairColor": "Espresso",
+      "eyes": "DarkBrown",
+      "uniform": "ClassicBlazer",
+      "uniformColor": "Navy",
+      "accentColor": "Crimson",
+      "bottoms": "Slacks",
+      "bottomsColor": "Charcoal",
+      "shoes": "CreamTrainers",
+      "accessory": "None",
+      "accessoryColor": "Crimson",
+      "backpack": "None",
+      "backpackColor": "Leather"
+    },
+    "zone": "classroomsHallway",
+    "worldX": 24.5,
+    "worldY": 11.6,
+    "facing": "s",
+    "walkPhase": 0,
+    "hp": 115,
+    "maxHp": 115,
+    "stamina": 110,
+    "maxStamina": 110,
+    "hotbarIndex": 0,
+    "equippedGadget": null,
+    "isConnected": true,
+    "portalCooldown": 0,
+    "isSneaking": false,
+    "isHidden": false
+  }
+}

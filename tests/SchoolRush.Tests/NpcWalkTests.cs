@@ -33,7 +33,7 @@ public class NpcWalkTests
     public void NobodyAppearsVanishesOrJumpsWhileAPlayerIsLooking()
     {
         var walks = 0;
-        foreach (var watched in new[] { ZoneId.ClassroomsHallway, ZoneId.Courtyard, ZoneId.Rooftop })
+        foreach (var watched in new[] { ZoneId.ClassroomsHallway, ZoneId.Courtyard, ZoneId.Rooftop, ZoneId.MusicRoom })
         foreach (var stepsDone in new[] { 0, 5, 7, Story.Length - 1 })
         for (var hour = 8; hour < 22; hour++)
         {

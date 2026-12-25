@@ -20,6 +20,8 @@ public class PropCatalogTests
         PropSheet.Act1Props => "act1-props.png",
         PropSheet.Act1Facings => "act1-prop-facings.png",
         PropSheet.Act1Fixtures => "act1-fixtures.png",
+        PropSheet.Garden => "act1-garden.png",
+        PropSheet.Music => "act1-music.png",
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 
@@ -85,8 +87,8 @@ public class PropCatalogTests
         foreach (var (prop, facing, view) in AllViews())
         {
             if (view.Solids.Count != 1 || view.Parts.Count != 1) continue;
-            // Parts that hang over open ground aren't solid: the willow's leaves and the dunk tank's target.
-            if (prop.Kind is PropKind.WillowTree or PropKind.DunkTank) continue;
+            // Parts that hang over open ground aren't solid: the willow's leaves, the dunk tank's target and the scarecrow's coat.
+            if (prop.Kind is PropKind.WillowTree or PropKind.DunkTank or PropKind.Scarecrow) continue;
             var sprite = view.Parts[0].Sprite;
             var columns = OpaqueColumns(sprite, sprite.H * 3 / 4, sprite.H).ToList();
             var artWidth = columns.Max() - columns.Min() + 1;

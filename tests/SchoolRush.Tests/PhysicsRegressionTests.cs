@@ -398,12 +398,12 @@ public class PhysicsRegressionTests
             state.Clock.MinuteOfDay = hour * 60;
             RpgSimulation.RefreshNpcSchedules(state);
             var p = state.GetPlayer(0);
-            foreach (var zoneId in new[] { ZoneId.DormRoom, ZoneId.ClassroomsHallway, ZoneId.Courtyard, ZoneId.Rooftop, ZoneId.GangHangout })
+            foreach (var zoneId in WillowCreekWorld.AllZones)
             {
                 var zone = WillowCreekWorld.GetZone(zoneId);
                 var colliders = ZoneCollision.GetColliders(zone, state);
                 p.Zone = zoneId;
-                foreach (var prop in zone.Props.Where(x => x.Interactive))
+                foreach (var prop in PropLayout.For(zone, state).Where(x => x.Interactive))
                 {
                     var found = false;
                     for (var dy = -2f; dy <= 2f && !found; dy += 0.25f)

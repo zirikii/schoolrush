@@ -11,6 +11,9 @@
     <ProjectReference Include="..\..\vendor\xunit\Xunit.Assert\Xunit.Assert.csproj" />
     <ProjectReference Include="..\..\vendor\xunit\Xunit.Core\Xunit.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <Target Name="VSTest" DependsOnTargets="Build">
     <Exec Command="dotnet exec &quot;$(TargetPath)&quot;" />
   </Target>
