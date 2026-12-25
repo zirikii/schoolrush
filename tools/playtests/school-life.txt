@@ -1,0 +1,43 @@
+# Shows the School Garden, the Music Room and the "School life" page of the F9 menu.
+# Record it with: tools/record-playtest.sh tools/playtests/school-life.txt school-life.mp4
+
+wait 1
+say The School life page of the F9 menu has the garden, the animals, the band, the grades and the campus upgrades.
+press F9
+click chapter:1
+wait 0.5
+click jump:1.2.1
+wait 1
+press F9
+click tab:Cozy
+wait 1.5
+say Fill the can, tidy up the grades, and build the third garden bed.
+click more:Watering can
+click more:Music
+click more:Music
+click more:Garden beds
+wait 1.5
+say The buttons at the bottom go straight to any map.
+click go:SchoolGarden
+wait 1.5
+hold A 3.1
+hold W 1.8
+press Space
+wait 3
+press Space
+press Space
+wait 0.5
+press F9
+click go:MusicRoom
+wait 1
+hold D 0.7
+wait 1
+say Both places are on the Campus Map.
+press E
+press Right
+press Right
+press Right
+wait 3
+press Escape
+wait 0.5
+say

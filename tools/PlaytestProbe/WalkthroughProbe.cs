@@ -20,6 +20,7 @@ internal sealed class WalkthroughProbe : Game
     private const int FilmHeight = HudLayout.DesignHeight + StripHeight;
 
     private readonly string _file;
+    private readonly bool _cozyOnly;
     private readonly GameSettings _settings = new();
     private readonly byte[] _pixels = new byte[HudLayout.DesignWidth * FilmHeight * 4];
     private SpriteBatch _batch = null!;
@@ -43,9 +44,10 @@ internal sealed class WalkthroughProbe : Game
     private int _frames;
     private int _ticks;
 
-    public WalkthroughProbe(string file)
+    /// <param name="cozyOnly">Films only the walk from the dorm to the Music Room and the School Garden and back.</param>
+    public WalkthroughProbe(string file, bool cozyOnly = false)
     {
-        _file = file;
+        (_file, _cozyOnly) = (file, cozyOnly);
         _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 320, PreferredBackBufferHeight = 240, GraphicsProfile = GraphicsProfile.HiDef };
     }
 
@@ -67,6 +69,16 @@ internal sealed class WalkthroughProbe : Game
     {
         foreach (var scene in Enum.GetValues<SceneId>()) _settings.SeenScenes.Add(scene);
         StartEncoder();
+        if (_cozyOnly) CozyPlaces();
+        else EveryMap();
+        _encoder.StandardInput.Close();
+        _encoder.WaitForExit();
+        Console.WriteLine($"{_file}: {_frames / (float)FramesPerSecond:0.0} seconds");
+        Exit();
+    }
+
+    private void EveryMap()
+    {
         Dorm();
         SchoolMorning();
         ClassIsOver();
@@ -77,10 +89,7 @@ internal sealed class WalkthroughProbe : Game
         Fair();
         CivicDay();
         AfterCurfew();
-        _encoder.StandardInput.Close();
-        _encoder.WaitForExit();
-        Console.WriteLine($"{_file}: {_frames / (float)FramesPerSecond:0.0} seconds");
-        Exit();
+        CozyPlaces();
     }
 
     private void Dorm()
@@ -130,8 +139,134 @@ internal sealed class WalkthroughProbe : Game
         Go(20.5f, 6.5f);
         Go(23.2f, 7.4f);
         Hold(0.6f, right: true);
-        Go(24.4f, 11.6f);
+        Go(23.4f, 9.6f);
         Hold(0.6f, up: true);
+        Say("Hallway: into the Music Room, and straight back out");
+        Leave(ZoneId.MusicRoom);
+        Leave(ZoneId.ClassroomsHallway);
+    }
+
+    private void MusicRoom()
+    {
+        Say("Music Room: the instrument cases, the ribbon shelf and the board");
+        Go(2.4f, 3.5f);
+        Hold(0.6f, up: true);
+        Go(6.0f, 2.6f);
+        Hold(0.4f, up: true);
+        Say("Music Room: up onto the stage, and round the microphone");
+        Go(9.0f, 3.4f);
+        Go(12.2f, 3.6f);
+        Hold(0.7f, right: true);
+        Go(13.5f, 3.2f);
+        Hold(0.6f, down: true);
+        Go(16.4f, 3.3f);
+        Hold(0.5f, up: true);
+        Say("Music Room: down the aisle, along a row, and into a chair from both sides");
+        Go(13.0f, 6.0f);
+        Go(13.0f, 8.0f);
+        Hold(0.5f, right: true);
+        Go(10.5f, 8.0f);
+        Hold(0.5f, down: true);
+        Hold(0.5f, up: true);
+        Go(13.0f, 9.7f);
+        Go(13.0f, 11.3f);
+        Say("Music Room: the practice rug, the stool and the guitar");
+        Go(7.4f, 10.2f);
+        Hold(0.6f, left: true);
+        Go(5.5f, 9.2f);
+        Hold(0.5f, left: true);
+        Go(3.2f, 9.8f);
+        Hold(0.5f, right: true);
+        Say("Music Room: back out to the hallway");
+        Leave(ZoneId.ClassroomsHallway);
+    }
+
+    private void SchoolGarden()
+    {
+        Say("School Garden: up the path to the tools under the wall");
+        Go(12.0f, 7.8f);
+        Go(11.0f, 5.4f);
+        Go(10.0f, 3.0f);
+        Hold(0.5f, up: true);
+        Go(11.5f, 2.6f);
+        Hold(0.5f, right: true);
+        Go(13.4f, 2.0f);
+        Hold(0.4f, up: true);
+        Say("School Garden: over the ground staked out for a third bed");
+        Go(6.6f, 5.0f);
+        Go(2.4f, 4.6f);
+        Say("School Garden: round the beds, and into them from each side");
+        Go(7.0f, 9.6f);
+        Hold(0.5f, left: true);
+        Hold(0.7f, right: true);
+        Go(4.5f, 12.2f);
+        Hold(0.5f, up: true);
+        Go(9.5f, 12.0f);
+        Hold(0.5f, down: true);
+        Go(8.4f, 13.5f);
+        Hold(0.5f, right: true);
+        Go(12.2f, 11.2f);
+        Hold(0.6f, right: true);
+        Say("School Garden: up against the pen's fence, then in through its gate");
+        Go(12.2f, 8.4f);
+        Go(18.6f, 8.6f);
+        Hold(0.6f, down: true);
+        Go(16.0f, 8.6f);
+        Go(16.0f, 10.8f);
+        Hold(0.5f, left: true);
+        Go(18.0f, 11.2f);
+        Hold(0.5f, up: true);
+        Go(19.5f, 11.0f);
+        Hold(0.5f, up: true);
+        Go(20.7f, 11.9f);
+        Hold(0.5f, up: true);
+        Say("School Garden: behind the hutch, then in front of it");
+        Go(21.6f, 12.3f);
+        Hold(0.5f, down: true);
+        Go(21.6f, 13.9f);
+        Hold(0.5f, up: true);
+        Go(15.0f, 13.6f);
+        Hold(0.5f, left: true);
+        Say("School Garden: out again, behind the willow, and to the bench");
+        Go(16.0f, 10.4f);
+        Go(16.0f, 7.8f);
+        Go(16.4f, 5.2f);
+        Hold(0.5f, up: true);
+        Go(19.0f, 3.4f);
+        Go(21.0f, 3.2f);
+        Hold(0.5f, down: true);
+        Go(21.0f, 6.0f);
+        Say("School Garden: back through the gate");
+        Leave(ZoneId.Courtyard);
+    }
+
+    /// <summary>From the dorm to the Music Room and the garden and home again, all in one walk.</summary>
+    private void CozyPlaces()
+    {
+        Begin(ZoneId.DormRoom, 7.5f, 9.0f, hour: 18);
+        Say("Dorm 204, 18:00: out to the hallway");
+        Leave(ZoneId.ClassroomsHallway);
+        Say("Hallway: along to the Music Room, where Nadia is after class");
+        Go(8.0f, 11.6f);
+        Go(18.0f, 11.4f);
+        Leave(ZoneId.MusicRoom);
+        MusicRoom();
+        Say("Hallway: out through the courtyard doors");
+        Leave(ZoneId.Courtyard);
+        CaseBoard.GetMilestone(_state.CaseBoard, MilestoneId.CaughtCheating)!.Completed = true;
+        _state.Clock.DayOfWeek = DayOfWeekId.Sat;
+        At(hour: 10);
+        Say("Courtyard, Saturday 10:00: past everybody to the garden gate in the west hedge");
+        Go(11.0f, 5.8f);
+        Go(5.0f, 7.8f);
+        Go(2.6f, 7.4f);
+        Hold(0.4f, up: true);
+        Leave(ZoneId.SchoolGarden);
+        SchoolGarden();
+        Say("Courtyard, hallway, and home");
+        Leave(ZoneId.ClassroomsHallway);
+        Leave(ZoneId.DormRoom);
+        Pause(0.8f);
     }
 
     private void ClassIsOver()

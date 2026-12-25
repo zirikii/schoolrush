@@ -31,6 +31,35 @@ public static class StateDials
         ])
     ];
 
+    /// <summary>The garden, the pen, the band, the grades and the campus.</summary>
+    public static readonly IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> CozyGroups =
+    [
+        ("Garden and animals",
+        [
+            new("Planted squares", s => $"{s.Garden.Plots.Count(p => p.Crop != null)} of {s.Garden.Plots.Count}", TurnPlanted),
+            new("Days grown", s => string.Join(' ', s.Garden.Plots.Where(p => p.Crop != null).Select(p => p.DaysGrown).DefaultIfEmpty()), TurnGrowth),
+            new("Watering can", s => $"{s.Garden.WateringCan} / {GardenSystem.FullCan}", (s, by) => s.Garden.WateringCan = Math.Clamp(s.Garden.WateringCan + by, 0, GardenSystem.FullCan)),
+            new("Animal hearts", s => $"{AnimalSystem.Hearts(s.Animals.Animals[0])} each", TurnHearts),
+            new("Hay trough", s => s.Animals.TroughFilled ? "Full" : "Empty", (s, by) => s.Animals.TroughFilled = by > 0),
+            new("Eggs waiting", s => $"{s.Animals.EggsWaiting}", (s, by) => s.Animals.EggsWaiting = Math.Max(0, s.Animals.EggsWaiting + by)),
+            new("Clover waiting", s => $"{s.Animals.CloverWaiting}", (s, by) => s.Animals.CloverWaiting = Math.Max(0, s.Animals.CloverWaiting + by))
+        ]),
+        ("Music and grades",
+        [
+            new("Music rank", s => $"{MusicSystem.Label(MusicSystem.RankOf(s))}, {s.Music.RankPoints}", (s, by) => s.Music.RankPoints = Math.Max(0, s.Music.RankPoints + by * 20)),
+            new("Recital readiness", s => $"{s.Music.Readiness:0} / 100", (s, by) => s.Music.Readiness = Math.Clamp(s.Music.Readiness + by * 10f, 0f, 100f)),
+            new("Practiced today", s => s.Music.PracticedToday ? "Yes" : "No", (s, by) => s.Music.PracticedToday = by > 0),
+            .. Enum.GetValues<SubjectId>().Select(subject => new StateDial(subject.ToString(),
+                s => $"{AcademicRecordSystem.ScoreOf(s, subject):0} {AcademicRecordSystem.LetterFor(AcademicRecordSystem.ScoreOf(s, subject))}, GPA {AcademicRecordSystem.Gpa(s):0.0}",
+                (s, by) => AcademicRecordSystem.AddCredit(s, subject, by * 5f)))
+        ]),
+        ("Campus upgrades",
+        [
+            .. Enum.GetValues<CampusUpgradeKind>().Select(kind => new StateDial(Name(kind), s => $"Tier {CampusUpgrades.TierOf(s, kind)} of {CampusUpgrades.TopTier(kind)}", (s, by) => CampusUpgrades.SetTier(s, kind, CampusUpgrades.TierOf(s, kind) + by))),
+            new("Harvests donated", s => $"{s.Campus.HarvestsDonated}", (s, by) => s.Campus.HarvestsDonated = Math.Max(0, s.Campus.HarvestsDonated + by))
+        ])
+    ];
+
     public static void SetTime(GameState state, float minute)
     {
         state.Clock.MinuteOfDay = Math.Clamp(minute, EarliestMinute, LatestMinute);
@@ -48,6 +77,15 @@ public static class StateDials
         NpcId.Nadia => "Nadia",
         NpcId.ViperCrane => "Victor",
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
+    private static string Name(CampusUpgradeKind kind) => kind switch
+    {
+        CampusUpgradeKind.GardenBeds => "Garden beds",
+        CampusUpgradeKind.AnimalPen => "Animal pen",
+        CampusUpgradeKind.MusicRoom => "Music Room",
+        CampusUpgradeKind.HallwayPlanters => "Hallway planters",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
     private static int Hearts(GameState state, NpcId id) => state.Npcs.First(n => n.Id == id).FriendshipHearts;
@@ -72,6 +110,25 @@ public static class StateDials
         // Dated yesterday, so it does not count as today's one session.
         if (by > 0) state.SceneDays.TryAdd(scene, state.Clock.DayNumber - 1);
         else state.SceneDays.Remove(scene);
+    }
+
+    /// <summary>Plants the next bare square with the next kind of crop, or clears the last one planted.</summary>
+    private static void TurnPlanted(GameState state, int by)
+    {
+        var plots = state.Garden.Plots;
+        if (by > 0 && plots.FindIndex(p => p.Crop == null) is >= 0 and var bare) (plots[bare].Crop, plots[bare].DaysGrown) = (GardenSystem.Crops[bare % GardenSystem.Crops.Count].Kind, 0);
+        else if (by < 0 && plots.FindLastIndex(p => p.Crop != null) is >= 0 and var last) plots[last] = new GardenPlot();
+    }
+
+    private static void TurnGrowth(GameState state, int by)
+    {
+        foreach (var plot in state.Garden.Plots)
+            if (plot.Crop is { } crop) plot.DaysGrown = Math.Clamp(plot.DaysGrown + by, 0, GardenSystem.Spec(crop).Days);
+    }
+
+    private static void TurnHearts(GameState state, int by)
+    {
+        foreach (var animal in state.Animals.Animals) animal.Happiness = Math.Clamp(animal.Happiness + by * AnimalSystem.HappinessPerHeart, 0, AnimalSystem.MaxHappiness);
     }
 
     private static void TurnFriendship(GameState state, NpcId id, int by)

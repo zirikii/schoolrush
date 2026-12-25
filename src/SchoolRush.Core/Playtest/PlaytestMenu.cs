@@ -1,6 +1,6 @@
 namespace SchoolRush.Core;
 
-public enum PlaytestTab { Jump, Story, Stats, Assists }
+public enum PlaytestTab { Jump, Story, Stats, Cozy, Assists }
 
 /// <summary>Something to click. One without a <paramref name="Click"/> is shown greyed out.</summary>
 public sealed record MenuControl(string Name, UiRect Area, string Label, bool On, Action? Click)
@@ -80,6 +80,7 @@ public sealed class PlaytestMenu
             case PlaytestTab.Jump: BuildJump(page, state); break;
             case PlaytestTab.Story: BuildStory(page, state); break;
             case PlaytestTab.Stats: BuildStats(page, state); break;
+            case PlaytestTab.Cozy: BuildCozy(page, state); break;
             case PlaytestTab.Assists: BuildAssists(page, state); break;
             default: throw new ArgumentOutOfRangeException(nameof(Tab), Tab, null);
         }
@@ -93,6 +94,7 @@ public sealed class PlaytestMenu
         PlaytestTab.Jump => "Jump to",
         PlaytestTab.Story => "Story flags",
         PlaytestTab.Stats => "Day and stats",
+        PlaytestTab.Cozy => "School life",
         PlaytestTab.Assists => "Assists",
         _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
     };
@@ -157,10 +159,41 @@ public sealed class PlaytestMenu
     private static void BuildStats(PageBuilder page, GameState? state)
     {
         const int width = 480;
-        const int step = width + 16;
-        for (var column = 0; column < StateDials.Groups.Count; column++)
+        BuildDials(page, state, StateDials.Groups);
+        var row = Body.Y + 540;
+        page.Card(new(Body.X, row, width * 2 + 16, 66));
+        page.Text(Body.X + 16, row + 26, "Set the time", MenuTextTone.Body);
+        for (var i = 0; i < Times.Length; i++)
         {
-            var (title, dials) = StateDials.Groups[column];
+            var (label, minute) = Times[i];
+            page.Control($"time:{minute / 60:00}", new(Body.X + 184 + i * 194, row + 15, 184, 36), label, false, state == null ? null : () => StateDials.SetTime(state, minute));
+        }
+    }
+
+    private void BuildCozy(PageBuilder page, GameState? state)
+    {
+        BuildDials(page, state, StateDials.CozyGroups);
+        var card = Body with { Y = Body.Y + 540, H = 112 };
+        page.Card(card);
+        page.Text(card.X + 16, card.Y + 16, "Go straight to", MenuTextTone.Heading);
+        for (var i = 0; i < CampusPlaces.Zones.Count; i++)
+        {
+            var zone = CampusPlaces.Zones[i];
+            page.Control($"go:{zone}", new(card.X + 16 + i * 242, card.Y + 54, 232, 42), WillowCreekWorld.GetZone(zone).DisplayName, state?.LocalPlayer.Zone == zone, state == null || !CampusPlaces.CanGo(state) ? null : () =>
+            {
+                CampusPlaces.Go(state, zone);
+                Open = false;
+            });
+        }
+    }
+
+    private static void BuildDials(PageBuilder page, GameState? state, IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> groups)
+    {
+        const int width = 480;
+        const int step = width + 16;
+        for (var column = 0; column < groups.Count; column++)
+        {
+            var (title, dials) = groups[column];
             var x = Body.X + column * step;
             page.Card(new(x, Body.Y, width, 48 + dials.Count * 46 + 10));
             page.Text(x + 16, Body.Y + 16, title, MenuTextTone.Heading);
@@ -173,14 +206,6 @@ public sealed class PlaytestMenu
                 page.Control($"less:{dial.Label}", new(x + width - 104, y, 42, 38), "-", false, state == null ? null : () => dial.Turn(state, -1));
                 page.Control($"more:{dial.Label}", new(x + width - 56, y, 42, 38), "+", false, state == null ? null : () => dial.Turn(state, 1));
             }
-        }
-        var row = Body.Y + 540;
-        page.Card(new(Body.X, row, width * 2 + 16, 66));
-        page.Text(Body.X + 16, row + 26, "Set the time", MenuTextTone.Body);
-        for (var i = 0; i < Times.Length; i++)
-        {
-            var (label, minute) = Times[i];
-            page.Control($"time:{minute / 60:00}", new(Body.X + 184 + i * 194, row + 15, 184, 36), label, false, state == null ? null : () => StateDials.SetTime(state, minute));
         }
     }
 
