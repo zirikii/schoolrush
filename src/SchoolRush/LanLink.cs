@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using SchoolRush.Core;
@@ -24,6 +25,8 @@ public sealed class LanLink : IDisposable
     private CancellationTokenSource? _cts;
     public bool Connected { get; private set; }
     public string Status { get; private set; } = "Idle";
+    /// <summary>Where the guest heard the host's beacon from, or null if it never did.</summary>
+    public IPAddress? BeaconFrom { get; private set; }
 
     public LanLink(bool host, string code)
     {
@@ -76,8 +79,11 @@ public sealed class LanLink : IDisposable
             var accept = _listener.AcceptTcpClientAsync(token).AsTask();
             while (!token.IsCancellationRequested && !accept.IsCompleted)
             {
-                try { await _udp.SendAsync(beacon, beacon.Length, new IPEndPoint(IPAddress.Broadcast, Protocol.DiscoveryPort)); }
-                catch (SocketException) { /* LAN broadcast may be blocked; join by localhost still works */ }
+                foreach (var address in BeaconAddresses())
+                {
+                    try { await _udp.SendAsync(beacon, beacon.Length, new IPEndPoint(address, Protocol.DiscoveryPort)); }
+                    catch (SocketException) { /* This network refuses broadcasts; another may not. */ }
+                }
                 await Task.Delay(400, token);
             }
             _client = await accept;
@@ -88,6 +94,30 @@ public sealed class LanLink : IDisposable
         {
             Status = "Host error: " + ex.Message;
         }
+    }
+
+    /// <summary>
+    /// The general broadcast address leaves through one network only, which on a computer with several (Wi-Fi, a
+    /// cable, a VPN, a virtual machine) may be the wrong one. So each network is called by its own address too.
+    /// This computer comes last, for two copies of the game on one machine.
+    /// </summary>
+    private static List<IPAddress> BeaconAddresses()
+    {
+        List<IPAddress> addresses = [IPAddress.Broadcast];
+        try
+        {
+            addresses.AddRange(NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
+                .Select(a => Protocol.BroadcastAddress(a.Address, a.IPv4Mask)));
+        }
+        catch (NetworkInformationException)
+        {
+            // The general address is still there.
+        }
+        addresses.Add(IPAddress.Loopback);
+        return addresses.Distinct().ToList();
     }
 
     private async Task GuestLoop(CancellationToken token)
@@ -107,7 +137,8 @@ public sealed class LanLink : IDisposable
                     var parts = text.Split('|');
                     if (parts.Length == 3 && parts[0] == "SRUSH" && parts[1] == _code && int.TryParse(parts[2], out var port))
                     {
-                        host = new IPEndPoint(result.RemoteEndPoint.Address, port);
+                        BeaconFrom = result.RemoteEndPoint.Address;
+                        host = new IPEndPoint(BeaconFrom, port);
                     }
                 }
                 else

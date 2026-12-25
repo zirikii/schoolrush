@@ -15,6 +15,17 @@ public static class InputMap
         return AlternatePressed(keys, prev, action);
     }
 
+    /// <summary>Ctrl, and also Option on a Mac, where Ctrl with an arrow key switches spaces instead.</summary>
+    public static bool SneakDown(KeyboardState keys) =>
+        keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl)
+        || OperatingSystem.IsMacOS() && (keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt));
+
+    /// <summary>Ctrl+Cmd+F, the usual full screen shortcut on a Mac. SDL reports Cmd as the Windows key.</summary>
+    public static bool MacFullScreenDown(KeyboardState keys) =>
+        OperatingSystem.IsMacOS() && keys.IsKeyDown(Keys.F)
+        && (keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl))
+        && (keys.IsKeyDown(Keys.LeftWindows) || keys.IsKeyDown(Keys.RightWindows));
+
     public static string? FirstPressedKeyName(KeyboardState keys, KeyboardState prev)
     {
         foreach (var key in keys.GetPressedKeys())

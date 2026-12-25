@@ -73,7 +73,7 @@ public static partial class SceneLibrary
             new KeepTime("The bag swings back: hit it in the middle  [{talk}]", 4, 0.85f, (s, hit) =>
             {
                 s.Effect(SceneEffectKind.Stars, 16.5f, 4.2f, 0.5f);
-                s.Callout(16.5f, 3.8f, hit == 4 ? "THERE it is!" : "Whump!", "#F28C52");
+                s.Callout(16.5f, 3.8f, hit == 4 ? "WHUMP!" : "Whump!", "#F28C52");
                 s.Events.Add(SimSoundEvent.EnemyHit);
             }),
             new Say(You, "Where did you learn all this? The academy?"),
@@ -92,7 +92,7 @@ public static partial class SceneLibrary
     /// <summary>3.2 with Nadia: three hits in time, and the third is the point.</summary>
     private static SceneScript TrainWithNadia()
     {
-        string[] count = ["One!", "Two!", "THREE!"];
+        string[] count = ["1", "2", "3!"];
         void Count(SceneStage stage, int hit)
         {
             var beat = (hit - 1) % 3;
@@ -241,7 +241,7 @@ public static partial class SceneLibrary
                 s.Actor(Pembrook).Facing = Direction.N;
                 s.Remove(caseSpot);
                 s.MarkSpot(doorSpot, homeroom.X, homeroom.Y);
-                s.Callout(s.Leader.WorldX, s.Leader.WorldY - 1f, "Fern!", "#7FD87E");
+                s.Callout(s.Leader.WorldX, s.Leader.WorldY - 1f, "Unnoticed!", "#7FD87E");
                 s.Events.Add(SimSoundEvent.QuizCorrect);
             }),
             new Say(Pembrook, "...Fourteen. There were fourteen yesterday. Good."),
@@ -273,7 +273,7 @@ public static partial class SceneLibrary
     {
         const string trophySpot = "spot_behind_case", exitSpot = "spot_courtyard_doors";
         ScenePoint dormDoor = new(2.8f, 12.6f), trophies = new(18.0f, 4.0f), exit = new(16.4f, 12.8f);
-        const string howTo = "Hold [Ctrl] to sneak, and stay out of the light.";
+        var howTo = $"Hold {KeyHints.Sneak} to sneak, and stay out of the light.";
 
         // Anyone who had tea with him on the first night gets one warning before it counts.
         bool LetsOff(SceneStage stage)

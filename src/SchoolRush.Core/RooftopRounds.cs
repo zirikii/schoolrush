@@ -23,6 +23,7 @@ public static class RooftopRounds
 {
     public const int Count = 3;
     public const float BreakSeconds = 3.5f;
+    private const float QuipSeconds = 3f;
     public const float WobbleSeconds = 2.2f;
 
     private const float GuardedScale = 0.3f;
@@ -63,7 +64,8 @@ public static class RooftopRounds
         combat.Rounds = new RooftopRoundsState { Coaches = coaches, Round = round, Losses = lost == null ? 0 : lost.Losses + 1, FlashTimer = FlashEverySeconds / 2f };
         var rocco = combat.Enemies[0];
         rocco.Hp = rocco.MaxHp * (Count - round) / Count;
-        Announce(combat, round == 0 ? "ROCCO: \"Round one. Don't make it weird.\"" : $"ROCCO: \"Back for round {round + 1}? You're stubborn. I like that.\"");
+        CombatRemarks.Say(combat, SceneCast.Rocco, round == 0 ? "Round one. Don't make it weird." : $"Back for round {round + 1}? You're stubborn. I like that.", QuipSeconds);
+        AddTip(state, combat);
     }
 
     public static NpcId Coach(RooftopRoundsState rounds) => rounds.Coaches[rounds.Round];
@@ -71,10 +73,10 @@ public static class RooftopRounds
     public static (string Title, string Text) Prompt(RooftopRoundsState rounds) =>
         ($"ROUND {rounds.Round + 1} OF {Count}", rounds.BreakTimer > 0f ? "Orange slices! Get your breath back." : Coach(rounds) switch
         {
-            NpcId.UncleLou => "LOU: Let him swing and miss, THEN hit him!",
-            NpcId.Nadia => "NADIA: One, two, THREE! The third hit counts!",
-            NpcId.Tessa => "TESSA: Throw something! Hit him while he coughs!",
-            NpcId.Danny => "DANNY: I'll flash, you get round behind him!",
+            NpcId.UncleLou => "Lou's trick: dodge a swing, then hit him while he wobbles",
+            NpcId.Nadia => "Nadia's trick: the third hit in a row is the one that counts",
+            NpcId.Tessa => "Tessa's trick: throw a gadget, then hit him while it works",
+            NpcId.Danny => "Danny's trick: wait for his flash, then hit him from behind",
             var other => throw new ArgumentOutOfRangeException(nameof(rounds), other, null)
         });
 
@@ -127,7 +129,8 @@ public static class RooftopRounds
             rounds.Losses = 0;
             (rounds.Swinging, rounds.Struck, rounds.FlashTimer) = (false, false, FlashEverySeconds / 2f);
             rocco.AttackCooldown = 0.8f;
-            Announce(combat, rounds.Round == Count - 1 ? "ROCCO: \"Last round. I'm not even tired. I'm just sitting down soon.\"" : "ROCCO: \"Round two. That orange was really good.\"");
+            CombatRemarks.Say(combat, SceneCast.Rocco, rounds.Round == Count - 1 ? "Last round. I'm not even tired. I'm just sitting down soon." : "Round two. That orange was really good.", QuipSeconds);
+            AddTip(state, combat);
             events.Add(SimSoundEvent.SuspicionUp);
             return;
         }
@@ -155,7 +158,7 @@ public static class RooftopRounds
         rounds.FlashTimer = FlashEverySeconds;
         (rocco.StunTimer, rocco.AiState) = (Math.Max(rocco.StunTimer, FlashStunSeconds), EnemyAiState.Stunned);
         CombatSystem.SpawnParticles(combat, rocco.WorldX, rocco.WorldY - 0.3f, 8, "#FFF6E4");
-        RpgSimulation.AddCallout(state, combat.Zone, rocco.WorldX, rocco.WorldY - 0.9f, "FLASH! GET BEHIND HIM!", "#F5C95B");
+        RpgSimulation.AddCallout(state, combat.Zone, rocco.WorldX, rocco.WorldY - 0.9f, "FLASH!", "#F5C95B");
         events.Add(SimSoundEvent.GadgetThrow);
     }
 
@@ -178,23 +181,23 @@ public static class RooftopRounds
             player.Hp = Math.Min(player.MaxHp, player.Hp + player.MaxHp * BreakHeal);
             player.Stamina = player.MaxStamina;
         }
-        Announce(combat, Coach(rounds) switch
+        CombatRemarks.Say(combat, SceneCast.KeyOf(state, Coach(rounds)), Coach(rounds) switch
         {
-            NpcId.UncleLou => "LOU: \"That's my bucket work! I'm not crying, it's the gutters!\"",
-            NpcId.Nadia => "NADIA: \"THREE! Did you hear that? That was a THREE!\"",
-            NpcId.Tessa => "TESSA: \"As seen on the roof! Ten percent off, today only!\"",
-            NpcId.Danny => "DANNY: \"I got it! It's mostly elbow, but I got it!\"",
+            NpcId.UncleLou => "That's my bucket work! I'm not crying, it's the gutters!",
+            NpcId.Nadia => "THREE! Did you hear that? That was a THREE!",
+            NpcId.Tessa => "As seen on the roof! Ten percent off, today only!",
+            NpcId.Danny => "I got it! It's mostly elbow, but I got it!",
             var other => throw new ArgumentOutOfRangeException(nameof(rounds), other, null)
-        });
+        }, BreakSeconds);
         foreach (var (id, x, y) in Crowd)
         {
             if (!state.Npcs.Any(n => n.Id == id && n.Zone == combat.Zone)) continue;
             RpgSimulation.AddCallout(state, combat.Zone, x, y - 1f, id switch
             {
-                NpcId.Nadia => "WOOO!",
-                NpcId.Tessa => "SOLD!",
+                NpcId.Nadia => "clap clap",
+                NpcId.Tessa => "ka-ching",
                 NpcId.Danny => "SNAP!",
-                NpcId.UncleLou => "Atta kid!",
+                NpcId.UncleLou => "clap clap",
                 _ => throw new ArgumentOutOfRangeException(nameof(state), id, null)
             }, "#7FD87E");
         }
@@ -208,5 +211,14 @@ public static class RooftopRounds
         return fx * dx + fy * dy > 0.6f * CombatSystem.Hypot(dx, dy);
     }
 
-    private static void Announce(CombatState combat, string quip) => (combat.BossBannerText, combat.BossBannerTimer) = (quip, BreakSeconds);
+    /// <summary>The friend this round is about shouts their advice, once Rocco has had his say.</summary>
+    private static void AddTip(GameState state, CombatState combat) =>
+        CombatRemarks.Then(combat, SceneCast.KeyOf(state, Coach(combat.Rounds!)), Coach(combat.Rounds!) switch
+        {
+            NpcId.UncleLou => "Let him swing and miss, THEN hit him! Like the sponges!",
+            NpcId.Nadia => "One, two, THREE! It's the third one that counts!",
+            NpcId.Tessa => "Throw something! Hit him while he coughs!",
+            NpcId.Danny => "I'll flash, and you get round behind him!",
+            var other => throw new ArgumentOutOfRangeException(nameof(combat), other, null)
+        }, QuipSeconds);
 }

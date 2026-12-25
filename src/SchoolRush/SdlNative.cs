@@ -51,4 +51,21 @@ internal static class SdlNative
 
     [DllImport(Library, EntryPoint = "SDL_GetWindowBordersSize", CallingConvention = CallingConvention.Cdecl)]
     public static extern int GetBorders(IntPtr window, out int top, out int left, out int bottom, out int right);
+
+    [DllImport(Library, EntryPoint = "SDL_GetCurrentVideoDriver", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr GetCurrentVideoDriver();
+
+    [DllImport(Library, EntryPoint = "SDL_GL_GetProcAddress", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr GetGlFunction([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    private delegate IntPtr GetGlString(uint name);
+
+    public const uint GlRenderer = 0x1F01;
+    public const uint GlVersion = 0x1F02;
+
+    public static string VideoDriver => Marshal.PtrToStringUTF8(GetCurrentVideoDriver()) ?? "none";
+
+    /// <summary>What the graphics driver calls itself. Only works on the thread that draws.</summary>
+    public static string GlString(uint name) =>
+        Marshal.PtrToStringUTF8(Marshal.GetDelegateForFunctionPointer<GetGlString>(GetGlFunction("glGetString"))(name)) ?? "unknown";
 }

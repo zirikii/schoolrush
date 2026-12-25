@@ -222,9 +222,7 @@ public static class SchoolFairMaze
         ],
         DunkTankHoldTimer = 3.0f,
         ConfettiTimer = 5.5f,
-        RoccoHoldTimer = 4.5f,
-        CameoBanner = "Danny: Shortcut lanes lit! Uncle Lou: Don't touch that red cannon button!",
-        CameoBannerTimer = 5.0f
+        RoccoHoldTimer = 7.5f
     };
 
     public static void Step(GameState state, CombatState combat, float dt, List<SimSoundEvent> events)
@@ -320,7 +318,7 @@ public static class SchoolFairMaze
         {
             maze.RoccoHoldTimer = 9.0f;
             maze.ReinforcementsBlocked++;
-            RpgSimulation.AddCallout(state, ZoneId.SchoolFairMaze, 12.8f, 15.0f, "ROCCO: NONE SHALL PASS!", "#F28C52");
+            if (combat.Remarks.Count == 0 && maze.ReinforcementsBlocked % 3 == 1) CombatRemarks.Say(combat, SceneCast.Rocco, "None shall pass! I've always wanted to say that.", 3f);
             if (maze.CameoBanner == null)
             {
                 maze.CameoBanner = "Rocco Kowalski clotheslined incoming Red Chalk reinforcements at the arch!";

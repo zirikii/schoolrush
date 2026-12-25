@@ -211,6 +211,10 @@ public sealed class CombatState
     public bool LastOutcomeVictory { get; set; }
     public string? BossBannerText { get; set; }
     public float BossBannerTimer { get; set; }
+    /// <summary>What is being said, first, and what will be said after it. See <see cref="CombatRemarks"/>.</summary>
+    public List<CombatRemark> Remarks { get; set; } = [];
+    /// <summary>Counts remarks as they come up, so the same words said twice are two remarks.</summary>
+    public int RemarksMade { get; set; }
 
     public PlayerCombatState GetOrCreatePlayerCombat(int playerId)
     {
@@ -404,6 +408,8 @@ public static class CombatSystem
                 combat.BossBannerText = "ACT 1 FINALE - Corner Viper Crane & Recover Chief Vance's Badge!";
                 combat.BossBannerTimer = 4.0f;
                 combat.FairMaze = SchoolFairMaze.CreateInitialState();
+                CombatRemarks.Say(combat, SceneCast.Danny, "The shortcut lanes are lit! Follow the arrows!", 3f);
+                CombatRemarks.Then(combat, SceneCast.Lou, "And nobody touch that big red cannon button!", 3f);
                 combat.Enemies.Add(CreateEnemy("viper_boss", "Victor 'Viper' Crane", EnemyArchetype.ViperCraneBoss, 9, true, 12.8f, 7.5f));
                 combat.Enemies.Add(CreateEnemy("fair_goon_w", "Fairground Look-Out", EnemyArchetype.RedChalkGoon, 5, false, 7.8f, 9.2f));
                 combat.Enemies.Add(CreateEnemy("fair_goon_e", "Red Chalk Runner", EnemyArchetype.RedChalkGoon, 4, false, 17.8f, 9.2f));
@@ -451,6 +457,7 @@ public static class CombatSystem
         {
             combat.Trauma = Math.Max(0f, combat.Trauma - TraumaDecayPerSec * clampedDt);
         }
+        CombatRemarks.Step(combat, clampedDt);
         if (combat.BossBannerTimer > 0f)
         {
             combat.BossBannerTimer = Math.Max(0f, combat.BossBannerTimer - clampedDt);

@@ -26,7 +26,7 @@ public static class FightLesson
     public static void Begin(CombatState combat)
     {
         combat.Lesson = new FightLessonState();
-        Announce(combat, "ROCCO: \"Lesson one. Hands up, or lights out!\"");
+        Announce(combat, "Lesson one. Hands up, or lights out!");
         combat.Enemies[0].AttackCooldown = RestSeconds;
     }
 
@@ -104,13 +104,13 @@ public static class FightLesson
         switch (lesson.Step)
         {
             case LessonStep.Guard:
-                Next(combat, LessonStep.Dodge, learned ? "ROCCO: \"Ow. Good. Lesson two: don't be there.\"" : "ROCCO: \"We'll call that a guard. Lesson two: don't be there.\"");
+                Next(combat, LessonStep.Dodge, learned ? "Ow. Good. Lesson two: don't be there." : "We'll call that a guard. Lesson two: don't be there.");
                 return;
             case LessonStep.Dodge:
-                Next(combat, LessonStep.Strike, learned ? "ROCCO: \"Slippery! Lesson three. Go on, free shot.\"" : "ROCCO: \"Close enough. Lesson three. Go on, free shot.\"");
+                Next(combat, LessonStep.Strike, learned ? "Slippery! Lesson three. Go on, free shot." : "Close enough. Lesson three. Go on, free shot.");
                 return;
             case LessonStep.Strike:
-                Finish(combat, players, learned ? "ROCCO: \"Okay, that one I felt. Class dismissed. NOW we fight!\"" : "ROCCO: \"Too polite to hit me? Class dismissed. NOW we fight!\"");
+                Finish(combat, players, learned ? "Okay, that one I felt. Class dismissed. NOW we fight!" : "Too polite to hit me? Class dismissed. NOW we fight!");
                 return;
             default:
                 throw new ArgumentOutOfRangeException(nameof(combat), lesson.Step, null);
@@ -141,5 +141,5 @@ public static class FightLesson
         rocco.AttackCooldown = RestSeconds;
     }
 
-    private static void Announce(CombatState combat, string quip) => (combat.BossBannerText, combat.BossBannerTimer) = (quip, QuipSeconds);
+    private static void Announce(CombatState combat, string quip) => CombatRemarks.Say(combat, SceneCast.Rocco, quip, QuipSeconds);
 }

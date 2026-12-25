@@ -248,8 +248,9 @@ public sealed class DialogueState
 {
     public string Speaker { get; set; } = "";
     public string Role { get; set; } = "";
-    public int PortraitRow { get; set; }
-    /// <summary>Set by story scenes, whose people come from more than one sheet. It takes the place of <see cref="PortraitRow"/>.</summary>
+    /// <summary>The <see cref="SceneCast"/> key of whoever is talking, or null when a thing is only being described.</summary>
+    public string? Who { get; set; }
+    /// <summary>The portrait to show, or null for a thing.</summary>
     public CastLook? Look { get; set; }
     /// <summary>The recording of this line, if there is one.</summary>
     public VoiceLine? Voice { get; set; }
