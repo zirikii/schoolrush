@@ -75,7 +75,7 @@ The result is in `src/SchoolRush/bin/Release/net8.0/<platform>/publish/`. Add `-
 
 Any system can publish for any other, with one exception: `SchoolRush.app` has to be signed on a Mac before Apple silicon will start it. Publishing on a Mac does that. Otherwise run `codesign --force --deep --sign - SchoolRush.app` there.
 
-`.github/workflows/release.yml` builds, tests, packages and starts the game on all four platforms for every pull request, and replaces the latest release after every push to `main`. If one platform fails, the release stays as it was. The pictures each run took are attached to it.
+`.github/workflows/release.yml` builds, tests, packages and starts the game on all four platforms for every pull request, and replaces the latest release after every push to `main`. If one platform fails, the release stays as it was. When GitHub has no free machine for a job, `retry.yml` runs that job again, up to five times. The pictures each run took are attached to it.
 
 ## LAN multiplayer
 
