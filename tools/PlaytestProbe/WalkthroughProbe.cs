@@ -384,7 +384,7 @@ internal sealed class WalkthroughProbe : Game
         GraphicsDevice.Clear(new Color(24, 16, 12));
         _batch.Begin(samplerState: SamplerState.PointClamp);
         _batch.Draw(_world, new Rectangle(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight), Color.White);
-        _hud.DrawWorldChrome(_state, _settings, prompt, 0, 0, false, time, _combat);
+        _hud.DrawWorldChrome(_state, _settings, new Conversation(), prompt, 0, 0, false, time, _combat);
         Print(_caption, 16, new Color(255, 244, 196));
         var held = string.Join("+", new[] { (input.Up, "UP"), (input.Down, "DOWN"), (input.Left, "LEFT"), (input.Right, "RIGHT") }.Where(k => k.Item1).Select(k => k.Item2));
         Print(held.Length > 0 ? $"[{held}]" : "", HudLayout.DesignWidth - 200, new Color(246, 212, 118));
