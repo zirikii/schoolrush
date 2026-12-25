@@ -28,6 +28,11 @@ public sealed class LanLink : IDisposable
     /// <summary>Where the guest heard the host's beacon from, or null if it never did.</summary>
     public IPAddress? BeaconFrom { get; private set; }
 
+    /// <summary>How the host's calls went, for when nobody hears them.</summary>
+    public string BeaconReport => _refused == null ? $"{_sent} beacons sent" : $"{_sent} beacons sent, last refusal: {_refused}";
+    private int _sent;
+    private string? _refused;
+
     public LanLink(bool host, string code)
     {
         _host = host;
@@ -81,8 +86,16 @@ public sealed class LanLink : IDisposable
             {
                 foreach (var address in BeaconAddresses())
                 {
-                    try { await _udp.SendAsync(beacon, beacon.Length, new IPEndPoint(address, Protocol.DiscoveryPort)); }
-                    catch (SocketException) { /* This network refuses broadcasts; another may not. */ }
+                    try
+                    {
+                        await _udp.SendAsync(beacon, beacon.Length, new IPEndPoint(address, Protocol.DiscoveryPort));
+                        _sent++;
+                    }
+                    catch (SocketException refusal)
+                    {
+                        // This network refuses broadcasts; another may not.
+                        _refused = $"{address} {refusal.SocketErrorCode}";
+                    }
                 }
                 await Task.Delay(400, token);
             }

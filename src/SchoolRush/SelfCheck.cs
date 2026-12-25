@@ -145,7 +145,7 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
         }
         var heard = _greeted && host.Drain().Any(m => m is { Type: "hello", Name: "Sam" });
         if (!heard && _held < LanTimeout) return false;
-        Add("LAN room", heard && guest.BeaconFrom != null, heard ? $"joined after {_held:0.0}s, beacon from {guest.BeaconFrom?.ToString() ?? "nowhere"}" : $"host: {host.Status}, guest: {guest.Status}");
+        Add("LAN room", heard && guest.BeaconFrom != null, heard ? $"joined after {_held:0.0}s, beacon from {guest.BeaconFrom?.ToString() ?? $"nowhere ({host.BeaconReport})"}" : $"host: {host.Status}, guest: {guest.Status}");
         guest.Dispose();
         host.Dispose();
         return true;
