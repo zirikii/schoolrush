@@ -51,16 +51,68 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
     public void MarkPicture(string key, SetPiece picture, float x, float y) =>
         Place(key, "", SceneCast.LookOf(picture), x, y).InTheWay = false;
 
-    /// <summary>Has someone keep up with the leader, around whatever is in the way.</summary>
-    public void Follow(string key)
+    /// <summary>Sets someone off along a path without waiting for them.</summary>
+    public void Send(string key, float speed, params ScenePoint[] path)
     {
-        const float near = 1.5f, speed = 4.4f;
+        var actor = Actor(key);
+        (actor.Path, actor.Speed, actor.Following) = ([.. path], speed, false);
+    }
+
+    /// <summary>Turns someone to look at a player, wherever that player has got to.</summary>
+    public void Watch(SceneActor actor, PlayerState player) =>
+        actor.Facing = ActorMotion.Turn(actor.Facing, player.WorldX - actor.X, player.WorldY - actor.Y);
+
+    /// <summary>
+    /// A clear place to stop and talk to the leader: in front of them if there is room for a person there, or as near to
+    /// that as there is.
+    /// </summary>
+    public ScenePoint BesideLeader(string key)
+    {
+        const float away = 1.1f, elbowRoom = 0.7f;
+        var zone = WillowCreekWorld.GetZone(Leader.Zone);
+        var colliders = ZoneCollision.GetColliders(zone, state);
+        ScenePoint[] around = [new(0.6f, 0.95f), new(-0.6f, 0.95f), new(away, 0f), new(-away, 0f), new(0f, -away)];
+        foreach (var offset in around)
+        {
+            var spot = new ScenePoint(Leader.WorldX + offset.X, Leader.WorldY + offset.Y);
+            var taken = ZoneCollision.FeetBlocked(zone, spot.X, spot.Y, colliders)
+                || scene.Actors.Any(a => a.Key != key && a.InTheWay && CombatSystem.Hypot(a.X - spot.X, a.Y - spot.Y) < elbowRoom)
+                || Players.Any(p => Distance(p, spot.X, spot.Y) < elbowRoom);
+            if (!taken) return spot;
+        }
+        return OpenFloor(Leader.Zone, Leader.WorldX + away, Leader.WorldY);
+    }
+
+    /// <summary>The corners someone turns on their way to a spot, round the furniture and everybody who is standing about.</summary>
+    public ScenePoint[] WayTo(string key, ScenePoint to)
+    {
+        // Feet are thin from front to back, so with less room than this a step from one tile to the next could pass right through somebody.
+        const float elbowRoom = 0.3f;
+        const int mostCorners = 12;
+        var zone = WillowCreekWorld.GetZone(Leader.Zone);
+        var people = scene.Actors.Where(a => a.Key != key && a.InTheWay).Select(a => (a.X, a.Y)).Concat(Players.Select(p => (X: p.WorldX, Y: p.WorldY)))
+            .Select(p => WorldGeometry.FootBox(p.X, p.Y))
+            .Select(b => new WorldRect(b.X - elbowRoom, b.Y - elbowRoom, b.W + elbowRoom * 2f, b.H + elbowRoom * 2f));
+        List<WorldRect> colliders = [.. ZoneCollision.GetColliders(zone, state), .. people];
+        var path = new List<ScenePoint>();
+        var at = new ScenePoint(Actor(key).X, Actor(key).Y);
+        while (path.Count < mostCorners && !ZoneSweeps.CanWalkStraight(zone, at.X, at.Y, to.X, to.Y, colliders))
+        {
+            var (x, y) = ZoneCollision.FurthestWaypoint(zone, colliders, at.X, at.Y, to.X, to.Y);
+            path.Add(at = new ScenePoint(x, y));
+        }
+        return [.. path, to];
+    }
+
+    /// <summary>Has someone keep up with the leader, around whatever is in the way.</summary>
+    public void Follow(string key, float dt)
+    {
         var actor = Actor(key);
         actor.Path.Clear();
-        if (Distance(Leader, actor.X, actor.Y) <= near) return;
+        actor.Following = true;
         var zone = WillowCreekWorld.GetZone(Leader.Zone);
-        var (x, y) = ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, ZoneCollision.GetColliders(zone, state)), actor.X, actor.Y, Leader.WorldX, Leader.WorldY);
-        (actor.Path, actor.Speed) = ([new ScenePoint(x, y)], speed);
+        var at = Companion.Step(zone, ZoneCollision.GetColliders(zone, state), new(actor.X, actor.Y, actor.Facing, actor.WalkPhase, actor.Via), Leader, Constants.PlayerSprintSpeed, dt);
+        (actor.X, actor.Y, actor.Facing, actor.WalkPhase, actor.Via) = (at.X, at.Y, at.Facing, at.WalkPhase, at.Via);
     }
 
     /// <summary>The closest clear floor to a point, given how the players have arranged the room.</summary>
@@ -133,6 +185,13 @@ public sealed class SceneStage(GameState state, SceneState scene, List<SimSoundE
 
     public void Callout(float x, float y, string text, string color) =>
         RpgSimulation.AddCallout(state, Leader.Zone, x, y, text, color);
+
+    /// <summary>A few words over someone's head, up for long enough to read on the run.</summary>
+    public void Shout(SceneActor actor, string text)
+    {
+        Callout(actor.X, actor.Y - 1f, text, "#FFF6E4");
+        state.Callouts[^1].Duration = 2.4f;
+    }
 
     public void RaiseSuspicion(float amount)
     {

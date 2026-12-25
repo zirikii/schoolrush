@@ -49,7 +49,7 @@ public static class PhysicsView
         foreach (var student in WillowCreekWorld.SeatedClassmates(here, state)) AddSortLine(student.WorldX, student.WorldY, marks);
         AddPeople(state, here, marks);
         if (state.CurfewPatrol.Active && state.CurfewPatrol.Zone == here) AddPatrol(state, zone, marks);
-        if (state.Combat is { Active: true } combat && combat.Zone == here) AddFight(combat, zone, colliders, marks);
+        if (state.Combat is { Active: true } combat && combat.Zone == here) AddFight(state, combat, zone, colliders, marks);
         foreach (var player in state.Players.Where(p => p.IsConnected && p.Zone == here)) AddPerson(player.WorldX, player.WorldY, player.Facing, marks);
 
         var me = state.LocalPlayer;
@@ -107,7 +107,10 @@ public static class PhysicsView
             if (inFight && (npc.Id == NpcId.ViperCrane || npc.Id == NpcId.Rocco && state.Combat!.EncounterId is CombatEncounterId.EarlyBullyAmbush or CombatEncounterId.RooftopShowdown)) continue;
             AddPerson(npc.WorldX, npc.WorldY, npc.Facing, marks);
             if (state.Scene == null) marks.Add(new PhysicsMark.Circle(PhysicsLayer.Reach, npc.WorldX, npc.WorldY, SpotRadius));
+            var goal = WillowCreekWorld.ScheduledPlacement(npc.Id, state);
+            if (npc.WalkSeconds != 0f && goal.Zone == here) AddPath(npc.WorldX, npc.WorldY, [new(goal.X, goal.Y)], marks);
         }
+        foreach (var passer in state.Passersby.Where(p => p.Zone == here)) AddPerson(passer.WorldX, passer.WorldY, passer.Facing, marks);
         if (dannyFollows && state.Sidekick.Zone == here && state.Scene?.Hides(NpcId.Danny) != true)
         {
             var danny = state.Sidekick;
@@ -123,14 +126,26 @@ public static class PhysicsView
         foreach (var target in SceneDirector.TalkTargets(state)) marks.Add(new PhysicsMark.Circle(PhysicsLayer.Reach, target.X, target.Y, SpotRadius));
     }
 
-    private static void AddFight(CombatState combat, ZoneDefinition zone, List<WorldRect> colliders, List<PhysicsMark> marks)
+    private static void AddFight(GameState state, CombatState combat, ZoneDefinition zone, List<WorldRect> colliders, List<PhysicsMark> marks)
     {
         foreach (var enemy in combat.Enemies.Where(e => e.IsAlive))
         {
             if (enemy.AiState is EnemyAiState.Windup or EnemyAiState.Dash) marks.Add(new PhysicsMark.Strike(CombatShapes.ForEnemy(enemy, zone, colliders)));
             AddPerson(enemy.WorldX, enemy.WorldY, enemy.Facing, marks);
         }
+        if (combat.Fair is { } fair)
+        {
+            foreach (var person in FairRounds.People(state, fair)) AddPerson(person.X, person.Y, person.Facing, marks);
+        }
+        if (combat.FairMaze is not { } maze) return;
+        foreach (var band in maze.MarchingBands) AddHazard(band.WorldX, band.WorldY, SchoolFairMaze.BandReach, marks);
+        AddHazard(maze.DunkTankX, maze.DunkTankY, SchoolFairMaze.DunkPadRadius, marks);
+        AddHazard(maze.ConfettiCannonX, maze.ConfettiCannonY - SchoolFairMaze.BurstAhead, SchoolFairMaze.BurstRadius, marks);
     }
+
+    /// <summary>Hazards measure from where people are, and this view marks people at their feet.</summary>
+    private static void AddHazard(float x, float y, float radius, List<PhysicsMark> marks) =>
+        marks.Add(new PhysicsMark.Circle(PhysicsLayer.Strike, x, WorldGeometry.FootY(y), radius));
 
     private static void AddPatrol(GameState state, ZoneDefinition zone, List<PhysicsMark> marks)
     {

@@ -156,6 +156,34 @@ public static class ZoneCollision
         return grid;
     }
 
+    /// <summary>
+    /// The furthest spot along the way to a target that a body can walk straight to from exactly where it stands. Cutting
+    /// corners like this, it never steps back to the middle of a tile it has already passed.
+    /// </summary>
+    public static (float X, float Y) FurthestWaypoint(ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float x, float y, float targetX, float targetY)
+    {
+        var grid = NavGrid(zone, colliders);
+        var toGo = Distances(zone, grid, FootTile(zone, targetX, targetY));
+        var at = FootTile(zone, x, y);
+        var left = toGo[at.X, at.Y] < 0 ? int.MaxValue : toGo[at.X, at.Y];
+        (float X, float Y)? furthest = null;
+        while (left > 0)
+        {
+            var next = at;
+            foreach (var (ox, oy) in Neighbours)
+            {
+                var (nx, ny) = (at.X + ox, at.Y + oy);
+                if (nx < 0 || ny < 0 || nx >= zone.Width || ny >= zone.Height || toGo[nx, ny] < 0 || toGo[nx, ny] >= left) continue;
+                (next, left) = ((nx, ny), toGo[nx, ny]);
+            }
+            if (next == at) break;
+            at = next;
+            var (wx, wy) = (at.X + 0.5f, WorldGeometry.WorldYForFoot(at.Y + 0.5f));
+            if (ZoneSweeps.CanWalkStraight(zone, x, y, wx, wy, colliders)) furthest = (wx, wy);
+        }
+        return furthest ?? NextWaypoint(zone, grid, x, y, targetX, targetY);
+    }
+
     public static (float X, float Y) NextWaypoint(
         ZoneDefinition zone,
         bool[,] grid,
@@ -239,7 +267,8 @@ public static class ZoneCollision
 
     /// <summary>
     /// Two people can stand in neighbouring open tiles with their feet against the ends of the same prop,
-    /// where a straight line only pushes into it. Whoever hugs that edge steps to the middle of the tile first.
+    /// where a straight line only pushes into it. Whoever hugs that edge steps to the middle of the tile first, and
+    /// brings both feet into the tile if something in the one behind would catch them on the way.
     /// </summary>
     private static (float X, float Y)? AroundCorner(ZoneDefinition zone, bool[,] grid, float x, float y, (int X, int Y) from, (int X, int Y) to)
     {
@@ -249,7 +278,11 @@ public static class ZoneCollision
         if (from.Y == to.Y && MathF.Abs(offY) > edge)
         {
             var side = from.Y + MathF.Sign(offY);
-            if (!Open(from.X, side) || !Open(to.X, side)) return (x, WorldGeometry.WorldYForFoot(from.Y + 0.5f));
+            if (!Open(from.X, side) || !Open(to.X, side))
+            {
+                var clearX = to.X > from.X ? Math.Max(x, from.X + WorldGeometry.FootHalfWidth) : Math.Min(x, from.X + 1 - WorldGeometry.FootHalfWidth);
+                return (clearX, WorldGeometry.WorldYForFoot(from.Y + 0.5f));
+            }
         }
         if (from.X == to.X && MathF.Abs(offX) > edge)
         {

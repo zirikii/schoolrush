@@ -9,9 +9,9 @@ public sealed class ScenePlayer(GameState state)
     public const float TickSeconds = 1f / 60f;
 
     private const float FormSeconds = 0.2f;
-    private const float SecondsPerLetter = 0.03f;
 
     private int _ticks;
+    private int _shownAt;
 
     /// <summary>Which answer to give. Past the end means the last one.</summary>
     public Func<DialogueState, int> Pick { get; init; } = _ => 0;
@@ -19,11 +19,11 @@ public sealed class ScenePlayer(GameState state)
     /// <summary>Keeps reading the crib sheet even when the teacher looks.</summary>
     public bool Careless { get; init; }
 
+    /// <summary>How fast they read, or 0 for as fast as the game lets them.</summary>
+    public float WordsPerSecond { get; init; }
+
     /// <summary>What everyone who is not leading holds down.</summary>
     public RpgInputState Follower { get; init; }
-
-    /// <summary>How long every line stays up before it is answered or closed, on top of the time it takes to read. Zero is as fast as the game allows.</summary>
-    public float LineSeconds { get; init; }
 
     public List<SimSoundEvent> Events { get; } = [];
 
@@ -53,11 +53,15 @@ public sealed class ScenePlayer(GameState state)
         if (state.Scene is not { } scene) throw new InvalidOperationException("No scene is on.");
         foreach (var player in state.Players)
         {
-            if (scene.BeatTime > FormSeconds + LineSeconds && SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
+            if (scene.BeatTime > FormSeconds + ReadingSeconds("", WordsPerSecond) && SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
                 CharacterCustomization.Apply(state, player.PlayerId, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = player.Appearance, Alias = player.Name });
         }
         var line = RpgSimulation.GetDialogue(state, scene.LeaderId);
-        if (line != null && (Lines.Count == 0 || !ReferenceEquals(Lines[^1], line))) Lines.Add(line);
+        if (line != null && (Lines.Count == 0 || !ReferenceEquals(Lines[^1], line)))
+        {
+            Lines.Add(line);
+            _shownAt = _ticks;
+        }
 
         var inputs = state.Players.Where(p => p.IsConnected).ToDictionary(p => p.PlayerId, _ => Follower);
         inputs[scene.LeaderId] = line != null ? Answer(line) : scene.Goal != null ? Walk(scene) : default;
@@ -65,13 +69,14 @@ public sealed class ScenePlayer(GameState state)
         return inputs;
     }
 
-    /// <summary>How long a bot leaves some words on screen: a moment, and then as long as they take to read.</summary>
-    public static float ReadingSeconds(string text, float lineSeconds) =>
-        lineSeconds <= 0f ? 0f : lineSeconds + text.Length * SecondsPerLetter;
+    /// <summary>How long a bot leaves some words on screen: a moment, and then as long as they take to read. No time at all at a speed of 0.</summary>
+    public static float ReadingSeconds(string text, float wordsPerSecond) =>
+        wordsPerSecond == 0f ? 0f : 0.9f + text.Split(' ').Length / wordsPerSecond;
 
     private RpgInputState Answer(DialogueState line)
     {
-        var press = _ticks % 12 == 0 && state.Scene!.BeatTime >= ReadingSeconds(line.CurrentText, LineSeconds);
+        var words = string.Join(' ', line.Choices.Prepend(line.CurrentText));
+        var press = _ticks % 12 == 0 && (_ticks - _shownAt) * TickSeconds >= ReadingSeconds(words, WordsPerSecond);
         return line.Choices.Count > 0 ? new RpgInputState(HotbarSelect: press ? Math.Min(Pick(line), line.Choices.Count - 1) : -1) : new RpgInputState(InteractPressed: press);
     }
 
@@ -87,8 +92,8 @@ public sealed class ScenePlayer(GameState state)
         var player = state.GetPlayer(scene.LeaderId);
         var (x, y) = scene.Id switch
         {
-            SceneId.CivicDay when scene.Find(SceneCast.Thief) == null => (9.5f, 7.8f),
-            SceneId.CivicDay => (50f, SlalomLane(player.WorldX)),
+            SceneId.CivicDay when scene.Goal!.StartsWith("Walk", StringComparison.Ordinal) => (9.5f, 7.8f),
+            SceneId.CivicDay => (70f, MiddleOfThePath(player.WorldX)),
             SceneId.TheGate => player.WorldX < 12.8f ? (13.2f, 13.9f) : (13.2f, 13.4f),
             _ when SceneDirector.TalkTargets(state).FirstOrDefault() is { } target && SceneDirector.Prompt(state, player.PlayerId) == null => NextStepTo(player, target),
             _ => (player.WorldX, player.WorldY)
@@ -127,9 +132,10 @@ public sealed class ScenePlayer(GameState state)
     private (float X, float Y) NextStepTo(PlayerState player, SceneActor target)
     {
         var zone = WillowCreekWorld.GetZone(player.Zone);
-        return ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, ZoneCollision.GetColliders(zone, state)), player.WorldX, player.WorldY, target.X, target.Y);
+        var bystanders = state.Scene!.Actors.Where(a => a.InTheWay && a != target && SceneStage.Distance(player, a.X, a.Y) > 0.7f).Select(a => WorldGeometry.FootBox(a.X, a.Y));
+        return ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, [.. ZoneCollision.GetColliders(zone, state), .. bystanders]), player.WorldX, player.WorldY, target.X, target.Y);
     }
 
-    /// <summary>The clear side of the path on Civic Day, given the stalls and crates ahead.</summary>
-    private static float SlalomLane(float x) => x is > 19.2f and < 24f or > 31.2f ? 6.8f : 8.2f;
+    /// <summary>The Civic Day path swings south round the willows and back up again.</summary>
+    private static float MiddleOfThePath(float x) => x is > 20f and < 38f ? 9.4f : 7.8f;
 }

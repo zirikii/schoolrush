@@ -49,7 +49,7 @@ public sealed class PlaytestJumpTests
         Assert.Equal(SceneId.RoccoShakedown, Act1Sequences.Find("2.3")!.Value.Stop.Scene);
         Assert.True(Act1Sequences.Find("2.3.1")!.Value.Stop.IsFreeRoam);
         Assert.Equal(SceneId.CivicDay, Act1Sequences.Find("p.1")!.Value.Stop.Scene);
-        Assert.True(Act1Sequences.Find("7.1") == null, "7.1 is not built yet");
+        Assert.Equal(SceneId.SettingUp, Act1Sequences.Find("7.1")!.Value.Stop.Scene);
         Assert.True(Act1Sequences.Find("2.3.9") == null);
         Assert.True(Act1Sequences.Find("nonsense") == null);
     }
@@ -72,6 +72,27 @@ public sealed class PlaytestJumpTests
     }
 
     [Fact]
+    public void EveryRoundAtTheFairCanBeStartedAndSkipped()
+    {
+        foreach (var (code, post) in new[] { ("8.2.2", FairPost.Lights), ("8.2.3", FairPost.Mirrors), ("8.2.4", FairPost.Cannon) })
+        {
+            var state = StoryRunner.JumpTo(Act1Sequences.Find(code)!.Value.Stop, new StoryChoices());
+            var fair = state.Combat!.Fair!;
+            Assert.Equal(post, fair.Post);
+            Assert.Equal(0, fair.Losses);
+            StoryRunner.AdvanceOneBeat(state, new StoryChoices());
+            if (post == FairPost.Cannon)
+            {
+                Assert.False(state.Combat is { Active: true });
+                continue;
+            }
+            Assert.True(fair.BreakTimer > 0f, code);
+            StoryRunner.AdvanceOneBeat(state, new StoryChoices());
+            Assert.True(fair is { BreakTimer: 0f } && (int)fair.Post == (int)post + 1, code);
+        }
+    }
+
+    [Fact]
     public void SkippingOneBeatAtATimeGetsThroughTheWholeAct()
     {
         var state = RpgSimulation.CreateNewCampaign();
@@ -84,7 +105,7 @@ public sealed class PlaytestJumpTests
             Assert.True(++skips < 5000, $"stuck at {StoryRunner.Describe(state)}");
         }
         Assert.True(state.WorldFlags.Contains("act1_complete"));
-        foreach (var sequence in Act1Sequences.All.Where(s => s.IsBuilt)) Assert.True(seen.Contains(sequence.Code), $"{sequence.Code} went by unseen");
+        foreach (var sequence in Act1Sequences.All) Assert.True(seen.Contains(sequence.Code), $"{sequence.Code} went by unseen");
         Console.WriteLine($"Act 1 is {skips} beats long.");
     }
 }

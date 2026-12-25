@@ -13,8 +13,8 @@ public sealed class PlaytestException(string message) : Exception(message);
 public sealed partial class SchoolRushGame
 {
     private const float NoticeSeconds = 5f;
-    /// <summary>How long auto-play leaves a line up, on top of the time it takes to read.</summary>
-    private const float AutoPlayLineSeconds = 0.6f;
+    /// <summary>How fast auto-play reads, so whoever is watching can keep up.</summary>
+    private const float AutoPlayWordsPerSecond = 5.5f;
 
     private readonly PlaytestAssists _assists = new();
     /// <summary>Null in normal play, which is what keeps every tool out of it.</summary>
@@ -213,7 +213,7 @@ public sealed partial class SchoolRushGame
     {
         if (AutoPlaying)
         {
-            if (_autoPlayerState != state) (_autoPlayer, _autoPlayerState) = (new AutoPlayer(state) { LineSeconds = AutoPlayLineSeconds, Pick = _ => _playtest!.Choices.Answer, LeftOut = _playtest!.Choices.LeftOut }, state);
+            if (_autoPlayerState != state) (_autoPlayer, _autoPlayerState) = (new AutoPlayer(state) { WordsPerSecond = AutoPlayWordsPerSecond, Pick = _ => _playtest!.Choices.Answer, LeftOut = _playtest!.Choices.LeftOut }, state);
             _assists.Step(state, _autoPlayer!.NextInputs, dt, events);
             return;
         }
@@ -269,14 +269,7 @@ public sealed partial class SchoolRushGame
         var folder = _options.ScreenshotDir ?? DefaultScreenshotFolder;
         Directory.CreateDirectory(folder);
         var path = Path.GetFullPath(Path.Combine(folder, $"school-rush-{DateTime.Now.ToString("yyyy-MM-dd-HHmmss-fff", CultureInfo.InvariantCulture)}.png"));
-        var (width, height) = (GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
-        var pixels = new Color[width * height];
-        GraphicsDevice.GetBackBufferData(pixels);
-        for (var i = 0; i < pixels.Length; i++) pixels[i].A = byte.MaxValue;
-        using var picture = new Texture2D(GraphicsDevice, width, height);
-        picture.SetData(pixels);
-        using var file = File.Create(path);
-        picture.SaveAsPng(file, width, height);
+        Screenshot.Save(GraphicsDevice, path);
         return path;
     }
 

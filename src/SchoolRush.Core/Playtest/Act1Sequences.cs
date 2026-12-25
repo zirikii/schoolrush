@@ -13,11 +13,9 @@ public sealed record Act1Stop(string Name, Func<GameState, bool> IsHere)
     public SceneId? Scene { get; init; }
 }
 
-/// <summary>A numbered part of the storyboard. One without stops has not been built yet.</summary>
+/// <summary>A numbered part of the storyboard, with the places in it to start from.</summary>
 public sealed record Act1Sequence(string Code, string Title, params Act1Stop[] Stops)
 {
-    public bool IsBuilt => Stops.Length > 0;
-
     public string Chapter => Code[..Code.IndexOf('.')];
 
     /// <summary>The stop to use when nobody asks for a particular one: the main event, not the walk to it.</summary>
@@ -120,13 +118,21 @@ public static class Act1Sequences
             Scene("The empty seat", SceneId.EmptySeat),
             Scene("The full bench", SceneId.FullBench)),
 
-        new("7.1", "Setting up the fair"),
-        new("7.2", "Lantern night"),
-        new("8.1", "The fair opens"),
-        new("8.2", "Viper's big show (first version)",
-            Roam("Morning of the fair", s => StoryPlan.IsReady(s, MilestoneId.SchoolFairFinale)),
-            Fight("Viper in the maze", CombatEncounterId.SchoolFairFinale, _ => true)),
-        new("8.3", "Goodbyes (first version)",
+        new("7.1", "Setting up the fair",
+            Roam("The evening before", StoryPlan.SettingUpIsDue),
+            Scene("Hanging the lanterns", SceneId.SettingUp)),
+        new("7.2", "Lantern night", Scene("Up on the roof", SceneId.LanternNight)),
+
+        new("8.1", "The fair opens",
+            Roam("Morning of the fair", s => StoryPlan.FairScene(s) == SceneId.FairOpens),
+            Scene("Opening the stalls", SceneId.FairOpens)),
+        new("8.2", "Viper's big show",
+            Scene("Viper on stage", SceneId.VipersShow),
+            FairRound("Round one: chalk", FairPost.Lights),
+            FairRound("Round two: mirrors", FairPost.Mirrors),
+            FairRound("Round three: confetti", FairPost.Cannon)),
+        new("8.3", "Goodbyes",
+            Scene("The badge goes back", SceneId.Goodbyes),
             new Act1Stop("Case closed screen", s => s.Act1Victory is { Showing: true }),
             Roam("Free roam afterwards", s => Done(s, MilestoneId.SchoolFairFinale)))
     ];
@@ -137,7 +143,7 @@ public static class Act1Sequences
     /// <summary>Finds what a code asks for: 2.3 is the main event of that sequence, and 2.3.1 its first stop. Null when there is no such stop.</summary>
     public static (Act1Sequence Sequence, Act1Stop Stop)? Find(string code)
     {
-        foreach (var sequence in All.Where(s => s.IsBuilt))
+        foreach (var sequence in All)
         {
             if (sequence.Code.Equals(code, StringComparison.OrdinalIgnoreCase)) return (sequence, sequence.Main);
             foreach (var stop in sequence.Stops)
@@ -175,6 +181,9 @@ public static class Act1Sequences
 
     private static Act1Stop Round(string name, int index) =>
         Fight(name, CombatEncounterId.RooftopShowdown, c => c.Rounds is { BreakTimer: <= 0f } rounds && rounds.Round == index);
+
+    private static Act1Stop FairRound(string name, FairPost post) =>
+        Fight(name, CombatEncounterId.SchoolFairFinale, c => c.Fair is { BreakTimer: <= 0f } fair && fair.Post == post);
 
     private static Act1Stop Roam(string name, Func<GameState, bool> isHere) =>
         new(name, s => s.Scene == null && s.Combat is not { Active: true } && s.Act1Victory is not { Showing: true } && isHere(s)) { IsFreeRoam = true };

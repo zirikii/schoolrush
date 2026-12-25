@@ -222,6 +222,26 @@ public sealed class PlaytestToolTests
     }
 
     [Fact]
+    public void ThePhysicsViewShowsWhoIsAtAPostAndWhatTheFairCanDo()
+    {
+        var state = At("8.2.4");
+        var (fair, maze) = (state.Combat!.Fair!, state.Combat.FairMaze!);
+        var marks = PhysicsView.Marks(state);
+        foreach (var person in FairRounds.People(state, fair))
+            Assert.True(marks.OfType<PhysicsMark.Box>().Any(b => b.Layer == PhysicsLayer.Feet && b.Area == WorldGeometry.FootBox(person.X, person.Y)), person.Key);
+        var hazards = marks.OfType<PhysicsMark.Circle>().Where(c => c.Layer == PhysicsLayer.Strike).ToArray();
+        Assert.Equal(maze.MarchingBands.Count + 2, hazards.Length);
+
+        var viper = state.Combat.Enemies.First(e => e.IsBoss);
+        var burst = hazards.MaxBy(c => c.Radius)!;
+        for (var y = 3f; y < 15f; y += 0.7f)
+        {
+            (viper.WorldX, viper.WorldY) = (11f, y);
+            Assert.Equal(SchoolFairMaze.CannonReaches(maze, viper), CombatSystem.Hypot(viper.WorldX - burst.X, WorldGeometry.FootY(y) - burst.Y) <= burst.Radius);
+        }
+    }
+
+    [Fact]
     public void AScriptReadsBackAsItsSteps()
     {
         var steps = InputScript.Parse("# hello\n\nwait 1.5\r\npress F9\nhold D+LeftShift 2\nclick 800 400\npoint 10 20\nclick jump:2.3.2\nplay 20\nsay Rocco, at last\n");
@@ -253,7 +273,7 @@ public sealed class PlaytestToolTests
         Assert.True(LaunchOptions.Parse(["--save", "a.json"]) is { Dev: false, IsPlaytest: true, SavePath: "a.json" });
         Assert.True(LaunchOptions.Parse(["C:\\saves\\a.json"]) is { IsPlaytest: true, SavePath: "C:\\saves\\a.json" });
         Assert.True(LaunchOptions.Parse(["--jump", "2.3", "--answers", "3"]) is { Dev: true, Jump: "2.3", Answer: 2, Problem: null });
-        Assert.True(LaunchOptions.Parse(["--jump", "7.1"]) is { Jump: null, Problem: { } early } && early.Contains("not been built"));
+        Assert.True(LaunchOptions.Parse(["--self-check", "report"]) is { SelfCheckDir: "report", IsPlaytest: false, Problem: null });
         Assert.True(LaunchOptions.Parse(["--jump", "9.9"]) is { Jump: null, Problem: not null });
         Assert.True(LaunchOptions.Parse(["--save"]) is { Problem: not null });
         Assert.True(LaunchOptions.Parse(["--answers", "4"]) is { Problem: not null });

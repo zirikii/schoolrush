@@ -18,6 +18,7 @@ public static class SceneCast
     public const string Victor = "victor";
     public const string Vance = "vance";
     public const string Kid = "kid";
+    public const string ProudVisitor = "visitor_8";
     public const string TubaPlayer = "tuba_player";
     public const string Drummer = "drummer";
     public const string Trumpeter = "trumpeter";
@@ -30,6 +31,8 @@ public static class SceneCast
     public const string Boulder = "boulder";
     public const string Flash = "flash";
     public const string Ledger = "ledger";
+    public const string LookOut = "look_out";
+    public const string Runner = "runner";
 
     public static readonly CastLook Mascot = new(CastSheet.Story, 0);
     public static readonly CastLook VictorLook = new(CastSheet.Story, 6);
@@ -58,8 +61,11 @@ public static class SceneCast
         Boulder => new("Boulder", "Viper's crew", BoulderLook),
         Flash => new("Flash", "Viper's crew", FlashLook),
         Ledger => new("Ledger", "Viper's crew. Keeps the book.", LedgerLook),
+        LookOut => new("Look-Out", "Started on Tuesday", FlashLook),
+        Runner => new("Runner", "Started this morning", BoulderLook),
         Vance => new("Chief Vance", "Chief of Police", new(CastSheet.Story, 5)),
         Kid => new("Small Visitor", "Age seven", new(CastSheet.Story, 7)),
+        ProudVisitor => new("Proud Visitor", "Here since nine", new(CastSheet.School, 8)),
         TubaPlayer => new("Tuba Player", "Marching band", new(CastSheet.Story, 2)),
         Drummer => new("Drummer", "Marching band", new(CastSheet.Story, 3)),
         Trumpeter => new("Trumpeter", "Marching band", new(CastSheet.Story, 4)),
@@ -68,6 +74,12 @@ public static class SceneCast
         Trunk => new("", "", LookOf(SetPiece.Trunk)),
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
     };
+
+    /// <summary>What everyone calls a player. Nobody knows who is inside the police dog until the head comes off.</summary>
+    public static string NameOf(GameState state, PlayerState player) =>
+        state.Scene is not { Costume: SceneCostume.Mascot } ? player.Name
+        : player.PlayerId == 0 ? "Dog Mascot"
+        : $"Dog Mascot {player.PlayerId + 1}";
 
     /// <summary>
     /// How the players know someone so far. Everyone thinks Victor Crane is a helpful senior until they find him in
@@ -80,6 +92,20 @@ public static class SceneCast
         return (victor.Name, victor.Role, victor.Look);
     }
 
+    /// <summary>The key a friend, or not quite a friend, speaks under outside the scenes.</summary>
+    public static string KeyOf(GameState state, NpcId id) => id switch
+    {
+        NpcId.UncleLou => Lou,
+        NpcId.MsMercer => Mercer,
+        NpcId.Danny => Danny,
+        NpcId.Rocco => Rocco,
+        NpcId.MrPembrook => Pembrook,
+        NpcId.Tessa => Tessa,
+        NpcId.Nadia => Nadia,
+        NpcId.ViperCrane => IsViperUnmasked(state) ? Viper : Victor,
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
     public static bool IsViperUnmasked(GameState state) =>
         StoryPlan.Played(state, SceneId.InsideTheShed) || CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead);
 
@@ -87,5 +113,6 @@ public static class SceneCast
     public static string WhereIs(GameState state, NpcState npc) =>
         npc.Zone != WillowCreekWorld.OutOfSight.Zone ? WillowCreekWorld.GetZone(npc.Zone).DisplayName
         : npc.Id == NpcId.ViperCrane && !IsViperUnmasked(state) ? "Around campus"
+        : StoryPlan.FairIsHoldingOut(state) && npc.Id != NpcId.ViperCrane ? "At the fair"
         : "Nobody has seen them";
 }

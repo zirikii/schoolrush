@@ -30,6 +30,7 @@ public sealed class PlaytestMenu
     public const int HeadingChar = 14;
     public const int BodyChar = 8;
     public const int LineHeight = 17;
+    private const int FlagsInARow = 3;
 
     public static readonly UiRect Window = new(40, 28, 1520, 904);
 
@@ -107,7 +108,6 @@ public sealed class PlaytestMenu
             page.Card(card);
             page.Text(card.X + 18, card.Y + 16, $"{sequence.Code}  {sequence.Title}", MenuTextTone.Heading);
             if (sequence == here) page.Text(card.Right - 18 - 12 * BodyChar, card.Y + 20, "You are here", MenuTextTone.Good);
-            if (!sequence.IsBuilt) page.Text(card.X + 18, card.Y + 66, "Not built yet.", MenuTextTone.Faint);
             for (var i = 0; i < sequence.Stops.Length; i++)
             {
                 var stop = sequence.Stops[i];
@@ -148,9 +148,9 @@ public sealed class PlaytestMenu
             for (var i = 0; i < group.Flags.Length; i++)
             {
                 var flag = group.Flags[i];
-                page.Control($"flag:{flag.Flag}", new(Content.X + i * 422, y + 21, 414, 34), flag.Label, state?.WorldFlags.Contains(flag.Flag) == true, state == null ? null : () => group.Toggle(state, flag));
+                page.Control($"flag:{flag.Flag}", new(Content.X + i % FlagsInARow * 422, y + 21 + i / FlagsInARow * 40, 414, 34), flag.Label, state?.WorldFlags.Contains(flag.Flag) == true, state == null ? null : () => group.Toggle(state, flag));
             }
-            y += 68;
+            y += 68 + (group.Flags.Length - 1) / FlagsInARow * 40;
         }
     }
 

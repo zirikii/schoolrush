@@ -92,6 +92,19 @@ public static class StoryRunner
             for (var i = 0; i < LongestEndingTicks && rounds.BreakTimer <= 0f; i++) StepFight(state);
             return;
         }
+        if (combat.Fair is { BreakTimer: > 0f } breather)
+        {
+            breather.BreakTimer = Tick / 2f;
+            StepFight(state);
+            return;
+        }
+        if (combat.Fair is { Round: < FairRounds.Count - 1 } fair)
+        {
+            var viper = combat.Enemies.First(e => e.IsBoss);
+            viper.Hp = FairRounds.MinimumHealth(combat, viper);
+            for (var i = 0; i < LongestEndingTicks && fair.BreakTimer <= 0f; i++) StepFight(state);
+            return;
+        }
         // Nobody can win the first Rocco fight. Running out its clock brings on the ending everyone gets.
         var isLost = combat.EncounterId == CombatEncounterId.EarlyBullyAmbush;
         if (isLost) combat.ElapsedSeconds = RoccoFinisher.FightTimeLimitSeconds;

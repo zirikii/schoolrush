@@ -62,6 +62,9 @@ public static class PropCatalog
 {
     private const float Px = 1f / Constants.TileSize;
 
+    /// <summary>Reaches 2 px past the legs, so nobody can wedge themselves between the back row and the wall.</summary>
+    private static readonly WorldRect ChairSeat = new(8 * Px, 10 * Px, 16 * Px, 16 * Px);
+
     private static readonly IReadOnlyDictionary<PropKind, PropDefinition> Definitions =
         Enum.GetValues<PropKind>().ToDictionary(kind => kind, Build);
 
@@ -91,12 +94,13 @@ public static class PropCatalog
             Sides(Block(1, 1, 22, 8, Art("school_desk_e")))),
 
         // Pulled in towards the desk. A sitter's feet fall between the two anchors, so the chair back
-        // covers someone facing away and sits behind someone facing any other way.
+        // covers someone facing away and sits behind someone facing any other way. The seat is solid to walkers;
+        // whoever sits on it is placed there and never walks through it.
         PropKind.HomeroomChair => Floor(kind, false,
-            S(new PropView(1, 1, [], [new(PropSprites.Chair(Direction.S), 0.55f, 0, -8)], null)),
-            N(new PropView(1, 1, [], [new(PropSprites.Chair(Direction.N), 0.76f, 0, -8)], null)),
-            [(Direction.E, new PropView(1, 1, [], [new(PropSprites.Chair(Direction.E), 0.55f, 0, -8)], null)),
-             (Direction.W, new PropView(1, 1, [], [new(PropSprites.Chair(Direction.W), 0.55f, 0, -8)], null))]),
+            S(new PropView(1, 1, [ChairSeat], [new(PropSprites.Chair(Direction.S), 0.55f, 0, -8)], null)),
+            N(new PropView(1, 1, [ChairSeat], [new(PropSprites.Chair(Direction.N), 0.76f, 0, -8)], null)),
+            [(Direction.E, new PropView(1, 1, [ChairSeat], [new(PropSprites.Chair(Direction.E), 0.55f, 0, -8)], null)),
+             (Direction.W, new PropView(1, 1, [ChairSeat], [new(PropSprites.Chair(Direction.W), 0.55f, 0, -8)], null))]),
 
         PropKind.Wardrobe => Floor(kind, true,
             S(Block(2, 1, 48, 8, Art("wardrobe_s"), Direction.S)),
@@ -169,7 +173,7 @@ public static class PropCatalog
             S(Block(2, 1, 62, 8, Art("shed_gate_s"))),
             Sides(Deep(1, 2, 18, Art("shed_gate_e")))),
 
-        PropKind.WaterTower => Floor(kind, true, S(Deep(3, 2, 80, PropSprites.Act1["water_tower_base"]))),
+        PropKind.WaterTower => Floor(kind, true, S(Deep(3, 2, 80, PropSprites.WaterTower))),
 
         PropKind.AirVent => Floor(kind, false,
             S(Block(2, 1, 44, 8, Art("air_vent_s"), Direction.S)),

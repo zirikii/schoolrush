@@ -9,6 +9,27 @@ say Prologue: the theft on Civic Day, straight from the title.
 click jump:P.1.1
 play 9
 
+say The police station, still in the dog suit. F4 skips ahead to the head coming off.
+press F9
+click jump:P.2.1
+play 4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+press F4
+play 11
+
 say Chapter 1: the pop quiz.
 press F9
 click chapter:1
@@ -126,15 +147,37 @@ press F7
 play 8
 press F6
 
-say Chapter 7 is not built yet, so it has nothing to click.
+say Chapter 7: hanging the lanterns, then the roof at night.
 press F9
 click chapter:7
-wait 1.5
-say Chapter 8: Viper in the maze.
+wait 0.5
+click jump:7.1.2
+play 8
+press F9
+click jump:7.2.1
+play 8
+
+say Chapter 8: Viper's three rounds. This is the second, with the mirrors.
+press F9
 click chapter:8
 wait 0.5
-click jump:8.2.2
-play 12
+click jump:8.2.3
+play 10
+
+say Round three with the physics view. The rings are the band, the tank and the cannon.
+press F9
+click jump:8.2.4
+press F10
+play 10
+press F10
+
+say The goodbyes, and walking about after the case is closed.
+press F9
+click jump:8.3.1
+play 8
+press F9
+click jump:8.3.3
+wait 3
 
 say F5 saves to a playtest file. The real save is never touched.
 press F5

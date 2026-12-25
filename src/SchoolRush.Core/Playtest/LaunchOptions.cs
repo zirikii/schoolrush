@@ -17,12 +17,14 @@ public sealed class LaunchOptions
           --record <file.mp4>    record what the game shows, and close it when the script ends (needs ffmpeg)
           --screenshots <folder> where F12 puts pictures in playtest mode
           --capture <folder>, --capture-slice2, --capture-combat, --capture-final   screenshot tours
+          --self-check <folder>  check the window, sound, saves and LAN on this computer, and write a report
         """;
 
     public string? CaptureDir { get; init; }
     public string? CaptureSlice2Dir { get; init; }
     public string? CaptureCombatDir { get; init; }
     public string? CaptureFinalDir { get; init; }
+    public string? SelfCheckDir { get; init; }
     public bool Mute { get; init; }
     public float CaptureViewScale { get; init; } = 1f;
 
@@ -50,7 +52,7 @@ public sealed class LaunchOptions
 
     public static LaunchOptions Parse(string[] args)
     {
-        string? capture = null, captureSlice2 = null, captureCombat = null, captureFinal = null;
+        string? capture = null, captureSlice2 = null, captureCombat = null, captureFinal = null, selfCheck = null;
         string? save = null, jump = null, input = null, record = null, screenshots = null, problem = null;
         var (mute, dev, help) = (false, false, false);
         var answer = 0;
@@ -63,6 +65,7 @@ public sealed class LaunchOptions
                 case "--capture-slice2" when i + 1 < args.Length: captureSlice2 = args[++i]; break;
                 case "--capture-combat" when i + 1 < args.Length: captureCombat = args[++i]; break;
                 case "--capture-final" when i + 1 < args.Length: captureFinal = args[++i]; break;
+                case "--self-check" when i + 1 < args.Length: selfCheck = args[++i]; break;
                 case "--view-scale" when i + 1 < args.Length:
                     if (float.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
                         viewScale = Math.Clamp(parsed, 0.5f, 2f);
@@ -88,8 +91,7 @@ public sealed class LaunchOptions
         }
         if (jump != null && Act1Sequences.Find(jump) == null)
         {
-            var known = Act1Sequences.All.FirstOrDefault(s => s.Code.Equals(jump, StringComparison.OrdinalIgnoreCase));
-            problem = known != null ? $"{known.Code} \"{known.Title}\" has not been built yet." : $"There is no sequence \"{jump}\". They run from P.1 to 8.3.";
+            problem = $"There is no sequence \"{jump}\". They run from P.1 to 8.3.";
             jump = null;
         }
         return new LaunchOptions
@@ -98,6 +100,7 @@ public sealed class LaunchOptions
             CaptureSlice2Dir = captureSlice2,
             CaptureCombatDir = captureCombat,
             CaptureFinalDir = captureFinal,
+            SelfCheckDir = selfCheck,
             Mute = mute,
             CaptureViewScale = viewScale,
             Dev = dev || jump != null || input != null,

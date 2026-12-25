@@ -10,7 +10,8 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | Props | `src/SchoolRush/Content/props.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
 | Act 1 prop facings | `src/SchoolRush/Content/act1-prop-facings.png` | AI-generated source sheets, `tools/process_act1_art.py`, 2026-12-24. The fence mesh, folded bleachers and school desk sides are drawn by the script | Original work for this project |
 | Player customizer layers | `src/SchoolRush/Content/act1-player-body.png`, `src/SchoolRush/Content/act1-player-heads.png` | Part maps cut from this project's own cast sheets, with faces, uniforms, bags and accessories drawn by `tools/build_player_layers.py`, 2026-12-24 | Original work for this project |
-| Story cast and set pieces | `src/SchoolRush/Content/act1-story.png` | Recoloured from this project's own Act 1 and school cast sheets, with the mascot suit, uniforms, badge stand and trunk drawn by `tools/build_story_cast.py`, 2026-12-24 | Original work for this project |
+| Story cast and set pieces | `src/SchoolRush/Content/act1-story.png` | Recoloured from this project's own Act 1 and school cast sheets, with the mascot suit, uniforms, badge stand, trunk, badge case and paper lanterns drawn by `tools/build_story_cast.py`, 2026-12-24 | Original work for this project |
+| Act 1 building parts | `src/SchoolRush/Content/act1-fixtures.png` | Partly cut from this project's own Act 1 sheets, and partly drawn in the same palette, by `tools/build_world_fixtures.py`, 2026-12-24 | Original work for this project |
 | Act 1 title exterior | `src/SchoolRush/Content/title-act1.png` | AI-generated source sheet, `tools/process_act1_art.py`, 2026-12-24. A stray arrow on the path was painted over with the cobbles next to it, because the gate scene shows that part | Original work for this project |
 | UI kit | `src/SchoolRush/Content/ui-kit.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
 | UI frames | `src/SchoolRush/Content/ui.png` | Original, `tools/style_art.py`, 2026-12-23 | Original work for this project |
@@ -18,6 +19,7 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | Heading font | `src/SchoolRush/Content/font.png` | Existing project bitmap font | Original work for this project |
 | HUD body font | `src/SchoolRush/Content/body-font.png` | JetBrains Mono Bold rasterized per pixel size by `tools/build_body_font.py` | SIL Open Font License 1.1 (JetBrains) |
 | Act 1 music, effects and voices | `src/SchoolRush/Content/audio/elevenlabs/**` | AI-generated with ElevenLabs; clip list and spoken lines in `audio-manifest.json` | Under the terms of the ElevenLabs account that generated them |
+| Character talk sounds | `src/SchoolRush/Content/audio/talk/*.wav` | Synthesized by `tools/build_talk_voices.py`; no recordings or outside services | Original work for this project |
 | Fallback audio | `src/SchoolRush/Content/audio/*.wav` | Existing project synthesis, played only when an ElevenLabs clip is missing | Original work for this project |
 
 Reference screenshots and sprite crops used only for the style study are kept outside this repository. They are not shipped.

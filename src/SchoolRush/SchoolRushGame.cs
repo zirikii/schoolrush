@@ -46,6 +46,7 @@ public sealed partial class SchoolRushGame : Game
     private readonly HashSet<SimSoundEvent> _guestSounds = [];
     private float _netTick;
     private float _time;
+    private readonly Conversation _conversation = new();
     private float _camX;
     private float _camY;
     private float _zoneFade;
@@ -63,11 +64,12 @@ public sealed partial class SchoolRushGame : Game
 
     private readonly CaptureDirector? _capture;
     private int _frame;
+    private SelfCheck? _selfCheck;
 
     public SchoolRushGame(LaunchOptions options)
     {
         _options = options;
-        _settings = GameSettings.Load();
+        _settings = options.SelfCheckDir == null ? GameSettings.Load() : new GameSettings();
         var capturing = options.CaptureDir != null || options.CaptureSlice2Dir != null || options.CaptureCombatDir != null || options.CaptureFinalDir != null;
         _graphics = new GraphicsDeviceManager(this) { SynchronizeWithVerticalRetrace = true };
         _display = new DisplayWindow(Window, _graphics, _settings, capturing || options.RecordPath != null
@@ -113,6 +115,11 @@ public sealed partial class SchoolRushGame : Game
         _overlay = new MinigameOverlay(_batch, _art, _skin, _customizer);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
         StartPlaytest();
+        if (_options.SelfCheckDir is { } folder)
+        {
+            Directory.CreateDirectory(folder);
+            _selfCheck = new SelfCheck(folder, Window, _display, _audio, _settings);
+        }
     }
 
     protected override void Update(GameTime gameTime)
@@ -147,6 +154,10 @@ public sealed partial class SchoolRushGame : Game
                 default:
                     throw new ArgumentOutOfRangeException(nameof(_capture.Mode), _capture.Mode, "Unhandled capture mode.");
             }
+        }
+        else if (_selfCheck != null)
+        {
+            if (_selfCheck.Update(dt)) Exit();
         }
         else if (_playtest is { Open: true })
         {
@@ -187,12 +198,13 @@ public sealed partial class SchoolRushGame : Game
             _frame++;
             _capture.MaybeSave(GraphicsDevice, _screen, _state, _menu);
         }
+        _selfCheck?.AfterDraw(GraphicsDevice);
         base.Draw(gameTime);
     }
 
     protected override void UnloadContent()
     {
-        if (_capture == null) _settings.Save();
+        if (_capture == null && _selfCheck == null) _settings.Save();
         _recorder?.Dispose();
         _lan?.Dispose();
         _worldTarget?.Dispose();
@@ -369,7 +381,7 @@ public sealed partial class SchoolRushGame : Game
             return;
         }
 
-        var localInput = ReadPlayInput(state, keys, mouse, pad);
+        var localInput = _conversation.Gate(state, ReadPlayInput(state, keys, mouse, pad));
 
         if (state.Mode == MultiplayerMode.Solo)
         {
@@ -397,6 +409,8 @@ public sealed partial class SchoolRushGame : Game
         }
 
         _audio.PlayEvents(events);
+        _conversation.Update(state, dt * _assists.Speed);
+        _audio.Talk(_conversation);
         NoticeSceneChange(state);
 
         if (state.ZoneTransitionCounter != _lastTransitionCounter)
@@ -602,7 +616,7 @@ public sealed partial class SchoolRushGame : Game
         }
 
         var mouse = ReadMouse();
-        _hud.DrawWorldChrome(state, _settings, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
+        _hud.DrawWorldChrome(state, _settings, _conversation, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
         if (hasOverlay)
         {
             _overlay.DrawOverlay(state, mouse.X, mouse.Y, _time);
@@ -662,6 +676,7 @@ public sealed partial class SchoolRushGame : Game
         _lastTransitionCounter = state.ZoneTransitionCounter;
         _sceneOn = state.Scene?.Id;
         _screen = Screen.Play;
+        _conversation.Reset();
         SnapCameraToLocalPlayer();
         _audio.BeginCampaign(state, isNew);
     }
@@ -783,33 +798,16 @@ public sealed partial class SchoolRushGame : Game
     private void SnapCameraToLocalPlayer()
     {
         if (_state == null) return;
-        (_camX, _camY) = TargetCamera(_state);
+        (_camX, _camY) = WorldCamera.Target(_state);
     }
 
     private void SmoothCameraToLocalPlayer(float dt)
     {
         if (_state == null) return;
-        var (tx, ty) = TargetCamera(_state);
+        var (tx, ty) = WorldCamera.Target(_state);
         var lerp = Math.Clamp(dt * 10f, 0f, 1f);
         _camX += (tx - _camX) * lerp;
         _camY += (ty - _camY) * lerp;
-    }
-
-    private static (float X, float Y) TargetCamera(GameState state)
-    {
-        var player = state.LocalPlayer;
-        var zone = WillowCreekWorld.GetZone(player.Zone);
-        var mapW = zone.Width * WorldGeometry.Tile;
-        var mapH = zone.Height * WorldGeometry.Tile;
-        var cx = mapW <= Constants.LogicalWidth
-            ? -(Constants.LogicalWidth - mapW) * 0.5f
-            : Math.Clamp(player.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
-        var cy = mapH <= Constants.LogicalHeight
-            ? -(Constants.LogicalHeight - mapH) * 0.5f
-            : Math.Clamp(player.WorldY * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
-        // Lifts the room so its bottom row clears the editor bar.
-        if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) cy = -18f;
-        return (cx, cy);
     }
 
     private void ToggleMute()
@@ -851,9 +849,10 @@ public sealed partial class SchoolRushGame : Game
     {
         var keys = _script?.Keys ?? Keyboard.GetState();
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
-        if (_fullscreenShortcut.Update(keys.IsKeyDown(Keys.F11), alt, keys.IsKeyDown(Keys.Enter)) && _capture == null) ToggleFullscreen();
+        var macChord = InputMap.MacFullScreenDown(keys);
+        if (_fullscreenShortcut.Update(keys.IsKeyDown(Keys.F11) || macChord, alt, keys.IsKeyDown(Keys.Enter)) && _capture == null) ToggleFullscreen();
         return new KeyboardState(ReadPlaytestKeys(keys)
-            .Where(k => k != Keys.F11 && !(k == Keys.Enter && _fullscreenShortcut.HidesEnter)).ToArray());
+            .Where(k => k != Keys.F11 && !(k == Keys.F && macChord) && !(k == Keys.Enter && _fullscreenShortcut.HidesEnter)).ToArray());
     }
 
     private void SyncView()
@@ -873,7 +872,9 @@ public sealed partial class SchoolRushGame : Game
         else if (Pressed(keys, Keys.D5)) hotbar = 4;
 
         var leftClick = Clicked(mouse);
-        if (leftClick && SceneHud.ChoiceAt(state, mouse.X, mouse.Y) is >= 0 and var choice) hotbar = choice;
+        if (leftClick && DialoguePanel.ChoiceAt(state, _conversation, mouse.X, mouse.Y) is >= 0 and var choice) hotbar = choice;
+        // A click anywhere turns the page too, but a question waits for a click on an answer.
+        var clicksOn = leftClick && RpgSimulation.GetDialogue(state, state.LocalPlayerId) is { } line && (line.Choices.Count == 0 || !_conversation.IsDone);
         var rightClick = mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released;
 
         return new RpgInputState(
@@ -882,12 +883,12 @@ public sealed partial class SchoolRushGame : Game
             Left: InputMap.Down(keys, _settings, GameAction.MoveLeft) || pad.ThumbSticks.Left.X < -0.4f || pad.DPad.Left == ButtonState.Pressed,
             Right: InputMap.Down(keys, _settings, GameAction.MoveRight) || pad.ThumbSticks.Left.X > 0.4f || pad.DPad.Right == ButtonState.Pressed,
             Sprint: InputMap.Down(keys, _settings, GameAction.Dash) || pad.Buttons.B == ButtonState.Pressed,
-            InteractPressed: !inCombat && (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released))
-                || (inCombat && Pressed(keys, Keys.E)),
+            InteractPressed: clicksOn || (inCombat ? Pressed(keys, Keys.E) : InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact))
+                || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released),
             ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz),
             DodgePressed: (inCombat && (Pressed(keys, Keys.Space) || (pad.Buttons.B == ButtonState.Pressed && _prevPad.Buttons.B == ButtonState.Released)))
                 || Pressed(keys, Keys.LeftShift),
-            Sneak: !inCombat && (keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
+            Sneak: !inCombat && (InputMap.SneakDown(keys) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
             LightAttackPressed: inCombat && (Pressed(keys, Keys.J) || leftClick || (pad.Buttons.X == ButtonState.Pressed && _prevPad.Buttons.X == ButtonState.Released)),
             HeavyAttackPressed: inCombat && (Pressed(keys, Keys.K) || rightClick || (pad.Buttons.Y == ButtonState.Pressed && _prevPad.Buttons.Y == ButtonState.Released)),
             BlockHeld: inCombat && (keys.IsKeyDown(Keys.L) || keys.IsKeyDown(Keys.Q) || pad.Buttons.LeftShoulder == ButtonState.Pressed),
@@ -1096,10 +1097,7 @@ public sealed partial class SchoolRushGame : Game
         // Scene 5 (15.2..17.2s): Act 1 Complete Victory Dossier!
         else if (t >= 15.2f && !_capture.StageTriggered(5))
         {
-            if (state.Combat != null)
-            {
-                foreach (var e in state.Combat.Enemies) e.Hp = 0f;
-            }
+            WinAndSkipTheGoodbyes(state, events);
         }
 
         RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input }, dt, events);
@@ -1442,20 +1440,26 @@ public sealed partial class SchoolRushGame : Game
         {
             if (!_capture.StageTriggered(8))
             {
-                if (state.Combat != null)
-                {
-                    state.Combat.HitStopTimer = 0f;
-                    foreach (var enemy in state.Combat.Enemies)
-                    {
-                        enemy.Hp = 0f;
-                    }
-                }
-                RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = default }, 0.05f, events);
+                WinAndSkipTheGoodbyes(state, events);
             }
         }
 
         SmoothCameraToLocalPlayer(dt);
         if (t > 21.8f) Exit();
+    }
+
+    private static void WinAndSkipTheGoodbyes(GameState state, List<SimSoundEvent> events)
+    {
+        if (state.Combat is not { } combat) return;
+        combat.HitStopTimer = 0f;
+        foreach (var enemy in combat.Enemies) enemy.Hp = 0f;
+        do
+        {
+            // Skipping stops at a choice, which has to be answered.
+            var isChoosing = RpgSimulation.GetDialogue(state, 0) is { Choices.Count: > 0 };
+            RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(SkipPressed: !isChoosing, HotbarSelect: isChoosing ? 0 : -1) }, 0.05f, events);
+        }
+        while (state.Scene != null);
     }
 
     private sealed class CaptureDirector(string dir, CaptureMode mode)
@@ -1541,14 +1545,7 @@ public sealed partial class SchoolRushGame : Game
         private void SaveOnce(GraphicsDevice device, string file)
         {
             if (!_saved.Add(file)) return;
-            var w = device.PresentationParameters.BackBufferWidth;
-            var h = device.PresentationParameters.BackBufferHeight;
-            var data = new Color[w * h];
-            device.GetBackBufferData(data);
-            using var tex = new Texture2D(device, w, h);
-            tex.SetData(data);
-            using var fs = File.Create(Path.Combine(_dir, file));
-            tex.SaveAsPng(fs, w, h);
+            Screenshot.Save(device, Path.Combine(_dir, file));
         }
     }
 }

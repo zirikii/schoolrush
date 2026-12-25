@@ -28,8 +28,8 @@ public sealed class AutoPlayer
 
     public NpcId LeftOut { get; init; } = NpcId.Danny;
 
-    /// <inheritdoc cref="ScenePlayer.LineSeconds"/>
-    public float LineSeconds { get; init; }
+    /// <inheritdoc cref="ScenePlayer.WordsPerSecond"/>
+    public float WordsPerSecond { get; init; }
 
     public List<FightResult> Fights { get; } = [];
 
@@ -49,7 +49,7 @@ public sealed class AutoPlayer
         NoteFight(dt);
         if (_state.Scene != null)
         {
-            _scenes ??= new ScenePlayer(_state) { Pick = Answer, LineSeconds = LineSeconds };
+            _scenes ??= new ScenePlayer(_state) { Pick = Answer, WordsPerSecond = WordsPerSecond };
             return _scenes.NextInputs();
         }
         return new() { [_state.LocalPlayerId] = Play(dt) };
@@ -64,7 +64,7 @@ public sealed class AutoPlayer
         {
             _lineAge = _line == line ? _lineAge + dt : 0f;
             _line = line;
-            return Press(_lineAge >= ScenePlayer.ReadingSeconds(line.CurrentText, LineSeconds) * (line.PageIndex + 1));
+            return Press(_lineAge >= ScenePlayer.ReadingSeconds(line.CurrentText, WordsPerSecond) * (line.PageIndex + 1));
         }
         if (SchoolLifeSystems.HasActiveSession(_state, player.PlayerId)) SchoolLifeSystems.CloseSession(_state, player.PlayerId);
         if (StoryErrands.Next(_state, LeftOut) is not { } errand) return new RpgInputState(HotbarSelect: -1);

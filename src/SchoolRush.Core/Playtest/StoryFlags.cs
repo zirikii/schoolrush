@@ -58,10 +58,13 @@ public static class StoryFlags
             new("club_photo_perk", "Photo Club perk"),
             new("pembrook_warned", "Mr. Pembrook has been warned")),
         new(WorldChapter, "Victor's fair posters", false,
-            [.. WillowCreekWorld.FairPosters.Zip(["By Homeroom", "By the courtyard door", "By the stairs"], (poster, where) => new StoryFlag(poster.Flag, where))])
+            [.. WillowCreekWorld.FairPosters.Zip(["By Homeroom", "By the courtyard door", "By the stairs"], (poster, where) => new StoryFlag(poster.Flag, where))]),
+        new(WorldChapter, "Lanterns at the fair", false,
+            [.. LanternStrings.HungFlags.Zip(["West string is up", "Middle string is up", "East string is up"], (flag, label) => new StoryFlag(flag, label))]),
+        new(WorldChapter, "The lights", false, new StoryFlag(LanternStrings.LitFlag, "Lanterns are lit"))
     ];
 
-    private static string SpokenBy(string who) => SceneCast.Get(who).Name;
+    private static string SpokenBy(string who) => who == SceneCast.You ? "You" : SceneCast.Get(who).Name;
 
     private static string Plain(string text) => text.Replace("{first}", "Sam").Replace("{name}", "Sam Reyes").Replace("{partner}", "Jules");
 }

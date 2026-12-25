@@ -96,10 +96,19 @@ public sealed class CampaignPlaythroughTests
             player.Talk(NpcId.MsMercer);
             player.Go(ZoneId.Courtyard);
             player.Talk(NpcId.Danny);
-            SleepOnIt(player, state, MilestoneId.SchoolFairFinale);
+
+            Assert.Equal("Setting Up the Fair", StoryPlan.Next(state).Title);
+            player.Talk(NpcId.Nadia);
+            Assert.True(StoryPlan.Played(state, SceneId.LanternNight));
+            Assert.Equal((ZoneId.DormRoom, true), (state.LocalPlayer.Zone, StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale)));
+            player.Go(ZoneId.ClassroomsHallway);
             player.Go(ZoneId.Courtyard);
             player.Use("courtyard_fair_arch");
+            Assert.True(StoryPlan.Played(state, SceneId.FairOpens));
             player.Fight(CombatEncounterId.SchoolFairFinale);
+            Assert.True(StoryPlan.Played(state, SceneId.Goodbyes) && state.Act1Victory is { Showing: true });
+            RpgSimulation.DismissAct1Victory(state);
+            player.Go(ZoneId.ClassroomsHallway);
             Assert.Equal(9, CaseBoard.CompletedCount(state.CaseBoard));
             Assert.False(player.Fights[0].Won, "nobody beats Rocco the first time");
             foreach (var fight in new[] { CombatEncounterId.RooftopShowdown, CombatEncounterId.GangHangoutRaid, CombatEncounterId.SchoolFairFinale })

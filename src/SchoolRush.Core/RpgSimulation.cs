@@ -133,10 +133,8 @@ public static class RpgSimulation
             return;
         }
 
-        if (state.Clock.Hour != prevHour)
-        {
-            RefreshNpcSchedules(state);
-        }
+        if (state.Clock.Hour != prevHour) NpcWalks.SetOff(state, prevHour);
+        if (state.Combat is not { Active: true }) NpcWalks.Step(state, dt);
 
         if (inCombat)
         {
@@ -205,15 +203,25 @@ public static class RpgSimulation
             return;
         }
         state.Sidekick.Following = !state.Sidekick.Following;
+        var danny = state.Npcs.First(n => n.Id == state.Sidekick.NpcId);
         if (state.Sidekick.Following)
         {
             var p = state.GetPlayer(0);
-            WarpSidekickNearPlayer(state, p);
+            var zone = WillowCreekWorld.GetZone(p.Zone);
+            if (danny.Zone != p.Zone) WarpSidekickNearPlayer(state, p);
+            else
+            {
+                (state.Sidekick.Zone, state.Sidekick.Facing) = (p.Zone, danny.Facing);
+                (state.Sidekick.WorldX, state.Sidekick.WorldY) = ZoneCollision.NearestFree(zone, danny.WorldX, danny.WorldY, ZoneCollision.GetColliders(zone, state));
+            }
             state.ToastMessage = "Danny Okafor is following you (+15% Investigation XP).";
         }
         else
         {
-            state.ToastMessage = "Danny Okafor returned to his usual campus spot.";
+            (danny.Zone, danny.WorldX, danny.WorldY, danny.Facing, danny.Seated) =
+                (state.Sidekick.Zone, state.Sidekick.WorldX, state.Sidekick.WorldY, state.Sidekick.Facing, false);
+            NpcWalks.Leave(state, danny);
+            state.ToastMessage = "Danny Okafor is heading back to his usual campus spot.";
         }
         state.ToastTimer = 3.5f;
     }
@@ -318,7 +326,8 @@ public static class RpgSimulation
             if (npc.Zone != player.Zone) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
                 continue;
-            if (PromptScore(player, npc.WorldX, npc.WorldY, isPerson: true) is { } score && score < bestScore)
+            if (PromptScore(player, npc.WorldX, npc.WorldY, isPerson: true) is { } score && score < bestScore &&
+                ZoneSweeps.HasClearLine(zone, player.WorldX, player.WorldY, npc.WorldX, npc.WorldY, []))
             {
                 bestScore = score;
                 best = new InteractablePrompt
@@ -332,26 +341,11 @@ public static class RpgSimulation
             }
         }
 
-        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == player.Zone)
-        {
-            if (PromptScore(player, state.Sidekick.WorldX, state.Sidekick.WorldY, isPerson: true) is { } score && score < bestScore)
-            {
-                bestScore = score;
-                best = new InteractablePrompt
-                {
-                    Label = "[Space] Chat with Danny (Sidekick)",
-                    WorldX = state.Sidekick.WorldX,
-                    WorldY = state.Sidekick.WorldY,
-                    IsNpc = true,
-                    NpcId = NpcId.Danny
-                };
-            }
-        }
-
         foreach (var prop in PropLayout.For(zone, state))
         {
             if (!prop.Interactive) continue;
-            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore)
+            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore &&
+                PropLayout.IsWithinReach(zone, prop, player.WorldX, player.WorldY))
             {
                 bestScore = score;
                 best = new InteractablePrompt
@@ -360,6 +354,22 @@ public static class RpgSimulation
                     WorldX = prop.CenterX,
                     WorldY = prop.CenterY,
                     PropId = prop.Id
+                };
+            }
+        }
+
+        if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == player.Zone)
+        {
+            // He is always close, so unless the player looks right at him, everything else in reach comes first.
+            if (PromptScore(player, state.Sidekick.WorldX, state.Sidekick.WorldY, isPerson: true) is { } score && (score < 0f || best == null) && score < bestScore)
+            {
+                best = new InteractablePrompt
+                {
+                    Label = "[Space] Chat with Danny (Sidekick)",
+                    WorldX = state.Sidekick.WorldX,
+                    WorldY = state.Sidekick.WorldY,
+                    IsNpc = true,
+                    NpcId = NpcId.Danny
                 };
             }
         }
@@ -390,12 +400,10 @@ public static class RpgSimulation
             if (active.HasMore)
             {
                 active.PageIndex++;
-                events.Add(SimSoundEvent.DialogueAdvance);
             }
             else
             {
                 state.ActiveDialogueByPlayer[playerId] = null;
-                events.Add(SimSoundEvent.DialogueAdvance);
             }
             return;
         }
@@ -418,17 +426,10 @@ public static class RpgSimulation
         }
     }
 
+    /// <summary>Puts everyone where their day has them at once. While the player can watch, <see cref="NpcWalks"/> walks them there instead.</summary>
     public static void RefreshNpcSchedules(GameState state)
     {
-        foreach (var npc in state.Npcs)
-        {
-            var slot = WillowCreekWorld.ScheduledPlacement(npc.Id, state);
-            npc.Zone = slot.Zone;
-            npc.WorldX = slot.X;
-            npc.WorldY = slot.Y;
-            npc.Facing = slot.Facing;
-            npc.Seated = slot.Seated;
-        }
+        NpcWalks.SettleEveryone(state);
         FreeBlockedPlayers(state);
     }
 
@@ -505,54 +506,22 @@ public static class RpgSimulation
     private static void StepSidekick(GameState state, float dt)
     {
         if (state.Mode != MultiplayerMode.Solo || !state.Sidekick.Recruited || !state.Sidekick.Following) return;
+        // During the fight at the fair he is at his post. He comes back when it is over.
+        if (state.Combat is { Active: true, Fair: not null } || StoryPlan.FairIsHoldingOut(state))
+        {
+            state.Sidekick.Zone = WillowCreekWorld.OutOfSight.Zone;
+            return;
+        }
         var p1 = state.GetPlayer(0);
         if (state.Sidekick.Zone != p1.Zone)
         {
             WarpSidekickNearPlayer(state, p1);
             return;
         }
-        var d = Dist(state.Sidekick.WorldX, state.Sidekick.WorldY, p1.WorldX, p1.WorldY);
         var zone = WillowCreekWorld.GetZone(state.Sidekick.Zone);
-        var colliders = ZoneCollision.GetColliders(zone, state);
-        if (d <= 1.35f)
-        {
-            if (d < ActorBodies.ContactDistance) StepSidekickAside(state, p1, zone, colliders, dt);
-            // Keeping pace with a walking player means pausing for odd ticks; hold the stride through those
-            else if (p1.WalkPhase == 0f) state.Sidekick.WalkPhase = 0f;
-            return;
-        }
-
-        var nav = ZoneCollision.NavGrid(zone, colliders);
-        var (wx, wy) = ZoneCollision.NextWaypoint(zone, nav, state.Sidekick.WorldX, state.Sidekick.WorldY, p1.WorldX, p1.WorldY);
-        WalkSidekick(state.Sidekick, zone, colliders, wx - state.Sidekick.WorldX, wy - state.Sidekick.WorldY, dt);
-    }
-
-    /// <summary>Danny never blocks anyone: when the player walks into him he moves to the freer side.</summary>
-    private static void StepSidekickAside(GameState state, PlayerState player, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float dt)
-    {
         var danny = state.Sidekick;
-        var (fx, fy) = CombatSystem.DirectionVector(player.Facing);
-        var side = (danny.WorldX - player.WorldX) * -fy + (danny.WorldY - player.WorldY) * fx >= 0f ? 1f : -1f;
-        var reach = ActorBodies.ContactDistance;
-        if (!ZoneSweeps.CanWalkStraight(zone, danny.WorldX, danny.WorldY, danny.WorldX - fy * side * reach, danny.WorldY + fx * side * reach, colliders))
-            side = -side;
-        WalkSidekick(danny, zone, colliders, -fy * side, fx * side, dt);
-    }
-
-    private static void WalkSidekick(SidekickState danny, ZoneDefinition zone, IReadOnlyList<WorldRect> colliders, float dx, float dy, float dt)
-    {
-        var len = MathF.Sqrt(dx * dx + dy * dy);
-        if (len < 0.001f)
-        {
-            danny.WalkPhase = 0f;
-            return;
-        }
-        var step = Math.Min(len, Constants.SidekickSpeed * dt);
-        var (nx, ny) = ZoneCollision.Move(zone, danny.WorldX, danny.WorldY, dx / len * step, dy / len * step, colliders);
-        danny.WalkPhase = ActorMotion.AdvanceWalk(danny.WalkPhase, danny.WorldX, danny.WorldY, nx, ny);
-        danny.WorldX = nx;
-        danny.WorldY = ny;
-        danny.Facing = ActorMotion.FacingFor(dx, dy);
+        var at = Companion.Step(zone, ZoneCollision.GetColliders(zone, state), new(danny.WorldX, danny.WorldY, danny.Facing, danny.WalkPhase, danny.Via), p1, Constants.SidekickSpeed, dt);
+        (danny.WorldX, danny.WorldY, danny.Facing, danny.WalkPhase, danny.Via) = (at.X, at.Y, at.Facing, at.WalkPhase, at.Via);
     }
 
     private static void WarpSidekickNearPlayer(GameState state, PlayerState player)
@@ -561,6 +530,7 @@ public static class RpgSimulation
         var colliders = ZoneCollision.GetColliders(zone, state);
         var (sx, sy) = ZoneCollision.NearestFree(zone, player.WorldX - 1.0f, player.WorldY + 0.4f, colliders);
         state.Sidekick.Zone = player.Zone;
+        state.Sidekick.Via = null;
         state.Sidekick.WorldX = sx;
         state.Sidekick.WorldY = sy;
         state.Sidekick.Facing = player.Facing;
@@ -618,8 +588,13 @@ public static class RpgSimulation
                 }
                 else if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
                 {
-                    CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
-                    return;
+                    pages.Add(StoryPlan.Played(state, SceneId.VipersShow)
+                        ? "They're all still in there, kid. So get back in there. I'll follow you as soon as I've stopped dripping."
+                        : "The fair's open. I'm going in as a janitor. Meet me at the arch in the Courtyard. Try to look like somebody who wants candyfloss.");
+                }
+                else if (StoryPlan.SettingUpIsDue(state))
+                {
+                    pages.Add("That young lady with the clipboard has given me a job. Come to the arch in the Courtyard, kid. There are lanterns to put up.");
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
                 {
@@ -723,6 +698,14 @@ public static class RpgSimulation
                 {
                     pages.Add("Look at you, all trained up. Roof. Tomorrow. Eat something first - I'm not fighting anyone on an empty stomach.");
                 }
+                else if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead))
+                {
+                    SkillSystem.AwardXp(state, SkillId.Combat, 14, events);
+                    AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+14 Combat", "#F28C52");
+                    pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
+                        ? "I held a gate. For the POLICE. My mum's told the whole street. I'm writing one about it. It's already twenty-three syllables."
+                        : "If there's a gate at this fair, I'm holding it. I've been practising on my wardrobe.");
+                }
                 else if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown))
                 {
                     SkillSystem.AwardXp(state, SkillId.Combat, 14, events);
@@ -765,21 +748,22 @@ public static class RpgSimulation
                     events.Add(SimSoundEvent.Interact);
                     return;
                 }
+                if (StoryPlan.FairScene(state) == SceneId.SettingUp)
+                {
+                    SceneDirector.Start(state, SceneId.SettingUp, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
+                }
                 SkillSystem.AwardXp(state, SkillId.Charm, 12, events);
                 AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+12 Charm", "#F5A3C7");
-                pages.Add("The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand.");
-                if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead) && !StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
-                {
-                    pages.Add("Wait - Viper Crane just ran straight into the Fairground Maze clutching a velvet box! Head to the Fairground Arch!");
-                }
+                pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
+                    ? "Nine booths, four hundred visitors and one arrest. I've started the list for next year. It's going to need more string."
+                    : StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale)
+                        ? "It's OPEN! It's open and there's a QUEUE! Go in, go in, through the arch! And keep an eye out for him!"
+                        : "The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand.");
                 break;
 
             case NpcId.ViperCrane:
-                if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale) && player.Zone == ZoneId.Courtyard)
-                {
-                    CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
-                    return;
-                }
                 pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown)
                     ? "You look like somebody with a question. Ask me anything! I love questions. They tell you so much about a person."
                     : StoryPlan.Played(state, SceneId.BandPractice)
@@ -792,8 +776,7 @@ public static class RpgSimulation
         }
 
         var (name, role, look) = SceneCast.KnownAs(state, npc);
-        OpenDialogue(state, player.PlayerId, name, role, npc.SpriteRow, pages);
-        state.ActiveDialogueByPlayer[player.PlayerId]!.Look = look;
+        OpenDialogue(state, player.PlayerId, SceneCast.KeyOf(state, id), new(name, role, look), pages);
         events.Add(SimSoundEvent.Interact);
     }
 
@@ -838,7 +821,7 @@ public static class RpgSimulation
                 {
                     CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, player.PlayerId, events);
                     var active = CaseBoard.ActiveMilestone(state.CaseBoard);
-                    OpenDialogue(state, player.PlayerId, "Disguised Clue Corkboard", "Act 1 Case Board", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Disguised Clue Corkboard", "Act 1 Case Board",
                         [
                             $"Active Lead ({active.Order}/9): {active.Title} - {active.ObjectiveText}",
                             "Tip: Interact again (or press [G] in Dorm) to flip your Corkboard into a Band Poster before Mr. Pembrook's surprise inspections!"
@@ -881,12 +864,12 @@ public static class RpgSimulation
                     player.Zone, player.PlayerId, events))
                 {
                     AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, "Clue Found!", "#E8B854");
-                    OpenDialogue(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene",
                         ["The Mayor's Star Badge lived in here until Civic Day. The velvet cushion is empty, but there's bright red chalk dust on the latch. Somebody tried here first! Clue pinned."]);
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene",
                         ["Already dusted this latch for red chalk. Follow the trail to the Courtyard and Red Chalk Hangout!"]);
                 }
                 return;
@@ -936,13 +919,13 @@ public static class RpgSimulation
                 return;
 
             case PropKind.JanitorCloset:
-                OpenDialogue(state, player.PlayerId, "Janitor Closet", "Handler Drop", 13,
+                Describe(state, player.PlayerId, "Janitor Closet", "Handler Drop",
                     ["Uncle Lou's spare mop buckets, walkie-talkie batteries, and a sticky note reading 'ACT LIKE A NORMAL TEENAGER - TALK ABOUT SKATEBOARDS'."]);
                 events.Add(SimSoundEvent.Interact);
                 return;
 
             case PropKind.VendingStash when StoryPlan.TessaIsCross(state):
-                OpenDialogue(state, player.PlayerId, "Vending Stash", "Tessa's shop", 7,
+                Describe(state, player.PlayerId, "Vending Stash", "Tessa's shop",
                     ["There's a sign on it. \"CLOSED. You know what you did.\" It should be open again tomorrow."]);
                 events.Add(SimSoundEvent.Interact);
                 return;
@@ -982,7 +965,7 @@ public static class RpgSimulation
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "Locked Shed Gate", "Courtyard Hedge", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Locked Shed Gate", "Courtyard Hedge",
                         ["A heavy red-chalked padlock bars the boiler shed. Win Rocco's respect on the Rooftop (or reach Stealth Lv 3) to open it."]);
                     events.Add(SimSoundEvent.Error);
                 }
@@ -1013,38 +996,43 @@ public static class RpgSimulation
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.GangLeaderLead))
                 {
-                    OpenDialogue(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed",
                         ["It's bolted shut, and there are voices right behind the wall. Better to find out who they belong to first."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed",
                         ["An empty velvet case, with a star-shaped dent in the cushion. The badge is on its way to the School Fair."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 return;
 
             case PropKind.FairgroundArch:
-                if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
+                if (StoryPlan.FairScene(state) is { } fair)
+                {
+                    SceneDirector.Start(state, fair, player.PlayerId);
+                    events.Add(SimSoundEvent.Interact);
+                }
+                else if (StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale))
                 {
                     CombatSystem.StartEncounter(state, CombatEncounterId.SchoolFairFinale, player.PlayerId, events);
                 }
                 else if (state.WorldFlags.Contains("act1_complete"))
                 {
-                    OpenDialogue(state, player.PlayerId, "Autumn School Fair", "Case Closed!", player.SpriteRow,
-                        ["The School Fair banners flutter peacefully! Chief Vance's Mayor's Star Badge is safe, and Harbourview International Academy awaits in Act 2."]);
+                    Describe(state, player.PlayerId, "Autumn School Fair", "Case Closed!",
+                        ["They've left the lanterns up. Somebody has written \"SAME TIME NEXT YEAR\" on the banner, in very organised handwriting."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
                 {
-                    OpenDialogue(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds", 0,
+                    Describe(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds",
                         ["The banner says \"OPENS TOMORROW!\" in very organised handwriting. Get some sleep. Tomorrow is going to be busy."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds", 0,
+                    Describe(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds",
                         ["Bunting and maze booths are being set up for the Willow Creek Autumn Fair. Uncover Viper's ledger in the Gang Hangout first!"]);
                     events.Add(SimSoundEvent.Interact);
                 }
@@ -1119,17 +1107,12 @@ public static class RpgSimulation
         events.Add(SimSoundEvent.Sleep);
     }
 
-    public static void OpenDialogue(GameState state, int playerId, string speaker, string role, int portraitRow, List<string> pages)
-    {
-        state.ActiveDialogueByPlayer[playerId] = new DialogueState
-        {
-            Speaker = speaker,
-            Role = role,
-            PortraitRow = portraitRow,
-            Pages = pages,
-            PageIndex = 0
-        };
-    }
+    public static void OpenDialogue(GameState state, int playerId, string who, SceneCast.Member member, List<string> pages) =>
+        state.ActiveDialogueByPlayer[playerId] = new DialogueState { Who = who, Speaker = member.Name, Role = member.Role, Look = member.Look, Pages = pages };
+
+    /// <summary>Tells a player about a thing they are looking at. It has a title but no face, because nobody is talking.</summary>
+    public static void Describe(GameState state, int playerId, string title, string place, List<string> pages) =>
+        state.ActiveDialogueByPlayer[playerId] = new DialogueState { Speaker = title, Role = place, Pages = pages };
 
     public static void AddCallout(GameState state, ZoneId zone, float x, float y, string text, string colorHex)
     {

@@ -71,8 +71,6 @@ public static class CheckpointSaves
             |---|---|---|
             """.ReplaceLineEndings("\n"));
         foreach (var (sequence, stop) in Act1Sequences.Stops) text.WriteLine($"| {sequence.CodeOf(stop)} {stop.Name} | {sequence.Title} | `{FileName(sequence, stop)}` |");
-        var missing = Act1Sequences.All.Where(s => !s.IsBuilt).Select(s => $"{s.Code} {s.Title}").ToArray();
-        if (missing.Length > 0) text.Write($"\nNot built yet, so without a save: {string.Join(", ", missing)}.\n");
         return text.ToString();
     }
 

@@ -199,10 +199,9 @@ public sealed class CombatRenderer
             var finisher = captured.Archetype == EnemyArchetype.EarlyRocco ? combat.Finisher : null;
             // In the air he passes in front of everything
             var sortY = WorldGeometry.ActorSortY(captured.WorldY) + (finisher is { IsAirborne: true } ? 100f : 0f);
-            draws.Add((sortY, draws.Count, () => DrawCombatEnemy(captured, finisher, ox, oy, time)));
+            draws.Add((sortY, draws.Count, () => DrawCombatEnemy(combat, captured, finisher, ox, oy, time)));
         }
 
-        // Fair Maze Marching Band & Ally Cameos (Rocco=5, Uncle Lou=2, Danny=4 on act1-characters.png)
         if (combat.FairMaze != null)
         {
             foreach (var band in combat.FairMaze.MarchingBands)
@@ -212,23 +211,38 @@ public sealed class CombatRenderer
                     DrawMarchingBand(captured, ox, oy, time)));
             }
 
-            draws.Add((WorldGeometry.ActorSortY(15.2f), draws.Count, () =>
-                DrawCameoAlly(5, Direction.N, 10.6f, 15.2f, ox, oy, "ROCCO", time)));
-            draws.Add((WorldGeometry.ActorSortY(11.8f), draws.Count, () =>
-                DrawCameoAlly(2, Direction.N, 15.4f, 11.8f, ox, oy, "UNCLE LOU", time)));
-            var dannyFollowing = state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == ZoneId.SchoolFairMaze;
-            if (!dannyFollowing)
-            {
-                draws.Add((WorldGeometry.ActorSortY(13.6f), draws.Count, () =>
-                    DrawCameoAlly(4, Direction.N, 8.2f, 13.6f, ox, oy, "DANNY", time)));
-            }
+            // Lou is behind the glass, so the front of the tank covers his legs
+            draws.Add((WorldGeometry.ActorSortY(LouInTheTank.Y), draws.Count, () => DrawHelper(new FairPerson(SceneCast.Lou, LouInTheTank.X, LouInTheTank.Y, Direction.S), ox, oy, time)));
+        }
+
+        if (combat.Fair is { } fair)
+        {
+            foreach (var person in FairRounds.People(state, fair))
+                draws.Add((WorldGeometry.ActorSortY(person.Y), draws.Count, () => DrawHelper(person, ox, oy, time)));
         }
     }
+
+    private static readonly ScenePoint LouInTheTank = new(12.9f, 4.2f);
 
     public void DrawWorldForegroundEffects(GameState state, ZoneId zoneId, int ox, int oy, float time)
     {
         var combat = state.Combat;
         if (combat == null || !combat.Active || combat.Zone != zoneId) return;
+
+        if (combat.FairMaze is { } maze)
+        {
+            Tag(maze.ConfettiCannonX, maze.ConfettiCannonY - 1.5f, maze.ConfettiTimer);
+            Tag(maze.DunkTankX, maze.DunkTankY + 0.55f, maze.DunkTankCooldown);
+        }
+
+        void Tag(float x, float y, float wait)
+        {
+            var near = state.LocalPlayer.Zone == zoneId && SceneStage.Distance(state.LocalPlayer, x, y) < 2.6f;
+            var text = wait > 0f ? $"{MathF.Ceiling(wait)}" : near ? "[E]" : "READY";
+            var (cx, cy, w) = (ox + (int)(x * T), oy + (int)(y * T), text.Length * 7);
+            Fill(cx - w / 2 - 3, cy - 2, w + 5, 12, new Color(42, 24, 16) * 0.8f);
+            DrawMiniText(text, cx - w / 2, cy, wait > 0f ? new Color(196, 180, 160) : new Color(255, 228, 118));
+        }
 
         // Player textbook shields, parry starbursts, dodge dust, downed revive
         foreach (var p in state.Players)
@@ -337,9 +351,9 @@ public sealed class CombatRenderer
             var barBox = new UiRect(460, 14, 680, 74);
             _skin.Window(barBox);
             _skin.Act1Icon(Act1Atlas.UiRedChalkEmblem, barBox.X + 16, barBox.Y + 10, 20, 20);
-            var phaseTag = boss.Archetype == EnemyArchetype.ViperCraneBoss ? $"  [PHASE {boss.BossPhase}/3]" : "";
-            var statusTag = boss.VulnerableTimer > 0f ? "  VULNERABLE!" : (boss.StunTimer > 0f ? "  STUNNED!" : combat.Finisher != null ? "  UNSTOPPABLE!" : "");
-            _skin.HudText(boss.Name + phaseTag + statusTag, barBox.X + 42, barBox.Y + 12, 1,
+            var guarded = combat.Fair is { } chalked && FairRounds.IsGuarded(chalked, boss);
+            var statusTag = boss.VulnerableTimer > 0f ? "  VULNERABLE!" : (boss.StunTimer > 0f ? "  STUNNED!" : combat.Finisher != null ? "  UNSTOPPABLE!" : guarded ? "  WRAPPED IN CHALK" : "");
+            _skin.HudText(boss.Name + statusTag, barBox.X + 42, barBox.Y + 12, 1,
                 boss.VulnerableTimer > 0f ? UiSkin.Confirm : UiSkin.Ink);
 
             var hpText = $"{(int)MathF.Ceiling(boss.Hp)}/{(int)boss.MaxHp}";
@@ -350,10 +364,11 @@ public sealed class CombatRenderer
                 ? new Color(242, 184, 62)
                 : new Color(204, 58, 52);
             _skin.ColorBar(barBox.X + 18, barBox.Y + 38, barBox.W - 36, 20, ratio, fillCol);
+            if (combat.Fair != null)
+                foreach (var mark in FairRounds.BarMarks) _skin.Fill(barBox.X + 17 + (int)((barBox.W - 36) * mark), barBox.Y + 38, 3, 20, UiSkin.Ink);
         }
 
-        // Boss Banner or Fair Maze Ally Cameo Banner
-        var banner = combat.FairMaze?.CameoBanner ?? combat.BossBannerText;
+        var banner = combat.BossBannerText;
         if (!string.IsNullOrEmpty(banner))
         {
             var rect = new UiRect(410, 96, 780, 34);
@@ -393,15 +408,34 @@ public sealed class CombatRenderer
             }
         }
 
+        if (combat.Fair is { } fair)
+        {
+            var card = new UiRect(460, 96, 680, 64);
+            var (title, text) = FairRounds.Prompt(fair);
+            _skin.TooltipCard(card, true);
+            _skin.HudText(title, card.X + 20, card.Y + 12, 2, UiSkin.WoodDark);
+            _skin.HudText(text, card.X + 20, card.Y + 38, 1, UiSkin.Ink);
+            for (var i = 0; i < FairRounds.Count; i++)
+            {
+                var pip = new UiRect(card.Right - 20 - (FairRounds.Count - i) * 28, card.Y + 10, 22, 22);
+                _skin.Fill(pip, UiSkin.WoodDark);
+                _skin.Fill(pip.Inset(3), i < fair.Round || i == fair.Round && fair.BreakTimer > 0f ? UiSkin.Confirm : UiSkin.Parchment);
+            }
+        }
+
         // Bottom Combat Gadget Hotbar + Control Legend
         var player = state.LocalPlayer;
         var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
-        var controlsPill = new UiRect(360, HudLayout.DesignHeight - 122, 880, 30);
-        _skin.TooltipCard(controlsPill, false);
-        const string controls = "[J/LMB] Combo  |  [K/RMB] Heavy  |  [Space] Dodge  |  [L/Q] Block/Parry  |  [F] Gadget  |  [1-5] Select";
-        _skin.HudText(controls, controlsPill.CenterX - UiSkin.TextWidth(controls, 1) / 2, controlsPill.Y + 7, 1, UiSkin.Ink);
+        // The keys rest where people talk, and make room for whoever has something to say.
+        if (CombatRemarks.LineFor(state) == null)
+        {
+            var controlsPill = DialogueLayout.ControlsPill;
+            _skin.TooltipCard(controlsPill, false);
+            const string controls = "[J/LMB] Combo  |  [K/RMB] Heavy  |  [Space] Dodge  |  [L/Q] Block/Parry  |  [F] Gadget  |  [1-5] Select";
+            _skin.HudText(controls, controlsPill.CenterX - UiSkin.TextWidth(controls, 1) / 2, controlsPill.Y + 7, 1, UiSkin.Ink);
+        }
 
-        var bar = HudLayout.Hotbar();
+        var bar = DialogueLayout.CombatHotbar;
         _skin.Window(bar);
         for (var i = 0; i < CombatSystem.HotbarGadgets.Length; i++)
         {
@@ -456,9 +490,9 @@ public sealed class CombatRenderer
         _skin.Stroke(header, new Color(214, 158, 46));
         _skin.Act1Icon(Act1Atlas.UiMayorsStarBadgeLg, header.X + 18, header.Y + 18, 48, 48);
         _skin.Act1Icon(Act1Atlas.UiMayorsStarBadgeLg, header.Right - 66, header.Y + 18, 48, 48);
-        const string title = "ACT 1 COMPLETE - MAYOR'S STAR BADGE RECOVERED!";
+        const string title = "ACT 1 COMPLETE - THE BADGE IS BACK IN ITS CASE";
         _skin.HudText(title, header.CenterX - UiSkin.TextWidth(title, 2) / 2, header.Y + 16, 2, UiSkin.Confirm);
-        const string sub = "Willow Creek Boarding High is safe & the Red Chalk Syndicate is busted!";
+        const string sub = "The fees are paid until the end of term, so you may as well finish it. Danny has saved you a seat.";
         _skin.HudText(sub, header.CenterX - UiSkin.TextWidth(sub, 1) / 2, header.Y + 52, 1, UiSkin.Ink);
 
         // Left column: Campaign & Combat Stats
@@ -515,13 +549,14 @@ public sealed class CombatRenderer
         _skin.HudText(value, box.Right - 18 - UiSkin.TextWidth(value, 1), y, 1, UiSkin.Ink);
     }
 
-    private void DrawCombatEnemy(CombatEnemy enemy, RoccoFinisherState? finisher, int ox, int oy, float time)
+    private void DrawCombatEnemy(CombatState combat, CombatEnemy enemy, RoccoFinisherState? finisher, int ox, int oy, float time)
     {
         var rect = WorldGeometry.ActorRect(enemy.WorldX, enemy.WorldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
 
-        // Ground shadow
-        Fill(dest.X + 6, dest.Bottom - 6, 20, 5, new Color(30, 18, 12) * 0.35f);
+        // A reflection has no shadow, which is how to tell. So the real one's is easy to see while there are any.
+        if (!enemy.IsDecoy) Act1Fixtures.DrawActorShadow(_batch, _art, dest);
+        if (combat.Fair is { Post: FairPost.Mirrors } && enemy.IsBoss) Act1Fixtures.DrawShadow(_batch, _art, new Rectangle(dest.X - 2, dest.Bottom - 11, dest.Width + 4, 16));
 
         if (finisher != null)
         {
@@ -572,8 +607,7 @@ public sealed class CombatRenderer
             src = new Rectangle((dir * 7 + frame) * WorldGeometry.ActorWidth, safeRow * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
         }
 
-        // The look-outs at the fair share sheets with people the players know, so they are tinted
-        var baseTint = enemy.IsBoss || isCrew ? Color.White : new Color(224, 178, 178);
+        var baseTint = enemy.IsBoss || enemy.IsDecoy || isCrew ? Color.White : new Color(224, 178, 178);
         var poweringUp = enemy.AiState == EnemyAiState.Windup || finisher is { Stage: RoccoFinisherStage.Taunt };
         var tint = enemy.HurtFlashTimer > 0f
             ? new Color(255, 160, 140)
@@ -582,13 +616,33 @@ public sealed class CombatRenderer
                 : (enemy.SlowTimer > 0f ? new Color(180, 236, 172) : baseTint));
         _batch.Draw(sheet, dest, src, tint);
 
-        // Overhead HP bar
-        var barW = enemy.IsBoss ? 40 : 28;
+        if (combat.Fair is { } fair && enemy.IsBoss && _art.Act1Vfx != null)
+        {
+            if (FairRounds.IsGuarded(fair, enemy))
+            {
+                for (var i = 0; i < 5; i++)
+                {
+                    var turn = time * 2.6f + i * MathF.Tau / 5f;
+                    BlitVfx((i + (int)(time * 6f)) % 5, 1, dest.Center.X - 11 + (int)(MathF.Cos(turn) * 17f), dest.Center.Y - 2 + (int)(MathF.Sin(turn) * 7f) - i * 4, 22, 22, new Color(222, 58, 54) * 0.8f);
+                }
+            }
+            if (fair.MarkTimer > 0f)
+            {
+                var top = dest.Y - 34 + (int)(MathF.Sin(time * 9f) * 3f);
+                for (var i = 0; i < 6; i++) Fill(dest.Center.X - 6 + i, top + i * 2, 12 - i * 2, 2, new Color(255, 224, 96));
+                Fill(dest.Center.X - 2, top - 8, 4, 8, new Color(255, 224, 96));
+            }
+        }
+
+        // Overhead HP bar. A reflection copies his, too.
+        var likeBoss = enemy.IsBoss || enemy.IsDecoy;
+        var shown = enemy.IsDecoy ? combat.PrimaryBoss ?? enemy : enemy;
+        var barW = likeBoss ? 40 : 28;
         var bx = dest.Center.X - barW / 2;
         var by = dest.Y - 8;
         Fill(bx - 1, by - 1, barW + 2, 6, new Color(42, 24, 16));
-        Fill(bx, by, (int)MathF.Round(barW * Math.Clamp(enemy.Hp / Math.Max(1f, enemy.MaxHp), 0f, 1f)), 4,
-            enemy.IsBoss ? new Color(214, 58, 52) : new Color(232, 118, 64));
+        Fill(bx, by, (int)MathF.Round(barW * Math.Clamp(shown.Hp / Math.Max(1f, shown.MaxHp), 0f, 1f)), 4,
+            likeBoss ? new Color(214, 58, 52) : new Color(232, 118, 64));
 
         // Orbiting stun stars from act1-vfx.png
         if (enemy.StunTimer > 0f)
@@ -611,7 +665,7 @@ public sealed class CombatRenderer
         }
 
         // Crisp enemy tag
-        var tag = enemy.IsBoss || enemy.Sheet == CastSheet.Crew ? enemy.Name.Split(' ')[0] : "GOON";
+        var tag = combat.Fair != null && likeBoss ? "Viper" : likeBoss || enemy.Sheet == CastSheet.Crew ? enemy.Name.Split(' ')[0] : "GOON";
         var tw = tag.Length * 7;
         Fill(dest.Center.X - tw / 2 - 2, dest.Bottom, tw + 4, 10, new Color(128, 32, 28) * 0.85f);
         DrawMiniText(tag, dest.Center.X - tw / 2, dest.Bottom + 1, new Color(255, 244, 196));
@@ -647,45 +701,34 @@ public sealed class CombatRenderer
         }
     }
 
+    /// <summary>The three of them from the band, in step, the tuba bringing up the rear.</summary>
     private void DrawMarchingBand(MarchingBandUnit band, int ox, int oy, float time)
     {
-        var cx = ox + (int)MathF.Round(band.WorldX * T);
-        var cy = oy + (int)MathF.Round(band.WorldY * T);
-        var bob = (int)MathF.Round(MathF.Sin(time * 12f) * 2f);
-        for (var i = -1; i <= 1; i++)
+        string[] players = [SceneCast.TubaPlayer, SceneCast.Trumpeter, SceneCast.Drummer];
+        for (var i = 0; i < players.Length; i++)
         {
-            var mx = cx + i * 14;
-            var my = cy + (i % 2) * 3 + bob;
-            Fill(mx - 5, my - 22, 10, 14, new Color(188, 46, 42));
-            Fill(mx - 4, my - 29, 8, 7, new Color(252, 224, 190));
-            Fill(mx - 5, my - 34, 10, 5, new Color(242, 198, 72));
-            Fill(mx + band.Dir * 5, my - 20, 6, 8, new Color(246, 212, 118));
+            var x = band.WorldX + (i - 1) * 0.72f * band.Dir;
+            DrawStanding(players[i], x, band.WorldY + (i % 2) * 0.12f, band.Dir > 0 ? Direction.E : Direction.W, 2 + ((int)(time * 9f) + i) % 4, ox, oy);
         }
-        Fill(cx - 16, cy + 1, 32, 10, new Color(42, 24, 16) * 0.72f);
-        DrawMiniText("BAND", cx - 14, cy + 2, new Color(255, 244, 196));
     }
 
-    private void DrawCameoAlly(int row, Direction facing, float wx, float wy, int ox, int oy, string label, float time)
+    private void DrawHelper(FairPerson person, int ox, int oy, float time)
     {
-        var rect = WorldGeometry.ActorRect(wx, wy);
+        var dest = DrawStanding(person.Key, person.X, person.Y, person.Facing, (int)(time * 1.5f) % 2, ox, oy);
+        var label = person.Key == SceneCast.Mercer ? "MS. MERCER" : SceneCast.Get(person.Key).Name.Split(' ') is var name && name[0] == "Uncle" ? "LOU" : name[0].ToUpperInvariant();
+        var w = label.Length * 7;
+        Fill(dest.Center.X - w / 2 - 2, dest.Bottom, w + 4, 10, new Color(38, 84, 52) * 0.85f);
+        DrawMiniText(label, dest.Center.X - w / 2, dest.Bottom + 1, new Color(214, 252, 206));
+    }
+
+    private Rectangle DrawStanding(string key, float x, float y, Direction facing, int frame, int ox, int oy)
+    {
+        var rect = WorldGeometry.ActorRect(x, y);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
-        Fill(dest.X + 7, dest.Bottom - 6, 18, 5, new Color(30, 18, 12) * 0.28f);
-        var sheet = _art.Act1Characters ?? _art.Characters;
-        var safeRow = Math.Clamp(row, 0, _art.Act1Characters != null ? 9 : Math.Max(0, sheet.Height / WorldGeometry.ActorHeight - 1));
-        var dir = facing switch
-        {
-            Direction.N => 0,
-            Direction.E => 1,
-            Direction.S => 2,
-            Direction.W => 3,
-            _ => 0
-        };
-        var frame = ((int)(time * 2f) + safeRow) % 2;
-        var src = new Rectangle((dir * 7 + frame) * WorldGeometry.ActorWidth, safeRow * WorldGeometry.ActorHeight, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight);
-        _batch.Draw(sheet, dest, src, Color.White);
-        var lw = label.Length * 7;
-        Fill(dest.Center.X - lw / 2 - 2, dest.Bottom, lw + 4, 10, new Color(46, 114, 58) * 0.85f);
-        DrawMiniText(label, dest.Center.X - lw / 2, dest.Bottom + 1, new Color(255, 244, 196));
+        Act1Fixtures.DrawActorShadow(_batch, _art, dest);
+        var sheet = _skin.SheetOf(SceneCast.Get(key).Look);
+        _batch.Draw(sheet.Texture, dest, sheet.WalkFrame(facing, frame), Color.White);
+        return dest;
     }
 
     private void BlitVfx(int col, int row, int x, int y, int w, int h, Color tint) =>

@@ -1,6 +1,6 @@
 namespace SchoolRush.Core;
 
-public enum PropSheet { Furniture, Act1Props, Act1Facings }
+public enum PropSheet { Furniture, Act1Props, Act1Facings, Act1Fixtures }
 
 /// <summary>One view's cell in a sprite sheet, trimmed to its opaque pixels.</summary>
 public readonly record struct PropSprite(PropSheet Sheet, int X, int Y, int W, int H, bool Mirrored = false);
@@ -79,7 +79,6 @@ public static class PropSprites
         ["club_signboard"] = new(PropSheet.Act1Props, 355, 0, 58, 48),
         ["willow_tree"] = new(PropSheet.Act1Props, 0, 76, 96, 100),
         ["bleachers_stash"] = new(PropSheet.Act1Props, 231, 64, 81, 64),
-        ["water_tower_base"] = new(PropSheet.Act1Props, 326, 64, 83, 96),
         ["boiler_furnace"] = new(PropSheet.Act1Props, 51, 176, 57, 80),
         ["wooden_crates"] = new(PropSheet.Act1Props, 122, 176, 43, 48),
         ["red_chalk_banner"] = new(PropSheet.Act1Props, 189, 176, 37, 48),
@@ -87,6 +86,9 @@ public static class PropSprites
     };
 
     public static readonly PropSprite Planter = new(PropSheet.Furniture, 64, 152, 32, 40);
+
+    /// <summary>The platform from the props sheet with its tank on top, from tools/build_world_fixtures.py.</summary>
+    public static readonly PropSprite WaterTower = new(PropSheet.Act1Fixtures, 420, 40, 83, 136);
 
     public static PropSprite Chair(Direction facing) => facing switch
     {

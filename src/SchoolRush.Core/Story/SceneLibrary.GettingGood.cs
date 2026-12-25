@@ -73,7 +73,7 @@ public static partial class SceneLibrary
             new KeepTime("The bag swings back: hit it in the middle  [{talk}]", 4, 0.85f, (s, hit) =>
             {
                 s.Effect(SceneEffectKind.Stars, 16.5f, 4.2f, 0.5f);
-                s.Callout(16.5f, 3.8f, hit == 4 ? "THERE it is!" : "Whump!", "#F28C52");
+                s.Callout(16.5f, 3.8f, hit == 4 ? "WHUMP!" : "Whump!", "#F28C52");
                 s.Events.Add(SimSoundEvent.EnemyHit);
             }),
             new Say(You, "Where did you learn all this? The academy?"),
@@ -92,7 +92,7 @@ public static partial class SceneLibrary
     /// <summary>3.2 with Nadia: three hits in time, and the third is the point.</summary>
     private static SceneScript TrainWithNadia()
     {
-        string[] count = ["One!", "Two!", "THREE!"];
+        string[] count = ["1", "2", "3!"];
         void Count(SceneStage stage, int hit)
         {
             var beat = (hit - 1) % 3;
@@ -241,7 +241,7 @@ public static partial class SceneLibrary
                 s.Actor(Pembrook).Facing = Direction.N;
                 s.Remove(caseSpot);
                 s.MarkSpot(doorSpot, homeroom.X, homeroom.Y);
-                s.Callout(s.Leader.WorldX, s.Leader.WorldY - 1f, "Fern!", "#7FD87E");
+                s.Callout(s.Leader.WorldX, s.Leader.WorldY - 1f, "Unnoticed!", "#7FD87E");
                 s.Events.Add(SimSoundEvent.QuizCorrect);
             }),
             new Say(Pembrook, "...Fourteen. There were fourteen yesterday. Good."),
@@ -251,10 +251,9 @@ public static partial class SceneLibrary
             {
                 s.Actor(Pembrook).Facing = Direction.N;
                 s.Remove(doorSpot);
-                s.Actor(Danny).Path.Clear();
-                (s.Actor(Danny).X, s.Actor(Danny).Y) = (14.6f, 7.4f);
-                s.Meet(Danny);
             }),
+            new Walk(Danny, new ScenePoint(14.6f, 7.4f)) { Wait = true, Speed = 4.6f },
+            new Act(s => s.Meet(Danny)),
             new Say(Danny, "That was perfect. If I hadn't been looking right at you, I wouldn't have seen you at all."),
             new Say(You, "You're really good at this."),
             new Say(Danny, "You know why I got a camera? Nobody looks at the person holding it. It's like being invisible, but with a strap."),
@@ -273,7 +272,7 @@ public static partial class SceneLibrary
     {
         const string trophySpot = "spot_behind_case", exitSpot = "spot_courtyard_doors";
         ScenePoint dormDoor = new(2.8f, 12.6f), trophies = new(18.0f, 4.0f), exit = new(16.4f, 12.8f);
-        const string howTo = "Hold [Ctrl] to sneak, and stay out of the light.";
+        var howTo = $"Hold {KeyHints.Sneak} to sneak, and stay out of the light.";
 
         // Anyone who had tea with him on the first night gets one warning before it counts.
         bool LetsOff(SceneStage stage)
@@ -313,7 +312,7 @@ public static partial class SceneLibrary
             new Act(s => s.MarkSpot(trophySpot, trophies.X, trophies.Y)),
             new SlipPast($"Follow Rocco to the trophy case. {howTo}", trophySpot, dormDoor, new PatrolStart(8.6f, 12.8f, 1), LetsOff)
             {
-                EachTick = (s, _) => s.Follow(Danny)
+                EachTick = (s, dt) => s.Follow(Danny, dt)
             },
 
             new Act(s =>
@@ -323,17 +322,16 @@ public static partial class SceneLibrary
                 s.CutTo(ZoneId.ClassroomsHallway, new(17.2f, 4.0f), new(16.2f, 4.2f), Direction.E);
                 s.Place(Danny, 18.4f, 4.2f, Direction.E);
                 s.Place(Rocco, 22.8f, 5.8f, Direction.E);
-                s.Place(Pembrook, 14.4f, 12.8f, Direction.N);
+                s.Place(Pembrook, 7.6f, 12.8f, Direction.W);
             }),
             new Say(DannyWhisper, "He's at the lockers. He's taking something out. It's an envelope. Who has an ENVELOPE?"),
-            new Walk(Rocco, new(21.6f, 8.0f), new(21.6f, 12.2f), new(16.6f, 13.0f)) { Wait = true, Speed = 5.4f },
+            new Walk(Rocco, new(21.6f, 8.0f), new(21.6f, 12.2f), new(16.6f, 13.4f)) { Wait = true, Speed = 5.4f, Leaves = true },
             new Act(s =>
             {
-                s.Remove(Rocco);
-                s.Actor(Pembrook).Y = 11.2f;
+                s.Actor(Pembrook).Facing = Direction.E;
                 s.State.CurfewPatrol.Active = true;
             }),
-            new Walk(Pembrook, new(16.8f, 8.6f), new(17.8f, 7.0f)) { Wait = true, Speed = 2.4f },
+            new Walk(Pembrook, new(13.4f, 12.0f), new(16.8f, 8.6f), new(17.8f, 7.0f)) { Wait = true, Speed = 3f },
             new Say(DannyWhisper, "Don't. Breathe."),
             new HoldStill("Don't move a muscle. Let go of all the keys", 3f),
             new Say(Pembrook, "Who's there?"),
@@ -347,7 +345,7 @@ public static partial class SceneLibrary
             new Act(s => s.MarkSpot(exitSpot, exit.X, exit.Y)),
             new SlipPast($"Get to the courtyard doors. {howTo}", exitSpot, trophies, new PatrolStart(9.0f, 12.8f, 1), LetsOff)
             {
-                EachTick = (s, _) => s.Follow(Danny)
+                EachTick = (s, dt) => s.Follow(Danny, dt)
             },
             new Act(s =>
             {

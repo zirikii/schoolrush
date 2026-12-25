@@ -29,14 +29,124 @@ public sealed class StorySceneTests
     }
 
     [Fact]
-    public void ThePlayerHasTheControlsWithinTwentySeconds()
+    public void CivicDayOpensWithAFilmThatTakesItsTime()
     {
         const float secondsPerWord = 1f / 3.3f;
         var state = Opening();
+        var told = new List<string>();
+        var (east, west) = (0f, 100f);
         var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s =>
+        {
+            Assert.True(s.Scene!.Find(SceneCast.Stand) != null || s.Scene.Beat == 0, "The badge should still be on its stand");
+            if (s.Scene.Narration is { } text && !told.Contains(text)) told.Add(text);
+            if (s.Scene.Camera is { } at)
+            {
+                (east, west) = (Math.Max(east, at.X), Math.Min(west, at.X));
+                Assert.Equal(Math.Max(at.X * WorldGeometry.Tile, Constants.LogicalWidth * 0.5f), WorldCamera.Target(s).X + Constants.LogicalWidth * 0.5f, 0.01f);
+            }
+            return player.Lines.Count > 0;
+        }));
+
+        Assert.True(player.Seconds is > 25f and < 45f, $"The film lasts {player.Seconds:0.0} seconds");
+        Assert.True(east - west > 40f, $"It shows {east - west:0} tiles of the fair");
+        foreach (var part in new[] { "Willow Creek", "Mayor's Star Badge", "phoned the station", "Undercover" })
+            Assert.Contains(told, t => t.Contains(part, StringComparison.Ordinal));
+        Assert.True(state.Scene!.Camera == null, "The players should have the picture back before anyone talks to them");
         Assert.True(player.PlayUntil(s => s.Scene!.Goal != null));
         var reading = player.Lines.Sum(l => l.CurrentText.Split(' ').Length) * secondsPerWord;
-        Assert.True(player.Seconds + reading < 20f, $"{player.Seconds + reading:0.0} seconds");
+        Assert.True(player.Seconds + reading < 60f, $"The controls come after {player.Seconds + reading:0.0} seconds");
+    }
+
+    [Fact]
+    public void TheNarrationCanBeReadInTheTimeItIsUp()
+    {
+        const float wordsPerSecond = 4f;
+        foreach (var line in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).OfType<Narrate>())
+        {
+            Assert.True(line.Text.Split(' ').Length / wordsPerSecond < line.Seconds, line.Text);
+            Assert.True(SceneLayout.NarrationLines(line.Text) is { Count: <= 2 } lines && lines.All(l => l.Length <= SceneLayout.NarrationChars), line.Text);
+        }
+        Assert.True(SceneLayout.NarrationChars * DialogueLayout.TextAdvance <= HudLayout.DesignWidth - 2 * HudLayout.SafeInset);
+        Assert.True(2 * SceneLayout.NarrationStep <= SceneLayout.FilmBar(top: false).H - 32);
+    }
+
+    [Fact]
+    public void SomeoneInAHurryCanPressThroughTheFilm()
+    {
+        var state = Opening();
+        var seconds = 0f;
+        while (RpgSimulation.GetDialogue(state, 0) == null && seconds < 60f)
+        {
+            Step(state, Idle with { InteractPressed = (int)(seconds * 60f) % 12 == 0 });
+            seconds += ScenePlayer.TickSeconds;
+        }
+        Assert.True(seconds < 12f, $"{seconds:0.0} seconds");
+        Assert.True(new ScenePlayer(state).PlayUntil(s => s.Scene == null));
+    }
+
+    [Fact]
+    public void NobodyKnowsWhoIsInTheDogUntilTheHeadComesOffAtTheStation()
+    {
+        foreach (var mode in new[] { MultiplayerMode.Solo, MultiplayerMode.Host })
+        {
+            var state = Opening(mode);
+            var player = new ScenePlayer(state);
+            Assert.True(player.PlayUntil(s =>
+            {
+                if (s.Scene is { Beat: > 0 } scene)
+                {
+                    Assert.Equal(SceneCostume.Mascot, scene.Costume);
+                    Assert.Equal("Dog Mascot", SceneCast.NameOf(s, s.GetPlayer(0)));
+                    if (mode == MultiplayerMode.Host) Assert.Equal("Dog Mascot 2", SceneCast.NameOf(s, s.GetPlayer(1)));
+                }
+                return SchoolLifeSystems.HasActiveSession(s, 0);
+            }), $"stuck in {state.Scene?.Id} at beat {state.Scene?.Beat}");
+
+            Assert.Equal((SceneId.StudentId, ZoneId.PoliceStation, SceneBackdrop.World), (state.Scene!.Id, state.LocalPlayer.Zone, state.Scene.Backdrop));
+            Assert.Contains(player.Lines, l => l.Speaker == "Dog Mascot" && l.Look == SceneCast.Mascot && l.CurrentText.Contains("out of the nose", StringComparison.Ordinal));
+            Assert.DoesNotContain(player.Lines, l => l.Speaker is "Sam" or "Jules" || l.CurrentText.Contains("Sam", StringComparison.Ordinal) || l.CurrentText.Contains("Jules", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void TheCustomizerIsWhatIsUnderTheMask()
+    {
+        var state = Opening(MultiplayerMode.Host);
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s => SchoolLifeSystems.HasActiveSession(s, 0)));
+
+        var look = PlayerAppearance.DefaultFor(1);
+        CharacterCustomization.Apply(state, 0, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = look, Alias = "Robin Vale" });
+        Step(state, Idle);
+        Assert.Equal(SceneCostume.Mascot, state.Scene!.Costume);
+        Assert.True(SceneDirector.WaitsForAnotherForm(state));
+        Assert.Equal("Dog Mascot", SceneCast.NameOf(state, state.LocalPlayer));
+
+        FillInTheForm(state, 1);
+        Step(state, Idle);
+        Assert.Equal(SceneCostume.None, state.Scene!.Costume);
+        Assert.Equal(("Robin Vale", look), (SceneCast.NameOf(state, state.LocalPlayer), state.LocalPlayer.Appearance));
+        Assert.Equal("Jules", SceneCast.NameOf(state, state.GetPlayer(1)));
+
+        var before = player.Lines.Count;
+        Assert.True(player.PlayUntil(s => s.Scene!.Id != SceneId.StudentId));
+        var said = player.Lines.Skip(before).ToList();
+        Assert.Contains(said, l => l.Speaker == "Robin Vale" && l.Look == new CastLook(CastSheet.Act1, 0));
+        Assert.DoesNotContain(said, l => l.Speaker.StartsWith("Dog Mascot", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ScenesThatFollowEachOtherNeverFlashTheLastPlaceInBetween()
+    {
+        var state = Opening();
+        var player = new ScenePlayer(state);
+        Assert.True(player.PlayUntil(s =>
+        {
+            if (s.Scene is { Beat: 0, Id: SceneId.CivicDay or SceneId.StudentId or SceneId.TheGate } scene) Assert.Equal(1f, scene.Shade);
+            return s.Scene is not { Id: SceneId.CivicDay or SceneId.StudentId or SceneId.TheGate };
+        }));
+        Assert.True((state.Scene?.Shade ?? 0f) == 0f);
     }
 
     [Fact]
@@ -217,7 +327,7 @@ public sealed class StorySceneTests
     public void InCoopBothPlayersSeeTheSceneAndOnlyTheLeaderTurnsThePages()
     {
         var state = Opening(MultiplayerMode.Host);
-        Step(state, Idle);
+        Assert.True(new ScenePlayer(state).PlayUntil(s => RpgSimulation.GetDialogue(s, 0) != null));
         var line = RpgSimulation.GetDialogue(state, 0)!;
         Assert.True(ReferenceEquals(line, RpgSimulation.GetDialogue(state, 1)));
         for (var i = 0; i < 60; i++) Step(state, Idle, new RpgInputState(InteractPressed: true, SkipPressed: true));
@@ -225,7 +335,7 @@ public sealed class StorySceneTests
 
         var player = new ScenePlayer(state) { Follower = new RpgInputState(Right: true, Sprint: true) };
         Assert.True(player.PlayUntil(s => s.Scene == null), $"stuck in {state.Scene?.Id} at beat {state.Scene?.Beat}");
-        Assert.Contains(player.Lines, l => l.Speaker == "Jules" && l.CurrentText.Contains("tripped over YOU", StringComparison.Ordinal));
+        Assert.Contains(player.Lines, l => l.Speaker == "Dog Mascot 2" && l.CurrentText.Contains("tripped over YOU", StringComparison.Ordinal));
         Assert.True(state.Players.All(p => p.Zone == ZoneId.DormRoom));
     }
 
@@ -334,12 +444,12 @@ public sealed class StorySceneTests
             if (beat is Say say) AssertFits(say.Text);
             if (beat is not Choose choose) continue;
             AssertFits(choose.Text);
-            foreach (var option in choose.Options) Assert.True(Named(option.Text).Length <= SceneLayout.ChoiceChars, option.Text);
+            foreach (var option in choose.Options) Assert.True(Named(option.Text).Length <= DialogueLayout.ChoiceChars, option.Text);
         }
         foreach (var goal in Enum.GetValues<SceneId>().SelectMany(id => SceneLibrary.Get(id).Beats).Select(b => b switch { Explore e => e.Goal, TalkTo t => t.Goal, HoldStill h => h.Goal, Peek p => p.Goal, KeepTime k => k.Goal, Dodge d => d.Goal, Creep c => c.Goal, SlipPast s => s.Goal, _ => "" }))
             Assert.True(goal.Length * 8 <= SceneLayout.Goal(low: false).W - 40, goal);
 
-        static void AssertFits(string text) => Assert.True(LinesOf(Named(text)) <= SceneLayout.TalkLines, text);
+        static void AssertFits(string text) => Assert.True(DialogueLayout.Wrap(Named(text), DialogueLayout.TextChars).Count <= DialogueLayout.TextLines, text);
         static string Named(string text) => text.Replace("{name}", LongestAlias).Replace("{partner}", LongestAlias).Replace("{first}", LongestAlias);
     }
 
@@ -347,21 +457,20 @@ public sealed class StorySceneTests
     public void NothingOnTheSceneHudCoversAnythingElse()
     {
         var canvas = new UiRect(0, 0, HudLayout.DesignWidth, HudLayout.DesignHeight).Inset(HudLayout.SafeInset);
-        foreach (var onTop in new[] { false, true })
-        {
-            var talk = SceneLayout.Talk(onTop);
-            var choices = Enumerable.Range(0, 3).Select(i => SceneLayout.Choice(i, 3, onTop)).ToList();
-            AssertApart(canvas, [talk, SceneLayout.Toast(SceneBackdrop.World, onTop), .. choices]);
-            AssertApart(canvas, [talk, SceneLayout.Suspicion, SceneLayout.SkipHint]);
-            AssertApart(canvas, [talk, SceneLayout.Photo(onTop), SceneLayout.Toast(SceneBackdrop.World, onTop), SceneLayout.SkipHint]);
-            AssertApart(canvas, [talk, SceneLayout.Caption(onTop), SceneLayout.Toast(SceneBackdrop.World, onTop)]);
-            Assert.True(SceneLayout.TalkPortrait(talk).Bottom <= talk.Bottom - 12);
-            Assert.True(SceneLayout.TalkTextX + SceneLayout.TalkChars * 8 <= talk.W - 20);
-        }
-        AssertApart(canvas, [SceneLayout.Goal(low: false), SceneLayout.Goal(low: true), SceneLayout.Rhythm, SceneLayout.Suspicion, SceneLayout.SkipHint, SceneLayout.Caption(false), SceneLayout.Toast(SceneBackdrop.World)]);
-        AssertApart(canvas, [SceneLayout.CallScreen, SceneLayout.Talk(false), SceneLayout.SkipHint]);
-        AssertApart(canvas, [SceneLayout.Talk(false), SceneLayout.Caption(false, SceneBackdrop.CaseBoard), SceneLayout.BoardStar, SceneLayout.SkipHint, .. Enumerable.Range(0, 4).Select(SceneLayout.Suspect), .. Enumerable.Range(0, 3).Select(i => SceneLayout.Choice(i, 3, false))]);
+        var talk = new UiRect(DialogueLayout.Panel.X, DialogueLayout.ClearAbove, DialogueLayout.Panel.W, DialogueLayout.Panel.Bottom - DialogueLayout.ClearAbove);
+        var choices = Enumerable.Range(0, 3).Select(i => DialogueLayout.Choice(i, 3)).ToList();
+        var toast = SceneLayout.Toast(SceneBackdrop.World);
+        AssertApart(canvas, [talk, toast, .. choices]);
+        AssertApart(canvas, [talk, SceneLayout.Suspicion, SceneLayout.SkipHint]);
+        AssertApart(canvas, [talk, SceneLayout.Photo, toast, SceneLayout.SkipHint, .. choices]);
+        AssertApart(canvas, [talk, SceneLayout.GroupPhoto, SceneLayout.SkipHint]);
+        AssertApart(canvas, [talk, SceneLayout.Caption(SceneBackdrop.World), toast, .. choices]);
+        AssertApart(canvas, [SceneLayout.Goal(low: false), SceneLayout.Goal(low: true), SceneLayout.Rhythm, SceneLayout.Suspicion, SceneLayout.SkipHint, SceneLayout.Caption(SceneBackdrop.World), toast]);
+        AssertApart(canvas, [SceneLayout.CallScreen, talk, SceneLayout.SkipHint]);
+        AssertApart(canvas, [talk, SceneLayout.Caption(SceneBackdrop.CaseBoard), SceneLayout.BoardStar, SceneLayout.SkipHint, .. Enumerable.Range(0, 4).Select(SceneLayout.Suspect), .. choices]);
+        AssertApart(SceneLayout.CallScreen, [SceneLayout.CallChief.Inset(ClearMargin), SceneLayout.CallSelf(0), SceneLayout.CallSelf(1), SceneLayout.Caption(SceneBackdrop.VideoCall)]);
         AssertApart(SceneLayout.CallScreen, [SceneLayout.CallChief.Inset(ClearMargin), SceneLayout.CallSelf(0), SceneLayout.CallSelf(1), SceneLayout.Toast(SceneBackdrop.VideoCall)]);
+        AssertApart(canvas, [SceneLayout.CallChief.Inset(ClearMargin), SceneLayout.CallSelf(1), SceneLayout.Toast(SceneBackdrop.VideoCall), .. choices]);
     }
 
     private static void AssertApart(UiRect within, List<UiRect> cards)
@@ -372,17 +481,6 @@ public sealed class StorySceneTests
             Assert.True(card.X >= within.X && card.Y >= within.Y && card.Right <= within.Right && card.Bottom <= within.Bottom, $"{card} leaves {within}");
             for (var j = i + 1; j < cards.Count; j++) Assert.False(card.Overlaps(cards[j]), $"{card} covers {cards[j]}");
         }
-    }
-
-    private static int LinesOf(string text)
-    {
-        var (lines, used) = (1, 0);
-        foreach (var word in text.Split(' '))
-        {
-            if (used > 0 && used + 1 + word.Length > SceneLayout.TalkChars) (lines, used) = (lines + 1, 0);
-            used += (used > 0 ? 1 : 0) + word.Length;
-        }
-        return lines;
     }
 
     private static void FillInTheForm(GameState state, int playerId) =>
