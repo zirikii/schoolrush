@@ -226,7 +226,7 @@ public sealed class SidekickState
     public float WalkPhase { get; set; }
 }
 
-public sealed class NpcState
+public sealed class NpcState : IWalker
 {
     public NpcId Id { get; set; }
     public string Name { get; set; } = "";
@@ -238,6 +238,7 @@ public sealed class NpcState
     public Direction Facing { get; set; } = Direction.S;
     public bool Seated { get; set; }
     public float WalkPhase { get; set; }
+    public float WalkSeconds { get; set; }
     public bool TalkedToday { get; set; }
     public int FriendshipHearts { get; set; }
     public int FriendshipPoints { get; set; }
@@ -316,6 +317,8 @@ public sealed class GameState
     public List<PlayerState> Players { get; set; } = [];
     public SidekickState Sidekick { get; set; } = new();
     public List<NpcState> Npcs { get; set; } = [];
+    /// <summary>Classmates on their way out. Empty except just after class.</summary>
+    public List<Passerby> Passersby { get; set; } = [];
     public Dictionary<SkillId, SkillProgress> Skills { get; set; } = [];
     public float Suspicion { get; set; }
     public int CoverBlownCount { get; set; }

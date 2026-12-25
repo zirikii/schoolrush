@@ -133,10 +133,8 @@ public static class RpgSimulation
             return;
         }
 
-        if (state.Clock.Hour != prevHour)
-        {
-            RefreshNpcSchedules(state);
-        }
+        if (state.Clock.Hour != prevHour) NpcWalks.SetOff(state, prevHour);
+        if (state.Combat is not { Active: true }) NpcWalks.Step(state, dt);
 
         if (inCombat)
         {
@@ -205,15 +203,25 @@ public static class RpgSimulation
             return;
         }
         state.Sidekick.Following = !state.Sidekick.Following;
+        var danny = state.Npcs.First(n => n.Id == state.Sidekick.NpcId);
         if (state.Sidekick.Following)
         {
             var p = state.GetPlayer(0);
-            WarpSidekickNearPlayer(state, p);
+            var zone = WillowCreekWorld.GetZone(p.Zone);
+            if (danny.Zone != p.Zone) WarpSidekickNearPlayer(state, p);
+            else
+            {
+                (state.Sidekick.Zone, state.Sidekick.Facing) = (p.Zone, danny.Facing);
+                (state.Sidekick.WorldX, state.Sidekick.WorldY) = ZoneCollision.NearestFree(zone, danny.WorldX, danny.WorldY, ZoneCollision.GetColliders(zone, state));
+            }
             state.ToastMessage = "Danny Okafor is following you (+15% Investigation XP).";
         }
         else
         {
-            state.ToastMessage = "Danny Okafor returned to his usual campus spot.";
+            (danny.Zone, danny.WorldX, danny.WorldY, danny.Facing, danny.Seated) =
+                (state.Sidekick.Zone, state.Sidekick.WorldX, state.Sidekick.WorldY, state.Sidekick.Facing, false);
+            NpcWalks.Leave(state, danny);
+            state.ToastMessage = "Danny Okafor is heading back to his usual campus spot.";
         }
         state.ToastTimer = 3.5f;
     }
@@ -318,7 +326,8 @@ public static class RpgSimulation
             if (npc.Zone != player.Zone) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
                 continue;
-            if (PromptScore(player, npc.WorldX, npc.WorldY, isPerson: true) is { } score && score < bestScore)
+            if (PromptScore(player, npc.WorldX, npc.WorldY, isPerson: true) is { } score && score < bestScore &&
+                ZoneSweeps.HasClearLine(zone, player.WorldX, player.WorldY, npc.WorldX, npc.WorldY, []))
             {
                 bestScore = score;
                 best = new InteractablePrompt
@@ -351,7 +360,8 @@ public static class RpgSimulation
         foreach (var prop in PropLayout.For(zone, state))
         {
             if (!prop.Interactive) continue;
-            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore)
+            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore &&
+                PropLayout.IsWithinReach(zone, prop, player.WorldX, player.WorldY))
             {
                 bestScore = score;
                 best = new InteractablePrompt
@@ -416,17 +426,10 @@ public static class RpgSimulation
         }
     }
 
+    /// <summary>Puts everyone where their day has them at once. While the player can watch, <see cref="NpcWalks"/> walks them there instead.</summary>
     public static void RefreshNpcSchedules(GameState state)
     {
-        foreach (var npc in state.Npcs)
-        {
-            var slot = WillowCreekWorld.ScheduledPlacement(npc.Id, state);
-            npc.Zone = slot.Zone;
-            npc.WorldX = slot.X;
-            npc.WorldY = slot.Y;
-            npc.Facing = slot.Facing;
-            npc.Seated = slot.Seated;
-        }
+        NpcWalks.SettleEveryone(state);
         FreeBlockedPlayers(state);
     }
 

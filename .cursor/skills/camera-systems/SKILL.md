@@ -14,6 +14,21 @@ A good camera follows smoothly at any frame rate, leads the action, never shows 
 level and never clips through walls. This skill owns those techniques and maps them onto each
 engine's camera node or rig; prefer the engine's built-in rig before hand-rolling one.
 
+## In School Rush
+
+The game is C# MonoGame with a fixed top-down view, so the 3D and engine rig parts don't apply.
+
+- The view is 800x480 at 32 px a tile, scaled to fit the window with bars where the shape differs. The
+  game follows the local player in `SchoolRushGame`, clamps the view to the map and centres maps that
+  are smaller than the view. It cuts, without easing, when the player goes through a door.
+- Shake comes from `CombatSystem.GetCameraShakeOffset` and is added last. It never moves a body.
+- **Frame the place as well as the player.** Leave room to see what someone is walking towards, and
+  keep calm scenes still. A camera that never hurries is part of the cozy feel.
+- The camera only shows the world. If something looks wrong behind a tree or at a wall, fix its depth
+  or footprint with `world-simulation`; don't move the camera to hide it.
+- **Check it on film** with the `walk` video from `world-simulation`: every map edge, every door cut
+  and both sides of each tall prop. Look for jitter, black edges and people hidden by the HUD.
+
 ## When to use
 
 - A 2D camera should follow smoothly, ignore small movements, lead motion and stay in bounds.
@@ -159,6 +174,7 @@ func _apply(final_focus: Vector2) -> void:
 
 ## Related skills
 
+- `world-simulation`: depth order and what stands in front of what, which the camera must not hide.
 - `game-feel`: shake trauma and triggers; writes this skill's offset.
 - `godot-2d-movement`, `godot-3d-essentials`: the player and world the camera frames.
 - `physics-tuning`: timestep and interpolation for the bodies being followed.
@@ -179,3 +195,8 @@ Last verified: 2026-11-30.
 - PhantomCamera (Godot addon) latest release v0.12, 17 November 2026 (needs Godot 4.4+;
   `dead_zone_width`/`dead_zone_height` became `Vector2`)
   (https://github.com/ramokz/phantom-camera/releases/tag/v0.12).
+
+---
+
+From awesome-gamedev-agent-skills v3.1.0, Apache-2.0. School Rush added the "In School Rush" section and
+the `world-simulation` link. See `../LICENSE`, `../NOTICE` and `../SOURCE.txt`.

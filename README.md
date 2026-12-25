@@ -87,7 +87,7 @@ A new campaign opens on Civic Day, then the Chief's video call with the student 
 
 ## Art
 
-World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Provenance is in `ASSET-PROVENANCE.md`.
+World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. Provenance is in `ASSET-PROVENANCE.md`.
 
 ## Audio
 
@@ -101,4 +101,4 @@ To check the output on a machine with no speakers, point OpenAL Soft at a config
 
 Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates.
 
-`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots, and `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size; `.cursor/skills/physics-tuning/SKILL.md` has the commands.
+`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots. `walk <file.mp4>` films a player walking through every Act 1 map, bumping into things and going through each door (it needs `ffmpeg`), and `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size; `.cursor/skills/physics-tuning/SKILL.md` has the commands, and `.cursor/skills/world-simulation/SKILL.md` has the rules for a believable world and the video checklist.

@@ -49,6 +49,7 @@ public static class SceneDirector
         state.ActiveDialogueByPlayer.Clear();
         state.SchoolLife.ActiveByPlayer.Clear();
         (state.ToastMessage, state.ToastTimer) = (null, 0f);
+        NpcWalks.MakeWayForScene(state);
         state.Scene = new SceneState { Id = id, LeaderId = leaderId, Day = state.Clock.DayNumber };
     }
 
