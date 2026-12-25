@@ -390,12 +390,10 @@ public static class RpgSimulation
             if (active.HasMore)
             {
                 active.PageIndex++;
-                events.Add(SimSoundEvent.DialogueAdvance);
             }
             else
             {
                 state.ActiveDialogueByPlayer[playerId] = null;
-                events.Add(SimSoundEvent.DialogueAdvance);
             }
             return;
         }
@@ -792,8 +790,7 @@ public static class RpgSimulation
         }
 
         var (name, role, look) = SceneCast.KnownAs(state, npc);
-        OpenDialogue(state, player.PlayerId, name, role, npc.SpriteRow, pages);
-        state.ActiveDialogueByPlayer[player.PlayerId]!.Look = look;
+        OpenDialogue(state, player.PlayerId, SceneCast.KeyOf(state, id), new(name, role, look), pages);
         events.Add(SimSoundEvent.Interact);
     }
 
@@ -838,7 +835,7 @@ public static class RpgSimulation
                 {
                     CaseBoard.CompleteMilestone(state, MilestoneId.TransferArrival, player.PlayerId, events);
                     var active = CaseBoard.ActiveMilestone(state.CaseBoard);
-                    OpenDialogue(state, player.PlayerId, "Disguised Clue Corkboard", "Act 1 Case Board", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Disguised Clue Corkboard", "Act 1 Case Board",
                         [
                             $"Active Lead ({active.Order}/9): {active.Title} - {active.ObjectiveText}",
                             "Tip: Interact again (or press [G] in Dorm) to flip your Corkboard into a Band Poster before Mr. Pembrook's surprise inspections!"
@@ -881,12 +878,12 @@ public static class RpgSimulation
                     player.Zone, player.PlayerId, events))
                 {
                     AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, "Clue Found!", "#E8B854");
-                    OpenDialogue(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene",
                         ["The Mayor's Star Badge lived in here until Civic Day. The velvet cushion is empty, but there's bright red chalk dust on the latch. Somebody tried here first! Clue pinned."]);
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Hallway Trophy Case", "Crime Scene",
                         ["Already dusted this latch for red chalk. Follow the trail to the Courtyard and Red Chalk Hangout!"]);
                 }
                 return;
@@ -936,13 +933,13 @@ public static class RpgSimulation
                 return;
 
             case PropKind.JanitorCloset:
-                OpenDialogue(state, player.PlayerId, "Janitor Closet", "Handler Drop", 13,
+                Describe(state, player.PlayerId, "Janitor Closet", "Handler Drop",
                     ["Uncle Lou's spare mop buckets, walkie-talkie batteries, and a sticky note reading 'ACT LIKE A NORMAL TEENAGER - TALK ABOUT SKATEBOARDS'."]);
                 events.Add(SimSoundEvent.Interact);
                 return;
 
             case PropKind.VendingStash when StoryPlan.TessaIsCross(state):
-                OpenDialogue(state, player.PlayerId, "Vending Stash", "Tessa's shop", 7,
+                Describe(state, player.PlayerId, "Vending Stash", "Tessa's shop",
                     ["There's a sign on it. \"CLOSED. You know what you did.\" It should be open again tomorrow."]);
                 events.Add(SimSoundEvent.Interact);
                 return;
@@ -982,7 +979,7 @@ public static class RpgSimulation
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "Locked Shed Gate", "Courtyard Hedge", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Locked Shed Gate", "Courtyard Hedge",
                         ["A heavy red-chalked padlock bars the boiler shed. Win Rocco's respect on the Rooftop (or reach Stealth Lv 3) to open it."]);
                     events.Add(SimSoundEvent.Error);
                 }
@@ -1013,13 +1010,13 @@ public static class RpgSimulation
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.GangLeaderLead))
                 {
-                    OpenDialogue(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed",
                         ["It's bolted shut, and there are voices right behind the wall. Better to find out who they belong to first."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Viper's Lockbox", "Red Chalk Shed",
                         ["An empty velvet case, with a star-shaped dent in the cushion. The badge is on its way to the School Fair."]);
                     events.Add(SimSoundEvent.Interact);
                 }
@@ -1032,19 +1029,19 @@ public static class RpgSimulation
                 }
                 else if (state.WorldFlags.Contains("act1_complete"))
                 {
-                    OpenDialogue(state, player.PlayerId, "Autumn School Fair", "Case Closed!", player.SpriteRow,
+                    Describe(state, player.PlayerId, "Autumn School Fair", "Case Closed!",
                         ["The School Fair banners flutter peacefully! Chief Vance's Mayor's Star Badge is safe, and Harbourview International Academy awaits in Act 2."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else if (StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale))
                 {
-                    OpenDialogue(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds", 0,
+                    Describe(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds",
                         ["The banner says \"OPENS TOMORROW!\" in very organised handwriting. Get some sleep. Tomorrow is going to be busy."]);
                     events.Add(SimSoundEvent.Interact);
                 }
                 else
                 {
-                    OpenDialogue(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds", 0,
+                    Describe(state, player.PlayerId, "School Fair Arch", "Autumn Fairgrounds",
                         ["Bunting and maze booths are being set up for the Willow Creek Autumn Fair. Uncover Viper's ledger in the Gang Hangout first!"]);
                     events.Add(SimSoundEvent.Interact);
                 }
@@ -1119,17 +1116,12 @@ public static class RpgSimulation
         events.Add(SimSoundEvent.Sleep);
     }
 
-    public static void OpenDialogue(GameState state, int playerId, string speaker, string role, int portraitRow, List<string> pages)
-    {
-        state.ActiveDialogueByPlayer[playerId] = new DialogueState
-        {
-            Speaker = speaker,
-            Role = role,
-            PortraitRow = portraitRow,
-            Pages = pages,
-            PageIndex = 0
-        };
-    }
+    public static void OpenDialogue(GameState state, int playerId, string who, SceneCast.Member member, List<string> pages) =>
+        state.ActiveDialogueByPlayer[playerId] = new DialogueState { Who = who, Speaker = member.Name, Role = member.Role, Look = member.Look, Pages = pages };
+
+    /// <summary>Tells a player about a thing they are looking at. It has a title but no face, because nobody is talking.</summary>
+    public static void Describe(GameState state, int playerId, string title, string place, List<string> pages) =>
+        state.ActiveDialogueByPlayer[playerId] = new DialogueState { Speaker = title, Role = place, Pages = pages };
 
     public static void AddCallout(GameState state, ZoneId zone, float x, float y, string text, string colorHex)
     {

@@ -396,12 +396,16 @@ public sealed class CombatRenderer
         // Bottom Combat Gadget Hotbar + Control Legend
         var player = state.LocalPlayer;
         var pc = combat.GetOrCreatePlayerCombat(player.PlayerId);
-        var controlsPill = new UiRect(360, HudLayout.DesignHeight - 122, 880, 30);
-        _skin.TooltipCard(controlsPill, false);
-        const string controls = "[J/LMB] Combo  |  [K/RMB] Heavy  |  [Space] Dodge  |  [L/Q] Block/Parry  |  [F] Gadget  |  [1-5] Select";
-        _skin.HudText(controls, controlsPill.CenterX - UiSkin.TextWidth(controls, 1) / 2, controlsPill.Y + 7, 1, UiSkin.Ink);
+        // The keys rest where people talk, and make room for whoever has something to say.
+        if (CombatRemarks.LineFor(state) == null)
+        {
+            var controlsPill = DialogueLayout.ControlsPill;
+            _skin.TooltipCard(controlsPill, false);
+            const string controls = "[J/LMB] Combo  |  [K/RMB] Heavy  |  [Space] Dodge  |  [L/Q] Block/Parry  |  [F] Gadget  |  [1-5] Select";
+            _skin.HudText(controls, controlsPill.CenterX - UiSkin.TextWidth(controls, 1) / 2, controlsPill.Y + 7, 1, UiSkin.Ink);
+        }
 
-        var bar = HudLayout.Hotbar();
+        var bar = DialogueLayout.CombatHotbar;
         _skin.Window(bar);
         for (var i = 0; i < CombatSystem.HotbarGadgets.Length; i++)
         {

@@ -154,7 +154,7 @@ public static partial class SceneLibrary
     private static SceneScript ChalkCuffLead()
     {
         const string warden = "cuff_pembrook", hope = "cuff_hope", tease = "cuff_danny";
-        string[] shots = ["Blurry!", "Closer!", "SNAP!"];
+        string[] shots = ["snap", "snap", "SNAP!"];
 
         return new SceneScript(MusicTrack.StealthInvestigation, null,
         [

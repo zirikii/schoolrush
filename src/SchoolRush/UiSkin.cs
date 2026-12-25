@@ -39,6 +39,8 @@ public sealed class UiSkin
     public static readonly Color Ink = new(42, 24, 16);
     public static readonly Color Cream = new(255, 246, 228);
     public static readonly Color Parchment = new(246, 209, 154);
+    /// <summary>A little lighter than parchment, for text that has to be easy to read.</summary>
+    public static readonly Color Paper = new(252, 226, 180);
     public static readonly Color WoodDark = new(103, 42, 19);
     public static readonly Color WoodMid = new(168, 108, 54);
     public static readonly Color WoodLite = new(232, 184, 84);
@@ -47,7 +49,6 @@ public sealed class UiSkin
 
     private static readonly Rectangle WindowFrame = new(0, 0, 64, 64);
     private static readonly Rectangle TooltipFrame = new(64, 0, 48, 48);
-    private static readonly Rectangle DialogueFrame = new(112, 0, 80, 48);
     private static readonly Rectangle BarEnergy = new(192, 0, 64, 12);
     private static readonly Rectangle BarStress = new(192, 12, 64, 12);
     private static readonly Rectangle BarGold = new(192, 24, 64, 12);
@@ -181,10 +182,45 @@ public sealed class UiSkin
         Stroke(x, y, w, h, Ink);
     }
 
-    public void DialogueBox(UiRect r, float opacity = 1f)
+    /// <summary>A thick wooden frame around plain paper. The grain of the paper is left out, because words go on it.</summary>
+    public void TalkFrame(UiRect r)
     {
-        var fade = Math.Clamp(opacity, 0f, 1f);
-        NineSlice(DialogueFrame, 10, new Rectangle(r.X, r.Y, r.W, r.H), Color.White * fade);
+        const int scale = 3, corner = 8, edge = 5;
+        const int c = corner * scale;
+        var f = TooltipFrame with { Height = 47 };
+        Fill(r.X + 8, r.Y + 8, r.W, r.H, Ink * 0.35f);
+        Fill(r.Inset(edge * scale - 2), Paper);
+        for (var x = r.X + c; x < r.Right - c; x += (f.Width - corner * 2) * scale)
+        {
+            var w = Math.Min(f.Width - corner * 2, (r.Right - c - x) / scale + 1);
+            DrawSlice(f.X + corner, f.Y, w, edge, x, r.Y, w * scale, edge * scale, Color.White);
+            DrawSlice(f.X + corner, f.Bottom - edge, w, edge, x, r.Bottom - edge * scale, w * scale, edge * scale, Color.White);
+        }
+        for (var y = r.Y + c; y < r.Bottom - c; y += (f.Height - corner * 2) * scale)
+        {
+            var h = Math.Min(f.Height - corner * 2, (r.Bottom - c - y) / scale + 1);
+            DrawSlice(f.X, f.Y + corner, edge, h, r.X, y, edge * scale, h * scale, Color.White);
+            DrawSlice(f.Right - edge, f.Y + corner, edge, h, r.Right - edge * scale, y, edge * scale, h * scale, Color.White);
+        }
+        DrawSlice(f.X, f.Y, corner, corner, r.X, r.Y, c, c, Color.White);
+        DrawSlice(f.Right - corner, f.Y, corner, corner, r.Right - c, r.Y, c, c, Color.White);
+        DrawSlice(f.X, f.Bottom - corner, corner, corner, r.X, r.Bottom - c, c, c, Color.White);
+        DrawSlice(f.Right - corner, f.Bottom - corner, corner, corner, r.Right - c, r.Bottom - c, c, c, Color.White);
+    }
+
+    /// <summary>A carved wooden sign, for a name.</summary>
+    public void WoodPlate(UiRect r)
+    {
+        const int cap = 8, scale = 3;
+        var src = ButtonGold;
+        Fill(r.X + 4, r.Y + 5, r.W, r.H, Ink * 0.35f);
+        for (var x = r.X + cap * scale; x < r.Right - cap * scale; x += (src.Width - cap * 2) * scale)
+        {
+            var w = Math.Min(src.Width - cap * 2, (r.Right - cap * scale - x) / scale + 1);
+            DrawSlice(src.X + cap, src.Y, w, src.Height, x, r.Y, w * scale, r.H, Color.White);
+        }
+        DrawSlice(src.X, src.Y, cap, src.Height, r.X, r.Y, cap * scale, r.H, Color.White);
+        DrawSlice(src.Right - cap, src.Y, cap, src.Height, r.Right - cap * scale, r.Y, cap * scale, r.H, Color.White);
     }
 
     /// <summary>Draws a cast member facing the camera. Rows 0 and 1 are the two players, in whatever they wear.</summary>
@@ -194,14 +230,14 @@ public sealed class UiSkin
     public void Player(PlayerSheet sheet, Direction facing, int frame, int x, int y, int w, int h) =>
         _batch.Draw(sheet.Texture, new Rectangle(x, y, w, h), sheet.WalkFrame(facing, frame), Color.White);
 
-    /// <summary>Draws a player's head and collar at a whole pixel scale.</summary>
-    public void PlayerFace(PlayerSheet sheet, int x, int y, int scale)
+    /// <summary>Draws a player's head and collar at a whole pixel scale. A dip lowers the head by that many art pixels.</summary>
+    public void PlayerFace(PlayerSheet sheet, int x, int y, int scale, int dip = 0)
     {
         var src = sheet.WalkFrame(Direction.S, 0);
-        _batch.Draw(sheet.Texture, new Rectangle(x, y, src.Width * scale, HudLayout.FaceRows * scale), new Rectangle(src.X, src.Y + 1, src.Width, HudLayout.FaceRows), Color.White);
+        _batch.Draw(sheet.Texture, new Rectangle(x, y + dip * scale, src.Width * scale, (HudLayout.FaceRows - dip) * scale), new Rectangle(src.X, src.Y + 1, src.Width, HudLayout.FaceRows - dip), Color.White);
     }
 
-    public void Face(CastLook look, int x, int y, int scale) => PlayerFace(_players.SheetOf(look), x, y, scale);
+    public void Face(CastLook look, int x, int y, int scale, int dip = 0) => PlayerFace(_players.SheetOf(look), x, y, scale, dip);
 
     public void Portrait(CastLook look, int x, int y, int w, int h) => Player(_players.SheetOf(look), Direction.S, 0, x, y, w, h);
 
@@ -334,6 +370,9 @@ public sealed class UiSkin
         }
         Raw(text, x, y, scale, color);
     }
+
+    /// <summary>Body text at any size, in design pixels.</summary>
+    public void Body(string text, int x, int y, int px, int advance, Color color) => _art.Body.Draw(_batch, text, x, y, color, View.Scale, px, advance);
 
     public void HudText(string text, int x, int y, int scale, Color color)
     {

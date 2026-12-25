@@ -46,6 +46,7 @@ public sealed class SchoolRushGame : Game
     private readonly HashSet<SimSoundEvent> _guestSounds = [];
     private float _netTick;
     private float _time;
+    private readonly Conversation _conversation = new();
     private float _camX;
     private float _camY;
     private float _zoneFade;
@@ -371,7 +372,7 @@ public sealed class SchoolRushGame : Game
             return;
         }
 
-        var localInput = ReadPlayInput(state, keys, mouse, pad);
+        var localInput = _conversation.Gate(state, ReadPlayInput(state, keys, mouse, pad));
 
         if (state.Mode == MultiplayerMode.Solo)
         {
@@ -399,6 +400,8 @@ public sealed class SchoolRushGame : Game
         }
 
         _audio.PlayEvents(events);
+        _conversation.Update(state, dt);
+        _audio.Talk(_conversation);
         NoticeSceneChange(state);
 
         if (state.ZoneTransitionCounter != _lastTransitionCounter)
@@ -597,7 +600,7 @@ public sealed class SchoolRushGame : Game
         }
 
         var mouse = MapMouse(Mouse.GetState());
-        _hud.DrawWorldChrome(state, _settings, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
+        _hud.DrawWorldChrome(state, _settings, _conversation, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
         if (hasOverlay)
         {
             _overlay.DrawOverlay(state, mouse.X, mouse.Y, _time);
@@ -656,6 +659,7 @@ public sealed class SchoolRushGame : Game
         _lastTransitionCounter = state.ZoneTransitionCounter;
         _sceneOn = state.Scene?.Id;
         _screen = Screen.Play;
+        _conversation.Reset();
         SnapCameraToLocalPlayer();
         _audio.BeginCampaign(state, isNew);
     }
@@ -777,33 +781,16 @@ public sealed class SchoolRushGame : Game
     private void SnapCameraToLocalPlayer()
     {
         if (_state == null) return;
-        (_camX, _camY) = TargetCamera(_state);
+        (_camX, _camY) = WorldCamera.Target(_state);
     }
 
     private void SmoothCameraToLocalPlayer(float dt)
     {
         if (_state == null) return;
-        var (tx, ty) = TargetCamera(_state);
+        var (tx, ty) = WorldCamera.Target(_state);
         var lerp = Math.Clamp(dt * 10f, 0f, 1f);
         _camX += (tx - _camX) * lerp;
         _camY += (ty - _camY) * lerp;
-    }
-
-    private static (float X, float Y) TargetCamera(GameState state)
-    {
-        var player = state.LocalPlayer;
-        var zone = WillowCreekWorld.GetZone(player.Zone);
-        var mapW = zone.Width * WorldGeometry.Tile;
-        var mapH = zone.Height * WorldGeometry.Tile;
-        var cx = mapW <= Constants.LogicalWidth
-            ? -(Constants.LogicalWidth - mapW) * 0.5f
-            : Math.Clamp(player.WorldX * WorldGeometry.Tile - Constants.LogicalWidth * 0.5f, 0f, mapW - Constants.LogicalWidth);
-        var cy = mapH <= Constants.LogicalHeight
-            ? -(Constants.LogicalHeight - mapH) * 0.5f
-            : Math.Clamp(player.WorldY * WorldGeometry.Tile - Constants.LogicalHeight * 0.5f, 0f, mapH - Constants.LogicalHeight);
-        // Lifts the room so its bottom row clears the editor bar.
-        if (SchoolLifeSystems.GetSession(state, state.LocalPlayerId)?.Kind == ActivityKind.DormEditor) cy = -18f;
-        return (cx, cy);
     }
 
     private void ToggleMute()
@@ -868,7 +855,9 @@ public sealed class SchoolRushGame : Game
         else if (Pressed(keys, Keys.D5)) hotbar = 4;
 
         var leftClick = Clicked(mouse);
-        if (leftClick && SceneHud.ChoiceAt(state, mouse.X, mouse.Y) is >= 0 and var choice) hotbar = choice;
+        if (leftClick && DialoguePanel.ChoiceAt(state, _conversation, mouse.X, mouse.Y) is >= 0 and var choice) hotbar = choice;
+        // A click anywhere turns the page too, but a question waits for a click on an answer.
+        var clicksOn = leftClick && RpgSimulation.GetDialogue(state, state.LocalPlayerId) is { } line && (line.Choices.Count == 0 || !_conversation.IsDone);
         var rightClick = mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released;
 
         return new RpgInputState(
@@ -877,7 +866,7 @@ public sealed class SchoolRushGame : Game
             Left: InputMap.Down(keys, _settings, GameAction.MoveLeft) || pad.ThumbSticks.Left.X < -0.4f || pad.DPad.Left == ButtonState.Pressed,
             Right: InputMap.Down(keys, _settings, GameAction.MoveRight) || pad.ThumbSticks.Left.X > 0.4f || pad.DPad.Right == ButtonState.Pressed,
             Sprint: InputMap.Down(keys, _settings, GameAction.Dash) || pad.Buttons.B == ButtonState.Pressed,
-            InteractPressed: !inCombat && (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released))
+            InteractPressed: clicksOn || !inCombat && (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Interact) || (pad.Buttons.A == ButtonState.Pressed && _prevPad.Buttons.A == ButtonState.Released))
                 || (inCombat && Pressed(keys, Keys.E)),
             ActionPressed: InputMap.Pressed(keys, _prevKeys, _settings, GameAction.PopQuiz),
             DodgePressed: (inCombat && (Pressed(keys, Keys.Space) || (pad.Buttons.B == ButtonState.Pressed && _prevPad.Buttons.B == ButtonState.Released)))

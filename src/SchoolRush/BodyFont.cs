@@ -47,14 +47,16 @@ public sealed class BodyFont
 
     /// <summary>
     /// Draws <paramref name="text"/> with its top-left at design coordinates
-    /// (x, y) while the batch applies <paramref name="viewScale"/>.
+    /// (x, y) while the batch applies <paramref name="viewScale"/>. The size and the
+    /// width of a letter are in design pixels.
     /// </summary>
-    public void Draw(SpriteBatch batch, string text, int x, int y, Color color, float viewScale)
+    public void Draw(SpriteBatch batch, string text, int x, int y, Color color, float viewScale, int px = DesignPx, int advance = DesignAdvance)
     {
-        var (size, zoom) = Pick(viewScale);
+        var (size, zoom) = Pick(px * viewScale);
         var inv = 1f / viewScale;
-        var pitch = DesignAdvance * viewScale;
-        var top = MathF.Round((y + DesignBaseline) * viewScale) - size.Baseline * zoom;
+        var pitch = advance * viewScale;
+        var baseline = (float)DesignBaseline * px / DesignPx;
+        var top = MathF.Round((y + baseline) * viewScale) - size.Baseline * zoom;
         var left = MathF.Round(x * viewScale) - size.Pad * zoom;
         for (var i = 0; i < text.Length; i++)
         {
@@ -66,10 +68,10 @@ public sealed class BodyFont
         }
     }
 
-    private (Size Size, int Zoom) Pick(float viewScale)
+    private (Size Size, int Zoom) Pick(float px)
     {
-        var zoom = Math.Max(1, (int)MathF.Ceiling(DesignPx * viewScale / _sizes.Keys.Last()));
-        var want = (int)MathF.Round(DesignPx * viewScale / zoom);
+        var zoom = Math.Max(1, (int)MathF.Ceiling(px / _sizes.Keys.Last()));
+        var want = (int)MathF.Round(px / zoom);
         var best = _sizes.First();
         foreach (var pair in _sizes)
         {

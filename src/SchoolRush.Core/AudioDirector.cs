@@ -59,6 +59,8 @@ public sealed class AudioDirector(Func<MusicTrack, string?> musicFile, Func<Voic
     public SfxQueue Sfx { get; } = new();
 
     public float MusicDuck => _ducker.Level;
+    /// <summary>The talking sound stands in for a voice, so it keeps quiet while there is a real one.</summary>
+    public float TalkGain => Voice.Current == null ? AudioMix.TalkLevel : 0f;
     public float VoiceGain => Voice.Current is { } line ? AudioMix.VoiceLevel(line) * Voice.Gain : 0f;
     public float MusicGain(string file) => AudioMix.MusicLevel * Music.Gain(file) * _ducker.Level * _hush;
 
@@ -68,15 +70,18 @@ public sealed class AudioDirector(Func<MusicTrack, string?> musicFile, Func<Voic
         _voices.Begin(state, isNew);
     }
 
-    /// <summary>Advances one frame and returns the effects to start. Pass null while no campaign is on screen.</summary>
-    public List<SfxCue> Update(float dt, GameState? state)
+    /// <summary>
+    /// Advances one frame and returns the effects to start. Pass null while no campaign is on screen, and whether a
+    /// line is up, which turns the music down a little.
+    /// </summary>
+    public List<SfxCue> Update(float dt, GameState? state, bool isTalking = false)
     {
         if (state == null) Voice.Reset();
         foreach (var line in _voices.Observe(state, dt)) Voice.Request(line);
         Voice.Update(dt);
 
         var speaking = Voice.Current != null;
-        _ducker.Update(dt, speaking);
+        _ducker.Update(dt, speaking ? MusicDucker.DuckedLevel : isTalking ? AudioMix.MusicUnderTalk : 1f);
 
         var hushTo = state?.Scene is { } scene && SceneDirector.IsHushed(scene) ? AudioMix.HushedMusic : 1f;
         _hush += Math.Clamp(hushTo - _hush, -dt / AudioMix.HushSeconds, dt / AudioMix.HushSeconds);

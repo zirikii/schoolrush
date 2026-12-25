@@ -14,7 +14,14 @@ public sealed class AudioBank : IDisposable
     private readonly Dictionary<MusicTrack, string> _music = [];
     private readonly Dictionary<SfxClip, SoundEffect> _sfx = [];
     private readonly Dictionary<VoiceLine, SoundEffect> _voices = [];
+    private readonly Dictionary<string, SoundEffect> _talkEffects = [];
+    private readonly Dictionary<string, short[]> _talkNotes = [];
     private readonly Dictionary<string, SoundEffectInstance> _playingMusic = [];
+    private readonly List<TalkSound> _talkSounds = [];
+    private TalkPhrase? _phrase;
+    private TalkPhrase? _waitingPhrase;
+    private TalkPlayer? _talk;
+    private bool _isTalking;
     private readonly AudioDirector _director;
     private readonly Random _random = new();
     private SoundEffectInstance? _playingVoice;
@@ -62,16 +69,33 @@ public sealed class AudioBank : IDisposable
 
     public void PlayEvents(IEnumerable<SimSoundEvent> events) => _director.Sfx.Add(events);
 
+    /// <summary>The voice of the line on screen, once for each step it takes. Without this call it falls silent.</summary>
+    public void Talk(Conversation conversation)
+    {
+        _isTalking = conversation.IsTalking;
+        _phrase = conversation.Phrase ?? _phrase;
+        _talkSounds.AddRange(conversation.Sounds);
+    }
+
     /// <summary>Call once a frame, after the frame's sounds are in. Pass null while no campaign is on screen.</summary>
     public void Update(float dt, GameState? state)
     {
-        var cues = _director.Update(dt, state);
+        var cues = _director.Update(dt, state, _isTalking);
+        var talkSounds = _talkSounds.ToList();
+        var (phrase, isTalking) = (_phrase, _isTalking);
+        _talkSounds.Clear();
+        (_phrase, _isTalking) = (null, false);
         if (!_hasDevice) return;
         try
         {
             UpdateMusic();
             UpdateVoice();
+            UpdateTalk(phrase, isTalking, dt);
             foreach (var cue in cues) PlayEffect(cue);
+            foreach (var sound in talkSounds)
+            {
+                if (_talkEffects.TryGetValue(sound.File, out var effect)) effect.Play(sound.Volume * _director.TalkGain, sound.Pitch, 0f);
+            }
         }
         catch (Exception ex) when (ex is ExternalException or InvalidOperationException)
         {
@@ -84,6 +108,7 @@ public sealed class AudioBank : IDisposable
     public void Dispose()
     {
         _playingVoice?.Dispose();
+        _talk?.Dispose();
         foreach (var instance in _playingMusic.Values) instance.Dispose();
         foreach (var effect in _effects.Values) effect.Dispose();
     }
@@ -129,6 +154,25 @@ public sealed class AudioBank : IDisposable
         _voiceStarts = _director.Voice.StartCount;
     }
 
+    private void UpdateTalk(TalkPhrase? phrase, bool isTalking, float dt)
+    {
+        if (_talk?.Update(isTalking, _director.TalkGain, dt) == false) StopTalk();
+        _waitingPhrase = isTalking ? phrase ?? _waitingPhrase : null;
+        // After a slow frame the words catch up at once but the sound can't, so the next phrase may come too early.
+        if (_waitingPhrase is not { } next || (_talk != null && !next.StartsLine)) return;
+        _waitingPhrase = null;
+        StopTalk();
+        if (!_talkNotes.TryGetValue(next.Voice.File, out var note)) return;
+        _talk = new TalkPlayer(next, next.Render(note, TalkVoice.SampleRate, _random));
+        _talk.Update(isTalking, _director.TalkGain, dt);
+    }
+
+    private void StopTalk()
+    {
+        _talk?.Dispose();
+        _talk = null;
+    }
+
     private void PlayEffect(SfxCue cue)
     {
         if (!_sfx.TryGetValue(cue.Clip, out var effect)) return;
@@ -161,6 +205,12 @@ public sealed class AudioBank : IDisposable
         {
             if (Load(root, AudioCatalog.AssetFor(clip)) is { } path) _sfx[clip] = _effects[path];
         }
+        foreach (var file in TalkVoice.AllFiles)
+        {
+            if (Load(Path.Combine(root, TalkVoice.Folder, file)) is not { } path) continue;
+            _talkEffects[file] = _effects[path];
+            if (WavHeader.TryReadSamples(path) is { } samples) _talkNotes[file] = samples;
+        }
         foreach (var line in Enum.GetValues<VoiceLine>())
         {
             if (Load(root, AudioCatalog.AssetFor(line)) is { } path) _voices[line] = _effects[path];
@@ -168,9 +218,11 @@ public sealed class AudioBank : IDisposable
     }
 
     /// <summary>Returns the path the clip was loaded from. Clips that share a fallback file share one buffer.</summary>
-    private string? Load(string root, AudioAsset asset)
+    private string? Load(string root, AudioAsset asset) => AudioCatalog.Locate(root, asset) is { } path ? Load(path) : null;
+
+    private string? Load(string path)
     {
-        if (!_hasDevice || AudioCatalog.Locate(root, asset) is not { } path) return null;
+        if (!_hasDevice) return null;
         if (_effects.ContainsKey(path)) return path;
         try
         {
@@ -187,5 +239,40 @@ public sealed class AudioBank : IDisposable
         {
             return null;
         }
+    }
+}
+
+/// <summary>One phrase of the talking sound. It ends with the words, or fades quickly when they are hurried along or left.</summary>
+internal sealed class TalkPlayer : IDisposable
+{
+    private const float FadeSeconds = 0.06f;
+
+    private readonly SoundEffect _clip;
+    private readonly SoundEffectInstance _instance;
+    private readonly float _volume;
+    private float _fade = 1f;
+    private bool _started;
+
+    public TalkPlayer(TalkPhrase phrase, short[] samples)
+    {
+        _clip = new SoundEffect(MemoryMarshal.AsBytes<short>(samples).ToArray(), TalkVoice.SampleRate, AudioChannels.Mono);
+        _instance = _clip.CreateInstance();
+        _volume = phrase.Volume;
+    }
+
+    /// <summary>Returns false once there is nothing left to hear.</summary>
+    public bool Update(bool isTalking, float gain, float dt)
+    {
+        if (!isTalking) _fade = Math.Max(0f, _fade - dt / FadeSeconds);
+        _instance.Volume = _volume * gain * _fade;
+        if (!_started) _instance.Play();
+        _started = true;
+        return _fade > 0f && _instance.State == SoundState.Playing;
+    }
+
+    public void Dispose()
+    {
+        _instance.Dispose();
+        _clip.Dispose();
     }
 }

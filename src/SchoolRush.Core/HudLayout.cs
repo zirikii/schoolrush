@@ -83,9 +83,6 @@ public static class HudLayout
         return new(width / 2 - 190, bar.Y - 40, 380, 32);
     }
 
-    public static UiRect DialogueBox(int width = DesignWidth, int height = DesignHeight) =>
-        new(width / 2 - 420, height - SafeInset - 154, 840, 146);
-
     public static UiRect MenuWindow(int width = DesignWidth, int height = DesignHeight) =>
         new(width / 2 - 480, height / 2 - 300, 960, 610);
 

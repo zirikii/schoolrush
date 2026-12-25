@@ -73,7 +73,7 @@ public static partial class SceneLibrary
             new KeepTime("The bag swings back: hit it in the middle  [{talk}]", 4, 0.85f, (s, hit) =>
             {
                 s.Effect(SceneEffectKind.Stars, 16.5f, 4.2f, 0.5f);
-                s.Callout(16.5f, 3.8f, hit == 4 ? "THERE it is!" : "Whump!", "#F28C52");
+                s.Callout(16.5f, 3.8f, hit == 4 ? "WHUMP!" : "Whump!", "#F28C52");
                 s.Events.Add(SimSoundEvent.EnemyHit);
             }),
             new Say(You, "Where did you learn all this? The academy?"),
@@ -92,7 +92,7 @@ public static partial class SceneLibrary
     /// <summary>3.2 with Nadia: three hits in time, and the third is the point.</summary>
     private static SceneScript TrainWithNadia()
     {
-        string[] count = ["One!", "Two!", "THREE!"];
+        string[] count = ["1", "2", "3!"];
         void Count(SceneStage stage, int hit)
         {
             var beat = (hit - 1) % 3;
@@ -241,7 +241,7 @@ public static partial class SceneLibrary
                 s.Actor(Pembrook).Facing = Direction.N;
                 s.Remove(caseSpot);
                 s.MarkSpot(doorSpot, homeroom.X, homeroom.Y);
-                s.Callout(s.Leader.WorldX, s.Leader.WorldY - 1f, "Fern!", "#7FD87E");
+                s.Callout(s.Leader.WorldX, s.Leader.WorldY - 1f, "Unnoticed!", "#7FD87E");
                 s.Events.Add(SimSoundEvent.QuizCorrect);
             }),
             new Say(Pembrook, "...Fourteen. There were fourteen yesterday. Good."),

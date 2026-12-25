@@ -80,6 +80,20 @@ public static class SceneCast
         return (victor.Name, victor.Role, victor.Look);
     }
 
+    /// <summary>The key a friend, or not quite a friend, speaks under outside the scenes.</summary>
+    public static string KeyOf(GameState state, NpcId id) => id switch
+    {
+        NpcId.UncleLou => Lou,
+        NpcId.MsMercer => Mercer,
+        NpcId.Danny => Danny,
+        NpcId.Rocco => Rocco,
+        NpcId.MrPembrook => Pembrook,
+        NpcId.Tessa => Tessa,
+        NpcId.Nadia => Nadia,
+        NpcId.ViperCrane => IsViperUnmasked(state) ? Viper : Victor,
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
     public static bool IsViperUnmasked(GameState state) =>
         StoryPlan.Played(state, SceneId.InsideTheShed) || CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead);
 
