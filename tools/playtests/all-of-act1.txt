@@ -1,0 +1,9 @@
+# Plays all of Act 1 from the title at four times the speed, with real fights and every line of dialogue.
+# Record it with: tools/record-playtest.sh tools/playtests/all-of-act1.txt act1.mp4 --jump P.1
+
+press F7
+press F7
+press F10
+play 710
+press F10
+wait 2

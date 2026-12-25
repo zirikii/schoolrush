@@ -1,8 +1,9 @@
-using SchoolRush.Core;
+namespace SchoolRush.Core;
 
-namespace SchoolRush.Tests;
-
-/// <summary>Plays story scenes with ordinary key presses, one tick at a time, like a person who reads quickly.</summary>
+/// <summary>
+/// Plays story scenes with ordinary key presses, one tick at a time, like a person who reads quickly. The tests, the
+/// probes and the auto-play in developer mode all use it.
+/// </summary>
 public sealed class ScenePlayer(GameState state)
 {
     public const float TickSeconds = 1f / 60f;
@@ -44,12 +45,15 @@ public sealed class ScenePlayer(GameState state)
 
     public bool PlayScene(SceneId id) => PlayUntil(s => s.Scene?.Id != id);
 
-    public void Tick()
+    public void Tick() => RpgSimulation.Step(state, NextInputs(), TickSeconds, Events);
+
+    /// <summary>What everyone presses for the next tick.</summary>
+    public Dictionary<int, RpgInputState> NextInputs()
     {
         if (state.Scene is not { } scene) throw new InvalidOperationException("No scene is on.");
         foreach (var player in state.Players)
         {
-            if (scene.BeatTime > FormSeconds && SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
+            if (scene.BeatTime > FormSeconds + ReadingSeconds("", WordsPerSecond) && SchoolLifeSystems.HasActiveSession(state, player.PlayerId))
                 CharacterCustomization.Apply(state, player.PlayerId, new AppearanceRequest { Action = AppearanceAction.Confirm, Look = player.Appearance, Alias = player.Name });
         }
         var line = RpgSimulation.GetDialogue(state, scene.LeaderId);
@@ -61,14 +65,18 @@ public sealed class ScenePlayer(GameState state)
 
         var inputs = state.Players.Where(p => p.IsConnected).ToDictionary(p => p.PlayerId, _ => Follower);
         inputs[scene.LeaderId] = line != null ? Answer(line) : scene.Goal != null ? Walk(scene) : default;
-        RpgSimulation.Step(state, inputs, TickSeconds, Events);
         _ticks++;
+        return inputs;
     }
+
+    /// <summary>How long a bot leaves some words on screen: a moment, and then as long as they take to read. No time at all at a speed of 0.</summary>
+    public static float ReadingSeconds(string text, float wordsPerSecond) =>
+        wordsPerSecond == 0f ? 0f : 0.9f + text.Split(' ').Length / wordsPerSecond;
 
     private RpgInputState Answer(DialogueState line)
     {
-        var words = line.CurrentText.Split(' ').Length + line.Choices.Sum(c => c.Split(' ').Length);
-        var press = _ticks % 12 == 0 && (WordsPerSecond == 0f || (_ticks - _shownAt) * TickSeconds > 0.9f + words / WordsPerSecond);
+        var words = string.Join(' ', line.Choices.Prepend(line.CurrentText));
+        var press = _ticks % 12 == 0 && (_ticks - _shownAt) * TickSeconds >= ReadingSeconds(words, WordsPerSecond);
         return line.Choices.Count > 0 ? new RpgInputState(HotbarSelect: press ? Math.Min(Pick(line), line.Choices.Count - 1) : -1) : new RpgInputState(InteractPressed: press);
     }
 

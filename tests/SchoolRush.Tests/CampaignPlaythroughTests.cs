@@ -110,7 +110,28 @@ public sealed class CampaignPlaythroughTests
             RpgSimulation.DismissAct1Victory(state);
             player.Go(ZoneId.ClassroomsHallway);
             Assert.Equal(9, CaseBoard.CompletedCount(state.CaseBoard));
+            Assert.False(player.Fights[0].Won, "nobody beats Rocco the first time");
+            foreach (var fight in new[] { CombatEncounterId.RooftopShowdown, CombatEncounterId.GangHangoutRaid, CombatEncounterId.SchoolFairFinale })
+                Assert.True(player.Fights.Count(f => f.Id == fight && f.Won) == 1, $"{fight} was not won");
             Console.WriteLine($"Answer {pick + 1}: {player.Seconds:0} seconds at the controls and {player.Words} words to read, ending {state.Clock.FormatDayStamp()} {state.Clock.FormatTime()}");
+            Console.WriteLine($"Answer {pick + 1} fights: {string.Join(", ", player.Fights.Select(f => $"{f.Id} {(f.Won ? "won" : "lost")} in {f.Seconds:0}s"))}");
+        }
+    }
+
+    /// <summary>The bot behind auto-play finds its own way from the goals alone, whoever it leaves out and however badly it fights.</summary>
+    [Fact]
+    public void AutoPlayGetsThroughTheWholeActAndWinsItsFightsFairly()
+    {
+        foreach (var (skill, seed) in new[] { (BotSkill.Brawler, 0), (BotSkill.Average, 1), (BotSkill.Skilled, 2), (BotSkill.Average, 3) })
+        {
+            var state = RpgSimulation.CreateNewCampaign();
+            SceneDirector.StartOpening(state);
+            var player = new AutoPlayer(state, skill, seed) { Pick = _ => seed % 3, LeftOut = StoryPlan.Training[seed].Friend };
+            Assert.True(player.PlayUntil(s => s.Act1Victory is { Showing: false }, 3600f), $"{skill.Name} is stuck at {StoryRunner.Describe(state)}");
+            Assert.True(state.WorldFlags.Contains("act1_complete"));
+            Assert.False(StoryPlan.Played(state, StoryPlan.Training[seed].Scene));
+            foreach (var fight in new[] { CombatEncounterId.RooftopShowdown, CombatEncounterId.GangHangoutRaid, CombatEncounterId.SchoolFairFinale })
+                Assert.True(player.Fights.Count(f => f.Id == fight && f.Won) == 1, $"{skill.Name} did not win {fight}");
         }
     }
 

@@ -117,6 +117,10 @@ public static class FightLesson
         }
     }
 
+    /// <summary>Ends the lesson at once and starts the real fight, for playtests that are not about the lesson.</summary>
+    public static void Dismiss(GameState state, CombatState combat) =>
+        Finish(combat, state.Players.Where(p => p.Zone == combat.Zone).ToList(), "ROCCO: \"Class dismissed. NOW we fight!\"");
+
     private static void Next(CombatState combat, LessonStep step, string quip)
     {
         combat.Lesson = new FightLessonState { Step = step };

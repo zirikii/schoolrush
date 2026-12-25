@@ -188,7 +188,11 @@ public sealed record Say(string Who, string Text) : SceneBeat
     public VoiceLine? Voice { get; init; }
 }
 
-public sealed record SceneChoice(string Text, string Flag);
+public sealed record SceneChoice(string Text, string Flag)
+{
+    /// <summary>Puts the scene off instead of playing it, so it can be offered again.</summary>
+    public bool NotNow { get; init; }
+}
 
 /// <summary>A line the leader answers. The answer is kept as a world flag, so later scenes can bring it up.</summary>
 public sealed record Choose(string Who, string Text, params SceneChoice[] Options) : SceneBeat;

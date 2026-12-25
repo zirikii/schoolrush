@@ -15,6 +15,9 @@ public static class SaveSystem
     public static string DefaultSavePath =>
         Path.Combine(UserData.Folder, "saves", "slot1.json");
 
+    /// <summary>Where playtests save, so they never change the player's own game.</summary>
+    public static string PlaytestSavePath => Path.Combine(Path.GetDirectoryName(DefaultSavePath)!, "playtest.json");
+
     public static string Serialize(GameState state)
     {
         state.SaveVersion = Constants.SaveSchemaVersion;

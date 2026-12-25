@@ -1,3 +1,4 @@
+using SchoolRush.Core;
 using SchoolRush.PlaytestProbe;
 
 switch (args)
@@ -7,6 +8,12 @@ switch (args)
         return 0;
     case ["fights", var rounds] when int.TryParse(rounds, out var count) && count > 0:
         FightProbe.Run(count);
+        return 0;
+    case ["campaign", .. var many] when many.Length <= 1:
+        return FightProbe.RunCampaign(many is [var n] ? int.Parse(n) : 3);
+    case ["saves", var folder, .. var answer] when answer is [] or ["1" or "2" or "3"]:
+        var saves = CheckpointSaves.Write(folder, new StoryChoices(answer is [var number] ? int.Parse(number) - 1 : 0));
+        Console.WriteLine($"Wrote {saves.Count} checkpoints to {Path.GetFullPath(folder)}. Its README.md says how to open them.");
         return 0;
     case ["shots", var folder]:
         Directory.CreateDirectory(folder);
@@ -24,6 +31,6 @@ switch (args)
         using (var walk = new WalkthroughProbe(film)) walk.Run();
         return 0;
     default:
-        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | shots <folder> | story <folder> [width height] | walk <file.mp4> | film <file.mp4> <part> <parts>");
+        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | campaign [runs] | saves <folder> [answer 1-3] | shots <folder> | story <folder> [width height] | walk <file.mp4> | film <file.mp4> <part> <parts>");
         return 1;
 }

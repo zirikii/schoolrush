@@ -97,8 +97,54 @@ While someone's words appear, a small round note repeats softly on an even beat,
 
 To check the output on a machine with no speakers, point OpenAL Soft at a config with `drivers=wave` through the `ALSOFT_CONF` environment variable. It records what the game plays to a WAV file.
 
+## Playtesting
+
+Start with `--dev` to get the playtest tools. Without it none of these keys do anything.
+
+```bash
+dotnet run --project src/SchoolRush -c Release -- --dev
+```
+
+With a downloaded build, start the game itself with the same flag, such as `SchoolRush.exe --dev`.
+
+| Key | What it does |
+| --- | --- |
+| F9, or the key left of 1 | Menu: jump to any part of Act 1, change story flags, friends, skills, day, time and health, and every tool below as a button |
+| F2 / F3 / F4 | God mode / heal / skip to the next beat, round or fight |
+| F5 | Save to `saves/playtest.json`, beside your own save, which playtests never touch |
+| F6 / F7 | Slower / faster, from a quarter of the usual speed to four times it |
+| F8 | Auto-play: the game walks, talks and really fights by itself |
+| F10 | Physics view: solids, feet, doors, talking reach, sort lines, facing, paths and sight, attacks |
+| F12 | Screenshot, named by date and time, in `School Rush` in your Pictures folder |
+
+On a Mac, hold Fn for the F keys, or use the menu.
+
+A jump plays the story up to that point in an instant, so the flags, friends and skills are the ones a player would have. The menu chooses which answers were given and whose training was skipped. `Act1Sequences` lists the parts.
+
+More flags:
+
+- `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
+- `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
+- `--input <script>` plays a script of key presses and clicks. `tools/playtests` has two, and `--help` lists the words they use
+- `--record <file.mp4>` films the game, without sound, until the script ends or you close it. It needs `ffmpeg`
+- `--screenshots <folder>` changes where F12 saves
+
+**Checkpoint saves.** This writes a save for every part of Act 1, with files to double-click on Windows, Ubuntu and Mac:
+
+```bash
+dotnet run --project tools/PlaytestProbe -c Release -- saves checkpoints
+```
+
+**Videos.** On Ubuntu and Mac, `tools/record-playtest.sh [script] [film.mp4]` builds the game and films a script. It also works on a Linux machine with no screen. On Windows, or anywhere without the script:
+
+```bash
+dotnet run --project src/SchoolRush -c Release -- --dev --mute --input tools/playtests/toolkit-tour.txt --record tour.mp4
+```
+
+Get `ffmpeg` with `winget install Gyan.FFmpeg`, `sudo apt install ffmpeg` or `brew install ffmpeg`.
+
 ## Tests
 
-Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates.
+Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates. `CampaignPlaythroughTests` plays all of Act 1 with key presses alone and wins every fight by fighting.
 
 `tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots. `walk <file.mp4>` films a player walking through every Act 1 map, bumping into things and going through each door (it needs `ffmpeg`). `film <file.mp4> <part> <parts>` films the last two days from the lanterns to free roam; run every part at once, then join them with the sound that part 0 saves. `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size; `.cursor/skills/physics-tuning/SKILL.md` has the commands, and `.cursor/skills/world-simulation/SKILL.md` has the rules for a believable world and the video checklist.

@@ -156,7 +156,17 @@ display. Open and check:
 - `rocco-finisher-*.png`: Rocco glows gold, is in the air, then Sam is flat. No red warning, because it
   cannot be dodged.
 
-**5. By hand**: walk into each person from all four sides, fight with your back in a corner, and
+**5. Script**
+
+```bash
+tools/record-playtest.sh tools/playtests/toolkit-tour.txt tour.mp4
+```
+
+Write a short script that jumps to the place you changed and turns on the physics view (F10), which
+draws the simulation's own boxes and attack shapes. `SchoolRush --help` lists the script words. The
+README's Playtesting section has the rest of the tools.
+
+**6. By hand**: start with `--dev`, walk into each person from all four sides, fight with your back in a corner, and
 press attack or dodge during the freeze after a hit. For LAN, repeat as the guest.
 
 ## Common traps

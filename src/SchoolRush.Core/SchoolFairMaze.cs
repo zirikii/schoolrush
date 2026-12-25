@@ -63,7 +63,13 @@ public static class SchoolFairMaze
     public const int Width = 26;
     public const int Height = 18;
 
-    private const float BurstRadius = 4.5f;
+    /// <summary>How close the marching band has to come to bump somebody.</summary>
+    public const float BandReach = 0.95f;
+    /// <summary>How near the tank an enemy sets it off.</summary>
+    public const float DunkPadRadius = 1.35f;
+    public const float BurstRadius = 4.5f;
+    /// <summary>How far in front of the cannon the middle of its burst is.</summary>
+    public const float BurstAhead = 1.5f;
     /// <summary>Before the last round the cannon is only a nice surprise. Loading it takes this long.</summary>
     private const float EarlyLoadSeconds = 20f;
 
@@ -260,7 +266,7 @@ public static class SchoolFairMaze
                 if (p.Zone != ZoneId.SchoolFairMaze) continue;
                 var pc = combat.GetOrCreatePlayerCombat(p.PlayerId);
                 if (pc.Downed || pc.InvulnTimer > 0f) continue;
-                if (CombatSystem.Hypot(p.WorldX - band.WorldX, p.WorldY - band.WorldY) < 0.95f)
+                if (CombatSystem.Hypot(p.WorldX - band.WorldX, p.WorldY - band.WorldY) < BandReach)
                 {
                     pc.KnockbackVx += band.Dir * 6.5f;
                     pc.KnockbackVy += p.WorldY < band.WorldY ? -4.0f : 4.0f;
@@ -275,7 +281,7 @@ public static class SchoolFairMaze
             foreach (var enemy in combat.Enemies)
             {
                 if (!enemy.IsAlive) continue;
-                if (CombatSystem.Hypot(enemy.WorldX - band.WorldX, enemy.WorldY - band.WorldY) < 0.95f)
+                if (CombatSystem.Hypot(enemy.WorldX - band.WorldX, enemy.WorldY - band.WorldY) < BandReach)
                 {
                     enemy.KnockbackVx += band.Dir * 7.0f;
                     enemy.StunTimer = Math.Max(enemy.StunTimer, 0.8f);
@@ -292,7 +298,7 @@ public static class SchoolFairMaze
             foreach (var enemy in combat.Enemies)
             {
                 if (!enemy.IsAlive || enemy.IsDecoy) continue;
-                if (CombatSystem.Hypot(enemy.WorldX - maze.DunkTankX, enemy.WorldY - maze.DunkTankY) < 1.35f)
+                if (CombatSystem.Hypot(enemy.WorldX - maze.DunkTankX, enemy.WorldY - maze.DunkTankY) < DunkPadRadius)
                 {
                     TriggerDunkTank(state, combat, events);
                     break;
@@ -355,7 +361,7 @@ public static class SchoolFairMaze
 
     /// <summary>Whether someone is inside the circle of confetti that <see cref="FireConfettiCannon"/> draws.</summary>
     public static bool CannonReaches(FairMazeState maze, CombatEnemy enemy) =>
-        CombatSystem.Hypot(enemy.WorldX - maze.ConfettiCannonX, enemy.WorldY - (maze.ConfettiCannonY - 1.5f)) <= BurstRadius;
+        CombatSystem.Hypot(enemy.WorldX - maze.ConfettiCannonX, enemy.WorldY - (maze.ConfettiCannonY - BurstAhead)) <= BurstRadius;
 
     public static void FireConfettiCannon(GameState state, CombatState combat, List<SimSoundEvent> events, bool manual)
     {
@@ -374,7 +380,7 @@ public static class SchoolFairMaze
         {
             Kind = AreaEffectKind.ConfettiBurst,
             WorldX = maze.ConfettiCannonX,
-            WorldY = maze.ConfettiCannonY - 1.5f,
+            WorldY = maze.ConfettiCannonY - BurstAhead,
             Radius = BurstRadius,
             Remaining = 2.2f,
             Duration = 2.2f
