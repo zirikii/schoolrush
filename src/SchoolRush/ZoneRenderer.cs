@@ -389,6 +389,10 @@ public sealed class ZoneRenderer
                 else BlitTile(y % 4 == 0 ? 1 + (x % 3) : (x + y) % 4, dest, Color.White);
                 break;
 
+            case ZoneTileKind.StageBoards:
+                DrawStage(zone, x, y, dest);
+                break;
+
             case ZoneTileKind.HallwayTile:
                 BlitTile(4 + ((x + y) & 1), dest, Color.White);
                 break;
@@ -567,6 +571,14 @@ public sealed class ZoneRenderer
                 break;
             case ZoneId.GangHangout:
                 break;
+            case ZoneId.SchoolGarden:
+                foreach (var wx in new[] { 6, 15, 19 }) DrawWindow(ox + wx * T, oy + 6, night);
+                break;
+            case ZoneId.MusicRoom:
+                DrawMusicArt("music_board", ox + 7 * T + 6, oy + 8);
+                DrawFixture(Act1Fixtures.Clock, ox + 10 * T + 12, oy + 8);
+                foreach (var wx in new[] { 12, 14 }) DrawWindow(ox + wx * T, oy + 6, night);
+                break;
             case ZoneId.SchoolFairMaze:
                 for (var bx = 1; bx < zone.Width - 1; bx++) DrawFixture(Act1Fixtures.Bunting, ox + bx * T, oy + T);
                 break;
@@ -586,9 +598,28 @@ public sealed class ZoneRenderer
         }
     }
 
+    /// <summary>A low platform: boards on top, and an edge wherever it stops short of a wall.</summary>
+    private void DrawStage(ZoneDefinition zone, int x, int y, Rectangle dest)
+    {
+        DrawMusicArt("stage_boards", dest.X, dest.Y);
+        if (IsFloor(zone, x - 1, y) && zone.TileAt(x - 1, y) != ZoneTileKind.StageBoards) DrawMusicArt("stage_side", dest.X, dest.Y);
+        if (IsFloor(zone, x, y + 1) && zone.TileAt(x, y + 1) != ZoneTileKind.StageBoards) DrawMusicArt("stage_front", dest.X, dest.Bottom - MusicArt.Cells["stage_front"].H);
+    }
+
+    private void DrawMusicArt(string cell, int x, int y)
+    {
+        var art = MusicArt.Cells[cell];
+        _batch.Draw(_art.Music, new Vector2(x, y), new Rectangle(art.X, art.Y, art.W, art.H), Color.White);
+    }
+
     /// <summary>The walled-up ivy arches between the windows, where nothing else is on the wall.</summary>
     private static bool HasIvyArch(ZoneDefinition zone, int x, int y) =>
-        y == 1 && x % 4 == 1 && (zone.Id != ZoneId.Courtyard || x is 5 or 17);
+        y == 1 && zone.Id switch
+        {
+            ZoneId.Courtyard => x is 5 or 17,
+            ZoneId.SchoolGarden => x is 1 or 4 or 17 or 22,
+            _ => x % 4 == 1
+        };
 
     private void DrawFixture(Rectangle region, int x, int y, Color? tint = null) =>
         _batch.Draw(_art.Fixtures, new Rectangle(x, y, region.Width, region.Height), region, tint ?? Color.White);
@@ -718,6 +749,8 @@ public sealed class ZoneRenderer
         PropSheet.Act1Props => _art.Act1Props,
         PropSheet.Act1Facings => _art.Act1Facings,
         PropSheet.Act1Fixtures => _art.Fixtures,
+        PropSheet.Garden => _art.Garden,
+        PropSheet.Music => _art.Music,
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 

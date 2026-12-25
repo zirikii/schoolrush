@@ -655,6 +655,17 @@ public sealed class MinigameOverlay
         else SendAppearanceRequest(request);
     }
 
+    /// <summary>Set in a guest's game, where the host decides what happens in the garden, the Music Room and the campus.</summary>
+    public Action<NetMessage>? SendToHost { get; set; }
+
+    /// <summary>Asks for something in the garden, the Music Room or the campus, wherever that is decided.</summary>
+    public void Request(GameState state, int pid, NetMessage message, List<SimSoundEvent> events)
+    {
+        message.PlayerId = pid;
+        if (SendToHost == null) CozyLife.Apply(state, pid, message, events);
+        else SendToHost(message);
+    }
+
     private void UpdateCustomizer(GameState state, int pid, PlayerActivitySession session, KeyboardState keys, KeyboardState prevKeys, bool clicked, Point mp, List<SimSoundEvent> events)
     {
         if (session.Customizer is not { } draft) { SchoolLifeSystems.CloseSession(state, pid); return; }
