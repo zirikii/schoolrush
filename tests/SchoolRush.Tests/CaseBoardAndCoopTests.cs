@@ -212,6 +212,17 @@ public class CaseBoardAndCoopTests
     }
 
     [Fact]
+    public void RoomBeaconReachesEveryoneOnTheNetwork()
+    {
+        Assert.Equal("192.168.1.255", Broadcast("192.168.1.23", "255.255.255.0"));
+        Assert.Equal("10.4.255.255", Broadcast("10.4.7.9", "255.255.0.0"));
+        Assert.Equal("172.20.10.15", Broadcast("172.20.10.2", "255.255.255.240"));
+
+        static string Broadcast(string address, string mask) =>
+            Protocol.BroadcastAddress(System.Net.IPAddress.Parse(address), System.Net.IPAddress.Parse(mask)).ToString();
+    }
+
+    [Fact]
     public void LanProtocolEncodesDecodesInputsAndMultiZoneSnapshots()
     {
         var code = Protocol.GenerateRoomCode(() => 0.25);

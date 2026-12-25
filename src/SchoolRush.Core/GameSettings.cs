@@ -123,7 +123,7 @@ public sealed class GameSettings
     }
 
     public static string DefaultPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SchoolRush", "settings.json");
+        Path.Combine(UserData.Folder, "settings.json");
 
     public static GameSettings Load(string? path = null)
     {

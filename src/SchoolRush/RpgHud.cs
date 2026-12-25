@@ -437,7 +437,7 @@ public sealed class RpgHud
         DrawSettingRow(body, 0, menu, $"Volume  {(int)MathF.Round(settings.Volume * 100)}%", mouseX, mouseY);
         DrawSettingRow(body, 1, menu, $"Mute    {(muted ? "On" : "Off")}", mouseX, mouseY);
         DrawSettingRow(body, 2, menu, $"Window size   {settings.WindowWidth} x {settings.WindowHeight}{(settings.Maximized ? " (maximized)" : "")}", mouseX, mouseY);
-        DrawSettingRow(body, 3, menu, $"Full screen   {(settings.Fullscreen ? "On" : "Off")}   [F11 or Alt+Enter]", mouseX, mouseY);
+        DrawSettingRow(body, 3, menu, $"Full screen   {(settings.Fullscreen ? "On" : "Off")}   {KeyHints.FullScreen}", mouseX, mouseY);
 
         for (var i = 0; i < GameSettings.BindableActions.Length; i++)
         {
