@@ -87,7 +87,7 @@ public static partial class PropCatalog
             PropKind.PavilionCoop => Floor(kind, true, S(Deep(3, 2, 90, Art("pavilion"), Direction.S))),
             PropKind.PaintedHutch => Floor(kind, true, S(Block(2, 1, 56, 8, Art("painted_hutch"), Direction.S))),
             PropKind.AutoFeeder => Floor(kind, false, S(Block(2, 1, 56, 0, Art("auto_feeder"), Direction.S))),
-            PropKind.EggBasket => Floor(kind, false, S(Block(1, 1, 20, 0, Art("egg_basket")))),
+            PropKind.EggBasket => Floor(kind, false, S(Block(1, 1, 20, 0, Art("egg_basket"), Direction.S))),
             PropKind.CloverBasket => Floor(kind, false, S(Block(1, 1, 20, 14, Art("egg_basket")))),
             PropKind.CloverPatch => Flat(kind, S(Laid(3, 2, Art("clover_patch"), -3))),
 

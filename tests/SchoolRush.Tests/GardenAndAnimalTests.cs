@@ -356,6 +356,23 @@ public class GardenAndAnimalTests
     }
 
     [Fact]
+    public void AnimalsAtBreakfastComeBeforeAFullTroughAndAnEmptyBasket()
+    {
+        foreach (var tier in new[] { 1, 3 })
+        {
+            var state = InTheGarden(19.2f, 11.8f);
+            CampusUpgrades.SetTier(state, CampusUpgradeKind.AnimalPen, tier);
+            (state.Animals.TroughFilled, state.Animals.EggsWaiting) = (true, 0);
+            var bunny = state.Animals.Animals.Single(a => a.Id == "bunny_mochi");
+            (bunny.WorldX, bunny.WorldY) = (SchoolGarden.TroughPlaces[3].X, SchoolGarden.TroughPlaces[3].Y);
+            Assert.True(InReach(state)?.AnimalId == bunny.Id, $"tier {tier}: the prompt is {InReach(state)?.Label}");
+
+            state.Animals.EggsWaiting = 2;
+            Assert.True(InReach(state)?.PropId == "pen_eggs", $"tier {tier}: the prompt is {InReach(state)?.Label}");
+        }
+    }
+
+    [Fact]
     public void AMorningAfterEveryPresetIsStillAWorkingGarden()
     {
         foreach (var preset in GardenPresets.All)

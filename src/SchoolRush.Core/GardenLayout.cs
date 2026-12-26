@@ -25,7 +25,7 @@ public static class GardenLayout
     public static UiRect Card(int index) =>
         new(List.X + 12 + index % CardsAcross * 522, List.Y + 10 + index / CardsAcross * 107, 516, 100);
 
-    public static UiRect CardButton(UiRect card, bool second) => new(card.Right - 122, card.Y + (second ? 54 : 10), 112, 36);
+    public static UiRect CardButton(UiRect card, bool second) => new(card.Right - 146, card.Y + (second ? 54 : 10), 136, 36);
 
     /// <summary>One part of the garden that can be built up.</summary>
     public static UiRect ImproveCard(int index) => new(List.X + 12 + index * 522, List.Y + 10, 516, List.H - 20);

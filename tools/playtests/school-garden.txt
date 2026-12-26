@@ -1,0 +1,264 @@
+# A week in the School Garden: planting, watering, picking, selling, the greenhouse, and the hens and bunnies in the pen.
+# Record it with: tools/record-playtest.sh tools/playtests/school-garden.txt school-garden.mp4 --jump 1.2.1
+
+wait 0.3
+press F9
+click tab:Cozy
+click garden:fresh
+wait 0.6
+say The School Garden on the first day. The can is filled at the barrel.
+walk 12.5 3.4
+press W
+press Space
+wait 1.2
+
+say The Seed & Produce Crate sells six kinds of seed, and hay.
+walk 10 3.4
+press W
+press Space
+wait 2
+press Right
+press Down
+press Space
+wait 0.6
+press E
+wait 1.2
+press Escape
+wait 0.3
+
+say Number keys choose a packet. The same button plants and then waters.
+walk 4.5 9.1
+press S
+wait 0.6
+press D3
+wait 0.4
+press Space
+wait 0.7
+press Space
+wait 0.9
+press D1
+wait 0.4
+press Space
+wait 0.7
+press Space
+wait 0.9
+press D2
+wait 0.4
+press Space
+wait 0.7
+press Space
+wait 0.9
+press D6
+wait 0.4
+press Space
+wait 0.7
+press Space
+wait 0.9
+wait 0.4
+
+say Every morning they are a size bigger, and thirsty again.
+press F9
+click garden:sleep
+wait 1.2
+press Space
+wait 0.6
+press Space
+wait 0.6
+press Space
+wait 0.6
+press Space
+wait 0.6
+wait 1
+say The next morning the radish is ready. The others need another day.
+press F9
+click garden:sleep
+wait 1.4
+press Space
+wait 1.2
+press Space
+wait 0.6
+press Space
+wait 0.6
+press Space
+wait 0.6
+wait 0.6
+say On the third day the Sun Berries and the Willow Chamomile are ready.
+press F9
+click garden:sleep
+wait 1.6
+press Space
+wait 1.1
+press Space
+wait 1.1
+press D3
+wait 0.6
+
+say The basket shows what each thing is good for.
+press F
+wait 3
+press Right
+wait 1.2
+press Escape
+wait 0.4
+
+say A bale of hay in the trough brings everyone running.
+walk 18 11.6
+press W
+wait 0.4
+press Space
+wait 5
+say Each of them likes to be petted once a day.
+press Space
+wait 1.4
+press Space
+wait 1.4
+walk 19 11.9
+press W
+wait 0.3
+press Space
+wait 1.4
+press Space
+wait 1.4
+
+say Well-fed hens who like you leave eggs in the morning.
+press F9
+click garden:sleep
+wait 1.2
+walk 19.5 11.4
+press W
+wait 0.5
+press Space
+wait 2
+
+say What isn't eaten or given away is sold at the crate. F9 adds some money, to build sooner.
+press F9
+click tab:Stats
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click tab:Cozy
+press F9
+walk 10 3.4
+press W
+press Space
+wait 0.6
+press D2
+wait 1.2
+press E
+wait 1.2
+press D3
+wait 2
+say The third bed, and a brass pump that waters a whole row at once.
+press Space
+wait 1.2
+press Escape
+wait 2
+say Then glass over the third bed, and drip hoses on every bed.
+press Space
+wait 0.4
+press D3
+wait 1.6
+press Space
+wait 1.2
+press Escape
+wait 2.5
+say The door is always open. Under glass everything is ready a day sooner.
+walk 4.5 8
+walk 4.5 6.4
+press W
+wait 0.8
+press D5
+wait 0.4
+press Space
+wait 0.8
+press D6
+wait 0.4
+press Space
+wait 0.8
+press D4
+wait 0.4
+press Space
+wait 1.2
+say The hoses come on by themselves at dawn.
+press F9
+click garden:sleep
+wait 2.2
+press F9
+click garden:sleep
+wait 2.2
+press Space
+wait 1.2
+walk 4.5 8.4
+wait 1
+
+say Three days on, with every stage in the beds at once.
+press F9
+click garden:stages
+wait 3
+press F9
+click garden:ripe
+wait 2.5
+walk 4.5 9.1
+press S
+press Space
+wait 0.7
+press Space
+wait 0.7
+press Space
+wait 0.7
+press Space
+wait 0.7
+
+say The Willow Pavilion: six animals, a hopper that feeds them, and full baskets.
+press F9
+click garden:pavilion
+wait 0.5
+walk 19.5 11.6
+press W
+wait 0.4
+press Space
+wait 1.5
+walk 20.4 14.3
+press W
+press Space
+wait 1.5
+walk 17 13
+wait 4
+press Space
+wait 1.4
+press Space
+wait 1.4
+
+say At night they settle down in the straw.
+press F9
+click tab:Stats
+click time:20
+press F9
+wait 9
+
+say Willow Chamomile makes a very good present for one person in particular.
+press F9
+click time:07
+click tab:Cozy
+click go:ClassroomsHallway
+wait 0.6
+walk 8.4 12.2
+press A
+wait 0.4
+press F
+wait 1.2
+press Right
+press Right
+wait 1
+press E
+wait 7
+press Space
+wait 1
+say
+wait 0.5

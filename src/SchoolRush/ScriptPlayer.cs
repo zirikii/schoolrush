@@ -12,6 +12,7 @@ public sealed class ScriptPlayer
     /// <summary>Keys come up in between, or pressing the same one twice would look like holding it.</summary>
     private const float ReleaseSeconds = 0.05f;
     private const float LabelSeconds = 1.2f;
+    private const float LongestWalk = 20f;
 
     private readonly IReadOnlyList<ScriptStep> _steps;
     private int _index;
@@ -55,20 +56,21 @@ public sealed class ScriptPlayer
     }
 
     /// <param name="find">Gives the place of a named control of the playtest menu.</param>
-    public void Step(float dt, Func<string, UiRect> find)
+    /// <param name="route">Gives the keys that take the player towards a place on the map, or null once they are there.</param>
+    public void Step(float dt, Func<string, UiRect> find, Func<float, float, Keys[]?> route)
     {
         _labelLeft -= dt;
         if (_labelLeft <= 0f) KeyLabel = null;
         Keys = default;
         ButtonDown = false;
-        while (!Done && Run(_steps[_index], find)) Next();
+        while (!Done && Run(_steps[_index], find, route)) Next();
         _time += dt;
     }
 
     private void Next() => (_index, _time, _target, _from) = (_index + 1, 0f, null, _pointer);
 
     /// <summary>Returns true once the step is over.</summary>
-    private bool Run(ScriptStep step, Func<string, UiRect> find)
+    private bool Run(ScriptStep step, Func<string, UiRect> find, Func<float, float, Keys[]?> route)
     {
         switch (step)
         {
@@ -83,6 +85,11 @@ public sealed class ScriptPlayer
                 if (_time >= hold.Seconds) return _time >= hold.Seconds + ReleaseSeconds;
                 Keys = new KeyboardState([.. hold.Keys.Select(k => InputMap.TryParse(k, out var key) ? key : throw new ArgumentOutOfRangeException(nameof(step), k, null))]);
                 (KeyLabel, _labelLeft) = (string.Join(" + ", hold.Keys), LabelSeconds);
+                return false;
+            case ScriptStep.WalkTo walk:
+                if (route(walk.X, walk.Y) is not { } keys) return true;
+                if (_time > LongestWalk) throw new PlaytestException($"The script walks to ({walk.X}, {walk.Y}), but the player never got there.");
+                Keys = new KeyboardState(keys);
                 return false;
             case ScriptStep.PointAt point:
                 _target ??= (point.X, point.Y);

@@ -73,7 +73,7 @@ public sealed partial class SchoolRushGame
         _noticeLeft = Math.Max(0f, _noticeLeft - dt);
         _recorder?.Advance(dt);
         if (_script == null) return;
-        _script.Step(dt, FindControl);
+        _script.Step(dt, FindControl, KeysToward);
         if (!_script.Done) return;
         _script = null;
         IsMouseVisible = true;
@@ -83,6 +83,26 @@ public sealed partial class SchoolRushGame
     private UiRect FindControl(string name) =>
         _playtest is not { Open: true } menu ? throw new PlaytestException($"The script clicks \"{name}\", but the playtest menu is not open.")
         : menu.Build(OpenGame).Named(name)?.Area ?? throw new PlaytestException($"The script clicks \"{name}\", but the {menu.Tab} page has no such control.");
+
+    /// <summary>The walking keys that bring the player closer to a place on their map, or null when they are on it.</summary>
+    private Keys[]? KeysToward(float x, float y)
+    {
+        const float close = 0.1f;
+        if (_state is not { } state) throw new PlaytestException($"The script walks to ({x}, {y}), but no game is open.");
+        var player = state.LocalPlayer;
+        if (Math.Abs(x - player.WorldX) <= close && Math.Abs(y - player.WorldY) <= close) return null;
+        var zone = WillowCreekWorld.GetZone(player.Zone);
+        var colliders = ZoneCollision.GetColliders(zone, state);
+        var (toX, toY) = ZoneSweeps.CanWalkStraight(zone, player.WorldX, player.WorldY, x, y, colliders)
+            ? (x, y)
+            : ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, colliders), player.WorldX, player.WorldY, x, y);
+        return
+        [
+            .. from way in new[] { (GameAction.MoveLeft, player.WorldX - toX), (GameAction.MoveRight, toX - player.WorldX), (GameAction.MoveUp, player.WorldY - toY), (GameAction.MoveDown, toY - player.WorldY) }
+            where way.Item2 > close * 0.7f && InputMap.TryParse(_settings.KeyName(way.Item1), out _)
+            select Enum.Parse<Keys>(_settings.KeyName(way.Item1), ignoreCase: true)
+        ];
+    }
 
     private GameState? OpenGame => IsSoloGame ? _state : null;
 

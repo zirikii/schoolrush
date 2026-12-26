@@ -11,7 +11,9 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | `act1-props.png` | `512 x 384` | 19 props packed on 16px grid (Section 4.3 B) |
 | `act1-prop-facings.png` | `512 x 384` | 56 straight front, back and side views; west views are the east views flipped |
 | `act1-fixtures.png` | `512 x 256` | Wall tops and faces, doors, stairs, chalkboard, mirrors, leaves, soft shadows and the water tower; regions in `Act1Fixtures.cs` |
-| `act1-garden.png` | `512 x 256` | School Garden gates, fences, beds, tools, coop, hutch and scarecrow; regions in `PropCatalog.Garden.cs` |
+| `act1-garden.png` | `512 x 448` | School Garden gates, fences, beds, tools, greenhouse, pump, drip hoses, seed crate, and the coop, hutch and trough of each tier; regions in `PropCatalog.Garden.cs` |
+| `act1-crops.png` | `192 x 336` | Six crops at four stages with their produce and seed packets, then eggs, clover, hay and the watering can; made by `tools/build_crop_art.py` |
+| `act1-animals.png` | `416 x 192` | Three hens and three lop bunnies: standing, walking, nibbling and asleep; made by `tools/build_animal_art.py` |
 | `act1-music.png` | `512 x 128` | Music Room instruments, stands, lamps, cases and ribbon shelf; regions in `PropCatalog.Music.cs` |
 | `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |
 | `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |

@@ -169,8 +169,10 @@ public sealed class ZoneRenderer
             }
             var combatPose = ResolvePlayerCombatPose(state, captured);
             var sheet = scene is { Costume: SceneCostume.Mascot } ? _players.SheetOf(SceneCast.Mascot) : _players.Sheet(p.PlayerId);
+            // A name under the feet would lie right across the plants of whoever is working on a bed.
+            var name = zone.Id == ZoneId.SchoolGarden && RpgSimulation.FindNearbyInteractable(state, p.PlayerId)?.Plot != null ? "" : SceneCast.NameOf(state, captured);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, SceneCast.NameOf(state, captured), false, isPlayer: true, combatPose, time, sheet: sheet)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, name, false, isPlayer: true, combatPose, time, sheet: sheet)));
         }
 
         draws.Sort((a, b) =>

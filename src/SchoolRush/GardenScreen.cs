@@ -35,16 +35,16 @@ public sealed class GardenScreen(UiSkin skin, ContentBank art)
         var offers = GardenShop.Packets.Select(packet =>
         {
             var crop = GardenSystem.Spec(packet.Crop);
-            var again = crop.RegrowDays is { } days ? $", then every {days}" : "";
+            var again = crop.RegrowDays is { } days ? $", then {days}" : "";
             return new Offer(CropArt.Packet(packet.Crop), crop.Label, packet.About, $"{crop.Days} watered days{again}. Have {GardenShop.CountOf(state, crop.SeedItemId)}.",
                 new($"Buy ${packet.Price}", state.Money >= packet.Price, new() { Action = GardenAction.BuySeeds, Crop = packet.Crop }),
-                new($"{several} for ${packet.Price * several}", state.Money >= packet.Price * several, new() { Action = GardenAction.BuySeeds, Crop = packet.Crop, Quantity = several }));
+                new($"x{several} ${packet.Price * several}", state.Money >= packet.Price * several, new() { Action = GardenAction.BuySeeds, Crop = packet.Crop, Quantity = several }));
         }).ToList();
         offers.Add(new Offer(CropArt.Hay, "Hay Bale", "One fills the trough and feeds everyone for a day.", $"Have {state.Animals.HayBales} of {GardenShop.MostHay}.",
             Hay(1), Hay(several)));
         return offers;
 
-        Deal Hay(int bales) => new(bales == 1 ? $"Buy ${GardenShop.HayPrice}" : $"{bales} for ${GardenShop.HayPrice * bales}",
+        Deal Hay(int bales) => new(bales == 1 ? $"Buy ${GardenShop.HayPrice}" : $"x{bales} ${GardenShop.HayPrice * bales}",
             state.Money >= GardenShop.HayPrice * bales && state.Animals.HayBales + bales <= GardenShop.MostHay,
             new() { Action = GardenAction.BuyHay, Quantity = bales });
     }
@@ -177,7 +177,8 @@ public sealed class GardenScreen(UiSkin skin, ContentBank art)
     private static string Help(PlayerActivitySession session, bool isCrate) =>
         !isCrate ? "Arrows choose  |  Space use it  |  E give it  |  Esc close"
         : session.CrateTab == CrateTab.Improve ? "Arrows choose  |  Space build it  |  1-3 change tab  |  Esc close"
-        : "Arrows choose  |  Space one  |  E the bigger deal  |  1-3 change tab  |  Esc close";
+        : session.CrateTab == CrateTab.Sell ? "Arrows choose  |  Space sell one  |  E sell all  |  1-3 change tab  |  Esc close"
+        : "Arrows choose  |  Space buy one  |  E buy five  |  1-3 change tab  |  Esc close";
 
     private static string TabName(CrateTab tab) => tab switch
     {
@@ -196,7 +197,7 @@ public sealed class GardenScreen(UiSkin skin, ContentBank art)
 
     private void DrawOffer(Offer offer, UiRect card, bool isChosen, int mouseX, int mouseY)
     {
-        const int textLeft = 86, textChars = 36;
+        const int textLeft = 86, textChars = 35;
         skin.TooltipCard(card, isChosen);
         Icon(offer.Icon, card.X + 12, card.Y + 12);
         skin.HudText(offer.Title, card.X + textLeft, card.Y + 10, 2, UiSkin.Ink);
