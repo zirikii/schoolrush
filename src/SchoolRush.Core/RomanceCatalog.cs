@@ -16,9 +16,6 @@ public static class RomanceCatalog
         IReadOnlyDictionary<GiftTaste, string> Thanks,
         IReadOnlyDictionary<string, string> Remarks);
 
-    public const string FreshEggId = "fresh_egg";
-    public const string SoftCloverId = "soft_clover";
-
     /// <summary>Presents nobody has an opinion about. They are still nice to get.</summary>
     private static readonly string[] PlainGifts = ["precinct_snack"];
 
@@ -26,7 +23,7 @@ public static class RomanceCatalog
     {
         [NpcId.MsMercer] = new(
             Loved: ["golden_marigold", "willow_chamomile", "moonlight_lavender", "mint_gift_box"],
-            Liked: ["peppermint_leaf", "cafeteria_bento", FreshEggId],
+            Liked: ["peppermint_leaf", "cafeteria_bento", GardenShop.EggId],
             Disliked: ["stink_pellet", "chalk_smoke_bomb", "espresso_soda"],
             Greetings: new Dictionary<Bond, string>
             {
@@ -81,7 +78,7 @@ public static class RomanceCatalog
             }),
 
         [NpcId.MrPembrook] = new(
-            Loved: ["willow_chamomile", "peppermint_leaf", SoftCloverId, "mint_gift_box"],
+            Loved: ["willow_chamomile", "peppermint_leaf", GardenShop.CloverId, "mint_gift_box"],
             Liked: ["moonlight_lavender", "sweet_radish", "cafeteria_bento"],
             Disliked: ["espresso_soda", "stink_pellet", "fake_hall_pass"],
             Greetings: new Dictionary<Bond, string>
@@ -138,7 +135,7 @@ public static class RomanceCatalog
             }),
 
         [NpcId.Clara] = new(
-            Loved: ["sun_berry", "moonlight_lavender", SoftCloverId, FreshEggId],
+            Loved: ["sun_berry", "moonlight_lavender", GardenShop.CloverId, GardenShop.EggId],
             Liked: ["sweet_radish", "golden_marigold", "willow_chamomile", "cafeteria_bento"],
             Disliked: ["stink_pellet", "chalk_smoke_bomb", "lockpick_set"],
             Greetings: new Dictionary<Bond, string>
@@ -278,14 +275,12 @@ public static class RomanceCatalog
     public static string ThanksFor(NpcId id, string itemId) =>
         Hearts[id].Remarks.TryGetValue(itemId, out var remark) ? remark : Hearts[id].Thanks[TasteOf(id, itemId)];
 
-    /// <summary>What an item is called, for the ones that can be given but that no shop or bed hands out yet.</summary>
+    /// <summary>What a present is called, wherever it comes from.</summary>
     public static (string Label, string Description) Describe(string itemId) => itemId switch
     {
-        FreshEggId => ("Fresh Egg", "Still warm from the School Garden's hens."),
-        SoftCloverId => ("Soft Clover", "A springy bunch from the animal pen."),
         "precinct_snack" => ("Precinct Granola Bar", "Restores stamina during long training stretches."),
         RomanceSystem.ConfessionItemId => (RomanceSystem.ConfessionItemLabel, "A pressed blossom on a pin, for asking somebody something."),
-        _ when GardenSystem.Crops.FirstOrDefault(c => c.ItemId == itemId) is { } crop => (crop.Label, "Grown in the School Garden."),
+        _ when GardenShop.Good(itemId) is { } good => (good.Label, good.About),
         _ when SchoolLifeSystems.BlackMarketCatalog.FirstOrDefault(i => i.ItemId == itemId) is { } item => (item.Label, item.Description),
         _ => throw new ArgumentOutOfRangeException(nameof(itemId), itemId, null)
     };

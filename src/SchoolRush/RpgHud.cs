@@ -15,11 +15,13 @@ public sealed class RpgHud
     private readonly PlayerSprites _players;
     private readonly DialoguePanel _talk;
     private readonly SceneHud _scenes;
+    private readonly GardenScreen _garden;
 
-    public RpgHud(UiSkin skin, PlayerSprites players)
+    public RpgHud(UiSkin skin, PlayerSprites players, GardenScreen garden)
     {
         _skin = skin;
         _players = players;
+        _garden = garden;
         _talk = new DialoguePanel(skin);
         _scenes = new SceneHud(skin, players, _talk);
     }
@@ -80,7 +82,7 @@ public sealed class RpgHud
                     var tx = pill.CenterX - UiSkin.TextWidth(prompt.Label, 1) / 2;
                     _skin.HudText(prompt.Label, tx, pill.Y + 9, 1, UiSkin.Ink);
                 }
-                DrawHotbar(state, settings, mouseX, mouseY);
+                if (!_garden.DrawControls(state, prompt, mouseX, mouseY)) DrawHotbar(state, settings, mouseX, mouseY);
             }
         }
     }
@@ -392,12 +394,16 @@ public sealed class RpgHud
 
         _skin.ParchmentPanel(left);
         _skin.HudText("Inventory & Gear", left.X + 12, left.Y + 10, 1, UiSkin.WoodDark);
-        var y = left.Y + 36;
-        foreach (var item in state.Inventory)
+        // The basket and the seed packets are pictures along the bottom, so a good harvest can't push the gear off the page.
+        const int fullRow = 56, packedRow = 20;
+        var gear = state.Inventory.Where(i => !GardenScreen.IsFromGarden(i.ItemId)).ToList();
+        var top = left.Y + 36;
+        var room = _garden.DrawBag(state, left) - top;
+        var row = Math.Clamp(room / Math.Max(1, gear.Count), packedRow, fullRow);
+        for (var i = 0; i < gear.Count; i++)
         {
-            _skin.HudText($"- {item.Label}  x{item.Quantity}", left.X + 14, y, 1, UiSkin.Ink);
-            _skin.Wrapped(item.Description, left.X + 26, y + 16, 1, UiSkin.WoodDark, 46);
-            y += 56;
+            _skin.HudText($"- {gear[i].Label}  x{gear[i].Quantity}", left.X + 14, top + i * row, 1, UiSkin.Ink);
+            if (row == fullRow) _skin.Wrapped(gear[i].Description, left.X + 26, top + i * row + 16, 1, UiSkin.WoodDark, 46);
         }
 
         _skin.ParchmentPanel(right);

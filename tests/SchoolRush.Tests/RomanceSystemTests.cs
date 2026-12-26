@@ -165,10 +165,10 @@ public class RomanceSystemTests
     {
         foreach (var (id, item, taste, points) in new[]
         {
-            (NpcId.Clara, RomanceCatalog.FreshEggId, GiftTaste.Loved, 30), (NpcId.Clara, "sweet_radish", GiftTaste.Liked, 18),
+            (NpcId.Clara, GardenShop.EggId, GiftTaste.Loved, 30), (NpcId.Clara, "sweet_radish", GiftTaste.Liked, 18),
             (NpcId.Julian, "espresso_soda", GiftTaste.Loved, 30), (NpcId.Julian, "sun_berry", GiftTaste.Liked, 18), (NpcId.Julian, "sweet_radish", GiftTaste.Disliked, 0),
             (NpcId.MsMercer, "golden_marigold", GiftTaste.Loved, 30), (NpcId.MsMercer, "precinct_snack", GiftTaste.Neutral, 8),
-            (NpcId.MrPembrook, RomanceCatalog.SoftCloverId, GiftTaste.Loved, 30), (NpcId.MrPembrook, "fake_hall_pass", GiftTaste.Disliked, 0)
+            (NpcId.MrPembrook, GardenShop.CloverId, GiftTaste.Loved, 30), (NpcId.MrPembrook, "fake_hall_pass", GiftTaste.Disliked, 0)
         })
         {
             var state = Beside(id);
@@ -189,7 +189,7 @@ public class RomanceSystemTests
     [Fact]
     public void EverybodyHasFavouritesFromTheGardenAndSomethingToSayAboutEverything()
     {
-        var grown = GardenSystem.Crops.Select(c => c.ItemId).Append(RomanceCatalog.FreshEggId).Append(RomanceCatalog.SoftCloverId).ToHashSet();
+        var grown = GardenShop.Goods.Select(g => g.ItemId).ToHashSet();
         foreach (var crop in grown) Assert.True(RomanceCatalog.IsGift(crop), $"{crop} can be given");
         foreach (var item in RomanceCatalog.Gifts.Append(RomanceSystem.ConfessionItemId)) Assert.True(RomanceCatalog.Describe(item).Label.Length is > 0 and <= 26, item);
         foreach (var id in RomanceSystem.Candidates)

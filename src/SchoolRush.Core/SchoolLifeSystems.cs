@@ -88,7 +88,11 @@ public enum ActivityKind
     ClubDrill,
     BlackMarket,
     DormEditor,
-    Customizer
+    Customizer,
+    /// <summary>Buying, selling and building at the Seed &amp; Produce Crate.</summary>
+    SeedCrate,
+    /// <summary>What came out of the garden, to eat, brew or give away.</summary>
+    Basket
 }
 
 public sealed class PlayerActivitySession
@@ -104,6 +108,7 @@ public sealed class PlayerActivitySession
     /// <summary>The placed item being carried in the dorm editor, or null when choosing a new one.</summary>
     public string? DormHeldId { get; set; }
     public CustomizerState? Customizer { get; set; }
+    public CrateTab CrateTab { get; set; }
 }
 
 public sealed record BlackMarketItem(
@@ -683,6 +688,10 @@ public static class SchoolLifeSystems
         return gained;
     }
 
+    /// <summary>Whether someone would take a present from a player now.</summary>
+    public static bool CanGiveGift(GameState state, int playerId, NpcId id) =>
+        RomanceSystem.IsCandidate(id) ? RomanceSystem.CanGiveGift(state, playerId, id) : !state.SchoolLife.GiftedToday.Contains(id);
+
     public static bool GiveGift(GameState state, int playerId, NpcId id, string itemId, List<SimSoundEvent>? events = null)
     {
         if (RomanceSystem.IsCandidate(id)) return RomanceSystem.GiveGift(state, playerId, id, itemId, events) != null;
@@ -705,7 +714,7 @@ public static class SchoolLifeSystems
         if (stack.Quantity <= 0) state.Inventory.Remove(stack);
         state.SchoolLife.GiftedToday.Add(id);
 
-        var pts = itemId is "mint_gift_box" or "cafeteria_bento" ? 25 : 15;
+        var pts = GardenShop.GiftPoints(id, itemId);
         AddFriendship(state, id, pts, events);
         var npc = state.Npcs.FirstOrDefault(n => n.Id == id);
         if (npc != null)

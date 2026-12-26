@@ -37,7 +37,7 @@ public class CozyLifeTests
             Assert.True(Do(state, GardenAction.Plant, crop: crop.Kind), $"{crop.Label} was not planted");
             Assert.False(SchoolLifeSystems.HasItem(state, crop.SeedItemId));
             CozyLife.StartNewDay(state);
-            Assert.Equal((0, CropStage.Seed), (plot.DaysGrown, GardenSystem.StageOf(plot)));
+            Assert.Equal((0, CropStage.Seed), (plot.DaysGrown, GardenSystem.StageOf(state, 4)));
 
             var stages = new List<CropStage>();
             for (var day = 0; day < crop.Days; day++)
@@ -46,7 +46,7 @@ public class CozyLifeTests
                 Assert.True(Do(state, GardenAction.Water));
                 Assert.False(Do(state, GardenAction.Water), "it is wet already");
                 CozyLife.StartNewDay(state);
-                stages.Add(GardenSystem.StageOf(plot));
+                stages.Add(GardenSystem.StageOf(state, 4));
             }
             Assert.Equal(stages.Order(), stages);
             Assert.Equal(CropStage.Ready, stages[^1]);
