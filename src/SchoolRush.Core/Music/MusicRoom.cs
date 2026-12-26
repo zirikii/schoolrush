@@ -8,13 +8,16 @@ public static class MusicRoom
 {
     public static readonly WorldRect Stage = new(10f, 2f, 7f, 4f);
 
-    /// <summary>Behind the microphone, looking out at the seats.</summary>
-    public static readonly NpcPlacement OnStage = new(ZoneId.MusicRoom, 13.5f, 3.2f, Direction.S);
+    /// <summary>Beside the microphone, looking out at the seats. Right behind it, the stand would hide whatever they play.</summary>
+    public static readonly NpcPlacement OnStage = new(ZoneId.MusicRoom, 14.1f, 3.7f, Direction.S);
 
     /// <summary>At the keys, with their back to the audience, as an upright against a wall has it.</summary>
     private static readonly NpcPlacement AtThePiano = new(ZoneId.MusicRoom, 12f, 2.8f, Direction.N);
 
-    private static readonly NpcPlacement BehindTheGlockenspiel = new(ZoneId.MusicRoom, 16f, 3.5f, Direction.S);
+    private static readonly NpcPlacement BehindTheGlockenspiel = new(ZoneId.MusicRoom, 16f, 3.9f, Direction.S);
+
+    /// <summary>Where the near legs of the glockenspiel stand.</summary>
+    public const float GlockenspielFront = 5f;
 
     /// <summary>On the practice rug, facing out into the room.</summary>
     private static readonly NpcPlacement OnTheRug = new(ZoneId.MusicRoom, 3f, 9.6f, Direction.S);

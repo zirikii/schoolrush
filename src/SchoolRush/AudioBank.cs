@@ -52,9 +52,9 @@ public sealed class AudioBank : IDisposable
     /// <summary>Why the game is silent on this machine, or null while sound works.</summary>
     public string? DeviceError { get; private set; }
 
-    /// <summary>Clips that could be loaded, out of all the music, effects and voices there are.</summary>
-    public (int Loaded, int Expected) ClipCount => (_music.Count + _sfx.Count + _voices.Count,
-        Enum.GetValues<MusicTrack>().Length + Enum.GetValues<SfxClip>().Length + Enum.GetValues<VoiceLine>().Length);
+    /// <summary>Clips that could be loaded, out of all the music, effects, voices and instruments there are.</summary>
+    public (int Loaded, int Expected) ClipCount => (_music.Count + _sfx.Count + _voices.Count + _instruments.Count,
+        Enum.GetValues<MusicTrack>().Length + Enum.GetValues<SfxClip>().Length + Enum.GetValues<VoiceLine>().Length + InstrumentSounds.AllFiles.Count());
 
     public void SetMuted(bool muted)
     {

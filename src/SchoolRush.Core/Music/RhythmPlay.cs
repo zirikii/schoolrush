@@ -55,7 +55,6 @@ public sealed class RhythmPlay
     private void PlayMine(GameState state, float dt, IReadOnlyCollection<int> presses)
     {
         var mine = state.LocalPlayer.Performance;
-        if (mine == null) _take = -1;
         if (mine is not { InPlace: true, Playing: true })
         {
             Session = null;

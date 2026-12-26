@@ -13,7 +13,7 @@ public sealed class Performance
     /// <summary>Where the song is, as in <see cref="RhythmSession.Seconds"/>.</summary>
     public float Seconds { get; set; }
     public float WalkingFor { get; set; }
-    /// <summary>Goes up with every song, so the same one played twice is two songs.</summary>
+    /// <summary>No two songs of a campaign have the same number, so the same one played twice is two songs.</summary>
     public int Take { get; set; }
 }
 
@@ -23,18 +23,18 @@ public static class Performers
     private const float LongestWalk = 8f;
     private const float Arrived = 0.06f;
 
-    public static void Begin(PlayerState player, SongId song, InstrumentKind instrument, bool forRecital) => player.Performance = new Performance
+    public static void Begin(GameState state, PlayerState player, SongId song, InstrumentKind instrument, bool forRecital) => player.Performance = new Performance
     {
-        Song = song, Instrument = instrument, ForRecital = forRecital, Playing = !forRecital, Seconds = CountIn(song)
+        Song = song, Instrument = instrument, ForRecital = forRecital, Playing = !forRecital, Seconds = CountIn(song), Take = ++state.Music.TakesStarted
     };
 
     /// <summary>Starts the next song of a recital on the same spot, or a different one if it needs another instrument.</summary>
-    public static void Play(PlayerState player, SongId song, InstrumentKind instrument)
+    public static void Play(GameState state, PlayerState player, SongId song, InstrumentKind instrument)
     {
         if (player.Performance is not { } performance) return;
         if (performance.Instrument != instrument) (performance.InPlace, performance.WalkingFor) = (false, 0f);
         (performance.Song, performance.Instrument, performance.Playing, performance.Seconds) = (song, instrument, true, CountIn(song));
-        performance.Take++;
+        performance.Take = ++state.Music.TakesStarted;
     }
 
     private static float CountIn(SongId song) => -RhythmSession.CountInBeats * SongCharts.For(song).SecondsPerBeat;

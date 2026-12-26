@@ -19,7 +19,7 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
     private static readonly Color[] LaneColors = [new(196, 92, 46), new(214, 158, 44), new(72, 132, 160)];
     private static readonly Color Staff = new(198, 160, 112);
     private static readonly Color Gold = new(240, 190, 74);
-    private static readonly Color Dull = new(170, 150, 128);
+    private static readonly Color Dull = new(138, 104, 74);
 
     private static readonly Dictionary<Keys, int> LaneKeys = new()
     {
@@ -236,15 +236,14 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
         var result = session.ResultOf(index);
         var ago = session.PlayedAgo(index);
         var color = LaneColors[note.Lane];
-        // Without lanes, high and low still show in how high a note sits.
-        var y = row.CenterY + (session.Easy ? (1 - note.Lane) * 16 : 0);
+        var y = row.CenterY;
         if (result is NoteResult.Perfect or NoteResult.Good or NoteResult.Carried)
         {
             const float burst = 0.35f;
             if (ago > burst || result == NoteResult.Carried) return;
             var life = ago / burst;
             var spread = MusicLayout.NoteSize + (int)(life * 40f);
-            Disc(hitX, session.Easy ? row.CenterY : y, spread, (result == NoteResult.Perfect ? Gold : color) * (0.55f * (1f - life)));
+            Disc(hitX, y, spread, (result == NoteResult.Perfect ? Gold : color) * (0.55f * (1f - life)));
             return;
         }
 
@@ -429,7 +428,7 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
         skin.ColorBar(card.X + 210, card.Y + 352, 370, 18, mastery / 100f, UiSkin.Confirm);
         skin.Fill(card.X + 212, card.Y + 354, (int)(366 * result.MasteryBefore / 100f), 14, LaneColors[2]);
         if (mastery > result.MasteryBefore) skin.Body($"+{mastery - result.MasteryBefore:0}", card.X + 594, card.Y + 352, NotePx, NoteAdvance, UiSkin.Confirm);
-        Line(result.Counted ? $"The band is at {state.Music.Readiness:0} of 100 for the next recital." : "Today's practice was already in the book. That one was for fun.", card.Y + 394, UiSkin.WoodDark);
+        Line(result.Counted ? $"The band is at {state.Music.Readiness:0} of 100 for the next recital." : "You had practiced today already. That one was for fun.", card.Y + 394, UiSkin.WoodDark);
         skin.Button(MusicLayout.ResultButton, "[Space] Continue", true, MusicLayout.ResultButton.Contains(mouseX, mouseY), false);
 
         void Line(string words, int y, Color color) => skin.Body(words, card.CenterX - words.Length * NoteAdvance / 2, y, NotePx, NoteAdvance, color);

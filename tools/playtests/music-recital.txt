@@ -1,0 +1,67 @@
+# Shows the Music Room at each tier, practice on three keys and on one, and a recital from the first guest to the ribbon.
+# Record it with: tools/record-playtest.sh tools/playtests/music-recital.txt music-recital.mp4 --jump 1.2.1
+
+wait 0.5
+press F9
+click tab:Cozy
+wait 0.5
+click room:1
+say Tier 1. One guitar, one stage and three rows of six chairs.
+wait 3
+press F9
+click song:WillowMorning
+say Standard practice. A, S and D play the low, middle and high notes.
+perform 0.9
+wait 5
+press Space
+wait 1
+say Cozy Easy. Space plays every note, and there are fewer of them.
+press E
+wait 1.5
+press Space
+perform 0.8
+wait 4
+press Space
+wait 1
+press Escape
+wait 1
+press F9
+click room:2
+say Tier 2. A piano, cedar panels, fairy lights and a banner.
+wait 1
+hold D 1.2
+wait 3
+press F9
+click room:3
+say Tier 3. Curtains, spotlights, drums, a glockenspiel and the golden trophy.
+wait 1
+hold D 1.2
+wait 3
+press F9
+click song:LanternsOnTheRoof
+wait 0.5
+press Escape
+wait 1
+say Back to three keys, and over to the glockenspiel.
+press E
+press Right
+wait 1
+press Space
+perform 0.95
+wait 4
+press Space
+press Escape
+wait 1
+press F9
+click recital:medley
+say A medley recital. Everyone comes in by the door and finds a chair.
+perform 0.95
+perform 1
+wait 12
+press Space
+say The ribbon goes up on the wall and stays there, and everyone goes home by the door.
+hold A 1.5
+hold W 0.6
+wait 1.5
+press Space
+wait 7

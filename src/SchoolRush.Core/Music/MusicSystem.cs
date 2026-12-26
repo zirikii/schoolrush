@@ -72,6 +72,8 @@ public sealed class MusicState
     public List<RecitalRibbon> Ribbons { get; set; } = [];
     /// <summary>The recital that is under way, if there is one.</summary>
     public RecitalState? Recital { get; set; }
+    /// <summary>Every song anyone has started, which is where <see cref="Performance.Take"/> comes from.</summary>
+    public int TakesStarted { get; set; }
 }
 
 public enum MusicAction
@@ -236,7 +238,7 @@ public static class MusicSystem
     private static bool StartPractice(GameState state, PlayerState player, SongId song, InstrumentKind instrument)
     {
         if (!IsFree(state) || !CanPlay(state, song, instrument)) return false;
-        Performers.Begin(player, song, instrument, forRecital: false);
+        Performers.Begin(state, player, song, instrument, forRecital: false);
         SchoolLifeSystems.OpenRhythm(state, player.PlayerId);
         return true;
     }

@@ -34,6 +34,7 @@ public static class NpcWalks
     public const float LongestWalk = 30f;
     private const float Arrived = 0.08f;
     private const float SeatReach = 1.3f;
+    private const float FrontOfChair = 0.8f;
     private const float TalkingDistance = 2.4f;
 
     private readonly record struct Exit(ZoneId To, WorldRect Doorway, float ArriveX, float ArriveY, Direction ArriveFacing);
@@ -153,7 +154,7 @@ public static class NpcWalks
         var isAtTheirSeat = slot.Seated && walker.Zone == slot.Zone && CombatSystem.Hypot(goalX - walker.WorldX, goalY - walker.WorldY) < SeatReach;
         if (!isAtTheirSeat && ZoneCollision.FeetBlocked(zone, walker.WorldX, walker.WorldY, colliders))
         {
-            var (outX, outY) = ZoneCollision.NearestFree(zone, walker.WorldX, walker.WorldY, colliders);
+            var (outX, outY) = OffTheChair(zone, walker.WorldX, walker.WorldY, walker.Facing, colliders);
             StepStraight(walker, outX, outY, dt);
             return false;
         }
@@ -162,7 +163,11 @@ public static class NpcWalks
             if (ExitTowards(walker.Zone, slot.Zone) is not { } exit) return true;
             if (WorldGeometry.FootBox(walker.WorldX, walker.WorldY).Intersects(exit.Doorway))
             {
-                GoThrough(walker, exit);
+                // On to the middle of the mat, so they are gone at the door and not a step before it.
+                var (footX, footY) = (walker.WorldX, WorldGeometry.FootY(walker.WorldY));
+                var (inX, inY) = (Inside(footX, exit.Doorway.X, exit.Doorway.W), Inside(footY, exit.Doorway.Y, exit.Doorway.H));
+                if (CombatSystem.Hypot(inX - footX, inY - footY) < Arrived) GoThrough(walker, exit);
+                else StepStraight(walker, inX, WorldGeometry.WorldYForFoot(inY), dt);
                 return false;
             }
             (goalX, goalY) = (exit.Doorway.X + exit.Doorway.W * 0.5f, WorldGeometry.WorldYForFoot(exit.Doorway.Y + exit.Doorway.H * 0.5f));
@@ -170,8 +175,8 @@ public static class NpcWalks
         else if (CombatSystem.Hypot(goalX - walker.WorldX, goalY - walker.WorldY) < Arrived) return true;
         else if (slot.Seated)
         {
-            // A chair is solid, so they walk up beside it and then step across onto the seat.
-            var (besideX, besideY) = ZoneCollision.NearestFree(zone, slot.X, slot.Y, colliders);
+            // A chair is solid, so they walk up to it and then step across onto the seat.
+            var (besideX, besideY) = OffTheChair(zone, slot.X, slot.Y, slot.Facing, colliders);
             if (CombatSystem.Hypot(slot.X - walker.WorldX, slot.Y - walker.WorldY) < CombatSystem.Hypot(slot.X - besideX, slot.Y - besideY) + Arrived)
             {
                 StepStraight(walker, slot.X, slot.Y, dt);
@@ -195,6 +200,17 @@ public static class NpcWalks
         walker.Facing = ActorMotion.FacingFor(dx, dy);
         return false;
     }
+
+    /// <summary>Where someone stands to sit down or once they are up: in front of the chair, or beside it if a desk is in the way.</summary>
+    private static (float X, float Y) OffTheChair(ZoneDefinition zone, float x, float y, Direction facing, List<WorldRect> colliders)
+    {
+        var (dx, dy) = CombatSystem.DirectionVector(facing);
+        for (var step = 0.1f; step <= FrontOfChair; step += 0.1f)
+            if (!ZoneCollision.FeetBlocked(zone, x + dx * step, y + dy * step, colliders)) return (x + dx * step, y + dy * step);
+        return ZoneCollision.NearestFree(zone, x, y, colliders);
+    }
+
+    private static float Inside(float at, float from, float size) => Math.Clamp(at, from + Math.Min(0.5f, size / 2f), from + size - Math.Min(0.5f, size / 2f));
 
     /// <summary>On and off a chair, which nobody could do if it were as solid to them as to everyone else.</summary>
     private static void StepStraight(IWalker walker, float toX, float toY, float dt)

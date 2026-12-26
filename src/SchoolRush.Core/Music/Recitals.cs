@@ -65,6 +65,8 @@ public static class Recitals
     /// <summary>Past the end of the song by this much, the result is never going to come.</summary>
     private const float LostResultSeconds = 12f;
     private const float BetweenGuests = 1.15f;
+    private const float StepForward = 0.55f;
+    private const float StandUpSpeed = 2.4f;
     private const float RemarkSeconds = 4.4f;
     private const int MedleyBonus = 15;
 
@@ -140,7 +142,7 @@ public static class Recitals
         recital.Audience = [.. Regulars.Select(r => r.Who).Where(who => IsComing(state, who))];
         state.Music.Recital = recital;
         SchoolLifeSystems.OpenRhythm(state, performer.PlayerId);
-        Performers.Begin(performer, song, instrument, forRecital: true);
+        Performers.Begin(state, performer, song, instrument, forRecital: true);
         SendThemOff(state, recital.Audience);
         if (recital.Audience.Contains(NpcId.Nadia)) Say(recital, NpcId.Nadia, "It's happening! It's HAPPENING! Everyone, find a chair! Not that one, Rocco, that one's got the wobble!", 5.2f);
         if (recital.Audience.Contains(NpcId.UncleLou)) Then(recital, NpcId.UncleLou, "I'm only here to check the floor wax. In the front row. With a program.", 4.6f);
@@ -176,6 +178,7 @@ public static class Recitals
         }
 
         StepRemarks(recital, dt);
+        if (recital.Medal == RecitalMedal.StandingOvation) StandUp(state, recital, dt);
         recital.Seconds += dt;
         switch (recital.Phase)
         {
@@ -185,7 +188,7 @@ public static class Recitals
             case RecitalPhase.Hush:
                 if (recital.Seconds < HushSeconds) break;
                 Enter(recital, RecitalPhase.Playing);
-                Performers.Play(performer, recital.Song, MusicSystem.InstrumentFor(state, recital.Song, recital.Instrument));
+                Performers.Play(state, performer, recital.Song, MusicSystem.InstrumentFor(state, recital.Song, recital.Instrument));
                 break;
             case RecitalPhase.Playing:
                 if (performance.Seconds > SongCharts.For(recital.Song).Seconds + LostResultSeconds) FinishSong(state, 0f);
@@ -268,9 +271,6 @@ public static class Recitals
         Enter(recital, RecitalPhase.Applause);
         if (recital.SongIndex + 1 < recital.Songs.Count) return true;
         recital.Medal = MusicSystem.MedalFor(recital.Accuracy);
-        // An ovation is only standing if they stand.
-        if (recital.Medal == RecitalMedal.StandingOvation)
-            foreach (var npc in Guests(state, recital)) npc.Seated = false;
         var (who, words) = recital.Medal switch
         {
             RecitalMedal.StandingOvation => (NpcId.Rocco, "UP! Everybody UP! I'm standing! I'm the FIRST one standing! Somebody write that down!"),
@@ -282,6 +282,16 @@ public static class Recitals
         };
         Say(recital, who, words, ApplauseSeconds);
         return true;
+    }
+
+    /// <summary>An ovation is only standing if they stand, a step in front of their chairs where everyone can see it.</summary>
+    private static void StandUp(GameState state, RecitalState recital, float dt)
+    {
+        foreach (var npc in Guests(state, recital))
+        {
+            npc.Seated = false;
+            npc.WorldY = Math.Max(SeatFor(state, npc.Id)!.Value.Y - StepForward, npc.WorldY - StandUpSpeed * dt);
+        }
     }
 
     private static void Award(GameState state, RecitalState recital, PlayerState performer, List<SimSoundEvent> events)

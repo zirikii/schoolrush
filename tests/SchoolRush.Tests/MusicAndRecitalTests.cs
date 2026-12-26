@@ -205,7 +205,11 @@ public class MusicAndRecitalTests
         Assert.True(state.LocalPlayer.Performance == null);
         Assert.Equal(ActivityKind.SongPicker, SchoolLifeSystems.GetSession(state, 0)?.Kind);
 
+        // The world stands still behind the song book, so the next piece starts without a step in between.
         play.DismissResult();
+        Assert.True(Ask(state, MusicAction.StartPractice));
+        Run(state, play, 1f, 10f, () => play.Session is { Finished: false });
+        Assert.True(Ask(state, MusicAction.StopPlaying));
         Assert.True(Ask(state, MusicAction.StartPractice) && Ask(state, MusicAction.StopPlaying));
         Assert.Equal(1, MusicSystem.ProgressOf(state, SongId.WillowMorning).TimesPracticed);
         Assert.True(Ask(state, MusicAction.Leave) && !SchoolLifeSystems.HasActiveSession(state, 0));

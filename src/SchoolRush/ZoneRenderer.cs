@@ -58,6 +58,7 @@ public sealed partial class ZoneRenderer
             foreach (var part in prop.View.Parts) DrawPropPart(state, prop, part, ox, oy, time, AlphaFor(prop, heldId, []));
         }
         DrawHungRibbons();
+        if (zone.Id == ZoneId.MusicRoom) DrawStagePool(state, ox, oy);
         foreach (var prop in props)
         {
             foreach (var solid in prop.Colliders)
@@ -160,9 +161,17 @@ public sealed partial class ZoneRenderer
                 continue;
             }
             var combatPose = ResolvePlayerCombatPose(state, captured);
+            if (combatPose == null && PlaysWithBothHands(p))
+            {
+                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawPlayerAtInstrument(captured, ox, oy)));
+                draws.Add((MathF.Max(WorldGeometry.ActorSortY(p.WorldY), HandsSortY(p)), draws.Count, () => DrawPlayingHands(captured, ox, oy)));
+                continue;
+            }
+            // Whoever plays has no name under them, where it would lie across the instrument.
+            var name = p.Performance is { InPlace: true } ? "" : SceneCast.NameOf(state, p);
             var sheet = scene is { Costume: SceneCostume.Mascot } ? _players.SheetOf(SceneCast.Mascot) : _players.Sheet(p.PlayerId);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, SceneCast.NameOf(state, captured), false, isPlayer: true, combatPose, time, sheet: sheet)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, name, false, isPlayer: true, combatPose, time, sheet: sheet)));
             if (HoldsGuitar(captured)) draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawHeldGuitar(captured, ox, oy)));
         }
 
@@ -172,8 +181,8 @@ public sealed partial class ZoneRenderer
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
         foreach (var entry in draws) entry.Draw();
-        // In the dark nobody needs a name, and a name on the stage would hang over the microphone.
-        if (zone.Id != ZoneId.MusicRoom || !Recitals.LightsAreDown(state)) DrawNameplates();
+        // Six people side by side have no room for their names, and in the dark nobody needs one.
+        if (zone.Id != ZoneId.MusicRoom || state.Music.Recital == null) DrawNameplates();
 
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);

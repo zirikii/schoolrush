@@ -22,7 +22,7 @@ public sealed partial class ZoneRenderer
         // Cedar goes up first, and everything that hung on the plaster hangs on it again.
         if (tier >= 2) for (var x = 7; x <= 16; x++) DrawMusicArt("cedar_panel", ox + x * T, oy + 6);
         DrawMusicArt("music_board", ox + 7 * T + 6, oy + 8);
-        if (tier < 3) DrawFixture(Act1Fixtures.Clock, ox + 10 * T + 12, oy + 8);
+        if (tier < 3) DrawFixture(Act1Fixtures.Clock, ox + 10 * T + 30, oy + 8);
         foreach (var wx in new[] { 12, 14 }) DrawWindow(ox + wx * T, oy + 6, night);
         if (tier >= 3)
         {
@@ -78,6 +78,62 @@ public sealed partial class ZoneRenderer
         DrawMusicArt("guitar_held", ox + rect.CenterX - 13, oy + rect.Bottom - 34 + strum);
     }
 
+    private static bool PlaysWithBothHands(PlayerState player) => player is { Zone: ZoneId.MusicRoom, Performance: { InPlace: true, Instrument: InstrumentKind.Piano or InstrumentKind.Glockenspiel } };
+
+    /// <summary>The bars of the glockenspiel are in front of the player, and the keys of the piano behind.</summary>
+    private static float HandsSortY(PlayerState player) => player.Performance!.Instrument == InstrumentKind.Piano ? 0f : MusicRoom.GlockenspielFront + 0.01f;
+
+    // Where the hands are in a standing frame, from the front and from behind.
+    private const int HandsTop = 41, HandsH = 7, HandW = 5, LeftHand = 6, RightHand = 21;
+
+    /// <summary>A standing player without their hands, which are on the instrument.</summary>
+    private void DrawPlayerAtInstrument(PlayerState player, int ox, int oy)
+    {
+        var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
+        var (x, y) = (ox + rect.X, oy + rect.Y);
+        Act1Fixtures.DrawActorShadow(_batch, _art, new Rectangle(x, y, rect.W, rect.H));
+        Part(0, 0, rect.W, HandsTop);
+        Part(LeftHand + HandW, HandsTop, RightHand - LeftHand - HandW, HandsH);
+        Part(0, HandsTop + HandsH, rect.W, rect.H - HandsTop - HandsH);
+
+        void Part(int left, int top, int w, int h) => DrawPlayerPart(player, left, top, w, h, x + left, y + top);
+    }
+
+    /// <summary>One hand down on each beat, and the other on the next.</summary>
+    private void DrawPlayingHands(PlayerState player, int ox, int oy)
+    {
+        var performance = player.Performance!;
+        var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
+        var (x, y) = (ox + rect.X, oy + rect.Y);
+        var beat = performance.Playing ? performance.Seconds / SongCharts.For(performance.Song).SecondsPerBeat + 100f : 0f;
+        for (var side = 0; side < 2; side++)
+        {
+            var turn = (beat + side) % 2f;
+            var down = performance.Playing && turn < 0.4f;
+            // Along the keys a little from one bar to the next.
+            var along = (int)MathF.Round(MathF.Sin((int)(beat / 2f) * 1.9f + side) * 2f);
+            var from = side == 0 ? LeftHand : RightHand;
+            if (performance.Instrument == InstrumentKind.Piano)
+            {
+                DrawPlayerPart(player, from, HandsTop, HandW, HandsH, x + (side == 0 ? 2 : 25) + along, y + (down ? 27 : 25), SpriteEffects.FlipVertically);
+                continue;
+            }
+            var (handX, handY) = (x + (side == 0 ? 7 : 20), y + (down ? 40 : 38));
+            var (tipX, tipY) = (x + (side == 0 ? 9 : 22) + along * 2, y + (down ? 54 : 47));
+            DrawCord(handX + 2, handY + 5, tipX, tipY);
+            Fill(tipX - 2, tipY - 2, 5, 5, new Color(46, 28, 24));
+            Fill(tipX - 1, tipY - 1, 3, 3, new Color(206, 84, 62));
+            DrawPlayerPart(player, from, HandsTop, HandW, HandsH, handX, handY);
+        }
+    }
+
+    private void DrawPlayerPart(PlayerState player, int left, int top, int w, int h, int x, int y, SpriteEffects flip = SpriteEffects.None)
+    {
+        var sheet = _players.Sheet(player.PlayerId);
+        var frame = sheet.WalkFrame(player.Facing, 0);
+        _batch.Draw(sheet.Texture, new Rectangle(x, y, w, h), new Rectangle(frame.X + left, frame.Y + top, w, h), Color.White, 0f, Vector2.Zero, flip, 0f);
+    }
+
     /// <summary>Lamps, fairy lights and spotlights, the dark over the seats, and the music itself, over everyone.</summary>
     private void DrawMusicAir(GameState state, int ox, int oy, float time)
     {
@@ -88,8 +144,7 @@ public sealed partial class ZoneRenderer
         _houseDown = Math.Clamp(_houseDown + (Recitals.LightsAreDown(state) ? passed : -passed) / 1.2f, 0f, 1f);
         if (_houseDown > 0f) _batch.Draw(_houseDark ??= PaintHouseDark(_batch.GraphicsDevice), new Vector2(ox, oy), Color.White * _houseDown);
 
-        var evening = state.Clock.Hour >= 17 || _houseDown > 0.5f;
-        var glow = evening ? 1f : 0.45f;
+        var glow = GlowNow(state);
         if (tier <= 2)
         {
             foreach (var x in new[] { 10.5f, 16.5f })
@@ -132,14 +187,11 @@ public sealed partial class ZoneRenderer
 
     private void DrawSpotlights(GameState state, int ox, int oy, float glow)
     {
-        var star = state.Players.FirstOrDefault(p => p is { IsConnected: true, Zone: ZoneId.MusicRoom, Performance.InPlace: true } && MusicRoom.Stage.Contains(p.WorldX, p.WorldY));
-        var target = star == null ? 13.5f : star.WorldX;
-        var strength = glow * (star == null ? 0.6f : 1f);
+        var (target, foot, strength) = AimSpotlights(state, glow);
         foreach (var x in new[] { 11.5f, 15.5f })
         {
             var lampX = ox + (int)(x * T);
             const int lampY = 16;
-            var foot = star == null ? 4.4f * T : WorldGeometry.FootY(star.WorldY) * T;
             // The beam is soft discs along its line, wider the further it has come.
             for (var i = 1; i <= 9; i++)
             {
@@ -147,11 +199,27 @@ public sealed partial class ZoneRenderer
                 var wide = (int)(16 + 58 * t);
                 Glow(lampX + (int)((ox + target * T - lampX) * t), oy + lampY + 8 + (int)((foot - lampY - 8) * t), wide, wide, LampLight * (0.085f * strength));
             }
-            Glow(ox + (int)(target * T), oy + (int)foot, 120, 46, LampLight * (0.26f * strength));
             DrawMusicArt("spotlight", lampX - 10, oy + lampY - 4);
             Glow(lampX, oy + lampY + 10, 44, 44, LampLight * (0.7f * glow));
         }
     }
+
+    /// <summary>The pool of light the spotlights leave on the boards. It goes under everyone, so it doesn't bleach their shoes.</summary>
+    private void DrawStagePool(GameState state, int ox, int oy)
+    {
+        if (CampusUpgrades.TierOf(state, CampusUpgradeKind.MusicRoom) < 3) return;
+        var (target, foot, strength) = AimSpotlights(state, GlowNow(state));
+        Glow(ox + (int)(target * T), oy + (int)foot, 120, 46, LampLight * (0.5f * strength));
+    }
+
+    /// <summary>On whoever is playing up there, or on the empty microphone.</summary>
+    private static (float X, float Foot, float Strength) AimSpotlights(GameState state, float glow)
+    {
+        var star = state.Players.FirstOrDefault(p => p is { IsConnected: true, Zone: ZoneId.MusicRoom, Performance.InPlace: true } && MusicRoom.Stage.Contains(p.WorldX, p.WorldY));
+        return star == null ? (13.5f, 4.4f * T, glow * 0.6f) : (star.WorldX, WorldGeometry.FootY(star.WorldY) * T, glow);
+    }
+
+    private float GlowNow(GameState state) => state.Clock.Hour >= Recitals.EveningHour || _houseDown > 0.5f ? 1f : 0.45f;
 
     /// <summary>How far off the floor someone in the audience bounces while they clap, and more when they are on their feet.</summary>
     private static float Clapping(GameState state, NpcState npc, float time) =>
@@ -162,7 +230,8 @@ public sealed partial class ZoneRenderer
     private void DrawTune(PlayerState player, int ox, int oy, float time)
     {
         var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
-        float[] sides = [0.75f, -0.75f, 1.2f];
+        // Away from the wall when they play right beside it.
+        float[] sides = player.WorldX > MusicRoom.Stage.Right - 1.5f ? [-0.75f, 0.75f, -1.2f] : [0.75f, -0.75f, 1.2f];
         for (var i = 0; i < sides.Length; i++)
         {
             var life = (time * 0.55f + i / 3f + player.PlayerId * 0.2f) % 1f;
