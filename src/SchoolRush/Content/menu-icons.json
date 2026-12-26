@@ -8,19 +8,19 @@
     },
     {
       "px": 28,
-      "y": 103
+      "y": 137
     },
     {
       "px": 24,
-      "y": 193
+      "y": 257
     },
     {
       "px": 20,
-      "y": 271
+      "y": 361
     },
     {
       "px": 16,
-      "y": 337
+      "y": 449
     }
   ],
   "icons": [
@@ -63,6 +63,12 @@
     "Hangout",
     "Garden",
     "MusicRoom",
-    "Walk"
+    "Walk",
+    "Planner",
+    "Today",
+    "Notebook",
+    "Gift",
+    "Animals",
+    "Upgrades"
   ]
 }

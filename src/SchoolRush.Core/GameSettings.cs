@@ -16,6 +16,7 @@ public enum GameAction
     Bell,
     Menu,
     Mute,
+    Planner,
     Pause
 }
 
@@ -33,11 +34,18 @@ public sealed class GameSettings
         GameAction.Rotate,
         GameAction.Bell,
         GameAction.Menu,
+        GameAction.Planner,
         GameAction.Mute
     ];
 
     /// <summary>The full screen key. It cannot be bound to anything else.</summary>
     public const string ReservedKey = "F11";
+
+    /// <summary>
+    /// What an action gets when settings from an older version don't have it yet and its own key is already somebody
+    /// else's. One more than there are actions, so there is always one left.
+    /// </summary>
+    private static readonly string[] SpareKeys = ["P", "N", "O", "U", "Y", "H", "I", "L", "K", "T", "X", "Z", "OemComma", "OemPeriod"];
 
     public float Volume { get; set; } = 0.8f;
     public bool Muted { get; set; }
@@ -62,6 +70,7 @@ public sealed class GameSettings
         [GameAction.Rotate] = "R",
         [GameAction.Bell] = "C",
         [GameAction.Menu] = "E",
+        [GameAction.Planner] = "J",
         [GameAction.Mute] = "M",
         [GameAction.Pause] = "Escape"
     };
@@ -75,9 +84,12 @@ public sealed class GameSettings
         {
             if (!Bindings.TryGetValue(action.Key, out var key) || string.IsNullOrWhiteSpace(key) || IsReserved(key))
             {
-                Bindings[action.Key] = action.Value;
+                Bindings.Remove(action.Key);
+                Bindings[action.Key] = IsTaken(action.Value) ? SpareKeys.First(k => !IsTaken(k)) : action.Value;
             }
         }
+
+        bool IsTaken(string name) => Bindings.Values.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
     public void NudgeVolume(float delta)
@@ -168,6 +180,7 @@ public sealed class GameSettings
         GameAction.Rotate => "Toggle Sidekick",
         GameAction.Bell => "Quick Case Board",
         GameAction.Menu => "Journal Menu",
+        GameAction.Planner => "Student Planner",
         GameAction.Mute => "Mute",
         GameAction.Pause => "Pause / Menu",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)

@@ -16,12 +16,14 @@ public sealed class RpgHud
     private readonly DialoguePanel _talk;
     private readonly SceneHud _scenes;
     private readonly GardenScreen _garden;
+    private readonly PlannerOverlay _planner;
 
-    public RpgHud(UiSkin skin, PlayerSprites players, GardenScreen garden)
+    public RpgHud(UiSkin skin, PlayerSprites players, GardenScreen garden, PlannerOverlay planner)
     {
         _skin = skin;
         _players = players;
         _garden = garden;
+        _planner = planner;
         _talk = new DialoguePanel(skin);
         _scenes = new SceneHud(skin, players, _talk);
     }
@@ -51,6 +53,7 @@ public sealed class RpgHud
         if (!inCombat) DrawStudentId(state);
         DrawObjectivePin(state);
         DrawClockAndChips(state);
+        if (!inCombat) _planner.DrawBadge(state, settings, mouseX, mouseY, time);
 
         if (!inCombat && state.ToastMessage != null)
         {
@@ -131,8 +134,11 @@ public sealed class RpgHud
         var reportBtn = HudLayout.MenuReport();
         var canRead = AcademicRecordSystem.CanPreview(state, state.LocalPlayerId);
         _skin.Button(reportBtn, "Report Card", canRead, canRead && reportBtn.Contains(mouseX, mouseY), false, MenuIcon.ReportCard, canRead);
+        var plannerBtn = HudLayout.MenuPlanner();
+        var canPlan = StudentPlanner.CanOpen(state, state.LocalPlayerId);
+        _skin.Button(plannerBtn, "Planner", canPlan, canPlan && plannerBtn.Contains(mouseX, mouseY), false, MenuIcon.Planner, canPlan);
         const string hint = "Esc close";
-        _skin.HudText(hint, (reportBtn.Right + closeBtn.X - UiSkin.TextWidth(hint, 1)) / 2, window.Bottom - 42, 1, UiSkin.Ink);
+        _skin.HudText(hint, window.Right - 24 - UiSkin.TextWidth(hint, 1), window.Y + 18, 1, UiSkin.Ink);
 
         if (hovered != null)
         {
@@ -221,10 +227,10 @@ public sealed class RpgHud
         var slots = new (MenuIcon Icon, string Key)[]
         {
             (MenuIcon.Walk, "WASD"),
-            (MenuIcons.For(GameAction.Dash), ShortKey(settings.KeyName(GameAction.Dash))),
-            (MenuIcons.For(GameAction.Interact), ShortKey(settings.KeyName(GameAction.Interact))),
-            (MenuIcons.For(GameAction.Rotate), ShortKey(settings.KeyName(GameAction.Rotate))),
-            (MenuIcons.For(GameAction.Menu), ShortKey(settings.KeyName(GameAction.Menu)))
+            (MenuIcons.For(GameAction.Dash), UiSkin.ShortKey(settings.KeyName(GameAction.Dash))),
+            (MenuIcons.For(GameAction.Interact), UiSkin.ShortKey(settings.KeyName(GameAction.Interact))),
+            (MenuIcons.For(GameAction.Rotate), UiSkin.ShortKey(settings.KeyName(GameAction.Rotate))),
+            (MenuIcons.For(GameAction.Menu), UiSkin.ShortKey(settings.KeyName(GameAction.Menu)))
         };
 
         for (var i = 0; i < slots.Length; i++)
@@ -492,12 +498,4 @@ public sealed class RpgHud
         _skin.Icon(MenuIcons.For(tab), HudLayout.MenuPageIcon());
         _skin.HudText(title, body.X + HudLayout.PageTitleIndent, body.Y, 2, UiSkin.Ink);
     }
-
-    private static string ShortKey(string key) => key switch
-    {
-        "LeftShift" => "Shft",
-        "Space" => "Spc",
-        "Enter" => "Ent",
-        _ => UiSkin.Trim(key, 4)
-    };
 }
