@@ -104,7 +104,7 @@ public sealed partial class SchoolRushGame : Game
     {
         _batch = new SpriteBatch(GraphicsDevice);
         _art = new ContentBank(GraphicsDevice);
-        _audio = new AudioBank(_options.Mute || _settings.Muted);
+        _audio = new AudioBank(_options.Mute || _settings.Muted, _recorder?.Sound);
         _audio.SetVolume(_settings.Volume);
         _players = new PlayerSprites(GraphicsDevice, _art);
         _skin = new UiSkin(_batch, _art, _players);
@@ -175,7 +175,7 @@ public sealed partial class SchoolRushGame : Game
         {
             UpdatePlay(dt, keys, mouse, pad);
         }
-        _audio.Update((float)gameTime.ElapsedGameTime.TotalSeconds, _screen == Screen.Play ? _state : null);
+        _audio.Update(_recorder != null ? dt : (float)gameTime.ElapsedGameTime.TotalSeconds, _screen == Screen.Play ? _state : null);
 
         _prevKeys = keys;
         _prevMouse = mouse;

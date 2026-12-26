@@ -112,10 +112,10 @@ public sealed partial class ZoneRenderer
                 || npc.Id == NpcId.ViperCrane))
                 continue;
             var captured = npc;
-            var hasQuest = StoryPlan.IsWaitingToTalk(state, npc.Id) || npc.Id == NpcId.Nadia && Recitals.IsCalling(state);
+            var hasQuest = state.Music.Recital == null && StoryPlan.IsWaitingToTalk(state, npc.Id) || npc.Id == NpcId.Nadia && Recitals.IsCalling(state);
             var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
         }
 
         var scene = state.Scene;
@@ -172,7 +172,8 @@ public sealed partial class ZoneRenderer
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
         foreach (var entry in draws) entry.Draw();
-        DrawNameplates();
+        // In the dark nobody needs a name, and a name on the stage would hang over the microphone.
+        if (zone.Id != ZoneId.MusicRoom || !Recitals.LightsAreDown(state)) DrawNameplates();
 
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);

@@ -182,7 +182,8 @@ public class GardenAndMusicRoomTests
                 if (prop.Tiers is { } tiers) CampusUpgrades.SetTier(state, tiers.Upgrade, tiers.From);
                 Stand(state, zone, prop);
                 Hold(state, new RpgInputState(InteractPressed: true, HotbarSelect: -1), Dt);
-                Assert.True(RpgSimulation.GetDialogue(state, 0) is { Pages.Count: > 0 } said && said.Pages[0].Length > 20, $"{prop.Id} says nothing");
+                var said = SchoolLifeSystems.GetSession(state, 0)?.Songs?.Note ?? RpgSimulation.GetDialogue(state, 0)?.Pages[0];
+                Assert.True(said?.Length > 20, $"{prop.Id} says nothing");
             }
         }
     }

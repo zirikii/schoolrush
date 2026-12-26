@@ -54,13 +54,13 @@ public static class MusicLayout
 
     public static UiRect Medley => new(Details.X + 20, Details.Y + 318, 420, 42);
 
-    public static UiRect Practise => new(Book.X + 28, Book.Bottom - 126, 312, 50);
+    public static UiRect Practice => new(Book.X + 28, Book.Bottom - 126, 312, 50);
 
-    public static UiRect Recital => new(Practise.Right + 16, Practise.Y, 312, 50);
+    public static UiRect Recital => new(Practice.Right + 16, Practice.Y, 312, 50);
 
-    public static UiRect Upgrade => new(Details.X, Practise.Y, 322, 50);
+    public static UiRect Upgrade => new(Details.X, Practice.Y, 322, 50);
 
-    public static UiRect Close => new(Upgrade.Right + 12, Practise.Y, 126, 50);
+    public static UiRect Close => new(Upgrade.Right + 12, Practice.Y, 126, 50);
 
     /// <summary>How a practice piece went.</summary>
     public static UiRect Result => new(450, 170, 700, 540);

@@ -123,7 +123,7 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
         else if (Hit(Keys.U) || On(MusicLayout.Upgrade)) upgrade(new CampusRequest { Upgrade = CampusUpgradeKind.MusicRoom });
         else if (MusicSystem.WhyLocked(state, book.Song) != null) return false;
         else if (Hit(Keys.R) || On(MusicLayout.Recital)) request(Start(MusicAction.BeginRecital));
-        else if (Hit(Keys.Space) || Hit(Keys.Enter) || On(MusicLayout.Practise)) request(Start(MusicAction.StartPractice));
+        else if (Hit(Keys.Space) || Hit(Keys.Enter) || On(MusicLayout.Practice)) request(Start(MusicAction.StartPractice));
         return false;
 
         void Pick(SongSpec song) => (book.Song, book.Instrument, book.Medley) = (song.Id, MusicSystem.InstrumentFor(state, song.Id, book.Instrument), book.Medley && MusicSystem.SecondSong(state, song.Id) != null);
@@ -198,7 +198,7 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
         var x = bar.X + 12 + UiSkin.TextWidth(title, 2) + 18;
         if (session.Easy) skin.Body("Cozy Easy", x, y, SmallPx, SmallAdvance, UiSkin.Confirm);
 
-        var progress = new UiRect(bar.CenterX - 110, y + 2, 260, 10);
+        var progress = new UiRect(bar.X + 424, y + 2, 200, 10);
         skin.ColorBar(progress.X, progress.Y, progress.W, progress.H, session.Progress, Gold);
 
         var streak = $"Streak {session.Streak}";
@@ -287,7 +287,7 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
         };
         // Up in the header, where it never covers a note on its way in.
         var fade = Math.Min(1f, (0.6f - last.Ago) * 4f);
-        skin.Body(words, bar.Right - 560, bar.Y + 9, NotePx, NoteAdvance, color * fade);
+        skin.Text(words, bar.X + 646, bar.Y + 7, 2, color * fade);
     }
 
     // -------------------------------------------------------------------------
@@ -319,7 +319,7 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
 
         bool Over(UiRect area) => area.Contains(mouseX, mouseY);
         var locked = MusicSystem.WhyLocked(state, book.Song);
-        skin.Button(MusicLayout.Practise, "[Space] Practise", locked == null, Over(MusicLayout.Practise), false);
+        skin.Button(MusicLayout.Practice, "[Space] Practice", locked == null, Over(MusicLayout.Practice), false);
         var whyNot = Recitals.WhyNot(state);
         skin.Button(MusicLayout.Recital, "[R] Recital", locked == null && whyNot == null, Over(MusicLayout.Recital), false);
         var next = CampusUpgrades.Next(state, CampusUpgradeKind.MusicRoom);
@@ -327,8 +327,8 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
         skin.Button(MusicLayout.Upgrade, next == null ? "Room complete" : price == 0 ? "[U] Build: Free" : $"[U] Build: ${price}", next != null && state.Money >= price, Over(MusicLayout.Upgrade), false);
         skin.Button(MusicLayout.Close, "[Esc]", false, Over(MusicLayout.Close), false);
 
-        var under = MusicLayout.Practise.Bottom + 14;
-        skin.Body(state.Music.PracticedToday ? "Today's practice is in the book." : "The first song of the day counts.", MusicLayout.Practise.X, under, SmallPx, SmallAdvance, UiSkin.WoodDark);
+        var under = MusicLayout.Practice.Bottom + 14;
+        skin.Body(state.Music.PracticedToday ? "Today's practice is in the book." : "The first song of the day counts.", MusicLayout.Practice.X, under, SmallPx, SmallAdvance, UiSkin.WoodDark);
         var stage = whyNot ?? (Recitals.IsRecitalNight(state) ? "It's recital night!" : "The stage is yours.");
         foreach (var (line, i) in DialogueLayout.Wrap(stage, 31).Select((l, i) => (l, i)))
             skin.Body(stage.Substring(line.Start, line.Length), MusicLayout.Recital.X, under + i * 18, SmallPx, SmallAdvance, whyNot == null ? UiSkin.Confirm : UiSkin.WoodDark);
@@ -427,7 +427,7 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
         var mastery = MusicSystem.ProgressOf(state, result.Song).Mastery;
         skin.Body("Mastery", card.X + 120, card.Y + 352, NotePx, NoteAdvance, UiSkin.WoodDark);
         skin.ColorBar(card.X + 210, card.Y + 352, 370, 18, mastery / 100f, UiSkin.Confirm);
-        skin.ColorBar(card.X + 210, card.Y + 352, 370, 18, result.MasteryBefore / 100f, LaneColors[2]);
+        skin.Fill(card.X + 212, card.Y + 354, (int)(366 * result.MasteryBefore / 100f), 14, LaneColors[2]);
         if (mastery > result.MasteryBefore) skin.Body($"+{mastery - result.MasteryBefore:0}", card.X + 594, card.Y + 352, NotePx, NoteAdvance, UiSkin.Confirm);
         Line(result.Counted ? $"The band is at {state.Music.Readiness:0} of 100 for the next recital." : "Today's practice was already in the book. That one was for fun.", card.Y + 394, UiSkin.WoodDark);
         skin.Button(MusicLayout.ResultButton, "[Space] Continue", true, MusicLayout.ResultButton.Contains(mouseX, mouseY), false);

@@ -30,7 +30,7 @@ public sealed partial class ZoneRenderer
             DrawMusicArt("curtain", ox + StageRight - MusicArt.Cells["curtain"].W, oy, mirrored: true);
             for (var x = StageLeft; x < StageRight; x += T) DrawMusicArt("pelmet", ox + x, oy);
         }
-        if (tier >= 2) DrawMusicArt("music_banner", ox + (tier >= 3 ? 14 * T - 12 : 16 * T + 4), oy + (tier >= 3 ? 12 : 8));
+        if (tier >= 2) DrawMusicArt("music_banner", ox + 14 * T - 12, oy + (tier >= 3 ? 12 : 9));
         DrawRibbons(state, ox, oy);
     }
 
@@ -101,7 +101,7 @@ public sealed partial class ZoneRenderer
         if (tier >= 2) DrawFairyLights(ox, oy, time, glow, tier >= 3);
         if (tier >= 3) DrawSpotlights(state, ox, oy, glow);
 
-        foreach (var player in state.Players.Where(p => p is { IsConnected: true, Zone: ZoneId.MusicRoom, Performance.Playing: true })) DrawTune(player, ox, oy, time);
+        foreach (var player in state.Players.Where(p => p is { IsConnected: true, Zone: ZoneId.MusicRoom, Performance: { InPlace: true, Playing: true } })) DrawTune(player, ox, oy, time);
         if (recital is { Phase: RecitalPhase.Applause or RecitalPhase.Medal, Medal: RecitalMedal.Gold or RecitalMedal.StandingOvation }) DrawPaperRain(ox, oy, time);
     }
 
@@ -153,14 +153,20 @@ public sealed partial class ZoneRenderer
         }
     }
 
+    /// <summary>How far off the floor someone in the audience bounces while they clap, and more when they are on their feet.</summary>
+    private static float Clapping(GameState state, NpcState npc, float time) =>
+        state.Music.Recital is { Phase: RecitalPhase.Applause } && Recitals.IsInAudience(state, npc.Id)
+            ? MathF.Round(MathF.Abs(MathF.Sin(time * 8f + npc.SpriteRow * 1.3f)) * (npc.Seated ? 1f : 3f)) / T
+            : 0f;
+
     private void DrawTune(PlayerState player, int ox, int oy, float time)
     {
         var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
-        for (var i = 0; i < 3; i++)
+        float[] sides = [0.75f, -0.75f, 1.2f];
+        for (var i = 0; i < sides.Length; i++)
         {
             var life = (time * 0.55f + i / 3f + player.PlayerId * 0.2f) % 1f;
-            var side = i % 2 == 0 ? 1 : -1;
-            DrawNote(rect.CenterX / (float)T + side * (0.55f + life * 0.35f), (rect.Bottom - HeadsAbove + 10) / (float)T, time + i * 1.3f, life, ox, oy);
+            DrawNote(rect.CenterX / (float)T + sides[i] * (1f + life * 0.3f), (rect.Bottom - HeadsAbove + 10) / (float)T, time + i * 1.3f, life, ox, oy);
         }
     }
 

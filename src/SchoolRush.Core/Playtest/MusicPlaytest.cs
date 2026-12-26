@@ -15,6 +15,8 @@ public static class MusicPlaytest
     /// <summary>Calls everyone in for the hardest song the player can play, or for that and one more.</summary>
     public static void Perform(GameState state, bool medley)
     {
+        // A medley takes two songs, and a beginner has one.
+        if (medley) state.Music.RankPoints = Math.Max(state.Music.RankPoints, MusicSystem.PointsFor(MusicSystem.Songs[1].FromRank));
         var song = MusicSystem.Songs.Last(s => MusicSystem.WhyLocked(state, s.Id) == null || s.Id == SongId.WillowMorning).Id;
         SetUp(state, song);
         state.Music.Readiness = 100f;

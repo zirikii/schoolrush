@@ -1,9 +1,10 @@
 using SchoolRush.Core;
 
-namespace SchoolRush.PlaytestProbe;
+namespace SchoolRush;
 
-/// <summary>Mixes what the game would play into one 44.1 kHz stereo WAV file, from the same decisions the speakers get.</summary>
-internal sealed class SoundMixer
+/// <summary>Mixes what the game would play into one 44.1 kHz stereo WAV file, from the same decisions the speakers get. Films get
+/// their sound from here, so it stays in step with the picture however slowly the machine draws.</summary>
+public sealed class SoundMixer
 {
     public const int Rate = 44100;
 
@@ -13,50 +14,54 @@ internal sealed class SoundMixer
     private readonly List<(float[] Clip, double At, double Step, float Volume)> _effects = [];
     private readonly List<short> _out = [];
     private readonly Random _dice = new(1);
-    private readonly AudioDirector _director;
     private int _voiceStarts;
     private int _voiceAt;
     private (short[] Notes, int At, float Volume)? _phrase;
     private float _phraseFade;
 
-    public SoundMixer(string audioRoot, GameState state)
-    {
-        _root = audioRoot;
-        _director = new AudioDirector(
-            track => AudioCatalog.Locate(_root, AudioCatalog.AssetFor(track)),
-            line => AudioCatalog.Locate(_root, AudioCatalog.AssetFor(line)) is { } path ? Clip(path).Length / 2f / Rate : 0f);
-        _director.BeginCampaign(state, isNew: false);
-    }
+    public SoundMixer(string audioRoot) => _root = audioRoot;
 
-    public void Tick(GameState state, IEnumerable<SimSoundEvent> events, Conversation talk, float dt)
+    /// <summary>A director that finds its clips on disk, so a machine without a sound device films the same sound.</summary>
+    public AudioDirector NewDirector() => new(FileFor, SecondsOf);
+
+    public string? FileFor(MusicTrack track) => AudioCatalog.Locate(_root, AudioCatalog.AssetFor(track));
+
+    public float SecondsOf(VoiceLine line) => AudioCatalog.Locate(_root, AudioCatalog.AssetFor(line)) is { } path ? Clip(path).Length / 2f / Rate : 0f;
+
+    /// <summary>Mixes one frame, after the director's update. The words' own sound is made of <paramref name="phrase"/> while it is talking.</summary>
+    public void Tick(AudioDirector director, IEnumerable<SfxCue> cues, IEnumerable<TalkSound> talkSounds, IEnumerable<NoteSound> notes, TalkPhrase? phrase, bool isTalking, float dt)
     {
-        _director.Sfx.Add(events);
-        foreach (var cue in _director.Update(dt, state, talk.IsTalking))
+        foreach (var cue in cues)
         {
             if (AudioCatalog.Locate(_root, AudioCatalog.AssetFor(cue.Clip)) is not { } path) continue;
             _effects.Add((Clip(path), 0, Math.Pow(2, AudioMix.PitchSpread(cue.Clip) * (_dice.NextSingle() * 2f - 1f)), cue.Volume));
         }
 
-        foreach (var sound in talk.Sounds)
-            _effects.Add((Clip(Path.Combine(_root, TalkVoice.Folder, sound.File)), 0, Math.Pow(2, sound.Pitch), sound.Volume * _director.TalkGain));
+        foreach (var sound in talkSounds)
+            _effects.Add((Clip(Path.Combine(_root, TalkVoice.Folder, sound.File)), 0, Math.Pow(2, sound.Pitch), sound.Volume * director.TalkGain));
+        foreach (var note in notes)
+        {
+            var (file, pitch) = InstrumentSounds.Locate(note);
+            _effects.Add((Clip(Path.Combine(_root, InstrumentSounds.Folder, file)), 0, Math.Pow(2, pitch), note.Volume * AudioMix.NoteLevel));
+        }
 
         var mix = new float[(int)MathF.Round(Rate * dt) * 2];
-        foreach (var file in _director.Music.Audible)
+        foreach (var file in director.Music.Audible)
         {
-            var (clip, at, gain) = (Clip(file), _music.GetValueOrDefault(file), _director.MusicGain(file));
+            var (clip, at, gain) = (Clip(file), _music.GetValueOrDefault(file), director.MusicGain(file));
             for (var i = 0; i < mix.Length; i++) mix[i] += clip[(at + i) % clip.Length] * gain;
             _music[file] = (at + mix.Length) % clip.Length;
         }
-        foreach (var file in _music.Keys.Except(_director.Music.Audible).ToList()) _music.Remove(file);
+        foreach (var file in _music.Keys.Except(director.Music.Audible).ToList()) _music.Remove(file);
 
-        if (_voiceStarts != _director.Voice.StartCount) (_voiceStarts, _voiceAt) = (_director.Voice.StartCount, 0);
-        if (_director.Voice.Current is { } line)
+        if (_voiceStarts != director.Voice.StartCount) (_voiceStarts, _voiceAt) = (director.Voice.StartCount, 0);
+        if (director.Voice.Current is { } line)
         {
             var clip = Clip(AudioCatalog.Locate(_root, AudioCatalog.AssetFor(line))!);
-            for (var i = 0; i < mix.Length && _voiceAt < clip.Length; i++) mix[i] += clip[_voiceAt++] * _director.VoiceGain;
+            for (var i = 0; i < mix.Length && _voiceAt < clip.Length; i++) mix[i] += clip[_voiceAt++] * director.VoiceGain;
         }
 
-        AddPhrase(mix, talk, dt);
+        AddPhrase(mix, director, phrase, isTalking, dt);
         for (var e = _effects.Count - 1; e >= 0; e--)
         {
             var (clip, at, step, volume) = _effects[e];
@@ -69,17 +74,17 @@ internal sealed class SoundMixer
     }
 
     /// <summary>The words' own sound, which fades quickly when they are hurried along.</summary>
-    private void AddPhrase(float[] mix, Conversation talk, float dt)
+    private void AddPhrase(float[] mix, AudioDirector director, TalkPhrase? starting, bool isTalking, float dt)
     {
         const float fadeSeconds = 0.06f;
-        if (talk.Phrase is { } next)
+        if (starting is { } next)
         {
             var note = WavHeader.TryReadSamples(Path.Combine(_root, TalkVoice.Folder, next.Voice.File))!;
             (_phrase, _phraseFade) = ((next.Render(note, TalkVoice.SampleRate, _dice), 0, next.Volume), 1f);
         }
         if (_phrase is not { } phrase) return;
-        if (!talk.IsTalking) _phraseFade = Math.Max(0f, _phraseFade - dt / fadeSeconds);
-        var gain = phrase.Volume * _director.TalkGain * _phraseFade / 32768f;
+        if (!isTalking) _phraseFade = Math.Max(0f, _phraseFade - dt / fadeSeconds);
+        var gain = phrase.Volume * director.TalkGain * _phraseFade / 32768f;
         for (var i = 0; i < mix.Length; i++)
         {
             var at = phrase.At + i / 2;

@@ -160,7 +160,7 @@ public static class Recitals
         var turn = 1;
         foreach (var npc in who.Select(id => state.Npcs.First(n => n.Id == id)))
         {
-            NpcWalks.Leave(state, npc);
+            NpcWalks.Leave(npc);
             npc.WalkSeconds = -BetweenGuests * turn++;
         }
     }
@@ -309,8 +309,6 @@ public static class Recitals
     public static void End(GameState state)
     {
         if (state.Music.Recital is not { } recital) return;
-        // Back in their chairs, so that getting up puts them in the aisle and not inside the chair.
-        foreach (var npc in Guests(state, recital).Where(n => n is { Zone: ZoneId.MusicRoom, WalkSeconds: 0f })) npc.Seated = true;
         state.Music.Recital = null;
         if (state.Players.FirstOrDefault(p => p.PlayerId == recital.PerformerId) is { } performer) performer.Performance = null;
         SchoolLifeSystems.CloseSession(state, recital.PerformerId);

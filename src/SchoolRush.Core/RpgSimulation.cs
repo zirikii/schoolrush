@@ -244,7 +244,7 @@ public static class RpgSimulation
         var danny = state.Npcs.First(n => n.Id == state.Sidekick.NpcId);
         (danny.Zone, danny.WorldX, danny.WorldY, danny.Facing, danny.Seated) =
             (state.Sidekick.Zone, state.Sidekick.WorldX, state.Sidekick.WorldY, state.Sidekick.Facing, false);
-        NpcWalks.Leave(state, danny);
+        NpcWalks.Leave(danny);
     }
 
     public static void Sleep(GameState state, int playerId, List<SimSoundEvent> events)

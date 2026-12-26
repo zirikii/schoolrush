@@ -32,14 +32,18 @@ public sealed class AudioBank : IDisposable
     private bool _muted;
     private float _volume = 0.8f;
 
-    public AudioBank(bool muted)
+    private readonly SoundMixer? _film;
+
+    /// <param name="film">Gets everything there is to hear for a recording, muted or not.</param>
+    public AudioBank(bool muted, SoundMixer? film = null)
     {
+        _film = film;
         _muted = muted;
         _hasDevice = TryOpenDevice();
         if (_hasDevice) LoadClips(Path.Combine(ContentBank.ContentRoot, "audio"));
         _director = new AudioDirector(
-            track => _music.GetValueOrDefault(track),
-            line => _voices.TryGetValue(line, out var clip) ? (float)clip.Duration.TotalSeconds : 0f);
+            track => _music.GetValueOrDefault(track) ?? film?.FileFor(track),
+            line => _voices.TryGetValue(line, out var clip) ? (float)clip.Duration.TotalSeconds : film?.SecondsOf(line) ?? 0f);
         ApplyMasterVolume();
     }
 
@@ -92,6 +96,7 @@ public sealed class AudioBank : IDisposable
         var notes = _notes.ToList();
         _notes.Clear();
         (_phrase, _isTalking) = (null, false);
+        _film?.Tick(_director, cues, talkSounds, notes, phrase, isTalking, dt);
         if (!_hasDevice) return;
         try
         {

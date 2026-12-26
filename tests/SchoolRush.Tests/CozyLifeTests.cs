@@ -121,11 +121,12 @@ public class CozyLifeTests
     {
         var state = In(ZoneId.MusicRoom, 7f, 8f);
         bool Play(MusicAction action, SongId song, InstrumentKind on, float accuracy) => MusicSystem.Apply(state, 0, new MusicRequest { Action = action, Song = song, Instrument = on, Accuracy = accuracy });
-        bool Practise(float accuracy) => Play(MusicAction.FinishPractice, SongId.WillowMorning, InstrumentKind.Guitar, accuracy);
+        bool Practise(float accuracy) => Play(MusicAction.StartPractice, SongId.WillowMorning, InstrumentKind.Guitar, 0f) && Play(MusicAction.FinishPractice, SongId.WillowMorning, InstrumentKind.Guitar, accuracy);
 
-        Assert.False(Play(MusicAction.FinishPractice, SongId.HallwayStroll, InstrumentKind.Guitar, 1f), "too hard for a beginner");
-        Assert.False(Play(MusicAction.FinishPractice, SongId.WillowMorning, InstrumentKind.Piano, 1f), "there is no piano");
-        Assert.False(Play(MusicAction.FinishPractice, (SongId)99, InstrumentKind.Guitar, 1f));
+        Assert.False(Play(MusicAction.StartPractice, SongId.HallwayStroll, InstrumentKind.Guitar, 0f), "too hard for a beginner");
+        Assert.False(Play(MusicAction.StartPractice, SongId.WillowMorning, InstrumentKind.Piano, 0f), "there is no piano");
+        Assert.False(Play(MusicAction.StartPractice, (SongId)99, InstrumentKind.Guitar, 0f));
+        Assert.False(Play(MusicAction.FinishPractice, SongId.WillowMorning, InstrumentKind.Guitar, 1f), "nothing was played");
         Assert.False(Play(MusicAction.FinishRecital, SongId.WillowMorning, InstrumentKind.Guitar, 1f), "nobody is ready");
 
         Assert.True(Practise(float.NaN));
@@ -139,8 +140,7 @@ public class CozyLifeTests
         }
         Assert.Equal(MusicRank.BandRegular, MusicSystem.RankOf(state));
         Assert.True(state.Music.Readiness >= MusicSystem.ReadyForRecital);
-        Assert.True(Play(MusicAction.FinishRecital, SongId.HallwayStroll, InstrumentKind.Guitar, 0.9f));
-        Assert.Equal((RecitalMedal.Gold, 0f, 1), (MusicSystem.BestMedal(state), state.Music.Readiness, state.Music.Ribbons.Count));
+        Assert.False(Play(MusicAction.FinishRecital, SongId.HallwayStroll, InstrumentKind.Guitar, 0.9f), "nobody is there to hear it");
         state.LocalPlayer.Zone = ZoneId.DormRoom;
         Assert.False(MusicSystem.Apply(state, 0, new MusicRequest { Action = MusicAction.ToggleEasyMode }));
     }
