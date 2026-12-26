@@ -296,7 +296,7 @@ internal static class WorldShaders
                 vec2 w = at.xy - uZone.xy; float t = uFrame.w;
                 float cloud = noise(vec2(w.x * 0.045 + t * 0.10, w.y * 0.14)) * 0.65 + noise(vec2(w.x * 0.13 - t * 0.07, w.y * 0.40)) * 0.35;
                 vec3 low = surroundings(normalize(vec3(mirrored.xy, 0.12)), 0.1);
-                seen = mix(seen * vec3(0.62, 0.86, 1.15), low * 1.45, 0.85 * smoothstep(0.50, 0.62, cloud));
+                seen = mix(seen * mix(vec3(0.42, 0.98, 1.22), vec3(0.85, 0.92, 0.82), uSun.w), low * 1.45, 0.85 * smoothstep(0.50, 0.62, cloud));
                 float glint = noise(vec2(w.x * 0.21 + t * 0.6, w.y * 0.95 - t * 0.35));
                 seen += (low + uSun.rgb) * 2.2 * step(0.90, glint) * step(0.45, cloud);
             }

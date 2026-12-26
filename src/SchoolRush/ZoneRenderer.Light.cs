@@ -16,6 +16,7 @@ public sealed partial class ZoneRenderer
     /// <summary>Marks on the ground that have to be seen in any light.</summary>
     internal static readonly Surface SelfLit = Surface.Floor(new SurfaceMaterial(0.9f), 0.5f);
 
+    private static readonly (int X, int Y)[] Stars = [(8, 5), (19, 11), (36, 4), (45, 14), (13, 22), (40, 24)];
     private const float WallHigh = 2 * T, HedgeHigh = T, TopCasts = 44f;
     private static readonly Vector3 WarmLamp = new(1.0f, 0.70f, 0.38f);
     private static readonly Vector3 CeilingLamp = new(1.0f, 0.82f, 0.58f);
@@ -152,7 +153,7 @@ public sealed partial class ZoneRenderer
                 Fill(pane.X, pane.Y, pane.Width, pane.Height, new Color(34, 44, 88));
                 Fill(pane.X, pane.Bottom - 10, pane.Width, 10, new Color(58, 66, 116));
                 _batch.Surface.Glow = 0.8f;
-                foreach (var (x, y) in new[] { (8, 5), (19, 11), (36, 4), (45, 14), (13, 22), (40, 24) }) Fill(pane.X + x, pane.Y + y, 2, 2, new Color(248, 240, 204));
+                foreach (var (x, y) in Stars) Fill(pane.X + x, pane.Y + y, 2, 2, new Color(248, 240, 204));
                 return;
             }
             Fill(pane.X, pane.Y, pane.Width, pane.Height, new Color(252, 224, 152));
@@ -168,7 +169,7 @@ public sealed partial class ZoneRenderer
         Fill(pane.Right - 7, pane.Y, 7, pane.Height, cloth);
         Fill(pane.X, pane.Y, pane.Width, 3, cloth);
         if (lamps <= 0.2f) return;
-        _batch.AddLight(pane.Center.X, wall.Foot + 26f, 34f, 104f, new Vector3(1.0f, 0.64f, 0.30f) * (1.15f * (lamps - 0.2f)));
+        _batch.AddLight(pane.Center.X, wall.Foot + 30f, 38f, 132f, new Vector3(1.0f, 0.62f, 0.28f) * (1.75f * (lamps - 0.2f)));
     }
 
     /// <summary>Rain that is still lying in the dips of the paving. It is only there to be looked at.</summary>
@@ -181,7 +182,7 @@ public sealed partial class ZoneRenderer
         {
             for (var x = 1; x < zone.Width - 2; x++)
             {
-                if (Scatter(x * 7 + 3, y * 11 + 5) >= 9 || !IsPaved(x, y) || !IsPaved(x + 1, y)) continue;
+                if (Scatter(x * 7 + 3, y * 11 + 5) >= 6 || !IsPaved(x, y) || !IsPaved(x + 1, y)) continue;
                 var shape = Scatter(x + 17, y + 29) % PuddleShapes;
                 _batch.Draw(_puddles, new Rectangle(ox + x * T + 4, oy + y * T + 6, PuddleW, PuddleH), new Rectangle(0, shape * PuddleH, PuddleW, PuddleH), Color.White);
             }
@@ -227,7 +228,7 @@ public sealed partial class ZoneRenderer
         var (w, h) = (zone.Width * T, zone.Height * T);
         var lamps = _sceneLight.Lamps;
         var fireflies = !zone.IsIndoor && lamps > 0.6f;
-        var count = zone.IsIndoor ? 70 : fireflies ? 26 : 54;
+        var count = zone.IsIndoor ? 70 : fireflies ? 44 : 54;
         for (var i = 0; i < count; i++)
         {
             var (a, b, c) = (Scatter(i * 3 + 1, 7) / 100f, Scatter(5, i * 5 + 2) / 100f, Scatter(i * 11, i + 40) / 100f);

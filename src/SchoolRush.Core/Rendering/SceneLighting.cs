@@ -39,14 +39,14 @@ public static class SceneLighting
 
     private static readonly Moment[] Outdoors =
     [
-        new(5 * 60, ProbeKind.Night, new(0.34f, 0.40f, 0.66f), new(0.16f, 0.21f, 0.36f), new(-1.30f, -0.45f), new(0.20f, 0.26f, 0.46f), 0.10f, 0.30f, 1.06f, 1.00f, new(0.98f, 0.99f, 1.06f), 1.05f, 0.90f),
+        new(5 * 60, ProbeKind.Night, new(0.26f, 0.32f, 0.57f), new(0.16f, 0.21f, 0.36f), new(-1.30f, -0.45f), new(0.20f, 0.26f, 0.46f), 0.10f, 0.30f, 1.06f, 1.00f, new(0.98f, 0.99f, 1.06f), 1.05f, 0.90f),
         new(6 * 60 + 45, ProbeKind.Morning, new(0.44f, 0.47f, 0.58f), new(1.00f, 0.72f, 0.44f), new(-1.45f, -0.50f), new(0.95f, 0.78f, 0.62f), 0.15f, 0.90f, 1.02f, 0.30f, new(1.00f, 0.99f, 1.03f), 1.06f, 0.80f),
-        new(8 * 60 + 30, ProbeKind.Morning, new(0.46f, 0.50f, 0.58f), new(1.16f, 0.98f, 0.70f), new(-1.05f, -0.46f), new(0.90f, 0.86f, 0.76f), 0.09f, 0.55f, 1.00f, 0.00f, new(1.00f, 1.00f, 1.02f), 1.08f, 0.62f),
-        new(12 * 60, ProbeKind.Midday, new(0.50f, 0.55f, 0.60f), new(1.14f, 1.06f, 0.88f), new(-0.40f, -0.44f), new(0.78f, 0.88f, 0.98f), 0.06f, 0.30f, 0.98f, 0.00f, new(1.00f, 1.00f, 1.01f), 1.08f, 0.55f),
+        new(8 * 60 + 30, ProbeKind.Morning, new(0.40f, 0.46f, 0.56f), new(1.22f, 1.00f, 0.68f), new(-1.05f, -0.46f), new(0.90f, 0.86f, 0.76f), 0.07f, 0.55f, 0.96f, 0.00f, new(1.00f, 1.00f, 1.02f), 1.08f, 0.62f),
+        new(12 * 60, ProbeKind.Midday, new(0.43f, 0.50f, 0.58f), new(1.20f, 1.08f, 0.84f), new(-0.40f, -0.44f), new(0.78f, 0.88f, 0.98f), 0.06f, 0.30f, 0.98f, 0.00f, new(1.00f, 1.00f, 1.01f), 1.08f, 0.55f),
         new(15 * 60, ProbeKind.Midday, new(0.48f, 0.52f, 0.57f), new(1.18f, 1.03f, 0.78f), new(0.70f, -0.44f), new(0.88f, 0.88f, 0.86f), 0.07f, 0.40f, 0.99f, 0.00f, new(1.00f, 1.00f, 1.01f), 1.08f, 0.58f),
-        new(17 * 60 + 30, ProbeKind.GoldenHour, new(0.45f, 0.42f, 0.50f), new(1.56f, 0.98f, 0.46f), new(1.38f, -0.52f), new(1.22f, 0.74f, 0.40f), 0.14f, 1.00f, 1.02f, 0.30f, new(1.01f, 0.98f, 1.03f), 1.10f, 0.85f),
+        new(17 * 60 + 30, ProbeKind.GoldenHour, new(0.36f, 0.35f, 0.47f), new(1.60f, 0.98f, 0.42f), new(1.38f, -0.52f), new(1.22f, 0.74f, 0.40f), 0.10f, 1.00f, 0.94f, 0.30f, new(1.01f, 0.98f, 1.03f), 1.10f, 0.85f),
         new(19 * 60, ProbeKind.Dusk, new(0.42f, 0.37f, 0.54f), new(0.74f, 0.36f, 0.26f), new(1.80f, -0.55f), new(0.72f, 0.40f, 0.44f), 0.15f, 0.60f, 1.06f, 0.80f, new(1.00f, 0.97f, 1.07f), 1.08f, 0.95f),
-        new(20 * 60 + 15, ProbeKind.Night, new(0.33f, 0.39f, 0.65f), new(0.20f, 0.27f, 0.46f), new(0.62f, -0.50f), new(0.18f, 0.24f, 0.46f), 0.10f, 0.35f, 1.08f, 1.00f, new(0.98f, 0.99f, 1.07f), 1.06f, 1.00f)
+        new(20 * 60 + 15, ProbeKind.Night, new(0.25f, 0.31f, 0.56f), new(0.19f, 0.26f, 0.46f), new(0.62f, -0.50f), new(0.18f, 0.24f, 0.46f), 0.10f, 0.35f, 1.08f, 1.00f, new(0.98f, 0.99f, 1.07f), 1.06f, 1.00f)
     ];
 
     // Indoors the sun comes through the windows in the north wall, so its light falls into the room.
