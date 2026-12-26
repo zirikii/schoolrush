@@ -28,7 +28,7 @@ public sealed class Conversation
     private int _choice;
     private int _phraseEnd;
 
-    /// <summary>What is being said to this player: their own talk, or a remark in the fight they are in.</summary>
+    /// <summary>What is being said to this player: their own talk, or a remark in the fight, the recital or the round they are on.</summary>
     public DialogueState? Line { get; private set; }
 
     /// <summary>How many letters of the line can be read by now.</summary>
@@ -47,7 +47,13 @@ public sealed class Conversation
     public bool CanAnswer => IsDone && _sinceDone >= ChoiceRestSeconds;
 
     public static DialogueState? LineFor(GameState state) =>
-        RpgSimulation.GetDialogue(state, state.LocalPlayerId) ?? CombatRemarks.LineFor(state);
+        RpgSimulation.GetDialogue(state, state.LocalPlayerId) ?? CombatRemarks.LineFor(state) ?? Recitals.LineFor(state) ?? CurfewWalk.LineFor(state);
+
+    /// <summary>Tells one remark from the next where nobody has to turn the page.</summary>
+    private static int RemarksMade(GameState state) =>
+        CombatSystem.IsInActiveCombat(state, state.LocalPlayerId) ? state.Combat!.RemarksMade
+        : Recitals.LineFor(state) != null ? state.Music.Recital!.RemarksMade
+        : state.CurfewPatrol.Walk!.RemarksMade;
 
     /// <summary>Call once for each step of the world, after it.</summary>
     public void Update(GameState? state, float dt)
@@ -64,7 +70,7 @@ public sealed class Conversation
         }
 
         var isRemark = RpgSimulation.GetDialogue(state, state.LocalPlayerId) == null;
-        var place = new Place(state.Scene?.Id, state.Scene?.Beat ?? 0, isRemark ? state.Combat!.RemarksMade : 0, line.Who, line.Speaker, line.PageIndex, line.CurrentText);
+        var place = new Place(state.Scene?.Id, state.Scene?.Beat ?? 0, isRemark ? RemarksMade(state) : 0, line.Who, line.Speaker, line.PageIndex, line.CurrentText);
         Line = line;
         if (place != _place)
         {

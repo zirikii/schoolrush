@@ -52,6 +52,7 @@ public static class SceneDirector
 
     public static void Start(GameState state, SceneId id, int leaderId)
     {
+        MusicSystem.StopEverything(state);
         state.ActiveDialogueByPlayer.Clear();
         state.SchoolLife.ActiveByPlayer.Clear();
         (state.ToastMessage, state.ToastTimer) = (null, 0f);
@@ -131,6 +132,7 @@ public static class SceneDirector
     /// <summary>Lets the host carry on alone when the co-op partner's connection drops mid-scene.</summary>
     public static void PartnerLeft(GameState state)
     {
+        if (state.GetPlayer(1) is { PlayerId: 1, Performance: not null } partner) partner.Performance = null;
         if (state.Scene is not { } scene) return;
         if (scene.With != null && scene.LeaderId != 0)
         {
@@ -371,6 +373,7 @@ public static class SceneDirector
         }
         else state.Scene = null;
         RpgSimulation.RefreshNpcSchedules(state);
+        if (state.Scene == null) RomanceEvents.PartWays(state, scene);
     }
 
     private static void Speak(SceneStage stage, string who, string text, VoiceLine? voice, List<string> choices)
@@ -402,6 +405,7 @@ public static class SceneDirector
         { With: not null } => new(player.Name, "Off duty", new(CastSheet.Act1, player.PlayerId)),
         { Id: SceneId.Goodbyes } => new(player.Name, "Detective", new(CastSheet.Act1, player.PlayerId)),
         { Id: SceneId.StudentId } or { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, "Junior officer", new(CastSheet.Act1, player.PlayerId)),
+        _ when RomanceEvents.OwnerOf(scene.Id) is { } heart && RomanceSystem.KnowsTheBadge(state, player.PlayerId, heart.With) => new(player.Name, "Detective", new(CastSheet.Act1, player.PlayerId)),
         _ => new(player.Name, "New student", new(CastSheet.Act1, player.PlayerId))
     };
 

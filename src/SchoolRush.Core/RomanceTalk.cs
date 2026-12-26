@@ -6,18 +6,36 @@ public enum TalkAnswer
     /// <summary>Opens the bag at a page of presents.</summary>
     LookForGift,
     Give,
+    /// <summary>Goes along with whatever they have been waiting to show the player.</summary>
+    HeartEvent,
+    /// <summary>The same, but the light has gone for today.</summary>
+    AnotherDay,
+    /// <summary>The same, or the question, but somebody is on stage right now.</summary>
+    AfterTheShow,
+    /// <summary>Hands over the pin.</summary>
+    Confess,
+    /// <summary>Would like to, but has no pin.</summary>
+    AskAboutPins,
+    AboutUs,
+    SayHappy,
+    StayFriends,
+    /// <summary>Makes a pin at the garden crate.</summary>
+    PressPin,
+    OpenCrate,
     /// <summary>Asks where the two of them should go.</summary>
     PickPlace,
     GoOut,
     /// <summary>Settles who calls in the morning.</summary>
     Mornings,
+    /// <summary>Goes round with Mr. Pembrook after curfew.</summary>
+    WalkTheRound,
     Leave
 }
 
 public sealed record TalkOption(string Label, TalkAnswer Answer, string? ItemId = null, int Page = 0, DateSpot? Spot = null);
 
-/// <summary>What the answers of a talk outside the story scenes do, and to whom.</summary>
-public sealed record TalkMenu(NpcId With, IReadOnlyList<TalkOption> Options);
+/// <summary>What the answers of a talk outside the story scenes do, and to whom. Nobody is there to talk to at the flower press.</summary>
+public sealed record TalkMenu(NpcId? With, IReadOnlyList<TalkOption> Options);
 
 /// <summary>Talking to one of the candidates: a hello with a few answers to pick from, the presents in the bag, and what they say back.</summary>
 public static class RomanceTalk
@@ -25,29 +43,49 @@ public static class RomanceTalk
     /// <summary>Few enough that the answers stay clear of the people talking.</summary>
     public const int GiftsPerPage = 4;
 
+    /// <summary>
+    /// The first answers of a talk. What they have been waiting to show the player comes on top, and the question comes after
+    /// the everyday things. There are never more than five, one for each number key.
+    /// </summary>
     public static void Open(GameState state, int playerId, NpcState npc)
     {
         if (RomanceDates.StartIfHere(state, playerId, npc)) return;
-        Ask(state, playerId, npc, RomanceCatalog.Greeting(npc.Id, RomanceSystem.BondWith(state, playerId, npc.Id)),
-        [
-            new("Chat for a while", TalkAnswer.Chat),
-            new($"Give a present ({PresentsLeft(state, playerId, npc.Id)})", TalkAnswer.LookForGift),
-            .. AboutUs(state, playerId, npc.Id),
-            new("Goodbye", TalkAnswer.Leave)
-        ]);
+        var isOnHisRound = npc.Id == NpcId.MrPembrook && CurfewWalk.HasPass(state, playerId);
+        var options = new List<TalkOption>();
+        var next = RomanceEvents.Next(state, playerId, npc.Id);
+        var isReadyToConfess = next == null && RomanceSystem.IsReadyToConfess(state, playerId, npc.Id);
+        var waitsForTheShow = RomanceEvents.WaitsForTheShow(state) && (next != null || isReadyToConfess);
+        // Everything else can wait for tomorrow, and his round can't.
+        if (isOnHisRound && CurfewWalk.CanAsk(state, playerId)) options.Add(new("\"Room for two on your round?\"", TalkAnswer.WalkTheRound));
+        if (waitsForTheShow) options.Add(new("\"After the recital, then?\"", TalkAnswer.AfterTheShow));
+        else if (next != null) options.Add(RomanceEvents.IsTooLate(state, next) ? new($"\"Another day, then?\" (before {next.Before}:00)", TalkAnswer.AnotherDay) : new(next.Invitation, TalkAnswer.HeartEvent));
+        var isWaiting = options.Count > 0;
+        options.Add(new("Chat for a while", TalkAnswer.Chat));
+        options.Add(new($"Give a present ({PresentsLeft(state, playerId, npc.Id)})", TalkAnswer.LookForGift));
+        // Nothing on campus is open after curfew.
+        if (!isOnHisRound && RomanceDates.CanEverAsk(state, playerId, npc.Id))
+        {
+            var ask = RomanceSystem.BondWith(state, playerId, npc.Id) is Bond.Partner or Bond.Sweetheart ? "Go on a date" : "Spend some time together";
+            options.Add(new(RomanceDates.WhyNotNow(state, playerId, npc.Id) is { } not ? $"{ask} ({not})" : ask, TalkAnswer.PickPlace));
+        }
+        if (isReadyToConfess && !waitsForTheShow)
+            options.Add(BlossomPins.InTheBag(state) > 0 ? new($"Give the {RomanceSystem.ConfessionItemLabel}", TalkAnswer.Confess) : new("Tell them how you feel (takes a blossom pin)", TalkAnswer.AskAboutPins));
+        if (!isWaiting && RomanceSystem.IsPartner(state, playerId, npc.Id)) options.Add(new("Talk about the two of you", TalkAnswer.AboutUs));
+        options.Add(new("Goodbye", TalkAnswer.Leave));
+        Ask(state, playerId, npc, RomanceCatalog.Greeting(npc.Id, RomanceSystem.BondWith(state, playerId, npc.Id)), options);
     }
 
-    private static IEnumerable<TalkOption> AboutUs(GameState state, int playerId, NpcId id)
+    /// <summary>The flower press beside the seed crate. It is only offered when a pin can be made, so the crate's own window is never a question away without a reason.</summary>
+    public static void OpenFlowerPress(GameState state, int playerId)
     {
-        if (RomanceDates.CanEverAsk(state, playerId, id))
-        {
-            var ask = RomanceSystem.BondWith(state, playerId, id) is Bond.Partner or Bond.Sweetheart ? "Go on a date" : "Spend some time together";
-            yield return new(RomanceDates.WhyNotNow(state, playerId, id) is { } not ? $"{ask} ({not})" : ask, TalkAnswer.PickPlace);
-        }
-        // With only one partner there are no turns to take.
-        var romance = state.Romance.Players[playerId];
-        if (RomanceSystem.IsPartner(state, playerId, id) && romance.PartnerOrder.Count > 1)
-            yield return new(romance.PinnedMorningHelper == id ? "Mornings: take turns again" : "Mornings: always you, please", TalkAnswer.Mornings);
+        RpgSimulation.Describe(state, playerId, "Seed & Produce Crate", "School Garden",
+            ["Seed packets along the back, yesterday's picking in front. Beside them is a flower press, just big enough for a pin."]);
+        Offer(state, playerId, null,
+        [
+            new("Open the crate", TalkAnswer.OpenCrate),
+            new($"Press a blossom pin (${BlossomPins.PressCost}, chamomile, lavender)", TalkAnswer.PressPin),
+            new("Leave it", TalkAnswer.Leave)
+        ]);
     }
 
     /// <summary>Moves between the answers and picks one, the way a story scene does.</summary>
@@ -68,12 +106,50 @@ public static class RomanceTalk
     public static void Pick(GameState state, int playerId, DialogueState talk, List<SimSoundEvent> events)
     {
         var menu = talk.Menu ?? throw new ArgumentException("There is nothing to answer.", nameof(talk));
-        var npc = state.Npcs.First(n => n.Id == menu.With);
         var picked = menu.Options[talk.ChoiceIndex];
         events.Add(SimSoundEvent.Interact);
         state.ActiveDialogueByPlayer[playerId] = null;
+        if (menu.With is not { } with)
+        {
+            PickAtTheCrate(state, playerId, picked.Answer, events);
+            return;
+        }
+        var npc = state.Npcs.First(n => n.Id == with);
         switch (picked.Answer)
         {
+            // In co-op the other player may have gone on stage since the answers came up.
+            case TalkAnswer.AfterTheShow:
+            case TalkAnswer.HeartEvent or TalkAnswer.Confess when RomanceEvents.WaitsForTheShow(state):
+                RpgSimulation.Describe(state, playerId, "After the Recital", npc.Name, [$"Somebody is on stage, and this deserves the quiet. {npc.Name} will be here when the last song is over."]);
+                break;
+            case TalkAnswer.HeartEvent:
+                RomanceEvents.Begin(state, playerId, npc.Id);
+                break;
+            case TalkAnswer.AnotherDay:
+                RpgSimulation.Describe(state, playerId, "Another Day", npc.Name, [$"It has got too late for that today. {npc.Name} will be just as ready tomorrow, and there is no hurry at all."]);
+                break;
+            case TalkAnswer.Confess:
+                // In co-op the other player may have given the last pin away in the meantime.
+                if (!RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.Confess, With = npc.Id }, events)) SayWherePinsAre(state, playerId, npc);
+                break;
+            case TalkAnswer.AskAboutPins:
+                SayWherePinsAre(state, playerId, npc);
+                break;
+            case TalkAnswer.AboutUs:
+                Ask(state, playerId, npc, RomanceCatalog.AboutUs(npc.Id),
+                [
+                    new("\"I'm happy. I just wanted to say so.\"", TalkAnswer.SayHappy),
+                    .. Mornings(state, playerId, npc.Id),
+                    new("\"Let's stay close friends.\"", TalkAnswer.StayFriends),
+                    new("Never mind", TalkAnswer.Leave)
+                ]);
+                break;
+            case TalkAnswer.SayHappy:
+                Say(state, playerId, npc, [RomanceCatalog.GladToHearIt(npc.Id)]);
+                break;
+            case TalkAnswer.StayFriends:
+                RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.StepBackToFriends, With = npc.Id }, events);
+                break;
             case TalkAnswer.Chat:
                 RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.Chat, With = npc.Id }, events);
                 break;
@@ -96,12 +172,56 @@ public static class RomanceTalk
             case TalkAnswer.Mornings:
                 RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.PinHelper, With = npc.Id }, events);
                 break;
+            case TalkAnswer.WalkTheRound:
+                RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.WalkTheRound, With = npc.Id }, events);
+                break;
             case TalkAnswer.Leave:
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(talk), picked.Answer, null);
         }
     }
+
+    /// <summary>With only one partner there are no turns to take.</summary>
+    private static IEnumerable<TalkOption> Mornings(GameState state, int playerId, NpcId id)
+    {
+        var romance = state.Romance.Players[playerId];
+        if (romance.PartnerOrder.Count > 1) yield return new(romance.PinnedMorningHelper == id ? "\"Take turns with the mornings again.\"" : "\"Would you always have the mornings?\"", TalkAnswer.Mornings);
+    }
+
+    private static void PickAtTheCrate(GameState state, int playerId, TalkAnswer answer, List<SimSoundEvent> events)
+    {
+        if (answer == TalkAnswer.OpenCrate || answer == TalkAnswer.PressPin && !BlossomPins.Press(state, events))
+        {
+            GardenSystem.OpenWindow(state, playerId, ActivityKind.SeedCrate);
+            return;
+        }
+        if (answer != TalkAnswer.PressPin) return;
+        RpgSimulation.Describe(state, playerId, RomanceSystem.ConfessionItemLabel, "School Garden",
+            ["You turn the little brass screw and count to a hundred. When you open the press there is a flower on a pin, flat as a stamp and twice as pretty."]);
+    }
+
+    private static void SayWherePinsAre(GameState state, int playerId, NpcState npc)
+    {
+        var price = SchoolLifeSystems.GetEffectivePrice(state, SchoolLifeSystems.BlackMarketCatalog.First(i => i.ItemId == RomanceSystem.ConfessionItemId));
+        RpgSimulation.Describe(state, playerId, "The Right Words", npc.Name,
+        [
+            $"In Willow Creek you say it with a pressed blossom on a pin. Tessa can get you one for ${price}. Or bring the School Garden crate one chamomile, one lavender and ${BlossomPins.PressCost}, and press your own."
+        ]);
+    }
+
+    /// <summary>What Mr. Pembrook says from the doorway of a room he has no intention of inspecting.</summary>
+    internal static void SayPassed(GameState state, int playerId, NpcState npc) => Say(state, playerId, npc,
+    [
+        (state.Clock.DayNumber / 3 % 3) switch
+        {
+            0 => "Inspection. ...No, no, don't get up. I know exactly what I should find in here, and I would much rather have found you.",
+            1 => "Dormitory inspection! I see one bed, one desk and one reason to come up the stairs. That is a pass.",
+            _ => "I am here to inspect the room. The room is splendid. I have not looked at it. Carry on, my dear."
+        }
+    ]);
+
+    internal static void SayStillFriends(GameState state, int playerId, NpcState npc) => Say(state, playerId, npc, [RomanceCatalog.StillFriends(npc.Id)]);
 
     /// <summary>The words of a chat. They change with the day, so there is something new every morning.</summary>
     internal static void SayChat(GameState state, int playerId, NpcState npc)
@@ -133,6 +253,7 @@ public static class RomanceTalk
             {
                 "again tomorrow" => "One outing a day. Somebody has to solve this case, and people have started to say you look well rested.",
                 "again on Monday" => "Once a week is plenty between friends, or the staff room starts to hum. Monday is a new week.",
+                "after the recital" => "Somebody is on stage. Ask again when the last song is over.",
                 _ => "They have somewhere to be today. Tomorrow, maybe."
             });
             return;
@@ -195,7 +316,13 @@ public static class RomanceTalk
     private static void Ask(GameState state, int playerId, NpcState npc, string line, IReadOnlyList<TalkOption> options)
     {
         Say(state, playerId, npc, [line]);
+        Offer(state, playerId, npc.Id, options);
+    }
+
+    /// <summary>Hangs answers on the line that is up.</summary>
+    private static void Offer(GameState state, int playerId, NpcId? with, IReadOnlyList<TalkOption> options)
+    {
         var talk = RpgSimulation.GetDialogue(state, playerId)!;
-        (talk.Menu, talk.Choices) = (new TalkMenu(npc.Id, options), [.. options.Select(o => o.Label)]);
+        (talk.Menu, talk.Choices) = (new TalkMenu(with, options), [.. options.Select(o => o.Label)]);
     }
 }

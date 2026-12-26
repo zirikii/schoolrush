@@ -35,6 +35,12 @@ public static class LanternStrings
         new(4.6f, 1.9f, 10.6f, 1.2f, 5, 0.7f, true), new(10.6f, 1.2f, 16.6f, 3.0f, 5, 0.7f, true), new(4.6f, 2.6f, 16.6f, 2.6f, 9, 0.7f, true)
     ];
 
+    /// <summary>The ones Clara borrows for the garden. She never quite gives them back.</summary>
+    private static readonly LanternString[] Garden =
+    [
+        new(4.2f, 1.6f, 9.6f, 1.6f, 4, 0.6f, true), new(9.6f, 1.6f, 16.4f, 1.6f, 6, 0.8f, true), new(16.4f, 1.6f, 20.9f, 3.4f, 4, 0.6f, true)
+    ];
+
     public static IEnumerable<LanternString> For(ZoneId zone, GameState state)
     {
         switch (zone)
@@ -50,6 +56,9 @@ public static class LanternStrings
                 break;
             case ZoneId.Rooftop when state.Scene?.Id == SceneId.LanternNight || StoryPlan.Played(state, SceneId.LanternNight):
                 foreach (var line in Roof) yield return line;
+                break;
+            case ZoneId.SchoolGarden when state.Scene?.Id == SceneId.ClaraFinale || state.Players.Any(p => RomanceSystem.Of(state, p.PlayerId, NpcId.Clara).SeenEvents.Contains(RomanceSystem.MaxHearts)):
+                foreach (var line in Garden) yield return line;
                 break;
         }
     }

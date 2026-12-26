@@ -78,7 +78,7 @@ public static class MorningHelp
         var (done, line) = Help(state, player, helper);
         if (helper is NpcId.MsMercer or NpcId.Julian && VouchFor(state, player.PlayerId)) done += $", -{AlibiCalm} Suspicion";
         RpgSimulation.OpenDialogue(state, player.PlayerId, SceneCast.KeyOf(state, helper), SceneCast.Get(SceneCast.KeyOf(state, helper)) with { Role = "A note by the door" }, [line]);
-        (state.ToastMessage, state.ToastTimer) = ($"{name} called while you were asleep: {done}.", 6f);
+        (state.ToastMessage, state.ToastTimer) = ($"{name} called early: {done}.", 6f);
         events.Add(SimSoundEvent.QuizCorrect);
     }
 

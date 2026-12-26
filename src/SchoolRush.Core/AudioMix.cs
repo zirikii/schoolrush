@@ -10,6 +10,8 @@ public static class AudioMix
     public const float SfxLevel = 0.60f;
     /// <summary>The talking notes. They repeat all through a scene, so they sit under everything that happens only once.</summary>
     public const float TalkLevel = 0.62f;
+    /// <summary>One note of an instrument. Tune and chords come on top of each other, so each stays well under the top.</summary>
+    public const float NoteLevel = 0.62f;
     /// <summary>How much of the music is left while someone is talking without a recording.</summary>
     public const float MusicUnderTalk = 0.7f;
 
@@ -40,7 +42,7 @@ public static class AudioMix
         SfxClip.WaterPour or SfxClip.SeedPlanted or SfxClip.HarvestPop or SfxClip.StrawRustle => 1f / 12f,
         SfxClip.HenCluck or SfxClip.BunnySqueak => 0.1f,
         SfxClip.UiClick or SfxClip.MenuConfirm or SfxClip.QuestFanfare or SfxClip.SchoolBell or SfxClip.ClueFound or
-            SfxClip.SuspicionAlert or SfxClip.FurniturePlace or SfxClip.QuizCorrect or SfxClip.QuizWrong => 0f,
+            SfxClip.SuspicionAlert or SfxClip.FurniturePlace or SfxClip.QuizCorrect or SfxClip.QuizWrong or SfxClip.HeartChime or SfxClip.Confession => 0f,
         _ => throw new ArgumentOutOfRangeException(nameof(clip), clip, null)
     };
 }

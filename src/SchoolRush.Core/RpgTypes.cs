@@ -166,6 +166,12 @@ public enum PropKind
     BunnyCushion,
     FairyLights,
 
+    // What the Music Room is built up to.
+    UprightPiano,
+    DrumKit,
+    GlockenspielRig,
+    TrophyStand,
+
     // What a date brings along.
     TeaCrate,
     CampStool,
@@ -250,7 +256,11 @@ public enum SimSoundEvent
     HarvestPop,
     HenCluck,
     BunnySqueak,
-    StrawRustle
+    StrawRustle,
+    /// <summary>One of the four grown-ups got a heart closer.</summary>
+    RomanceHeart,
+    /// <summary>One of them said yes.</summary>
+    RomanceConfess
 }
 
 public readonly record struct RpgInputState(
@@ -293,6 +303,8 @@ public sealed class PlayerState
     public bool IsHidden { get; set; }
     /// <summary>The packet they last chose to plant from.</summary>
     public CropKind? SeedInHand { get; set; }
+    /// <summary>What they are playing in the Music Room, or null with empty hands.</summary>
+    public Performance? Performance { get; set; }
 }
 
 public sealed class SidekickState
@@ -350,6 +362,8 @@ public sealed class DialogueState
     public int? HeldVertical { get; set; }
     public List<string> Pages { get; set; } = [];
     public int PageIndex { get; set; }
+    /// <summary>The window that opens once this has been said.</summary>
+    public ActivityKind Then { get; set; }
     public string CurrentText => PageIndex >= 0 && PageIndex < Pages.Count ? Pages[PageIndex] : "";
     public bool HasMore => PageIndex + 1 < Pages.Count;
 }

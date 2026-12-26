@@ -61,6 +61,8 @@ public sealed class ContentBank : IDisposable
     public Texture2D Characters { get; }
     public Texture2D Ui { get; }
     public Texture2D UiKit { get; }
+    public Texture2D MenuIcons { get; }
+    public MenuIconSheet MenuIconSheet { get; }
     public Texture2D Title { get; }
     public Texture2D Font { get; }
     public Texture2D BodyAtlas { get; }
@@ -97,6 +99,8 @@ public sealed class ContentBank : IDisposable
         Characters = Load(device, "characters.png");
         Ui = Load(device, "ui.png");
         UiKit = Load(device, "ui-kit.png");
+        MenuIcons = Load(device, "menu-icons.png");
+        MenuIconSheet = new MenuIconSheet(File.ReadAllText(Path.Combine(ContentRoot, "menu-icons.json")));
         Title = Load(device, "title.png");
         Font = Load(device, "font.png");
         BodyAtlas = Load(device, "body-font.png");
@@ -177,6 +181,7 @@ public sealed class ContentBank : IDisposable
         Characters.Dispose();
         Ui.Dispose();
         UiKit.Dispose();
+        MenuIcons.Dispose();
         Title.Dispose();
         Font.Dispose();
         BodyAtlas.Dispose();

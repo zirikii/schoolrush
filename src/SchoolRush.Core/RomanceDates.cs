@@ -49,6 +49,7 @@ public static class RomanceDates
     {
         if (StoryNeeds(state, id)) return "busy today";
         if (DatedToday(state, playerId)) return "again tomorrow";
+        if (RomanceEvents.WaitsForTheShow(state)) return "after the recital";
         if (!RomanceSystem.IsPartner(state, playerId, id) && RomanceSystem.Of(state, playerId, id).DateWeek == state.Clock.Week) return "again on Monday";
         return state.Players.Any(p => p.PlayerId != playerId && PlanOf(state, p.PlayerId)?.With == id) ? "has plans today" : null;
     }
@@ -87,20 +88,20 @@ public static class RomanceDates
         if (!CanEverAsk(state, playerId, npc.Id) || WhyNotNow(state, playerId, npc.Id) != null || WhyNotThere(state, playerId, spec) != null) return false;
         var before = PlanOf(state, playerId);
         state.Romance.Players[playerId].Plan = new DatePlan { With = npc.Id, Spot = spot, Day = state.Clock.DayNumber };
-        if (before != null && before.With != npc.Id) NpcWalks.Leave(state, state.Npcs.First(n => n.Id == before.With));
+        if (before != null && before.With != npc.Id) NpcWalks.Leave(state.Npcs.First(n => n.Id == before.With));
         if (StartIfHere(state, playerId, npc)) return true;
 
-        NpcWalks.Leave(state, npc);
+        NpcWalks.Leave(npc);
         RomanceTalk.Say(state, playerId, npc, [DateTalk.SeeYouThere(npc.Id)]);
         var when = state.Clock.Hour < spec.From ? $" from {spec.From}:00" : "";
-        (state.ToastMessage, state.ToastTimer) = ($"{spec.Name}: meet {npc.Name} {spec.Place}{when}.", 6f);
+        (state.ToastMessage, state.ToastTimer) = ($"Meet {npc.Name} {spec.Place}{when}.", 6f);
         return true;
     }
 
     /// <summary>Starts the date if this is who the player is meeting, and where.</summary>
     public static bool StartIfHere(GameState state, int playerId, NpcState npc)
     {
-        if (PlanOf(state, playerId) is not { } plan || plan.With != npc.Id || !IsOpen(state, Spec(plan.Spot)) || npc.Zone != Spec(plan.Spot).Meet.Zone) return false;
+        if (RomanceEvents.WaitsForTheShow(state) || PlanOf(state, playerId) is not { } plan || plan.With != npc.Id || !IsOpen(state, Spec(plan.Spot)) || npc.Zone != Spec(plan.Spot).Meet.Zone) return false;
         Start(state, playerId, npc.Id, plan.Spot);
         return true;
     }

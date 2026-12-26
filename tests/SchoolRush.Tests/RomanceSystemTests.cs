@@ -247,8 +247,9 @@ public class RomanceSystemTests
             Assert.False(RpgSimulation.HasActiveDialogue(state, 0));
             Pack(state, loved);
             Step(state, Interact);
-            Assert.Equal("Give a present (again tomorrow)", RpgSimulation.GetDialogue(state, 0)!.Choices[1]);
-            Step(state, Nothing with { HotbarSelect = 1 });
+            // Those two were enough for a second heart, so something else comes first now.
+            Assert.Equal("Give a present (again tomorrow)", RpgSimulation.GetDialogue(state, 0)!.Choices[2]);
+            Step(state, Nothing with { HotbarSelect = 2 });
             Assert.True(RpgSimulation.GetDialogue(state, 0)!.CurrentText.StartsWith("One present a day"));
         }
     }
@@ -333,11 +334,14 @@ public class RomanceSystemTests
         Send(new RomanceRequest { Action = RomanceAction.Confess, With = NpcId.Clara });
         Assert.Equal((false, true), (RomanceSystem.IsPartner(guest, 0, NpcId.Clara), RomanceSystem.IsPartner(guest, 1, NpcId.Clara)));
 
-        host.ActiveDialogueByPlayer.Clear();
+        Assert.Equal((SceneId.ClaraConfession, 1), (guest.Scene!.Id, guest.Scene.LeaderId));
+        Assert.True(new ScenePlayer(host).PlayScene(SceneId.ClaraConfession));
+        RomancePresets.Visit(host, NpcId.Clara);
+        (host.GetPlayer(1).Zone, host.GetPlayer(1).WorldX, host.GetPlayer(1).WorldY) = (host.LocalPlayer.Zone, host.LocalPlayer.WorldX, host.LocalPlayer.WorldY);
         Step(host, Interact, playerId: 1);
         Send(new RomanceRequest { Action = RomanceAction.Chat, With = NpcId.UncleLou });
-        Assert.Equal(4, RpgSimulation.GetDialogue(guest, 1)!.Choices.Count);
-        Step(host, Nothing with { HotbarSelect = 3 }, playerId: 1);
+        Assert.Equal(["Chat for a while", "Go on a date", "Talk about the two of you", "Goodbye"], RpgSimulation.GetDialogue(guest, 1)!.Choices.Where(c => !c.StartsWith("Give")));
+        Step(host, Nothing with { HotbarSelect = 4 }, playerId: 1);
         Assert.False(RpgSimulation.HasActiveDialogue(host, 1));
     }
 

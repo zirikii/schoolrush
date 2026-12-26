@@ -1,6 +1,6 @@
 namespace SchoolRush.Core;
 
-public enum PlaytestTab { Jump, Story, Stats, Cozy, Romance, Assists }
+public enum PlaytestTab { Jump, Story, Stats, Cozy, Music, Romance, Assists }
 
 /// <summary>Something to click. One without a <paramref name="Click"/> is shown greyed out.</summary>
 public sealed record MenuControl(string Name, UiRect Area, string Label, bool On, Action? Click)
@@ -72,7 +72,7 @@ public sealed class PlaytestMenu
     {
         var page = new PageBuilder();
         foreach (var tab in Enum.GetValues<PlaytestTab>())
-            page.Control($"tab:{tab}", new(Body.X + (int)tab * 216, 46, 206, 38), TabName(tab), tab == Tab, () => Tab = tab);
+            page.Control($"tab:{tab}", new(Body.X + (int)tab * 186, 46, 178, 38), TabName(tab), tab == Tab, () => Tab = tab);
         page.Control("close", new(Body.Right - 160, 46, 160, 38), "Close  [F9]", false, () => Open = false);
 
         switch (Tab)
@@ -81,6 +81,7 @@ public sealed class PlaytestMenu
             case PlaytestTab.Story: BuildStory(page, state); break;
             case PlaytestTab.Stats: BuildStats(page, state); break;
             case PlaytestTab.Cozy: BuildCozy(page, state); break;
+            case PlaytestTab.Music: BuildMusic(page, state); break;
             case PlaytestTab.Romance: BuildRomance(page, state); break;
             case PlaytestTab.Assists: BuildAssists(page, state); break;
             default: throw new ArgumentOutOfRangeException(nameof(Tab), Tab, null);
@@ -96,6 +97,7 @@ public sealed class PlaytestMenu
         PlaytestTab.Story => "Story flags",
         PlaytestTab.Stats => "Day and stats",
         PlaytestTab.Cozy => "School life",
+        PlaytestTab.Music => "Music",
         PlaytestTab.Romance => "Romance",
         PlaytestTab.Assists => "Assists",
         _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
@@ -214,6 +216,34 @@ public sealed class PlaytestMenu
         }
     }
 
+    private void BuildMusic(PageBuilder page, GameState? state)
+    {
+        BuildDials(page, state, StateDials.MusicGroups);
+        Card(0, "Play a song", [.. MusicSystem.Songs.Select(song => ($"song:{song.Id}", song.Title, (Action<GameState>)(s => MusicPlaytest.Practise(s, song.Id))))]);
+        Card(1, "Hold a recital, or see the room",
+        [
+            ("recital:song", "Recital of one song", s => MusicPlaytest.Perform(s, medley: false)),
+            ("recital:medley", "Medley recital", s => MusicPlaytest.Perform(s, medley: true)),
+            .. Enumerable.Range(1, CampusUpgrades.TopTier(CampusUpgradeKind.MusicRoom)).Select(tier => ($"room:{tier}", $"Music Room at tier {tier}", (Action<GameState>)(s => MusicPlaytest.Visit(s, tier))))
+        ]);
+
+        void Card(int column, string title, (string Name, string Label, Action<GameState> Go)[] buttons)
+        {
+            var card = new UiRect(Body.X + (column + 1) * 496, Body.Y, 480, 48 + buttons.Length * 52 + 14);
+            page.Card(card);
+            page.Text(card.X + 16, card.Y + 16, title, MenuTextTone.Heading);
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                var go = buttons[i].Go;
+                page.Control(buttons[i].Name, new(card.X + 16, card.Y + 52 + i * 52, card.W - 32, 42), buttons[i].Label, false, state == null || !CampusPlaces.CanGo(state) ? null : () =>
+                {
+                    go(state);
+                    Open = false;
+                });
+            }
+        }
+    }
+
     private void BuildRomance(PageBuilder page, GameState? state)
     {
         BuildDials(page, state, StateDials.RomanceGroups);
@@ -226,9 +256,9 @@ public sealed class PlaytestMenu
             page.Control($"romance:{name}", new(presets.X + 16, presets.Y + 52 + i * 52, presets.W - 32, 42), label, false, state == null ? null : () => run(state));
         }
 
-        var visits = Body with { Y = Body.Y + 440, H = 112 };
+        var visits = Body with { Y = Body.Y + 440, H = 160 };
         page.Card(visits);
-        page.Text(visits.X + 16, visits.Y + 16, "Go and see", MenuTextTone.Heading);
+        page.Text(visits.X + 16, visits.Y + 16, "Go and see, or play a heart event", MenuTextTone.Heading);
         for (var i = 0; i < RomanceSystem.Candidates.Count; i++)
         {
             var id = RomanceSystem.Candidates[i];
@@ -237,15 +267,24 @@ public sealed class PlaytestMenu
                 RomancePresets.Visit(state, id);
                 Open = false;
             });
+            for (var step = 0; step < RomanceEvents.Hearts.Count; step++)
+            {
+                var heart = RomanceEvents.For(id, RomanceEvents.Hearts[step]);
+                page.Control($"event:{id}:{heart.Hearts}", new(visits.X + 16 + i * 242 + step * 59, visits.Y + 102, 55, 42), $"{heart.Hearts}H", false, state == null || !CampusPlaces.CanGo(state) ? null : () =>
+                {
+                    RomancePresets.PlayEvent(state, heart);
+                    Open = false;
+                });
+            }
         }
-        var outings = visits with { Y = visits.Bottom + 14 };
+        var outings = visits with { Y = visits.Bottom + 14, H = 112 };
         page.Card(outings);
-        page.Text(outings.X + 16, outings.Y + 16, "Dates, mornings and recitals", MenuTextTone.Heading);
+        page.Text(outings.X + 16, outings.Y + 16, "Dates and what partners do", MenuTextTone.Heading);
         var shortcuts = RomancePresets.Outings(state);
         for (var i = 0; i < shortcuts.Count; i++)
         {
             var (name, label, run) = shortcuts[i];
-            page.Control($"outing:{name}", new(outings.X + 16 + i * 206, outings.Y + 54, 198, 42), label, false, run == null ? null : () =>
+            page.Control($"outing:{name}", new(outings.X + 16 + i * 181, outings.Y + 54, 173, 42), label, false, run == null ? null : () =>
             {
                 run();
                 Open = false;

@@ -234,7 +234,8 @@ public static partial class DormCustomization
         var pembrook = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
         var friends = pembrook != null && pembrook.FriendshipHearts >= 2;
         var leniency = friends || AcademicRecordSystem.IsOnHonorRoll(state);
-        var wavedThrough = AcademicRecordSystem.PassesEveryInspection(state) && (corkExposed || contrabandExposed);
+        var byHeart = state.Players.Any(p => p.IsConnected && RomanceSystem.IsPartner(state, p.PlayerId, NpcId.MrPembrook));
+        var wavedThrough = byHeart || AcademicRecordSystem.PassesEveryInspection(state) && (corkExposed || contrabandExposed);
 
         float rawPenalty = 0f;
         if (corkExposed) rawPenalty += 24f;
@@ -255,16 +256,19 @@ public static partial class DormCustomization
                 CharmMitigated = false,
                 PembrookLeniencyApplied = leniency,
                 SuspicionAdded = 0f,
-                Summary = wavedThrough
+                Summary = byHeart ? "Mr. Pembrook knocked, looked only at you, and signed the form on the door frame. (+15 Charm, -8 Suspicion)"
+                    : wavedThrough
                     ? "Mr. Pembrook put his head round the door, saw a name from the Dean's List, and left whistling. (+15 Charm, -8 Suspicion)"
                     : "Mr. Pembrook checked Dorm 204 and found only tidy textbooks and a band poster! (+15 Charm, -8 Suspicion)"
             };
             state.Dorm.LastInspection = passed;
-            state.ToastMessage = wavedThrough
+            state.ToastMessage = byHeart ? "Inspection passed, without looking. (+15 Charm, -8 Suspicion)"
+                : wavedThrough
                 ? "\"Dean's List? Carry on.\" Mr. Pembrook didn't even look."
                 : "Passed Mr. Pembrook's surprise dorm inspection! (-8 Suspicion)";
             state.ToastTimer = 4f;
             events?.Add(SimSoundEvent.Interact);
+            if (byHeart) RomanceTalk.SayPassed(state, playerId, pembrook!);
             return passed;
         }
 

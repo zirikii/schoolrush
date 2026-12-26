@@ -16,86 +16,411 @@ public class PartnerPerkTests
         return state;
     }
 
-    private static bool PlayARecital(GameState state, float accuracy) =>
-        MusicSystem.Apply(state, 0, new MusicRequest { Action = MusicAction.FinishRecital, Accuracy = accuracy }, []);
+    private static bool Ask(GameState state, MusicAction action, int player = 0, float accuracy = 0f, SongId song = SongId.WillowMorning) =>
+        MusicSystem.Apply(state, player, new MusicRequest { Action = action, Song = song, Instrument = InstrumentKind.Guitar, Accuracy = accuracy }, []);
+
+    private static GameState OnStage(params NpcId[] partners)
+    {
+        var state = With(partners);
+        CampusPlaces.Go(state, ZoneId.MusicRoom);
+        state.Music.Readiness = 100f;
+        Assert.True(Ask(state, MusicAction.BeginRecital));
+        return state;
+    }
+
+    private static void StepUntil(GameState state, Func<bool> until, float seconds, string what)
+    {
+        for (var t = 0f; !until(); t += 1f / 30f)
+        {
+            Assert.True(t < seconds, what);
+            Step(state, Nothing);
+        }
+    }
 
     // Recitals
 
     [Fact]
-    public void EveryPartnerMakesTheNotesALittleKinderUpToALimit()
+    public void EveryPartnerMakesTheTimingALittleKinderUpToALimit()
     {
         Assert.Equal([0f, 0.08f, 0.10f, 0.12f, 0.14f, 0.14f], Enumerable.Range(0, 6).Select(n => MathF.Round(RecitalCheering.Forgiveness(n), 3)));
-        Assert.Equal(0.8f, RecitalCheering.Forgive(With(), 0.8f));
-        Assert.Equal(0.8f + 0.2f * 0.14f, RecitalCheering.Forgive(With([.. RomanceSystem.Candidates]), 0.8f), 4);
-        Assert.Equal(1f, RecitalCheering.Forgive(With([.. RomanceSystem.Candidates]), 1f), 4);
+        foreach (var easy in new[] { false, true })
+        {
+            var alone = new RhythmSession(SongId.WillowMorning, InstrumentKind.Guitar, easy);
+            var cheered = new RhythmSession(SongId.WillowMorning, InstrumentKind.Guitar, easy, forRecital: true, forgiveness: RecitalCheering.Forgiveness(4));
+            Assert.Equal((alone.PerfectWindow * 1.14f, alone.GoodWindow * 1.14f), (cheered.PerfectWindow, cheered.GoodWindow));
+            Assert.Equal(0f, alone.Forgiveness);
+        }
+    }
+
+    /// <summary>The same press, a hair too late for an empty room, lands in front of people who love you.</summary>
+    [Fact]
+    public void AFrontRowTurnsAMissIntoAGoodNoteAndAGoodNoteIntoAPerfectOne()
+    {
+        NoteResult? PressLate(float seconds, float forgiveness)
+        {
+            var session = new RhythmSession(SongId.WillowMorning, InstrumentKind.Guitar, easy: false, forRecital: true, forgiveness: forgiveness);
+            var note = session.NextNote();
+            while (session.Seconds < session.TimeOf(note) + seconds - 0.0005f) session.Step(0.001f);
+            session.Press(session.Chart.Notes[note].Lane);
+            return session.ResultOf(note);
+        }
+        var four = RecitalCheering.Forgiveness(4);
+        Assert.Equal((NoteResult.Good, NoteResult.Perfect), (PressLate(0.070f, 0f), PressLate(0.070f, four)));
+        Assert.Equal((NoteResult.Missed, NoteResult.Good), (PressLate(0.160f, 0f), PressLate(0.160f, four)));
+        Assert.Equal((NoteResult.Missed, NoteResult.Missed), (PressLate(0.180f, 0f), PressLate(0.180f, four)));
+    }
+
+    [Fact]
+    public void ALiveRecitalIsJudgedKindlyAndAPracticeIsNot()
+    {
+        RhythmSession Playing(GameState state)
+        {
+            var play = new RhythmPlay();
+            for (var i = 0; i < 30 * 60 && play.Session == null; i++)
+            {
+                Step(state, Nothing);
+                play.Update(state, 1f / 30f, []);
+            }
+            return play.Session!;
+        }
+        foreach (var partners in new NpcId[][] { [], [NpcId.Clara], [NpcId.Clara, NpcId.Julian], [.. RomanceSystem.Candidates] })
+        {
+            var session = Playing(OnStage(partners));
+            Assert.True(session.ForRecital);
+            Assert.Equal(RecitalCheering.Forgiveness(partners.Length), session.Forgiveness);
+        }
+        var practising = With([.. RomanceSystem.Candidates]);
+        CampusPlaces.Go(practising, ZoneId.MusicRoom);
+        Assert.True(Ask(practising, MusicAction.StartPractice));
+        Assert.Equal(0f, Playing(practising).Forgiveness);
+    }
+
+    /// <summary>Every set of partners in every order they could have got together: 65 ways to fill the room.</summary>
+    [Fact]
+    public void NobodyEverSitsOnAnybodyElse()
+    {
+        static IEnumerable<NpcId[]> Orders(NpcId[] so) =>
+            RomanceSystem.Candidates.Where(id => !so.Contains(id)).SelectMany(id => Orders([.. so, id])).Prepend(so);
+        var ways = Orders([]).ToList();
+        Assert.Equal(65, ways.Count);
+        foreach (var partners in ways)
+        {
+            var state = OnStage(partners);
+            var recital = state.Music.Recital!;
+            var how = string.Join(", ", partners);
+            Assert.Equal(recital.Audience.Count, recital.Seats.Values.Distinct().Count());
+            Assert.Equal(recital.Audience.Order(), recital.Seats.Keys.Order());
+            Assert.Equal(Enumerable.Range(0, partners.Length), partners.Select(id => recital.Seats[id]));
+            Assert.All(new[] { NpcId.Rocco, NpcId.MsMercer, NpcId.UncleLou, NpcId.Tessa, NpcId.Danny, NpcId.Nadia }, id => Assert.True(recital.Seats.ContainsKey(id), $"{how}: no chair for {id}"));
+            Assert.Equal(6, recital.Seats.Values.Count(s => s < MusicRoom.SeatsInARow));
+            Assert.False(recital.Seats.ContainsValue(2 * MusicRoom.SeatsInARow - 1), $"{how}: somebody took the chair with Julian's coat on it");
+            var julian = Recitals.PlaceFor(state, NpcId.Julian)!.Value;
+            Assert.Equal(partners.Contains(NpcId.Julian) ? MusicRoom.Seats[recital.Seats[NpcId.Julian]] : MusicRoom.InTheWings, julian);
+        }
     }
 
     [Fact]
     public void AllFourComeInThroughTheDoorAndFillTheFrontRow()
     {
-        var state = With([.. RomanceSystem.Candidates]);
-        CampusPlaces.Go(state, ZoneId.MusicRoom);
-        state.Music.Readiness = 100f;
-        var before = RomanceSystem.Candidates.ToDictionary(id => id, id => (Find(state, id).Zone, Find(state, id).WorldX, Find(state, id).WorldY));
-        for (var i = 0; i < 30 * 45 && !RomanceSystem.Candidates.All(id => Find(state, id).Seated); i++)
+        var state = OnStage([.. RomanceSystem.Candidates]);
+        var recital = state.Music.Recital!;
+        Assert.Equal("4 partners are in the front row. Timing is 14% kinder.", RecitalCheering.WhatItDoes(recital)!);
+        var before = recital.Audience.ToDictionary(id => id, id => (Find(state, id).Zone, Find(state, id).WorldX, Find(state, id).WorldY));
+        StepUntil(state, () =>
         {
-            Step(state, Nothing);
-            foreach (var id in RomanceSystem.Candidates)
+            foreach (var id in recital.Audience)
             {
                 var npc = Find(state, id);
                 var (zone, x, y) = before[id];
                 before[id] = (npc.Zone, npc.WorldX, npc.WorldY);
-                if (zone != ZoneId.MusicRoom || npc.Zone != zone || npc.Seated) continue;
-                Assert.True(CombatSystem.Hypot(npc.WorldX - x, npc.WorldY - y) < 0.25f, $"{id} jumped");
-                Assert.All(RomanceSystem.Candidates.Where(o => o != id && Find(state, o) is { Zone: ZoneId.MusicRoom, Seated: false }),
-                    o => Assert.True(CombatSystem.Hypot(npc.WorldX - Find(state, o).WorldX, npc.WorldY - Find(state, o).WorldY) > 0.3f, $"{id} walked through {o}"));
+                if (zone == ZoneId.MusicRoom && npc.Zone == zone) Assert.True(CombatSystem.Hypot(npc.WorldX - x, npc.WorldY - y) < 0.25f, $"{id} jumped");
             }
-        }
-        for (var i = 0; i < 4; i++)
+            return recital.Phase != RecitalPhase.Gathering;
+        }, 30f, "they never sat down");
+        foreach (var id in recital.Audience)
         {
-            var (npc, seat) = (Find(state, state.Romance.Players[0].PartnerOrder[i]), MusicRoom.Seats[i]);
+            var (npc, seat) = (Find(state, id), MusicRoom.Seats[recital.Seats[id]]);
             Assert.Equal((seat.Zone, seat.X, seat.Y, Direction.N, true), (npc.Zone, npc.WorldX, npc.WorldY, npc.Facing, npc.Seated));
         }
 
+        // Nine hearts is so close to the most there is that the medal alone would fill it.
+        foreach (var id in RomanceSystem.Candidates) RomanceSystem.Of(state, 0, id).Points = RomanceSystem.PointsFor(8);
         var points = RomanceSystem.Candidates.ToDictionary(id => id, id => RomanceSystem.Of(state, 0, id).Points);
-        // 84 of 100 is Silver for somebody playing to empty chairs.
-        Assert.Equal(RecitalMedal.Silver, MusicSystem.MedalFor(0.84f));
-        Assert.True(PlayARecital(state, 0.84f));
-        Assert.Equal(RecitalMedal.Gold, state.Music.Ribbons[^1].Medal);
-        Assert.All(RomanceSystem.Candidates, id => Assert.Equal(points[id] + RecitalCheering.Points, RomanceSystem.Of(state, 0, id).Points));
-        Assert.True(state.Callouts.Count >= 4);
+        StepUntil(state, () => recital.Phase == RecitalPhase.Playing, 10f, "the song never began");
+        state.Callouts.Clear();
+        Assert.True(Ask(state, MusicAction.FinishRecital, accuracy: 0.9f));
+        Assert.Equal(4, state.Callouts.Count);
+        StepUntil(state, () => recital.Phase == RecitalPhase.Medal, 10f, "no medal");
+        Assert.All(RomanceSystem.Candidates, id => Assert.Equal(points[id] + recital.Hearts + RecitalCheering.Points, RomanceSystem.Of(state, 0, id).Points));
 
+        Assert.True(Ask(state, MusicAction.TakeBow));
         for (var i = 0; i < 30 * 60; i++) Step(state, Nothing);
         Assert.All(RomanceSystem.Candidates, id => Assert.False(Find(state, id).Seated, $"{id} never went home"));
         Assert.All(RomanceSystem.Candidates, id => Assert.Equal(WillowCreekWorld.ScheduledPlacement(id, state).Zone, Find(state, id).Zone));
     }
 
     [Fact]
-    public void NobodyComesToAPracticeOrToSomebodyElsesDate()
+    public void TheyCheerJustTheSameWithoutAMedal()
     {
-        var state = With(NpcId.Clara, NpcId.Julian);
-        CampusPlaces.Go(state, ZoneId.MusicRoom);
-        state.Music.Readiness = MusicSystem.ReadyForRecital - 1f;
-        Assert.True(RecitalCheering.SeatFor(state, NpcId.Clara) == null);
-        state.Music.Readiness = 100f;
-        Assert.True(RecitalCheering.SeatFor(state, NpcId.Clara) != null);
-        Assert.True(RecitalCheering.SeatFor(state, NpcId.MsMercer) == null);
-        Assert.True(RecitalCheering.SeatFor(state, NpcId.Danny) == null);
-        RomanceDates.Start(state, 0, NpcId.Julian, DateSpot.MusicDuet);
-        Assert.True(RecitalCheering.SeatFor(state, NpcId.Clara) == null);
-        state.Scene = null;
-        CampusPlaces.Go(state, ZoneId.Courtyard);
-        Assert.True(RecitalCheering.SeatFor(state, NpcId.Clara) == null);
+        var state = OnStage(NpcId.Clara, NpcId.MrPembrook);
+        Assert.True(Ask(state, MusicAction.Hurry));
+        var recital = state.Music.Recital!;
+        StepUntil(state, () => recital.Phase == RecitalPhase.Playing, 10f, "the song never began");
+        var (clara, mercer) = (RomanceSystem.Of(state, 0, NpcId.Clara).Points, RomanceSystem.Of(state, 0, NpcId.MsMercer).Points);
+        Assert.True(Ask(state, MusicAction.FinishRecital, accuracy: 0.1f));
+        StepUntil(state, () => recital.Phase == RecitalPhase.Medal, 10f, "it never ended");
+        Assert.Equal((RecitalMedal.None, clara + RecitalCheering.Points, mercer), (recital.Medal, RomanceSystem.Of(state, 0, NpcId.Clara).Points, RomanceSystem.Of(state, 0, NpcId.MsMercer).Points));
     }
 
     [Fact]
-    public void ARecitalWithNoPartnersIsStillARecital()
+    public void InCoopEverybodysPartnersComeAndTheGuestIsJudgedKindlyToo()
     {
-        var state = With();
-        CampusPlaces.Go(state, ZoneId.MusicRoom);
-        state.Music.Readiness = 100f;
-        Assert.True(PlayARecital(state, 0.84f));
-        Assert.Equal((RecitalMedal.Silver, 0f), (state.Music.Ribbons[^1].Medal, state.Romance.Applause));
+        var host = OnATuesday(16, 0, MultiplayerMode.Host);
+        host.GetPlayer(1).IsConnected = true;
+        RomanceSystem.SetHearts(host, 0, NpcId.Clara, 9);
+        RomanceSystem.SetHearts(host, 1, NpcId.Julian, 9);
+        RomanceSystem.SetHearts(host, 1, NpcId.Clara, 9);
+        CampusPlaces.Go(host, ZoneId.MusicRoom);
+        (host.GetPlayer(1).Zone, host.Music.Readiness) = (ZoneId.MusicRoom, 100f);
+        Assert.True(Ask(host, MusicAction.BeginRecital, player: 1) && Ask(host, MusicAction.Hurry, player: 1));
+        var recital = host.Music.Recital!;
+        Assert.Equal([NpcId.Clara, NpcId.Julian], recital.Cheering);
+        StepUntil(host, () => recital.Phase == RecitalPhase.Playing, 10f, "the song never began");
+        for (var i = 0; i < 30 * 8 && host.GetPlayer(1).Performance is not { InPlace: true, Playing: true }; i++) Step(host, Nothing);
+
+        var guest = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, "Sam", "Jules");
+        Protocol.Decode(Protocol.Encode(new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(host) }))!.Snapshot!.ApplyToGuest(guest);
+        guest.LocalPlayerId = 1;
+        var play = new RhythmPlay();
+        play.Update(guest, 1f / 30f, []);
+        Assert.Equal(RecitalCheering.Forgiveness(2), play.Session!.Forgiveness);
+        Assert.Equal(Recitals.SeatFor(host, NpcId.Julian), Recitals.SeatFor(guest, NpcId.Julian));
+
+        var points = new[] { 0, 1 }.Select(p => RomanceSystem.Of(host, p, NpcId.Julian).Points).ToArray();
+        Assert.True(Ask(host, MusicAction.FinishRecital, player: 1, accuracy: 0.1f));
+        StepUntil(host, () => recital.Phase == RecitalPhase.Medal, 10f, "it never ended");
+        Assert.Equal([points[0], points[1] + RecitalCheering.Points], new[] { 0, 1 }.Select(p => RomanceSystem.Of(host, p, NpcId.Julian).Points));
+    }
+
+    [Fact]
+    public void ADateWaitsForTheLastSong()
+    {
+        var state = OnStage(NpcId.Clara);
+        Assert.Equal("after the recital", RomanceDates.WhyNotNow(state, 0, NpcId.Clara)!);
+        state.Romance.Players[0].Plan = new DatePlan { With = NpcId.Clara, Spot = DateSpot.MusicDuet, Day = state.Clock.DayNumber };
+        Assert.False(RomanceDates.StartIfHere(state, 0, Find(state, NpcId.Clara)));
+        Assert.True(state.Scene == null && state.Music.Recital != null);
+    }
+
+    // Mr. Pembrook's own perks
+
+    [Fact]
+    public void MrPembrookPassesHisPartnersRoomWithoutLooking()
+    {
+        foreach (var partner in new[] { false, true })
+        {
+            var state = With();
+            RomanceSystem.SetHearts(state, 0, NpcId.MrPembrook, partner ? 9 : 8);
+            CampusPlaces.Go(state, ZoneId.DormRoom);
+            (state.Suspicion, state.Dorm.CorkboardDisguised) = (30f, false);
+            var charm = state.Skills[SkillId.Charm].Xp;
+            var result = DormCustomization.RunSurpriseInspection(state, 0, attemptCharmTalk: false);
+            Assert.True(result.CorkboardExposed);
+            Assert.Equal(partner, result.Passed);
+            Assert.Equal(partner ? 22f : 30f + result.SuspicionAdded, state.Suspicion, 2);
+            Assert.Equal((partner ? 15 : 0, partner ? 1 : 0), (state.Skills[SkillId.Charm].Xp - charm, state.Dorm.InspectionsPassed));
+            Assert.True(partner ? RpgSimulation.GetDialogue(state, 0)?.Who == SceneCast.Pembrook : !RpgSimulation.HasActiveDialogue(state, 0));
+        }
+    }
+
+    [Fact]
+    public void TheInspectionPassWorksAtTheDoorAndForWhoeverSharesTheRoom()
+    {
+        var state = OnATuesday(16, 0, MultiplayerMode.Host);
+        state.GetPlayer(1).IsConnected = true;
+        RomanceSystem.SetHearts(state, 1, NpcId.MrPembrook, 9);
+        CampusPlaces.Go(state, ZoneId.ClassroomsHallway);
+        (state.Clock.DayNumber, state.Suspicion) = (9, 45f);
+        var door = WillowCreekWorld.GetZone(ZoneId.ClassroomsHallway).Portals.Single(p => p.TargetZone == ZoneId.DormRoom);
+        Assert.True(RpgSimulation.TryTransferZone(state, state.LocalPlayer, door, []));
+        Assert.Equal((1, 0, 37f), (state.Dorm.InspectionsPassed, state.Dorm.InspectionsFailed, state.Suspicion));
+        state.GetPlayer(1).IsConnected = false;
+        Assert.False(DormCustomization.RunSurpriseInspection(state, 0, attemptCharmTalk: false).Passed);
+    }
+
+    private static GameState AfterCurfew(bool partner, int minute = 5)
+    {
+        var state = OnATuesday(CurfewWalk.From, 0);
+        state.Clock.MinuteOfDay += minute;
+        (state.CurfewWarnedToday, state.Suspicion) = (true, 20f);
+        RomanceSystem.SetHearts(state, 0, NpcId.MrPembrook, partner ? 9 : 8);
+        CampusPlaces.Go(state, ZoneId.ClassroomsHallway);
+        Step(state, Nothing);
+        StandInTheBeam(state);
+        return state;
+    }
+
+    private static void StandInTheBeam(GameState state)
+    {
+        var patrol = state.CurfewPatrol;
+        (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (patrol.WorldX + MathF.Cos(patrol.FacingAngleRad) * 1.5f, patrol.WorldY + MathF.Sin(patrol.FacingAngleRad) * 1.5f);
+    }
+
+    [Fact]
+    public void UntilElevenNobodyIsLookingForHisPartner()
+    {
+        foreach (var partner in new[] { false, true })
+        {
+            var state = AfterCurfew(partner);
+            for (var i = 0; i < 30 * 3 && state.LocalPlayer.Zone == ZoneId.ClassroomsHallway; i++)
+            {
+                StandInTheBeam(state);
+                Step(state, Nothing);
+            }
+            Assert.Equal((partner ? 0 : 1, partner ? ZoneId.ClassroomsHallway : ZoneId.DormRoom), (state.CurfewPatrol.CaughtCount, state.LocalPlayer.Zone));
+            Assert.Equal(partner, state.Suspicion < 20f);
+            Assert.Equal((0, partner), (state.CurfewPatrol.SlipsPastCount, CurfewWalk.HasPass(state, 0)));
+        }
+    }
+
+    [Fact]
+    public void AtElevenThereIsAMomentToGetHomeAndThenHeLooksAgain()
+    {
+        var state = AfterCurfew(partner: true, minute: 59);
+        StepUntil(state, () => state.Clock.Hour == CurfewWalk.Until, 5f, "it never got to eleven");
+        Step(state, Nothing);
+        Assert.True(state.CurfewPatrol.IsExcused(0));
+        Assert.StartsWith("23:00", state.ToastMessage!, StringComparison.Ordinal);
+        for (var t = 0f; t < CurfewWalk.GraceSeconds - 1f; t += 1f / 30f)
+        {
+            StandInTheBeam(state);
+            Step(state, Nothing);
+        }
+        Assert.Equal(0, state.CurfewPatrol.CaughtCount);
+        for (var i = 0; i < 30 * 4 && state.CurfewPatrol.CaughtCount == 0; i++)
+        {
+            StandInTheBeam(state);
+            Step(state, Nothing);
+        }
+        Assert.Equal((1, false), (state.CurfewPatrol.CaughtCount, CurfewWalk.CanAsk(state, 0)));
+    }
+
+    /// <summary>The whole round on foot, from every corner he could be asked at.</summary>
+    [Fact]
+    public void TheyWalkTheRoundTogetherAndHeSeesThePlayerToTheirDoor()
+    {
+        for (var corner = 0; corner < CurfewStealth.PatrolWaypoints.Length; corner++)
+        {
+            var state = AfterCurfew(partner: true, minute: 40);
+            var patrol = state.CurfewPatrol;
+            var from = CurfewStealth.PatrolWaypoints[(corner + 5) % 6];
+            (patrol.WorldX, patrol.WorldY, patrol.WaypointIndex, patrol.PauseTimer) = (from.X, from.Y, corner, 0f);
+            (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (from.X, from.Y - 1f);
+            Step(state, Nothing);
+            (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY, state.LocalPlayer.Facing) = (patrol.WorldX, patrol.WorldY - 1f, Direction.S);
+            Step(state, new(InteractPressed: true, HotbarSelect: -1));
+            Assert.Equal("\"Room for two on your round?\"", RpgSimulation.GetDialogue(state, 0)!.Choices[0]);
+            var points = RomanceSystem.Of(state, 0, NpcId.MrPembrook).Points;
+            Step(state, new(HotbarSelect: 0));
+            Assert.True(patrol.Walk != null && !CurfewWalk.CanAsk(state, 0));
+
+            var said = new HashSet<string>();
+            var (x, y) = (patrol.WorldX, patrol.WorldY);
+            StepUntil(state, () =>
+            {
+                var step = CombatSystem.Hypot(patrol.WorldX - x, patrol.WorldY - y);
+                Assert.True(step <= CurfewWalk.StrollSpeed / 30f + 0.001f, $"he hurried at ({x}, {y})");
+                (x, y) = (patrol.WorldX, patrol.WorldY);
+                (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (x, y - 0.9f);
+                if (Conversation.LineFor(state) is { } line)
+                {
+                    Assert.Equal(SceneCast.Pembrook, line.Who!);
+                    Assert.True(DialogueLayout.Wrap(line.CurrentText, DialogueLayout.TextChars).Count <= DialogueLayout.TextLines, line.CurrentText);
+                    said.Add(line.CurrentText);
+                    var feet = WorldCamera.OnScreen(state, new UiRect(0, (int)(MathF.Max(y, state.LocalPlayer.WorldY) * WorldGeometry.Tile), 1, 1));
+                    Assert.True(feet.Y < DialogueLayout.ClearAbove, $"the words cover the two of them at ({x}, {y})");
+                }
+                return patrol.Walk == null;
+            }, 75f, $"from corner {corner} the round never ended");
+            Assert.True(said.Count >= 4, $"he only said {said.Count} things");
+            var (doorX, doorY) = CurfewStealth.PatrolWaypoints[0];
+            Assert.True(CombatSystem.Hypot(patrol.WorldX - doorX, patrol.WorldY - doorY) < 0.2f, $"he stopped at ({patrol.WorldX}, {patrol.WorldY})");
+            Assert.Equal((points + CurfewWalk.Points, 0, CurfewWalk.From), (RomanceSystem.Of(state, 0, NpcId.MrPembrook).Points, patrol.CaughtCount, state.Clock.Hour));
+            Assert.False(CurfewWalk.CanAsk(state, 0));
+            CurfewStealth.ResetForNewDay(state);
+            Assert.Empty(patrol.WalkedPlayerIdsTonight);
+        }
+    }
+
+    /// <summary>His last heart event is waiting too, and it will still be there tomorrow.</summary>
+    [Fact]
+    public void TheRoundIsTheFirstThingToAskHimAfterCurfew()
+    {
+        var state = AfterCurfew(partner: true);
+        RomanceSystem.SetHearts(state, 0, NpcId.MrPembrook, RomanceSystem.MaxHearts);
+        RomanceTalk.Open(state, 0, Find(state, NpcId.MrPembrook));
+        Assert.Equal("\"Room for two on your round?\"", RpgSimulation.GetDialogue(state, 0)!.Choices[0]);
+        Assert.InRange(RpgSimulation.GetDialogue(state, 0)!.Choices.Count, 5, 5);
+    }
+
+    [Fact]
+    public void HeWaitsForSomebodyWhoFallsBehindButNotAllNight()
+    {
+        var state = AfterCurfew(partner: true);
+        var patrol = state.CurfewPatrol;
+        Assert.True(CurfewWalk.Begin(state, 0) && !CurfewWalk.Begin(state, 0));
+        (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (19.5f, 5.2f);
+        var at = (patrol.WorldX, patrol.WorldY);
+        for (var i = 0; i < 30 * 6; i++) Step(state, Nothing);
+        Assert.Equal(at, (patrol.WorldX, patrol.WorldY));
+        StepUntil(state, () => patrol.Walk == null, 5f, "he is still waiting");
+        for (var i = 0; i < 30 * 2; i++) Step(state, Nothing);
+        Assert.NotEqual(at, (patrol.WorldX, patrol.WorldY));
+        Assert.True(CurfewWalk.HasPass(state, 0) && patrol.WalkedPlayerIdsTonight.Contains(0));
+    }
+
+    [Fact]
+    public void AGuestCanAskForTheRoundAndHearsHimOnTheirOwnMachine()
+    {
+        var host = OnATuesday(CurfewWalk.From, 0, MultiplayerMode.Host);
+        host.GetPlayer(1).IsConnected = true;
+        RomanceSystem.SetHearts(host, 1, NpcId.MrPembrook, 9);
+        (host.LocalPlayer.Zone, host.GetPlayer(1).Zone) = (ZoneId.MusicRoom, ZoneId.ClassroomsHallway);
+        Step(host, Nothing);
+        (host.GetPlayer(1).WorldX, host.GetPlayer(1).WorldY) = (host.CurfewPatrol.WorldX, host.CurfewPatrol.WorldY - 1f);
+        var ask = new RomanceRequest { Action = RomanceAction.WalkTheRound, With = NpcId.MrPembrook };
+        Assert.False(RomanceSystem.Apply(host, 0, ask));
+        Assert.True(RomanceSystem.Apply(host, 1, ask));
+        Step(host, Nothing);
+
+        var guest = RpgSimulation.CreateNewCampaign(MultiplayerMode.Guest, "Sam", "Jules");
+        Protocol.Decode(Protocol.Encode(new NetMessage { Type = "state_snapshot", Snapshot = RpgSnapshot.Pack(host) }))!.Snapshot!.ApplyToGuest(guest);
+        guest.LocalPlayerId = 1;
+        Assert.StartsWith("Then I shall put you in the log", Conversation.LineFor(guest)!.CurrentText, StringComparison.Ordinal);
+        Assert.True(Conversation.LineFor(host) == null, "it is said to one person");
+        var talk = new Conversation();
+        talk.Update(guest, 1f / 30f);
+        Assert.False(CurfewStealth.IsLookingFor(guest, 1));
+        Assert.True(CurfewStealth.IsLookingFor(guest, 0));
+    }
+
+    [Fact]
+    public void ATalkNeverHasMoreAnswersThanNumberKeys()
+    {
+        foreach (var id in RomanceSystem.Candidates)
+            for (var hearts = 0; hearts <= RomanceSystem.MaxHearts; hearts++)
+                foreach (var hour in new[] { 9, 17, 21, 22, 23 })
+                    foreach (var recital in new[] { false, true })
+                    {
+                        var state = OnATuesday(hour, 0);
+                        foreach (var other in RomanceSystem.Candidates) RomanceSystem.SetHearts(state, 0, other, hearts);
+                        state.CurfewPatrol.Active = hour >= CurfewWalk.From;
+                        if (recital) state.Music.Recital = new RecitalState();
+                        RomanceTalk.Open(state, 0, Find(state, id));
+                        var choices = RpgSimulation.GetDialogue(state, 0)!.Choices;
+                        Assert.InRange(choices.Count, 3, 5);
+                        Assert.Equal("Goodbye", choices[^1]);
+                    }
     }
 
     // Mornings
@@ -193,7 +518,7 @@ public class PartnerPerkTests
         {
             state.ActiveDialogueByPlayer.Clear();
             CampusPlaces.Go(state, ZoneId.MusicRoom);
-            Assert.True(MusicSystem.Apply(state, 0, new MusicRequest { Action = MusicAction.FinishPractice, Accuracy = 1f }, []));
+            Assert.True(Ask(state, MusicAction.StartPractice) && Ask(state, MusicAction.FinishPractice, accuracy: 1f));
         }
         Assert.Equal(plain.Music.Songs[default].Mastery * MorningHelp.TunedMastery, tuned.Music.Songs[default].Mastery, 2);
         tuned.Clock.DayNumber++;
@@ -376,7 +701,7 @@ public class PartnerPerkTests
     }
 
     [Fact]
-    public void TheMenuBringsHelpAndFillsTheFrontRow()
+    public void TheMenuShowsEverythingPartnersDo()
     {
         var state = With();
         Action? Shortcut(string name) => RomancePresets.Outings(state).Single(o => o.Name == name).Run;
@@ -389,11 +714,13 @@ public class PartnerPerkTests
         Shortcut("morning-help")!();
         Step(state, Nothing);
         Assert.Equal("A note by the door", RpgSimulation.GetDialogue(state, 0)!.Role);
-        Assert.True(Shortcut("recital") == null);
         Shortcut("front-row")!();
-        for (var i = 0; i < 30 * 45; i++) Step(state, Nothing);
-        Assert.All(RomanceSystem.Candidates, id => Assert.True(Find(state, id).Seated, $"{id} has no seat, but is at {Find(state, id).Zone} ({Find(state, id).WorldX}, {Find(state, id).WorldY}) after {Find(state, id).WalkSeconds}s, {state.Clock.Hour}:00"));
-        Shortcut("recital")!();
-        Assert.Equal(RecitalMedal.Silver, state.Music.Ribbons[^1].Medal);
+        Assert.Equal(4, state.Music.Recital!.Cheering.Count);
+        Shortcut("inspection")!();
+        Assert.True(state.Dorm.LastInspection is { Passed: true, CorkboardExposed: true } && state.Music.Recital == null);
+        Shortcut("curfew-walk")!();
+        Step(state, new(InteractPressed: true, HotbarSelect: -1));
+        Assert.Equal(SceneCast.Pembrook, RpgSimulation.GetDialogue(state, 0)!.Who!);
+        Assert.True(CurfewWalk.CanAsk(state, 0));
     }
 }

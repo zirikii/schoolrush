@@ -18,7 +18,7 @@ public static class RomanceSystem
     public const int ChatPoints = 10;
     public const int GiftsPerWeek = 2;
     public const string ConfessionItemId = "willow_blossom_pin";
-    public const string ConfessionItemLabel = "Willow Blossom Pin";
+    public const string ConfessionItemLabel = "Willow Pressed-Blossom Pin";
 
     private const int BadgePoints = BadgeHearts * SchoolLifeSystems.PointsPerHeart;
     private const int ConfessionPoints = BadgePoints + (ConfessionHearts - BadgeHearts) * CourtingPointsPerHeart;
@@ -68,9 +68,10 @@ public static class RomanceSystem
 
     /// <summary>What the cast page says about where the two of them stand, or null when there is nothing to say yet.</summary>
     public static string? Standing(GameState state, int playerId, NpcId id) =>
-        IsPartner(state, playerId, id) ? "The two of you are together"
+        IsWaitingForBadge(state, playerId, id) ? "Wonders who you really are"
+        : RomanceEvents.Next(state, playerId, id) != null ? "Has something to show you"
+        : IsPartner(state, playerId, id) ? "The two of you are together"
         : IsReadyToConfess(state, playerId, id) ? "Waiting for somebody to say it"
-        : IsWaitingForBadge(state, playerId, id) ? "Wonders who you really are"
         : null;
 
     public static int GiftsThisWeek(GameState state, int playerId, NpcId id) =>
@@ -100,14 +101,21 @@ public static class RomanceSystem
                 RomanceTalk.SayThanks(state, playerId, npc, item, taste);
                 return true;
             case RomanceAction.Confess:
-                return Confess(state, playerId, request.With, events);
+                // The answer is settled before the scene that shows it, so nothing can take the pin and not the promise.
+                if (RomanceEvents.WaitsForTheShow(state) || !Confess(state, playerId, request.With, events)) return false;
+                RomanceEvents.Play(state, playerId, RomanceEvents.For(request.With, ConfessionHearts));
+                return true;
             case RomanceAction.StepBackToFriends:
-                return StepBackToFriends(state, playerId, request.With);
+                if (!StepBackToFriends(state, playerId, request.With)) return false;
+                RomanceTalk.SayStillFriends(state, playerId, npc);
+                return true;
             case RomanceAction.AskOut when request.Spot is { } spot && Enum.IsDefined(spot):
                 return RomanceDates.AskOut(state, playerId, npc, spot);
             case RomanceAction.PinHelper when IsPartner(state, playerId, request.With):
                 RomanceTalk.Say(state, playerId, npc, [RomanceCatalog.AboutMornings(npc.Id, MorningHelp.TogglePin(state, playerId, npc.Id))]);
                 return true;
+            case RomanceAction.WalkTheRound when npc.Id == NpcId.MrPembrook:
+                return CurfewWalk.Begin(state, playerId);
             default:
                 return false;
         }
@@ -144,7 +152,8 @@ public static class RomanceSystem
     {
         if (!IsReadyToConfess(state, playerId, id) || !SchoolLifeSystems.TakeInventoryItem(state, ConfessionItemId)) return false;
         state.Romance.Players[playerId].PartnerOrder.Add(id);
-        events?.Add(SimSoundEvent.SkillUp);
+        RomanceEvents.MarkSeenUpTo(Of(state, playerId, id), ConfessionHearts);
+        events?.Add(SimSoundEvent.RomanceHeart);
         return true;
     }
 
@@ -175,7 +184,7 @@ public static class RomanceSystem
         var who = state.Players.Count > 1 ? $"{state.GetPlayer(playerId).Name} and {name}" : name;
         var present = DormKeepsakes.HandOver(state, playerId, id) ? " +Keepsake" : "";
         (state.ToastMessage, state.ToastTimer) = ($"{who}: {before + gained} of {MaxHearts} hearts!{present}", 4f);
-        events?.Add(SimSoundEvent.SkillUp);
+        events?.Add(SimSoundEvent.RomanceHeart);
         return gained;
     }
 
@@ -194,7 +203,11 @@ public static class RomanceSystem
         if (hearts > BadgeHearts) Of(state, playerId, id).BadgeRevealed = true;
         if (hearts > ConfessionHearts) SetPartner(state, playerId, id, true);
         else if (hearts < ConfessionHearts) state.Romance.Players[playerId].PartnerOrder.Remove(id);
-        Of(state, playerId, id).Points = PointsFor(hearts);
+        var progress = Of(state, playerId, id);
+        progress.Points = PointsFor(hearts);
+        // Whatever these hearts unlock is still to come, and everything before it has happened.
+        progress.SeenEvents.Clear();
+        RomanceEvents.MarkSeenUpTo(progress, hearts - 1);
         DormKeepsakes.HandOver(state, playerId, id);
         MirrorFriendship(state, id);
     }
@@ -202,7 +215,10 @@ public static class RomanceSystem
     /// <summary>Shows or takes back the badge for a playtest. Without it nobody is past the first gate.</summary>
     public static void SetBadge(GameState state, int playerId, NpcId id, bool shown)
     {
-        Of(state, playerId, id).BadgeRevealed = shown;
+        var progress = Of(state, playerId, id);
+        progress.BadgeRevealed = shown;
+        if (shown) RomanceEvents.MarkSeenUpTo(progress, BadgeHearts);
+        else progress.SeenEvents.RemoveWhere(hearts => hearts >= BadgeHearts);
         if (!KnowsTheBadge(state, playerId, id)) SetHearts(state, playerId, id, Math.Min(BadgeHearts, Hearts(state, playerId, id)));
     }
 
@@ -216,6 +232,7 @@ public static class RomanceSystem
         if (IsPartner(state, playerId, id)) return;
         var progress = Of(state, playerId, id);
         (progress.BadgeRevealed, progress.Points) = (true, Math.Max(ConfessionPoints, progress.Points));
+        RomanceEvents.MarkSeenUpTo(progress, ConfessionHearts);
         state.Romance.Players[playerId].PartnerOrder.Add(id);
         MirrorFriendship(state, id);
     }
@@ -240,6 +257,9 @@ public static class RomanceSystem
                 progress.TriedGifts = [.. (progress.TriedGifts ?? []).Where(RomanceCatalog.IsGift)];
                 progress.GiftsThatWeek = Math.Clamp(progress.GiftsThatWeek, 0, GiftsPerWeek);
                 if (player.PartnerOrder.Contains(id)) progress.BadgeRevealed = true;
+                progress.SeenEvents = [.. (progress.SeenEvents ?? []).Where(RomanceEvents.Hearts.Contains)];
+                // Version 5 saves from before the heart events may be past some of them already.
+                if (progress.BadgeRevealed) RomanceEvents.MarkSeenUpTo(progress, player.PartnerOrder.Contains(id) ? ConfessionHearts : BadgeHearts);
                 var least = player.PartnerOrder.Contains(id) ? ConfessionPoints : 0;
                 progress.Points = Math.Clamp(progress.Points, least, PointCap(state, playerId, id));
                 DormKeepsakes.HandOver(state, playerId, id);

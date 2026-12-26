@@ -34,7 +34,10 @@ public sealed class MinigameOverlay
         _customizer = customizer;
         _garden = garden;
         _reportCard = new ReportCardScreen(skin);
+        Music = new MusicOverlay(skin, art);
     }
+
+    public MusicOverlay Music { get; }
 
     // =========================================================================
     // World-space overlays (800x480 logical world target)
@@ -124,7 +127,7 @@ public sealed class MinigameOverlay
             var beamColor = Color.Lerp(new Color(255, 232, 108), new Color(255, 92, 68), alertBlend);
             // Dim spill shows how far the torch reaches; the bright part is where this player is actually seen
             FillFlashlightWedge(pts, originX, originY, ox, oy, beamColor * 0.30f);
-            if (!patrol.IsExcused(state.LocalPlayerId))
+            if (CurfewStealth.IsLookingFor(state, state.LocalPlayerId))
             {
                 var seenRange = CurfewStealth.EffectiveDetectionRange(state, state.LocalPlayer);
                 var seen = CurfewStealth.ComputeFlashlightConePoints(patrol, zone, state, rays: 24, range: seenRange);
@@ -177,6 +180,9 @@ public sealed class MinigameOverlay
             ActivityKind.DormEditor => keys.IsKeyDown(Keys.Escape) || DormKeys.Any(k => keys.IsKeyDown(k.Key)),
             ActivityKind.ClubHub or ActivityKind.BlackMarket or ActivityKind.ReportCard => keys.IsKeyDown(Keys.Escape),
             ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket => true,
+            // The song book uses letters that open other things elsewhere.
+            ActivityKind.SongPicker => true,
+            ActivityKind.Rhythm => MusicOverlay.Claims(state, keys),
             ActivityKind.None or ActivityKind.Exam or ActivityKind.ClubDrill => false,
             _ => throw new ArgumentOutOfRangeException(nameof(state), kind, null)
         };
@@ -197,7 +203,7 @@ public sealed class MinigameOverlay
         var clicked = mouse.LeftButton == ButtonState.Pressed && prevMouse.LeftButton == ButtonState.Released;
         var mp = mouse.Position;
 
-        if (session.Kind is not (ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket or ActivityKind.ReportCard) && Pressed(keys, prevKeys, Keys.Escape))
+        if (session.Kind is not (ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket or ActivityKind.ReportCard or ActivityKind.SongPicker or ActivityKind.Rhythm) && Pressed(keys, prevKeys, Keys.Escape))
         {
             if (session.Kind == ActivityKind.DormEditor) CancelDormEditor(state, pid, session, events);
             else SchoolLifeSystems.CloseSession(state, pid);
@@ -236,6 +242,13 @@ public sealed class MinigameOverlay
             case ActivityKind.Basket:
                 _garden.Update(state, session, keys, prevKeys, clicked, mp, message => Request(state, pid, message, events));
                 return true;
+            case ActivityKind.SongPicker:
+                if (Music.UpdateBook(state, session.Songs!, keys, prevKeys, clicked, mp,
+                        music => Request(state, pid, new NetMessage { Type = NetMessage.MusicType, PlayerId = pid, Music = music }, events),
+                        campus => Request(state, pid, new NetMessage { Type = NetMessage.CampusType, PlayerId = pid, Campus = campus }, events)))
+                    events.Add(SimSoundEvent.DialogueAdvance);
+                return true;
+            case ActivityKind.Rhythm:
             case ActivityKind.None:
                 return false;
             default:
@@ -274,6 +287,12 @@ public sealed class MinigameOverlay
             case ActivityKind.SeedCrate:
             case ActivityKind.Basket:
                 _garden.Draw(state, session, mouseX, mouseY);
+                break;
+            case ActivityKind.SongPicker:
+                Music.DrawBook(state, session.Songs!, mouseX, mouseY, time);
+                break;
+            case ActivityKind.Rhythm:
+                Music.DrawRhythm(state, mouseX, mouseY, time);
                 break;
             case ActivityKind.None:
                 break;
@@ -576,7 +595,7 @@ public sealed class MinigameOverlay
         if (Pressed(keys, prevKeys, Keys.D2)) { session.ShopCategory = BlackMarketCategory.SnacksAndGifts; session.SelectedIndex = 0; return; }
         if (Pressed(keys, prevKeys, Keys.D3)) { session.ShopCategory = BlackMarketCategory.SpyGadgets; session.SelectedIndex = 0; return; }
 
-        var items = SchoolLifeSystems.BlackMarketCatalog.Where(i => i.Category == session.ShopCategory).ToList();
+        var items = SchoolLifeSystems.OnTheShelf(state, session.ShopCategory);
         if (Pressed(keys, prevKeys, Keys.Up) || Pressed(keys, prevKeys, Keys.W))
             session.SelectedIndex = (session.SelectedIndex + items.Count - 1) % Math.Max(1, items.Count);
         if (Pressed(keys, prevKeys, Keys.Down) || Pressed(keys, prevKeys, Keys.S))
@@ -627,7 +646,7 @@ public sealed class MinigameOverlay
             _skin.Button(r, catLabels[i], session.ShopCategory == cats[i], r.Contains(mx, my), false);
         }
 
-        var items = SchoolLifeSystems.BlackMarketCatalog.Where(i => i.Category == session.ShopCategory).ToList();
+        var items = SchoolLifeSystems.OnTheShelf(state, session.ShopCategory);
         var listBox = new UiRect(win.X + 28, win.Y + 152, win.W - 56, 444);
         _skin.ParchmentPanel(listBox);
 

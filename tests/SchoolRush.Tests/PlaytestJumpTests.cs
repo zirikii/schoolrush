@@ -19,7 +19,8 @@ public sealed class PlaytestJumpTests
         Assert.Equal(storyboard, Act1Sequences.All.Select(s => s.Code).ToArray());
         Assert.True(Act1Sequences.All.All(s => Act1Sequences.Chapters.Any(c => c.Chapter == s.Chapter)));
         // A scene somebody adds without giving it a place in the menu fails here.
-        foreach (var scene in AllScenes) Assert.True(Act1Sequences.OwnerOf(scene) != null || RomanceDates.SpecOf(scene) != null, $"{scene} belongs to no sequence and is nobody's date");
+        foreach (var scene in AllScenes)
+            Assert.Equal(1, new[] { Act1Sequences.OwnerOf(scene) != null, RomanceEvents.OwnerOf(scene) != null, RomanceDates.SpecOf(scene) != null }.Count(owns => owns));
         Assert.Equal("2.3", Act1Sequences.OwnerOf(SceneId.RoccoShakedown)!.Code);
     }
 

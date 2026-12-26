@@ -93,7 +93,11 @@ public enum ActivityKind
     SeedCrate,
     /// <summary>What came out of the garden, to eat, brew or give away.</summary>
     Basket,
-    ReportCard
+    ReportCard,
+    /// <summary>The song book of the Music Room.</summary>
+    SongPicker,
+    /// <summary>Playing a song. The world goes on around it.</summary>
+    Rhythm
 }
 
 public sealed class PlayerActivitySession
@@ -111,6 +115,17 @@ public sealed class PlayerActivitySession
     public CustomizerState? Customizer { get; set; }
     public CrateTab CrateTab { get; set; }
     public ReportView Report { get; set; }
+    public SongPickerState? Songs { get; set; }
+}
+
+/// <summary>Where a player is in the song book.</summary>
+public sealed class SongPickerState
+{
+    public SongId Song { get; set; }
+    public InstrumentKind Instrument { get; set; }
+    public bool Medley { get; set; }
+    /// <summary>What there is to say about the thing that was used to open it.</summary>
+    public string Note { get; set; } = "";
 }
 
 public sealed record BlackMarketItem(
@@ -176,6 +191,7 @@ public static class SchoolLifeSystems
         new("cafeteria_bento", "Cafeteria Bento", BlackMarketCategory.SnacksAndGifts, 20, false, false, "Restores +55 Stamina & +25 HP anytime."),
         new("espresso_soda", "Fizzy Study Cola", BlackMarketCategory.SnacksAndGifts, 15, false, false, "Restores +35 Stamina & adds +8 Study Knowledge."),
         new("mint_gift_box", "Willow Mint Tin", BlackMarketCategory.SnacksAndGifts, 25, false, false, "Universally loved gift (+25 Friendship with any NPC)."),
+        new(RomanceSystem.ConfessionItemId, RomanceSystem.ConfessionItemLabel, BlackMarketCategory.SnacksAndGifts, BlossomPins.ShopPrice, false, false, "For asking one of the four grown-ups to be yours, at 8 hearts."),
 
         // Undercover Gear & Combat/Stealth Gadgets (wire directly into Combat Hotbar!)
         new("walkie_talkie", "Precinct Walkie-Talkie", BlackMarketCategory.SpyGadgets, 60, true, true, "Enables Partner Distractions & overcharges Walkie Decoys in combat."),
@@ -792,6 +808,15 @@ public static class SchoolLifeSystems
         "bag_upgrade" => DormCustomization.BagName(Math.Min(DormCustomization.TopTier, state.Dorm.PunchingBagTier + 1)),
         _ => item.Label
     };
+    public static void OpenSongPicker(GameState state, int playerId, SongId song = SongId.WillowMorning, InstrumentKind instrument = InstrumentKind.Guitar, string note = "") =>
+        state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession
+        {
+            Kind = ActivityKind.SongPicker,
+            Songs = new SongPickerState { Song = song, Instrument = MusicSystem.InstrumentFor(state, song, instrument), Note = note }
+        };
+
+    public static void OpenRhythm(GameState state, int playerId) =>
+        state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession { Kind = ActivityKind.Rhythm };
 
     public static int GetTotalDiscountPercent(GameState state)
     {
@@ -799,6 +824,12 @@ public static class SchoolLifeSystems
         var tessaPct = HasFriendshipPerk(state, NpcId.Tessa) ? 10 : 0;
         return Math.Min(45, charmPct + tessaPct);
     }
+
+    /// <summary>What is on one of Tessa's shelves today. She only keeps blossom pins while somebody has a use for one.</summary>
+    public static IReadOnlyList<BlackMarketItem> OnTheShelf(GameState state, BlackMarketCategory category) =>
+        [.. BlackMarketCatalog.Where(i => i.Category == category && IsStocked(state, i))];
+
+    private static bool IsStocked(GameState state, BlackMarketItem item) => item.ItemId != RomanceSystem.ConfessionItemId || BlossomPins.IsNeeded(state);
 
     public static int GetEffectivePrice(GameState state, BlackMarketItem item)
     {
@@ -814,7 +845,7 @@ public static class SchoolLifeSystems
         List<SimSoundEvent>? events = null)
     {
         var item = BlackMarketCatalog.FirstOrDefault(i => i.ItemId == itemId);
-        if (item == null)
+        if (item == null || !IsStocked(state, item))
         {
             message = "Item not stocked by Tessa.";
             events?.Add(SimSoundEvent.Error);

@@ -17,6 +17,10 @@ public sealed class WardenPatrolState
     public HashSet<int> SlippedPlayerIdsTonight { get; set; } = [];
     /// <summary>Seconds left in which Mr. Pembrook ignores each player who has just shown a hall pass.</summary>
     public Dictionary<int, float> ExcusedSeconds { get; set; } = [];
+    /// <summary>Players he has down for his round this hour. See <see cref="CurfewWalk"/>.</summary>
+    public HashSet<int> PassHolders { get; set; } = [];
+    public CurfewWalkState? Walk { get; set; }
+    public HashSet<int> WalkedPlayerIdsTonight { get; set; } = [];
 
     public bool IsExcused(int playerId) => ExcusedSeconds.TryGetValue(playerId, out var left) && left > 0f;
 }
@@ -56,6 +60,9 @@ public static class CurfewStealth
         p.FacingAngleRad = 0f;
         p.SlippedPlayerIdsTonight.Clear();
         p.ExcusedSeconds.Clear();
+        p.PassHolders.Clear();
+        p.WalkedPlayerIdsTonight.Clear();
+        p.Walk = null;
     }
 
     public static void Step(GameState state, float dt, List<SimSoundEvent> events)
@@ -63,7 +70,7 @@ public static class CurfewStealth
         var patrol = state.CurfewPatrol;
         if (!state.Clock.IsCurfew)
         {
-            patrol.Active = false;
+            (patrol.Active, patrol.Walk) = (false, null);
             patrol.AlertLevel = Math.Max(0f, patrol.AlertLevel - 60f * dt);
             foreach (var pl in state.Players) pl.IsHidden = false;
             return;
@@ -82,7 +89,7 @@ public static class CurfewStealth
         StepExcuses(patrol, dt);
 
         var (fromX, fromY) = (patrol.WorldX, patrol.WorldY);
-        AdvancePatrol(patrol, dt);
+        if (!CurfewWalk.Step(state, dt) && AdvancePatrol(patrol, dt, patrol.Walk == null ? PatrolSpeed : CurfewWalk.StrollSpeed) is { } corner) CurfewWalk.ReachCorner(state, corner, events);
         SyncPembrookNpc(state, patrol, fromX, fromY);
 
         var zone = WillowCreekWorld.GetZone(patrol.Zone);
@@ -99,7 +106,7 @@ public static class CurfewStealth
             }
 
             player.IsHidden = IsBehindCover(zone, player, patrol, colliders);
-            if (patrol.IsExcused(player.PlayerId)) continue;
+            if (!IsLookingFor(state, player.PlayerId)) continue;
             if (IsPlayerInsideCone(state, zone, patrol, player, colliders))
             {
                 spottedPlayer = player;
@@ -117,6 +124,10 @@ public static class CurfewStealth
 
         if (IsCertain(state, spottedPlayer, dt)) CatchPlayer(state, spottedPlayer!, events);
     }
+
+    /// <summary>Whether he minds seeing this player out here.</summary>
+    public static bool IsLookingFor(GameState state, int playerId) =>
+        !state.CurfewPatrol.IsExcused(playerId) && !CurfewWalk.HasPass(state, playerId);
 
     /// <summary>How sure Mr. Pembrook is that he sees someone. Returns whether he is certain now.</summary>
     private static bool IsCertain(GameState state, PlayerState? spotted, float dt)
@@ -161,7 +172,7 @@ public static class CurfewStealth
     {
         var patrol = state.CurfewPatrol;
         StepExcuses(patrol, dt);
-        AdvancePatrol(patrol, dt);
+        AdvancePatrol(patrol, dt, PatrolSpeed);
         var zone = WillowCreekWorld.GetZone(patrol.Zone);
         var colliders = ZoneCollision.GetColliders(zone, state);
         PlayerState? spotted = null;
@@ -194,7 +205,7 @@ public static class CurfewStealth
 
     public static void OnPlayerExitedHallwayAtCurfew(GameState state, PlayerState player, ZoneId destination, List<SimSoundEvent> events)
     {
-        if (!state.Clock.IsCurfew || destination == ZoneId.DormRoom) return;
+        if (!state.Clock.IsCurfew || destination == ZoneId.DormRoom || CurfewWalk.HasPass(state, player.PlayerId)) return;
         if (state.CurfewPatrol.SlippedPlayerIdsTonight.Contains(player.PlayerId)) return;
         RewardCleanSlip(state, player, events);
     }
@@ -273,17 +284,19 @@ public static class CurfewStealth
         return pts;
     }
 
-    private static void AdvancePatrol(WardenPatrolState patrol, float dt)
+    /// <summary>Walks him on, and returns the corner he has just reached, if he has.</summary>
+    private static int? AdvancePatrol(WardenPatrolState patrol, float dt, float speed)
     {
         if (patrol.PauseTimer > 0f)
         {
             patrol.PauseTimer = Math.Max(0f, patrol.PauseTimer - dt);
             // Slow flashlight sweep while pausing at intersections.
             patrol.FacingAngleRad = NormalizeAngle(patrol.FacingAngleRad + MathF.Sin(patrol.PauseTimer * 4f) * 0.9f * dt);
-            return;
+            return null;
         }
 
-        var target = PatrolWaypoints[patrol.WaypointIndex % PatrolWaypoints.Length];
+        var corner = patrol.WaypointIndex % PatrolWaypoints.Length;
+        var target = PatrolWaypoints[corner];
         var dx = target.X - patrol.WorldX;
         var dy = target.Y - patrol.WorldY;
         var dist = Hypot(dx, dy);
@@ -291,13 +304,14 @@ public static class CurfewStealth
         {
             patrol.WaypointIndex = (patrol.WaypointIndex + 1) % PatrolWaypoints.Length;
             patrol.PauseTimer = 0.85f;
-            return;
+            return corner;
         }
 
-        var step = Math.Min(dist, PatrolSpeed * dt);
+        var step = Math.Min(dist, speed * dt);
         patrol.WorldX += dx / dist * step;
         patrol.WorldY += dy / dist * step;
         patrol.FacingAngleRad = MathF.Atan2(dy, dx);
+        return null;
     }
 
     private static void SyncPembrookNpc(GameState state, WardenPatrolState patrol, float fromX, float fromY)
@@ -308,7 +322,8 @@ public static class CurfewStealth
         npc.WorldX = patrol.WorldX;
         npc.WorldY = patrol.WorldY;
         npc.WalkPhase = ActorMotion.AdvanceWalk(npc.WalkPhase, fromX, fromY, patrol.WorldX, patrol.WorldY);
-        npc.Facing = FacingOf(patrol);
+        // The torch stays on the corridor while he looks round at whoever he is with.
+        npc.Facing = CurfewWalk.Company(state) is { } with ? ActorMotion.FacingFor(with.WorldX - npc.WorldX, with.WorldY - npc.WorldY) : FacingOf(patrol);
     }
 
     private static Direction FacingOf(WardenPatrolState patrol) =>

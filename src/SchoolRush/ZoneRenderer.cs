@@ -9,7 +9,7 @@ namespace SchoolRush;
 /// act1-tiles.png, act1-characters.png, and act1-vfx.png atlases, with props drawn from the shared
 /// <see cref="PropCatalog"/>, foot-line Y-sorting, and warm golden-hour / curfew time-of-day tinting.
 /// </summary>
-public sealed class ZoneRenderer
+public sealed partial class ZoneRenderer
 {
     private const int T = Constants.TileSize;
     private const int NightHour = 20;
@@ -44,7 +44,7 @@ public sealed class ZoneRenderer
 
         if (zone.Id == ZoneId.SchoolGate) _batch.Draw(_art.Act1Title ?? _art.Title, new Rectangle(ox, oy, zone.Width * T, zone.Height * T), Color.White);
         DrawTiles(zone, ox, oy, time);
-        DrawWallDecor(zone, ox, oy, state.Clock.Hour >= NightHour);
+        DrawWallDecor(state, zone, ox, oy, state.Clock.Hour >= NightHour);
         if (zone.Id == ZoneId.ClassroomsHallway) DrawFairPosters(state, ox, oy);
         if (zone.Id == ZoneId.SchoolGarden) _garden.DrawGround(state, ox, oy, time);
         if (state.Scene == null) DrawPortals(state, zone, ox, oy, time);
@@ -60,6 +60,8 @@ public sealed class ZoneRenderer
             if (prop.Definition.Mount == PropMount.Floor) continue;
             foreach (var part in prop.View.Parts) DrawPropPart(state, prop, part, ox, oy, time, AlphaFor(prop, heldId, []));
         }
+        DrawHungRibbons();
+        if (zone.Id == ZoneId.MusicRoom) DrawStagePool(state, ox, oy);
         foreach (var prop in props)
         {
             foreach (var solid in prop.Colliders)
@@ -120,10 +122,11 @@ public sealed class ZoneRenderer
                 || npc.Id == NpcId.ViperCrane))
                 continue;
             var captured = npc;
-            var hasQuest = StoryPlan.IsWaitingToTalk(state, npc.Id);
+            var hasQuest = state.Music.Recital == null && StoryPlan.IsWaitingToTalk(state, npc.Id) || npc.Id == NpcId.Nadia && Recitals.IsCalling(state);
+            var hasHeartEvent = RomanceEvents.IsWaiting(state, state.LocalPlayerId, npc.Id);
             var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look), hasHeartEvent)));
         }
 
         var scene = state.Scene;
@@ -173,11 +176,19 @@ public sealed class ZoneRenderer
                 continue;
             }
             var combatPose = ResolvePlayerCombatPose(state, captured);
+            if (combatPose == null && PlaysWithBothHands(p))
+            {
+                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawPlayerAtInstrument(captured, ox, oy)));
+                draws.Add((MathF.Max(WorldGeometry.ActorSortY(p.WorldY), HandsSortY(p)), draws.Count, () => DrawPlayingHands(captured, ox, oy)));
+                continue;
+            }
             var sheet = scene is { Costume: SceneCostume.Mascot } ? _players.SheetOf(SceneCast.Mascot) : _players.Sheet(p.PlayerId);
-            // A name under the feet would lie right across the plants of whoever is working on a bed.
-            var name = zone.Id == ZoneId.SchoolGarden && RpgSimulation.FindNearbyInteractable(state, p.PlayerId)?.Plot != null ? "" : SceneCast.NameOf(state, captured);
+            // A name under the feet would lie right across the instrument of whoever plays, or the plants of whoever is working on a bed.
+            var hasBusyFeet = p.Performance is { InPlace: true } || zone.Id == ZoneId.SchoolGarden && RpgSimulation.FindNearbyInteractable(state, p.PlayerId)?.Plot != null;
+            var name = hasBusyFeet ? "" : SceneCast.NameOf(state, captured);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
                 DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, name, false, isPlayer: true, combatPose, time, sheet: sheet)));
+            if (HoldsGuitar(captured)) draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawHeldGuitar(captured, ox, oy)));
         }
 
         draws.Sort((a, b) =>
@@ -186,7 +197,8 @@ public sealed class ZoneRenderer
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
         foreach (var entry in draws) entry.Draw();
-        DrawNameplates();
+        // Six people side by side have no room for their names, and in the dark nobody needs one.
+        if (zone.Id != ZoneId.MusicRoom || state.Music.Recital == null) DrawNameplates();
 
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
@@ -221,6 +233,7 @@ public sealed class ZoneRenderer
         DrawCallouts(state, zone.Id, ox, oy);
         DrawTimeOfDayTint(state, zone, ox, oy);
         DrawLanterns(state, zone.Id, ox, oy, time, people);
+        if (zone.Id == ZoneId.MusicRoom) DrawMusicAir(state, ox, oy, time);
         DrawFairyLight(state, zone, ox, oy, time);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
@@ -563,7 +576,7 @@ public sealed class ZoneRenderer
         }
     }
 
-    private void DrawWallDecor(ZoneDefinition zone, int ox, int oy, bool night)
+    private void DrawWallDecor(GameState state, ZoneDefinition zone, int ox, int oy, bool night)
     {
         switch (zone.Id)
         {
@@ -596,9 +609,7 @@ public sealed class ZoneRenderer
                 foreach (var wx in new[] { 6, 15, 19 }) DrawWindow(ox + wx * T, oy + 6, night);
                 break;
             case ZoneId.MusicRoom:
-                DrawMusicArt("music_board", ox + 7 * T + 6, oy + 8);
-                DrawFixture(Act1Fixtures.Clock, ox + 10 * T + 12, oy + 8);
-                foreach (var wx in new[] { 12, 14 }) DrawWindow(ox + wx * T, oy + 6, night);
+                DrawMusicWall(state, ox, oy, night);
                 break;
             case ZoneId.SchoolFairMaze:
                 for (var bx = 1; bx < zone.Width - 1; bx++) DrawFixture(Act1Fixtures.Bunting, ox + bx * T, oy + T);
@@ -625,12 +636,6 @@ public sealed class ZoneRenderer
         DrawMusicArt("stage_boards", dest.X, dest.Y);
         if (IsFloor(zone, x - 1, y) && zone.TileAt(x - 1, y) != ZoneTileKind.StageBoards) DrawMusicArt("stage_side", dest.X, dest.Y);
         if (IsFloor(zone, x, y + 1) && zone.TileAt(x, y + 1) != ZoneTileKind.StageBoards) DrawMusicArt("stage_front", dest.X, dest.Bottom - MusicArt.Cells["stage_front"].H);
-    }
-
-    private void DrawMusicArt(string cell, int x, int y)
-    {
-        var art = MusicArt.Cells[cell];
-        _batch.Draw(_art.Music, new Vector2(x, y), new Rectangle(art.X, art.Y, art.W, art.H), Color.White);
     }
 
     /// <summary>The walled-up ivy arches between the windows, where nothing else is on the wall.</summary>
@@ -726,6 +731,7 @@ public sealed class ZoneRenderer
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
         var sprite = prop.Kind == PropKind.ClueCorkboard && prop.Facing == Direction.S && state.Dorm.CorkboardDisguised
             ? PropSprites.Facings["corkboard_disguised_s"]
+            : prop.Kind == PropKind.GuitarStand && IsGuitarOut(state) ? MusicArt.Cells["guitar_stand_empty"]
             : GardenRenderer.SpriteFor(state, prop, part.Sprite);
 
         if (prop.Kind == PropKind.DormLamp)
@@ -743,6 +749,7 @@ public sealed class ZoneRenderer
         if (prop.Kind == PropKind.HonorPlaque) DrawNamesInBrass(state, dest);
         if (prop.Kind == PropKind.PavilionCoop) _garden.DrawWeathervane(dest, time, alpha);
 
+        if (prop.Kind == PropKind.MicStand && Recitals.IsCalling(state)) DrawQuestMark(dest.Center.X, dest.Y - 8, time);
         if (_art.Act1Vfx == null) return;
         var sparkle = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
         if (prop.Kind == PropKind.TrophyCase && !CaseBoard.HasClue(state.CaseBoard, "chalk_dust_case"))
@@ -835,7 +842,8 @@ public sealed class ZoneRenderer
         int? combatPoseCol,
         float time,
         bool seated = false,
-        PlayerSheet? sheet = null)
+        PlayerSheet? sheet = null,
+        bool hasHeartEvent = false)
     {
         var rect = WorldGeometry.ActorRect(worldX, worldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
@@ -886,9 +894,19 @@ public sealed class ZoneRenderer
         _batch.Draw(texture, dest, src, Color.White);
 
         if (hasQuest) DrawQuestMark(dest.Center.X, dest.Y - 8, time);
+        else if (hasHeartEvent) DrawHeartMark(dest.Center.X, dest.Y - 8, time);
 
         // Drawn after everyone and everything, so furniture never cuts a name in half.
         if (name.Length > 0) _nameplates.Add((name, dest.Center.X, dest.Bottom + 1, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210)));
+    }
+
+    /// <summary>Somebody would like a word, and it has nothing to do with the case.</summary>
+    private void DrawHeartMark(int centerX, int centerY, float time)
+    {
+        if (_art.Act1Vfx == null) return;
+        const int size = 20;
+        var y = centerY + (int)MathF.Round(MathF.Sin(time * 3f) * 2f);
+        _batch.Draw(_art.Act1Vfx, new Rectangle(centerX - size / 2, y - size / 2, size, size), Act1Atlas.VfxRect(6 + ((int)(time * 2f) & 1), 2), Color.White);
     }
 
     /// <summary>The bobbing exclamation mark over whoever or whatever comes next.</summary>
@@ -1113,7 +1131,7 @@ public sealed class ZoneRenderer
             var life = Math.Clamp(effect.Age / effect.Duration, 0f, 1f);
             if (effect.Kind == SceneEffectKind.Note)
             {
-                DrawNote(effect, life, ox, oy);
+                DrawNote(effect.X, effect.Y, effect.Age, life, ox, oy);
                 continue;
             }
             if (effect.Kind == SceneEffectKind.Leaf)
@@ -1129,6 +1147,11 @@ public sealed class ZoneRenderer
             if (effect.Kind == SceneEffectKind.Sponge)
             {
                 DrawSponge(effect, life, ox, oy);
+                continue;
+            }
+            if (effect.Kind == SceneEffectKind.ChalkRing)
+            {
+                DrawChalkRing(effect, ox, oy);
                 continue;
             }
             var flicker = (int)(effect.Age * 5f) & 1;
@@ -1181,10 +1204,32 @@ public sealed class ZoneRenderer
         Fill(x + 2 * lean, y, 2, 1, new Color(206, 220, 128) * fade);
     }
 
-    private void DrawNote(SceneEffect effect, float life, int ox, int oy)
+    /// <summary>One radish, bitten on the left, with a careful chalk line all the way round it.</summary>
+    private void DrawChalkRing(SceneEffect effect, int ox, int oy)
     {
-        var x = ox + (int)MathF.Round(effect.X * T + MathF.Sin(effect.Age * 6f + effect.X) * 3f);
-        var y = oy + (int)MathF.Round(effect.Y * T - life * 22f);
+        const int dots = 22;
+        var (x, y) = (ox + (int)(effect.X * T), oy + (int)(effect.Y * T));
+        for (var i = 0; i < dots; i++)
+        {
+            if (i % 5 == 4) continue;
+            var angle = MathF.Tau * i / dots;
+            Fill(x + (int)(MathF.Cos(angle) * 17f) - 1, y + (int)(MathF.Sin(angle) * 11f) - 1, 3, 2, new Color(250, 248, 240));
+        }
+        Color outline = new(74, 26, 40), skin = new(222, 74, 104), light = new(246, 140, 158), leaf = new(104, 164, 74);
+        Fill(x - 5, y - 4, 11, 9, outline);
+        Fill(x - 4, y - 3, 9, 7, skin);
+        Fill(x + 1, y - 2, 3, 2, light);
+        Fill(x - 6, y - 2, 4, 4, new Color(255, 246, 240));
+        Fill(x - 1, y + 5, 2, 3, new Color(250, 226, 226));
+        Fill(x + 5, y - 7, 5, 3, leaf);
+        Fill(x + 4, y - 5, 4, 3, new Color(74, 126, 56));
+        Fill(x + 7, y - 3, 5, 2, leaf);
+    }
+
+    private void DrawNote(float worldX, float worldY, float age, float life, int ox, int oy)
+    {
+        var x = ox + (int)MathF.Round(worldX * T + MathF.Sin(age * 6f + worldX) * 3f);
+        var y = oy + (int)MathF.Round(worldY * T - life * 22f);
         var fade = Math.Min(1f, (1f - life) * 3f);
         foreach (var (grow, color) in new[] { (1, new Color(42, 24, 16)), (0, new Color(255, 226, 120)) })
         {

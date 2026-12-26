@@ -34,6 +34,8 @@ public sealed class CandidateProgress
     public int GiftsThatWeek { get; set; }
     /// <summary>Everything they have been given, so the player knows what they think of it.</summary>
     public HashSet<string> TriedGifts { get; set; } = [];
+    /// <summary>The heart events the two of them have had, by the hearts each one takes. See <see cref="RomanceEvents"/>.</summary>
+    public HashSet<int> SeenEvents { get; set; } = [];
     /// <summary>The number of the day of their last date, or 0.</summary>
     public int LastDateDay { get; set; }
     /// <summary>The week they last went on a date, or 0.</summary>
@@ -89,8 +91,6 @@ public sealed class RomanceState
     public int AlibiDay { get; set; }
     /// <summary>The number of the day Julian last tuned the instruments, or 0.</summary>
     public int TunedDay { get; set; }
-    /// <summary>How much longer the front row goes on clapping, in seconds.</summary>
-    public float Applause { get; set; }
 }
 
 public enum RomanceAction
@@ -101,7 +101,9 @@ public enum RomanceAction
     StepBackToFriends,
     AskOut,
     /// <summary>Makes someone the one who calls in the morning, or goes back to taking turns.</summary>
-    PinHelper
+    PinHelper,
+    /// <summary>Goes round with Mr. Pembrook after curfew.</summary>
+    WalkTheRound
 }
 
 /// <summary>Something a player does with one of the candidates. A co-op guest sends it to the host, who checks it.</summary>
