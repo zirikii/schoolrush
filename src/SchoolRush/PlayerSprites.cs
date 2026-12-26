@@ -61,6 +61,7 @@ public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDis
         CastSheet.Act1 => new PlayerSheet(art.Act1Characters ?? art.Characters, look.Row, 20 + look.Row),
         CastSheet.School => new PlayerSheet(art.Characters, look.Row, look.Row),
         CastSheet.Crew => new PlayerSheet(art.Act1Crew, look.Row, CrewSize + look.Row),
+        CastSheet.Romance => new PlayerSheet(art.Act1Romance, look.Row, look.Row),
         CastSheet.Story => new PlayerSheet(art.Act1Story, look.Row, look.Row),
         _ => throw new ArgumentOutOfRangeException(nameof(look), look, null)
     };

@@ -219,7 +219,9 @@ public static class WillowCreekWorld
         MakeNpc(NpcId.MrPembrook, "Mr. Pembrook", "Dorm Warden", 6, ZoneId.ClassroomsHallway, 5.5f, 12.2f, Direction.E),
         MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
         MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 8, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
-        MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.Courtyard, 18.2f, 12.2f, Direction.W)
+        MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.Courtyard, 18.2f, 12.2f, Direction.W),
+        MakeNpc(NpcId.Clara, "Clara Osei", "School Garden Keeper", 0, SchoolGarden.AboveTheBeds),
+        MakeNpc(NpcId.Julian, "Julian Brooks", "Music Director", 1, MusicRoom.PracticeCorner)
     ];
 
     /// <summary>The front gate, which nobody can walk to. It is where people are while the story keeps them out of sight.</summary>
@@ -275,9 +277,30 @@ public static class WillowCreekWorld
             NpcId.ViperCrane => !SceneCast.IsViperUnmasked(state) && hour is >= 7 and < 19
                 ? new(ZoneId.Courtyard, 18.2f, 12.2f, Direction.W)
                 : OutOfSight,
+            NpcId.Clara => hour switch
+            {
+                >= 7 and < 12 => SchoolGarden.AboveTheBeds,
+                >= 12 and < 17 => SchoolGarden.ByThePen,
+                >= 17 and < 20 => new(ZoneId.Courtyard, 14.2f, 4.4f, Direction.S),
+                >= 20 and < 22 => new(ZoneId.ClassroomsHallway, 10.5f, 13.0f, Direction.N),
+                _ => OutOfSight
+            },
+            NpcId.Julian => hour switch
+            {
+                >= 7 and < 12 => MusicRoom.PracticeCorner,
+                >= 12 and < 17 => MusicRoom.TuningOnStage,
+                // The roof is no place to write a song while it is waiting for a fight, or for Danny's photographs.
+                >= 17 and < 20 when rooftopReady || StoryPlan.LeadWith(state, NpcId.Danny) != null => MusicRoom.TuningOnStage,
+                >= 17 and < 20 => new(ZoneId.Rooftop, 7.6f, 5.2f, Direction.S),
+                >= 20 and < 22 => new(ZoneId.Courtyard, 5.2f, 11.4f, Direction.E),
+                _ => OutOfSight
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
         };
     }
+
+    private static NpcState MakeNpc(NpcId id, string name, string role, int spriteRow, NpcPlacement at) =>
+        MakeNpc(id, name, role, spriteRow, at.Zone, at.X, at.Y, at.Facing, at.Seated);
 
     private static NpcState MakeNpc(NpcId id, string name, string role, int spriteRow, ZoneId zone, float x, float y, Direction facing, bool seated = false) => new()
     {

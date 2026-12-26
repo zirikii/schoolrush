@@ -668,6 +668,7 @@ public static class SchoolLifeSystems
     {
         var npc = state.Npcs.FirstOrDefault(n => n.Id == id);
         if (npc == null || points <= 0) return 0;
+        if (RomanceSystem.IsCandidate(id)) return RomanceSystem.AddPointsForEveryone(state, id, points, events);
 
         var oldHearts = npc.FriendshipHearts;
         npc.FriendshipPoints = Math.Min(MaxFriendshipHearts * PointsPerHeart, npc.FriendshipPoints + points);
@@ -684,6 +685,7 @@ public static class SchoolLifeSystems
 
     public static bool GiveGift(GameState state, int playerId, NpcId id, string itemId, List<SimSoundEvent>? events = null)
     {
+        if (RomanceSystem.IsCandidate(id)) return RomanceSystem.GiveGift(state, playerId, id, itemId, events) != null;
         if (state.SchoolLife.GiftedToday.Contains(id))
         {
             state.ToastMessage = "Already gave them a gift today!";
@@ -731,6 +733,8 @@ public static class SchoolLifeSystems
         NpcId.Tessa => "2+ Hearts: Extra 10% Black Market discount",
         NpcId.Nadia => "2+ Hearts: +20% Charm XP & Fair backstage perk",
         NpcId.ViperCrane => SceneCast.IsViperUnmasked(state) ? "Act 1 Syndicate Boss" : "Carries everyone's bags",
+        NpcId.Clara => "Likes what the garden grows",
+        NpcId.Julian => "Likes mint, tea and Fizzy Study Cola",
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 

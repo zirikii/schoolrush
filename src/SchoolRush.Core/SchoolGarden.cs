@@ -21,6 +21,12 @@ public static class SchoolGarden
     /// <summary>Between the beds and the pen, looking the rows over.</summary>
     public static readonly NpcPlacement TendingTheBeds = new(ZoneId.SchoolGarden, 12.0f, 10.4f, Direction.W);
 
+    /// <summary>Clara's morning, on the grass between the path and the second bed.</summary>
+    public static readonly NpcPlacement AboveTheBeds = new(ZoneId.SchoolGarden, 9.5f, 9.0f, Direction.S);
+
+    /// <summary>Clara's afternoon, looking in over the fence. She leaves the gate itself and half the path free.</summary>
+    public static readonly NpcPlacement ByThePen = new(ZoneId.SchoolGarden, 14.4f, 8.4f, Direction.S);
+
     public static ZoneDefinition BuildZone()
     {
         const int w = 24, h = 16;

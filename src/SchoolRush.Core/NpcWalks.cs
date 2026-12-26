@@ -34,7 +34,8 @@ public static class NpcWalks
     public const float LongestWalk = 30f;
     private const float Arrived = 0.08f;
     private const float SeatReach = 1.3f;
-    private const float TalkingDistance = 2.4f;
+    /// <summary>As far as people go on standing still for someone who is talking to them.</summary>
+    internal const float TalkingDistance = 2.4f;
 
     private readonly record struct Exit(ZoneId To, WorldRect Doorway, float ArriveX, float ArriveY, Direction ArriveFacing);
 
@@ -120,7 +121,7 @@ public static class NpcWalks
     private static bool IsAwayFromTheirDay(GameState state, NpcState npc) =>
         ActorBodies.IsFollowing(state, npc.Id) || npc.Id == NpcId.MrPembrook && state.Clock.IsCurfew;
 
-    private static void Settle(NpcState npc, NpcPlacement slot)
+    internal static void Settle(NpcState npc, NpcPlacement slot)
     {
         (npc.Zone, npc.WorldX, npc.WorldY, npc.Facing, npc.Seated) = (slot.Zone, slot.X, slot.Y, slot.Facing, slot.Seated);
         (npc.WalkPhase, npc.WalkSeconds) = (0f, 0f);

@@ -27,7 +27,7 @@ public static class StateDials
         ]),
         ("Friends (a perk at 2 hearts)",
         [
-            .. Enum.GetValues<NpcId>().Select(id => new StateDial(Name(id), s => $"{Hearts(s, id)} hearts{(SchoolLifeSystems.HasFriendshipPerk(s, id) ? " + perk" : "")}", (s, by) => TurnFriendship(s, id, by)))
+            .. Enum.GetValues<NpcId>().Where(id => !RomanceSystem.IsCandidate(id)).Select(id => new StateDial(Name(id), s => $"{Hearts(s, id)} hearts{(SchoolLifeSystems.HasFriendshipPerk(s, id) ? " + perk" : "")}", (s, by) => TurnFriendship(s, id, by)))
         ])
     ];
 
@@ -60,6 +60,23 @@ public static class StateDials
         ])
     ];
 
+    /// <summary>The four who can be courted, as the player at this machine knows them.</summary>
+    public static readonly IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> RomanceGroups =
+    [
+        ("Hearts and the badge",
+        [
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"Hearts: {Name(id)}",
+                s => $"{RomanceSystem.Hearts(s, s.LocalPlayerId, id)} of 10, {RomanceSystem.BondWith(s, s.LocalPlayerId, id)}",
+                (s, by) => RomanceSystem.SetHearts(s, s.LocalPlayerId, id, RomanceSystem.Hearts(s, s.LocalPlayerId, id) + by))),
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"Badge: {Name(id)}", s => RomanceSystem.KnowsTheBadge(s, s.LocalPlayerId, id) ? "Has seen it" : "Not yet", (s, by) => TurnBadge(s, id, by)))
+        ]),
+        ("Partners and gifts",
+        [
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"Partner: {Name(id)}", s => RomanceSystem.IsPartner(s, s.LocalPlayerId, id) ? "Together" : "No", (s, by) => RomanceSystem.SetPartner(s, s.LocalPlayerId, id, by > 0))),
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"Gifts: {Name(id)}", s => $"{RomanceSystem.GiftsThisWeek(s, s.LocalPlayerId, id)} of {RomanceSystem.GiftsPerWeek} this week", (s, by) => TurnGifts(s, id, by)))
+        ])
+    ];
+
     public static void SetTime(GameState state, float minute)
     {
         state.Clock.MinuteOfDay = Math.Clamp(minute, EarliestMinute, LatestMinute);
@@ -76,6 +93,8 @@ public static class StateDials
         NpcId.Tessa => "Tessa",
         NpcId.Nadia => "Nadia",
         NpcId.ViperCrane => "Victor",
+        NpcId.Clara => "Clara",
+        NpcId.Julian => "Julian",
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 
@@ -129,6 +148,21 @@ public static class StateDials
     private static void TurnHearts(GameState state, int by)
     {
         foreach (var animal in state.Animals.Animals) animal.Happiness = Math.Clamp(animal.Happiness + by * AnimalSystem.HappinessPerHeart, 0, AnimalSystem.MaxHappiness);
+    }
+
+    private static void TurnBadge(GameState state, NpcId id, int by)
+    {
+        // What Ms. Mercer was told in the story counts too.
+        if (by < 0 && id == NpcId.MsMercer) state.WorldFlags.Remove(SceneLibrary.MercerTruthFlag);
+        RomanceSystem.SetBadge(state, state.LocalPlayerId, id, by > 0);
+    }
+
+    private static void TurnGifts(GameState state, NpcId id, int by)
+    {
+        var progress = RomanceSystem.Of(state, state.LocalPlayerId, id);
+        progress.GiftsThatWeek = Math.Clamp(RomanceSystem.GiftsThisWeek(state, state.LocalPlayerId, id) + by, 0, RomanceSystem.GiftsPerWeek);
+        // Yesterday's, so the next one can still be given today.
+        (progress.GiftWeek, progress.LastGiftDay) = (state.Clock.Week, 0);
     }
 
     private static void TurnFriendship(GameState state, NpcId id, int by)
