@@ -22,7 +22,7 @@ public static class MusicSelector
     private static bool IsInClass(ActivityKind kind) => kind switch
     {
         ActivityKind.Exam or ActivityKind.ClubHub or ActivityKind.ClubDrill or ActivityKind.DormEditor => true,
-        ActivityKind.None or ActivityKind.BlackMarket or ActivityKind.Customizer => false,
+        ActivityKind.None or ActivityKind.BlackMarket or ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket => false,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

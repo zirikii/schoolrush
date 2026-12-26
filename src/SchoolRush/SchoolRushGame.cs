@@ -110,9 +110,10 @@ public sealed partial class SchoolRushGame : Game
         _skin = new UiSkin(_batch, _art, _players);
         _zoneRenderer = new ZoneRenderer(_batch, _art, _players);
         _combatRenderer = new CombatRenderer(_batch, _art, _skin);
-        _hud = new RpgHud(_skin, _players);
+        var garden = new GardenScreen(_skin, _art);
+        _hud = new RpgHud(_skin, _players, garden);
         _customizer = new CustomizerScreen(GraphicsDevice, _art, _skin, _players);
-        _overlay = new MinigameOverlay(_batch, _art, _skin, _customizer);
+        _overlay = new MinigameOverlay(_batch, _art, _skin, _customizer, garden);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
         StartPlaytest();
         if (_options.SelfCheckDir is { } folder)
@@ -361,6 +362,14 @@ public sealed partial class SchoolRushGame : Game
         if (!inScene && state.LocalPlayer.Zone == ZoneId.DormRoom && Pressed(keys, Keys.G))
         {
             _overlay.RequestDorm(state, state.LocalPlayerId, new DormRequest { Action = DormAction.FlipCorkboard }, events);
+            _audio.PlayEvents(events);
+            return;
+        }
+
+        if (!inScene && !CombatSystem.IsInActiveCombat(state, state.LocalPlayerId) && !RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) &&
+            (Pressed(keys, Keys.F) || (state.LocalPlayer.Zone == ZoneId.SchoolGarden && Clicked(mouse) && GardenLayout.BasketPill.Contains(mouse.X, mouse.Y))))
+        {
+            _overlay.Request(state, state.LocalPlayerId, new NetMessage { Type = NetMessage.GardenType, Garden = new GardenRequest { Action = GardenAction.OpenBasket } }, events);
             _audio.PlayEvents(events);
             return;
         }
@@ -865,9 +874,11 @@ public sealed partial class SchoolRushGame : Game
         else if (Pressed(keys, Keys.D3)) hotbar = 2;
         else if (Pressed(keys, Keys.D4)) hotbar = 3;
         else if (Pressed(keys, Keys.D5)) hotbar = 4;
+        else if (Pressed(keys, Keys.D6)) hotbar = 5;
 
         var leftClick = Clicked(mouse);
         if (leftClick && DialoguePanel.ChoiceAt(state, _conversation, mouse.X, mouse.Y) is >= 0 and var choice) hotbar = choice;
+        else if (leftClick && !inCombat && GardenScreen.SeedAt(state, RpgSimulation.FindNearbyInteractable(state, state.LocalPlayerId), mouse.X, mouse.Y) is >= 0 and var seed) hotbar = seed;
         // A click anywhere turns the page too, but a question waits for a click on an answer.
         var clicksOn = leftClick && RpgSimulation.GetDialogue(state, state.LocalPlayerId) is { } line && (line.Choices.Count == 0 || !_conversation.IsDone);
         var rightClick = mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released;

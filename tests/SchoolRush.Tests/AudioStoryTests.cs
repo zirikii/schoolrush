@@ -233,6 +233,25 @@ public class AudioStoryTests
         DormCustomization.TryMovePlacement(state, item.Id, item.TileX, item.TileY, item.Facing, out _, events);
         heard.UnionWith(events);
 
+        // The garden and the pen
+        var farm = Campaign();
+        GardenPresets.All.First(p => p.Id == "fresh").Apply(farm);
+        var farmer = farm.LocalPlayer;
+        (farmer.Zone, farmer.WorldX, farmer.WorldY) = (ZoneId.SchoolGarden, 4.5f, 12f);
+        farm.Garden.WateringCan = 1;
+        GardenSystem.Apply(farm, 0, new GardenRequest { Action = GardenAction.Plant, Plot = 4, Crop = CropKind.SweetRadish }, events);
+        GardenSystem.Apply(farm, 0, new GardenRequest { Action = GardenAction.Water, Plot = 4 }, events);
+        farm.Garden.Plots[4].DaysGrown = 2;
+        GardenSystem.Apply(farm, 0, new GardenRequest { Action = GardenAction.Harvest, Plot = 4 }, events);
+        foreach (var animal in farm.Animals.Animals.Take(4))
+        {
+            (farmer.WorldX, farmer.WorldY) = (animal.WorldX, animal.WorldY + 0.8f);
+            GardenSystem.Apply(farm, 0, new GardenRequest { Action = GardenAction.PetAnimal, AnimalId = animal.Id }, events);
+        }
+        (farmer.WorldX, farmer.WorldY) = (18f, 11.2f);
+        GardenSystem.Apply(farm, 0, new GardenRequest { Action = GardenAction.FillTrough }, events);
+        heard.UnionWith(events);
+
         // Fighting: hold still beside Rocco and use every move over a bounded time
         heard.UnionWith(Brawl(state));
 

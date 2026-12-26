@@ -13,6 +13,7 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | Story cast and set pieces | `src/SchoolRush/Content/act1-story.png` | Recoloured from this project's own Act 1 and school cast sheets, with the mascot suit, uniforms, badge stand, trunk, badge case and paper lanterns drawn by `tools/build_story_cast.py`, 2026-12-24 | Original work for this project |
 | Act 1 building parts | `src/SchoolRush/Content/act1-fixtures.png` | Partly cut from this project's own Act 1 sheets, and partly drawn in the same palette, by `tools/build_world_fixtures.py`, 2026-12-24 | Original work for this project |
 | School Garden and Music Room props | `src/SchoolRush/Content/act1-garden.png`, `src/SchoolRush/Content/act1-music.png` | Drawn in the Act 1 palette by `tools/build_garden_art.py` and `tools/build_music_art.py`, 2026-12-26 | Original work for this project |
+| School Garden crops and animals | `src/SchoolRush/Content/act1-crops.png`, `src/SchoolRush/Content/act1-animals.png` | Drawn in the Act 1 palette by `tools/build_crop_art.py` and `tools/build_animal_art.py`, 2026-12-26 | Original work for this project |
 | Clara Osei and Julian Brooks | `src/SchoolRush/Content/act1-romance-cast.png` | Redrawn over the walk frames of this project's own Act 1 cast sheet, with their hair, clothes and tools drawn by `tools/build_romance_cast_art.py`, 2026-12-26 | Original work for this project |
 | Act 1 title exterior | `src/SchoolRush/Content/title-act1.png` | AI-generated source sheet, `tools/process_act1_art.py`, 2026-12-24. A stray arrow on the path was painted over with the cobbles next to it, because the gate scene shows that part | Original work for this project |
 | UI kit | `src/SchoolRush/Content/ui-kit.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
@@ -23,6 +24,7 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | HUD body font | `src/SchoolRush/Content/body-font.png` | JetBrains Mono Bold rasterized per pixel size by `tools/build_body_font.py` | SIL Open Font License 1.1 (JetBrains) |
 | Act 1 music, effects and voices | `src/SchoolRush/Content/audio/elevenlabs/**` | AI-generated with ElevenLabs; clip list and spoken lines in `audio-manifest.json` | Under the terms of the ElevenLabs account that generated them |
 | Character talk sounds | `src/SchoolRush/Content/audio/talk/*.wav` | Synthesized by `tools/build_talk_voices.py`; no recordings or outside services | Original work for this project |
+| School Garden sounds | `src/SchoolRush/Content/audio/garden/*.wav` | Synthesized by `tools/build_garden_sounds.py`; no recordings or outside services | Original work for this project |
 | Fallback audio | `src/SchoolRush/Content/audio/*.wav` | Existing project synthesis, played only when an ElevenLabs clip is missing | Original work for this project |
 
 Reference screenshots and sprite crops used only for the style study are kept outside this repository. They are not shipped.

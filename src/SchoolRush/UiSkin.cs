@@ -150,6 +150,13 @@ public sealed class UiSkin
         Fill(r.Inset(3), lit ? Cream : Paper);
     }
 
+    /// <summary>A heading inside a panel, with its icon in front.</summary>
+    public void Heading(MenuIcon icon, string text, int panelX, int y)
+    {
+        Icon(icon, HudLayout.HeadingIcon(panelX, y));
+        HudText(text, panelX + HudLayout.HeadingIndent, y, 1, WoodDark);
+    }
+
     /// <summary>The name of a key, on a key cap round the place of the text.</summary>
     public void KeyCap(UiRect text, string name, bool lit)
     {

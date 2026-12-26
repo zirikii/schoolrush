@@ -15,11 +15,13 @@ public sealed class RpgHud
     private readonly PlayerSprites _players;
     private readonly DialoguePanel _talk;
     private readonly SceneHud _scenes;
+    private readonly GardenScreen _garden;
 
-    public RpgHud(UiSkin skin, PlayerSprites players)
+    public RpgHud(UiSkin skin, PlayerSprites players, GardenScreen garden)
     {
         _skin = skin;
         _players = players;
+        _garden = garden;
         _talk = new DialoguePanel(skin);
         _scenes = new SceneHud(skin, players, _talk);
     }
@@ -80,7 +82,7 @@ public sealed class RpgHud
                     var tx = pill.CenterX - UiSkin.TextWidth(prompt.Label, 1) / 2;
                     _skin.HudText(prompt.Label, tx, pill.Y + 9, 1, UiSkin.Ink);
                 }
-                DrawHotbar(state, settings, mouseX, mouseY);
+                if (!_garden.DrawControls(state, prompt, mouseX, mouseY)) DrawHotbar(state, settings, mouseX, mouseY);
             }
         }
     }
@@ -234,7 +236,7 @@ public sealed class RpgHud
         var right = new UiRect(left.Right + 16, body.Y + 34, body.W - left.W - 16, body.H - 40);
 
         _skin.ParchmentPanel(left);
-        DrawHeading(MenuIcon.Milestones, $"Story Milestones ({CaseBoard.CompletedCount(state.CaseBoard)}/9)", left.X, left.Y + 10);
+        _skin.Heading(MenuIcon.Milestones, $"Story Milestones ({CaseBoard.CompletedCount(state.CaseBoard)}/9)", left.X, left.Y + 10);
         var active = CaseBoard.ActiveMilestone(state.CaseBoard);
         var goal = StoryPlan.Next(state);
         var y = left.Y + 36;
@@ -251,7 +253,7 @@ public sealed class RpgHud
         }
 
         _skin.ParchmentPanel(right);
-        DrawHeading(MenuIcon.Clues, $"Pinned Clues ({state.CaseBoard.Clues.Count})", right.X, right.Y + 10);
+        _skin.Heading(MenuIcon.Clues, $"Pinned Clues ({state.CaseBoard.Clues.Count})", right.X, right.Y + 10);
         if (state.CaseBoard.Clues.Count == 0)
         {
             _skin.Wrapped("No clues pinned yet! Meet Uncle Lou by the Hallway Janitor Closet or inspect the Trophy Case.", right.X + 12, right.Y + 40, 1, UiSkin.Ink, 46);
@@ -383,17 +385,21 @@ public sealed class RpgHud
         var right = new UiRect(left.Right + 16, body.Y + 36, body.W - left.W - 16, body.H - 42);
 
         _skin.ParchmentPanel(left);
-        DrawHeading(MenuIcon.Bag, "Inventory & Gear", left.X, left.Y + 10);
-        var y = left.Y + 40;
-        foreach (var item in state.Inventory)
+        _skin.Heading(MenuIcon.Bag, "Inventory & Gear", left.X, left.Y + 10);
+        // The basket and the seed packets are pictures along the bottom, so a good harvest can't push the gear off the page.
+        const int fullRow = 56, packedRow = 20;
+        var gear = state.Inventory.Where(i => !GardenScreen.IsFromGarden(i.ItemId)).ToList();
+        var top = left.Y + 40;
+        var room = _garden.DrawBag(state, left) - top;
+        var row = Math.Clamp(room / Math.Max(1, gear.Count), packedRow, fullRow);
+        for (var i = 0; i < gear.Count; i++)
         {
-            _skin.HudText($"- {item.Label}  x{item.Quantity}", left.X + 14, y, 1, UiSkin.Ink);
-            _skin.Wrapped(item.Description, left.X + 26, y + 16, 1, UiSkin.WoodDark, 46);
-            y += 56;
+            _skin.HudText($"- {gear[i].Label}  x{gear[i].Quantity}", left.X + 14, top + i * row, 1, UiSkin.Ink);
+            if (row == fullRow) _skin.Wrapped(gear[i].Description, left.X + 26, top + i * row + 16, 1, UiSkin.WoodDark, 46);
         }
 
         _skin.ParchmentPanel(right);
-        DrawHeading(MenuIcon.Dorm, $"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | Desk T{state.Dorm.StudyDeskTier} | Bag T{state.Dorm.PunchingBagTier}", right.X, right.Y + 10);
+        _skin.Heading(MenuIcon.Dorm, $"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | Desk T{state.Dorm.StudyDeskTier} | Bag T{state.Dorm.PunchingBagTier}", right.X, right.Y + 10);
         var ry = right.Y + 38;
         var corkText = state.Dorm.CorkboardDisguised ? "Disguised (Band Poster)" : "EXPOSED (Case Clues)";
         var stashText = DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED CONTRABAND" : "Hidden / Clean";
@@ -407,11 +413,11 @@ public sealed class RpgHud
             ry += 17;
         }
         ry += 8;
-        DrawHeading(MenuIcon.ReportCard, "Report Card", right.X, ry);
+        _skin.Heading(MenuIcon.ReportCard, "Report Card", right.X, ry);
         ry += 24;
         _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | Last Grade: {state.SchoolLife.LastGrade} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
         ry += 26;
-        DrawHeading(MenuIcon.Incidents, $"Incident Log (Cover blows: {state.CoverBlownCount} | Pass-outs: {state.PassOutCount})", right.X, ry);
+        _skin.Heading(MenuIcon.Incidents, $"Incident Log (Cover blows: {state.CoverBlownCount} | Pass-outs: {state.PassOutCount})", right.X, ry);
         ry += 24;
         if (state.CaseBoard.IncidentLog.Count == 0)
         {
@@ -480,12 +486,6 @@ public sealed class RpgHud
         var body = HudLayout.MenuBody();
         _skin.Icon(MenuIcons.For(tab), HudLayout.MenuPageIcon());
         _skin.HudText(title, body.X + HudLayout.PageTitleIndent, body.Y, 2, UiSkin.Ink);
-    }
-
-    private void DrawHeading(MenuIcon icon, string text, int panelX, int y)
-    {
-        _skin.Icon(icon, HudLayout.HeadingIcon(panelX, y));
-        _skin.HudText(text, panelX + HudLayout.HeadingIndent, y, 1, UiSkin.WoodDark);
     }
 
     private static string ShortKey(string key) => key switch
