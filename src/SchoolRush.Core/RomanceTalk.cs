@@ -19,7 +19,6 @@ public static class RomanceTalk
 {
     /// <summary>Few enough that the answers stay clear of the people talking.</summary>
     public const int GiftsPerPage = 4;
-    private const string HeartColor = "#F5A3C7";
 
     public static void Open(GameState state, int playerId, NpcState npc) =>
         Ask(state, playerId, npc, RomanceCatalog.Greeting(npc.Id, RomanceSystem.BondWith(state, playerId, npc.Id)),
@@ -83,8 +82,8 @@ public static class RomanceTalk
         var points = RomanceCatalog.PointsFor(taste);
         var (text, color) = taste switch
         {
-            GiftTaste.Loved => ($"Loved it! +{points}", "#FF7FA8"),
-            GiftTaste.Liked => ($"Liked it! +{points}", HeartColor),
+            GiftTaste.Loved => ($"Loved it! +{points}", "#FFB0CC"),
+            GiftTaste.Liked => ($"Liked it! +{points}", "#FFD9A0"),
             GiftTaste.Neutral => ($"Thank you! +{points}", "#FFF6E4"),
             GiftTaste.Disliked => ("Oh dear...", "#C9B8A0"),
             _ => throw new ArgumentOutOfRangeException(nameof(taste), taste, null)

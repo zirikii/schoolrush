@@ -72,7 +72,7 @@ public static class StateDials
         ]),
         ("Partners and gifts",
         [
-            .. RomanceSystem.Candidates.Select(id => new StateDial($"Partner: {Name(id)}", s => RomanceSystem.IsPartner(s, s.LocalPlayerId, id) ? "Together" : "No", (s, by) => RomanceSystem.SetPartner(s, s.LocalPlayerId, id, by > 0))),
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"With: {Name(id)}", s => RomanceSystem.IsPartner(s, s.LocalPlayerId, id) ? "Together" : "No", (s, by) => RomanceSystem.SetPartner(s, s.LocalPlayerId, id, by > 0))),
             .. RomanceSystem.Candidates.Select(id => new StateDial($"Gifts: {Name(id)}", s => $"{RomanceSystem.GiftsThisWeek(s, s.LocalPlayerId, id)} of {RomanceSystem.GiftsPerWeek} this week", (s, by) => TurnGifts(s, id, by)))
         ])
     ];
