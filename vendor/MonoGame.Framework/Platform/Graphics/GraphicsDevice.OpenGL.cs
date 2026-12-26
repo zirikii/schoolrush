@@ -1215,7 +1215,13 @@ namespace Microsoft.Xna.Framework.Graphics
             {
                 // Setup the vertex declaration to point at the VB data.
                 vertexDeclaration.GraphicsDevice = this;
-                vertexDeclaration.Apply(_vertexShader, vbHandle.AddrOfPinnedObject(), ShaderProgramHash);
+                var vertexAddr = vbHandle.AddrOfPinnedObject();
+                if (GL.IsCoreProfile)
+                {
+                    StreamToBuffer(BufferTarget.ArrayBuffer, ref _streamVertices, vertexAddr, vertexDeclaration.VertexStride * (vertexOffset + vertexCount));
+                    vertexAddr = IntPtr.Zero;
+                }
+                vertexDeclaration.Apply(_vertexShader, vertexAddr, ShaderProgramHash);
 
                 //Draw
                 GL.DrawArrays(PrimitiveTypeGL(primitiveType),
@@ -1264,8 +1270,15 @@ namespace Microsoft.Xna.Framework.Graphics
             try
             {
                 var vertexAddr = (IntPtr)(vbHandle.AddrOfPinnedObject().ToInt64() + vertexDeclaration.VertexStride * vertexOffset);
+                var indexAddr = (IntPtr)(ibHandle.AddrOfPinnedObject().ToInt64() + (indexOffset * sizeof(short)));
+                if (GL.IsCoreProfile)
+                {
+                    StreamToBuffer(BufferTarget.ArrayBuffer, ref _streamVertices, vertexAddr, vertexDeclaration.VertexStride * numVertices);
+                    StreamToBuffer(BufferTarget.ElementArrayBuffer, ref _streamIndices, indexAddr, GetElementCountArray(primitiveType, primitiveCount) * sizeof(short));
+                    vertexAddr = indexAddr = IntPtr.Zero;
+                }
 
-                // Setup the vertex declaration to point at the VB data.
+                // Set up the vertex declaration to point at the VB data.
                 vertexDeclaration.GraphicsDevice = this;
                 vertexDeclaration.Apply(_vertexShader, vertexAddr, ShaderProgramHash);
 
@@ -1274,7 +1287,7 @@ namespace Microsoft.Xna.Framework.Graphics
                     PrimitiveTypeGL(primitiveType),
                     GetElementCountArray(primitiveType, primitiveCount),
                     DrawElementsType.UnsignedShort,
-                    (IntPtr)(ibHandle.AddrOfPinnedObject().ToInt64() + (indexOffset * sizeof(short))));
+                    indexAddr);
                 GraphicsExtensions.CheckGLError();
             }
             finally
@@ -1304,8 +1317,15 @@ namespace Microsoft.Xna.Framework.Graphics
             try
             {
                 var vertexAddr = (IntPtr)(vbHandle.AddrOfPinnedObject().ToInt64() + vertexDeclaration.VertexStride * vertexOffset);
+                var indexAddr = (IntPtr)(ibHandle.AddrOfPinnedObject().ToInt64() + (indexOffset * sizeof(int)));
+                if (GL.IsCoreProfile)
+                {
+                    StreamToBuffer(BufferTarget.ArrayBuffer, ref _streamVertices, vertexAddr, vertexDeclaration.VertexStride * numVertices);
+                    StreamToBuffer(BufferTarget.ElementArrayBuffer, ref _streamIndices, indexAddr, GetElementCountArray(primitiveType, primitiveCount) * sizeof(int));
+                    vertexAddr = indexAddr = IntPtr.Zero;
+                }
 
-                // Setup the vertex declaration to point at the VB data.
+                // Set up the vertex declaration to point at the VB data.
                 vertexDeclaration.GraphicsDevice = this;
                 vertexDeclaration.Apply(_vertexShader, vertexAddr, ShaderProgramHash);
 
@@ -1314,7 +1334,7 @@ namespace Microsoft.Xna.Framework.Graphics
                     PrimitiveTypeGL(primitiveType),
                     GetElementCountArray(primitiveType, primitiveCount),
                     DrawElementsType.UnsignedInt,
-                    (IntPtr)(ibHandle.AddrOfPinnedObject().ToInt64() + (indexOffset * sizeof(int))));
+                    indexAddr);
                 GraphicsExtensions.CheckGLError();
             }
             finally

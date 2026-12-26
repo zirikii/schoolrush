@@ -35,9 +35,10 @@ internal sealed class ShotProbe : Game
         _art = new ContentBank(GraphicsDevice);
         _players = new PlayerSprites(GraphicsDevice, _art);
         var skin = new UiSkin(_batch, _art, _players);
-        _zones = new ZoneRenderer(_batch, _art, _players);
-        _combat = new CombatRenderer(_batch, _art, skin);
-        _overlay = new MinigameOverlay(_batch, _art, skin, new CustomizerScreen(GraphicsDevice, _art, skin, _players), new GardenScreen(skin, _art));
+        var world = new WorldBatch(_batch);
+        _zones = new ZoneRenderer(world, _art, _players);
+        _combat = new CombatRenderer(world, _art, skin);
+        _overlay = new MinigameOverlay(world, _art, skin, new CustomizerScreen(GraphicsDevice, _art, skin, _players), new GardenScreen(skin, _art));
     }
 
     protected override void Update(GameTime gameTime)

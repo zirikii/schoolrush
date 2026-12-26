@@ -14,14 +14,14 @@ public sealed partial class ZoneRenderer
     private const int T = Constants.TileSize;
     private const int NightHour = 20;
 
-    private readonly SpriteBatch _batch;
+    private readonly WorldBatch _batch;
     private readonly ContentBank _art;
     private readonly PlayerSprites _players;
     private readonly GardenRenderer _garden;
     private readonly List<(string Text, int CenterX, int Y, Color Color)> _nameplates = [];
     private Texture2D? _glow;
 
-    public ZoneRenderer(SpriteBatch batch, ContentBank art, PlayerSprites players)
+    public ZoneRenderer(WorldBatch batch, ContentBank art, PlayerSprites players)
     {
         _batch = batch;
         _art = art;
@@ -42,11 +42,16 @@ public sealed partial class ZoneRenderer
         var ox = -(int)MathF.Round(camX);
         var oy = -(int)MathF.Round(camY);
 
+        BeginLight(state, zone);
         if (zone.Id == ZoneId.SchoolGate) _batch.Draw(_art.Act1Title ?? _art.Title, new Rectangle(ox, oy, zone.Width * T, zone.Height * T), Color.White);
         DrawTiles(zone, ox, oy, time);
+        DrawPuddles(zone, ox, oy);
+        HangOnWall(zone, 1, oy);
         DrawWallDecor(state, zone, ox, oy, state.Clock.Hour >= NightHour);
         if (zone.Id == ZoneId.ClassroomsHallway) DrawFairPosters(state, ox, oy);
+        _batch.Surface = Surface.Floor();
         if (zone.Id == ZoneId.SchoolGarden) _garden.DrawGround(state, ox, oy, time);
+        _batch.Surface = SelfLit;
         if (state.Scene == null) DrawPortals(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
@@ -60,6 +65,7 @@ public sealed partial class ZoneRenderer
             if (prop.Definition.Mount == PropMount.Floor) continue;
             foreach (var part in prop.View.Parts) DrawPropPart(state, prop, part, ox, oy, time, AlphaFor(prop, heldId, []));
         }
+        HangOnWall(zone, 5, oy);
         DrawHungRibbons();
         if (zone.Id == ZoneId.MusicRoom) DrawStagePool(state, ox, oy);
         foreach (var prop in props)
@@ -105,10 +111,12 @@ public sealed partial class ZoneRenderer
             draws.Add((WorldGeometry.ActorSortY(student.WorldY), draws.Count, () => DrawClassmate(student, ox, oy, time)));
         }
 
-        foreach (var passer in state.Passersby.Where(p => p.Zone == zone.Id))
+        for (var i = 0; i < state.Passersby.Count; i++)
         {
+            var (passer, key) = (state.Passersby[i], Passing + i);
+            if (passer.Zone != zone.Id) continue;
             draws.Add((WorldGeometry.ActorSortY(passer.WorldY), draws.Count, () =>
-                DrawActor(passer.SpriteRow, passer.Facing, passer.WalkPhase, passer.WorldX, passer.WorldY, ox, oy, "", hasQuest: false, isPlayer: false, combatPoseCol: null, time, sheet: _players.SheetOf(new CastLook(CastSheet.School, passer.SpriteRow)))));
+                DrawActor(key, passer.SpriteRow, passer.Facing, passer.WalkPhase, passer.WorldX, passer.WorldY, ox, oy, "", hasQuest: false, isPlayer: false, combatPoseCol: null, time, sheet: _players.SheetOf(new CastLook(CastSheet.School, passer.SpriteRow)))));
         }
 
         var inZoneCombat = state.Combat is { Active: true } activeC && activeC.Zone == zone.Id;
@@ -126,20 +134,22 @@ public sealed partial class ZoneRenderer
             var hasHeartEvent = RomanceEvents.IsWaiting(state, state.LocalPlayerId, npc.Id);
             var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look), hasHeartEvent)));
+                DrawActor(Npcs + (int)captured.Id, captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look), hasHeartEvent)));
         }
 
         var scene = state.Scene;
         var targets = SceneDirector.TalkTargets(state);
+        var onStage = 0;
         foreach (var actor in scene?.Actors ?? [])
         {
-            var captured = actor;
+            var (captured, key) = (actor, OnStage + onStage++);
             if (actor.Look.Sheet == CastSheet.Unseen) continue;
             var underfoot = actor.Look == SceneCast.LookOf(SetPiece.ChalkArrow) || actor.Look == SceneCast.LookOf(SetPiece.ChalkSnake) || actor.Look == SceneCast.LookOf(SetPiece.ChalkTally);
             draws.Add((underfoot ? float.MinValue : WorldGeometry.ActorSortY(actor.Y), draws.Count, () =>
             {
+                if (underfoot) _batch.Surface = Surface.Floor();
                 if (captured.Look.Sheet == CastSheet.SetPiece) DrawSetPiece((SetPiece)captured.Look.Row, captured.X, captured.Y, ox, oy);
-                else DrawActor(captured.Look.Row, captured.Facing, captured.WalkPhase, captured.X, captured.Y, ox, oy, captured.Npc == null ? captured.Name : ShortNpcName(captured.Name), targets.Contains(captured), isPlayer: false, combatPoseCol: null, time, captured.Seated, _players.SheetOf(captured.Look));
+                else DrawActor(key, captured.Look.Row, captured.Facing, captured.WalkPhase, captured.X, captured.Y, ox, oy, captured.Npc == null ? captured.Name : ShortNpcName(captured.Name), targets.Contains(captured), isPlayer: false, combatPoseCol: null, time, captured.Seated, _players.SheetOf(captured.Look));
             }));
         }
 
@@ -147,7 +157,7 @@ public sealed partial class ZoneRenderer
         {
             // Danny Okafor is row 4 on act1-characters.png
             draws.Add((WorldGeometry.ActorSortY(state.Sidekick.WorldY), draws.Count, () =>
-                DrawActor(4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", scene == null && IsDannyWaiting(state, zone.Id), isPlayer: false, combatPoseCol: null, time)));
+                DrawActor(Npcs + (int)NpcId.Danny, 4, state.Sidekick.Facing, state.Sidekick.WalkPhase, state.Sidekick.WorldX, state.Sidekick.WorldY, ox, oy, "Danny", scene == null && IsDannyWaiting(state, zone.Id), isPlayer: false, combatPoseCol: null, time)));
         }
 
         combatRenderer?.AddWorldActorDraws(state, zone.Id, ox, oy, time, draws);
@@ -187,7 +197,7 @@ public sealed partial class ZoneRenderer
             var hasBusyFeet = p.Performance is { InPlace: true } || zone.Id == ZoneId.SchoolGarden && RpgSimulation.FindNearbyInteractable(state, p.PlayerId)?.Plot != null;
             var name = hasBusyFeet ? "" : SceneCast.NameOf(state, captured);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, name, false, isPlayer: true, combatPose, time, sheet: sheet)));
+                DrawActor(Players + captured.PlayerId, captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, name, false, isPlayer: true, combatPose, time, sheet: sheet)));
             if (HoldsGuitar(captured)) draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawHeldGuitar(captured, ox, oy)));
         }
 
@@ -196,17 +206,27 @@ public sealed partial class ZoneRenderer
             var c = a.Y.CompareTo(b.Y);
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
-        foreach (var entry in draws) entry.Draw();
+        foreach (var entry in draws)
+        {
+            // Whatever is drawn stands on the line it is sorted by, unless it says something else.
+            _batch.Surface = Surface.Standing(oy + entry.Y * T);
+            _batch.Rest();
+            entry.Draw();
+        }
+        _batch.Rest();
+        _batch.Surface = Surface.OnTop;
         // Six people side by side have no room for their names, and in the dark nobody needs one.
         if (zone.Id != ZoneId.MusicRoom || state.Music.Recital == null) DrawNameplates();
 
         overlay?.DrawDormEditorPreview(state, zone, ox, oy, time, this);
         combatRenderer?.DrawWorldForegroundEffects(state, zone.Id, ox, oy, time);
+        _batch.Surface = Surface.OnTop;
 
         if (scene != null)
         {
             foreach (var target in targets.Where(t => t.Look.Sheet is CastSheet.Unseen or CastSheet.SetPiece))
                 DrawQuestMark(ox + (int)MathF.Round(target.X * T), oy + (int)MathF.Round(target.Y * T) - 26, time);
+            _batch.Surface = Surface.InAir;
             DrawSceneEffects(scene, ox, oy);
         }
         else if (prompt?.Plot is { } plot)
@@ -230,11 +250,14 @@ public sealed partial class ZoneRenderer
             }
         }
 
+        _batch.Surface = Surface.OnTop;
         DrawCallouts(state, zone.Id, ox, oy);
-        DrawTimeOfDayTint(state, zone, ox, oy);
+        if (!_batch.Recording) DrawTimeOfDayTint(state, zone, ox, oy);
         DrawLanterns(state, zone.Id, ox, oy, time, people);
-        if (zone.Id == ZoneId.MusicRoom) DrawMusicAir(state, ox, oy, time);
+        if (zone.Id == ZoneId.MusicRoom) DrawMusicAir(state, zone, ox, oy, time);
         DrawFairyLight(state, zone, ox, oy, time);
+        LightCeiling(zone, ox, oy);
+        DrawMotes(zone, ox, oy, time);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
@@ -257,6 +280,7 @@ public sealed partial class ZoneRenderer
             {
                 var dest = new Rectangle(ox + x * T, oy + y * T, T, T);
                 var kind = zone.TileAt(x, y);
+                _batch.Surface = SurfaceOf(zone, kind, x, y, oy);
                 if (IsWallTop(zone, kind, x, y)) DrawWallTop(zone, kind, x, y, dest);
                 else DrawTile(zone, kind, x, y, dest, time);
                 if (kind is ZoneTileKind.PaintedGround || WillowCreekWorld.IsWallTile(kind)) continue;
@@ -264,6 +288,7 @@ public sealed partial class ZoneRenderer
                 DrawLeaves(zone, x, y, dest);
                 // The foot of a wall keeps the light off the floor in front of it.
                 if (!WillowCreekWorld.IsWallTile(zone.TileAt(x, y - 1)) || zone.TileAt(x, y - 1) == ZoneTileKind.MirrorWall) continue;
+                _batch.Surface = Surface.Underfoot;
                 Fill(dest.X, dest.Y, T, 3, new Color(30, 18, 12) * 0.30f);
                 Fill(dest.X, dest.Y + 3, T, 4, new Color(30, 18, 12) * 0.14f);
             }
@@ -383,10 +408,13 @@ public sealed partial class ZoneRenderer
     {
         var face = Act1Fixtures.MirrorWall;
         var bottom = oy + (y + 1) * T;
+        var front = _batch.Surface;
+        _batch.Surface = Surface.Raised(face.Height);
         _batch.Draw(_art.Fixtures, new Rectangle(ox + x * T, bottom - face.Height - T, T, T), Act1Fixtures.MirrorTop, Color.White);
         if (zone.TileAt(x, y - 1) != ZoneTileKind.MirrorWall) Fill(ox + x * T, bottom - face.Height - T, T, 1, new Color(42, 24, 16));
         if (zone.TileAt(x - 1, y) != ZoneTileKind.MirrorWall) Fill(ox + x * T, bottom - face.Height - T, 1, T, new Color(42, 24, 16));
         if (zone.TileAt(x + 1, y) != ZoneTileKind.MirrorWall) Fill(ox + (x + 1) * T - 1, bottom - face.Height - T, 1, T, new Color(42, 24, 16));
+        _batch.Surface = front;
         if (zone.TileAt(x, y + 1) != ZoneTileKind.MirrorWall) _batch.Draw(_art.Fixtures, new Rectangle(ox + x * T, bottom - face.Height, T, face.Height), face, Color.White);
     }
 
@@ -590,7 +618,9 @@ public sealed partial class ZoneRenderer
                 DrawFixture(Act1Fixtures.Clock, ox + 16 * T, oy + 8);
                 DrawFixture(Act1Fixtures.Chalkboard, ox + 6 * T - Act1Fixtures.Chalkboard.Width / 2, oy + 6);
                 _batch.Draw(_art.Tiles, new Rectangle(ox + 10 * T + 14, oy + 12, T - 4, T - 4), new Rectangle(11 * T + 2, 2, T - 4, T - 4), Color.White);
+                _batch.Surface = Surface.Standing(oy + 4 * T);
                 DrawFixture(Act1Fixtures.StairsUp, ox + 22 * T, oy + 4 * T - Act1Fixtures.StairsUp.Height);
+                _batch.Surface = Surface.Floor();
                 DrawFixture(Act1Fixtures.InsideExit, ox + 15 * T, oy + 15 * T, night ? new Color(92, 104, 150) : null);
                 break;
             case ZoneId.Courtyard:
@@ -598,9 +628,11 @@ public sealed partial class ZoneRenderer
                 foreach (var wx in new[] { 8, 14, 18 }) DrawWindow(ox + wx * T, oy + 6, night);
                 DrawFixture(Act1Fixtures.DoubleDoor, ox + 12 * T - Act1Fixtures.DoubleDoor.Width / 2, oy + 2 * T - Act1Fixtures.DoubleDoor.Height);
                 // The path runs on through the fair arch, so the hedge behind it has a gate.
+                _batch.Surface = Surface.Floor();
                 for (var gx = 11; gx <= 12; gx++) BlitAct1Tile(15, 1, new Rectangle(ox + gx * T, oy + 15 * T, T, T));
                 break;
             case ZoneId.Rooftop:
+                _batch.Surface = Surface.Floor();
                 DrawFixture(Act1Fixtures.StairsDown, ox + T, oy + 10 * T);
                 break;
             case ZoneId.GangHangout:
@@ -656,7 +688,9 @@ public sealed partial class ZoneRenderer
         const int w = 2 * T - 4;
         const int h = 44;
         Fill(x + 2, y, w, h, new Color(103, 56, 30));
-        if (night)
+        var wall = _batch.Surface;
+        if (_batch.Recording) DrawPanes(new Rectangle(x + 6, y + 4, w - 8, h - 8), night);
+        else if (night)
         {
             Fill(x + 6, y + 4, w - 8, h - 8, new Color(34, 44, 88));
             Fill(x + 6, y + h - 14, w - 8, 10, new Color(58, 66, 116));
@@ -667,6 +701,7 @@ public sealed partial class ZoneRenderer
             Fill(x + 6, y + 4, w - 8, h - 8, new Color(252, 224, 152));
             Fill(x + 6, y + 4, w - 8, 12, new Color(184, 218, 242) * 0.72f);
         }
+        _batch.Surface = wall;
         // Wood mullions
         Fill(x + 2 + w / 2 - 2, y + 4, 4, h - 8, new Color(103, 56, 30));
         Fill(x + 6, y + h / 2 - 2, w - 8, 4, new Color(103, 56, 30));
@@ -734,7 +769,9 @@ public sealed partial class ZoneRenderer
             : prop.Kind == PropKind.GuitarStand && IsGuitarOut(state) ? MusicArt.Cells["guitar_stand_empty"]
             : GardenRenderer.SpriteFor(state, prop, part.Sprite);
 
-        if (prop.Kind == PropKind.DormLamp)
+        PlaceProp(prop, dest, ox, oy);
+        if (_batch.Recording) LightProp(prop, dest, oy, time, alpha);
+        else if (prop.Kind == PropKind.DormLamp)
         {
             var glow = 0.10f + 0.02f * MathF.Sin(time * 3f);
             Glow(dest.Center.X, dest.Y + 12, 84, 72, new Color(255, 206, 112, 0) * (glow * 2f * alpha));
@@ -749,6 +786,7 @@ public sealed partial class ZoneRenderer
         if (prop.Kind == PropKind.HonorPlaque) DrawNamesInBrass(state, dest);
         if (prop.Kind == PropKind.PavilionCoop) _garden.DrawWeathervane(dest, time, alpha);
 
+        _batch.Surface = Surface.OnTop;
         if (prop.Kind == PropKind.MicStand && Recitals.IsCalling(state)) DrawQuestMark(dest.Center.X, dest.Y - 8, time);
         if (_art.Act1Vfx == null) return;
         var sparkle = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
@@ -816,7 +854,9 @@ public sealed partial class ZoneRenderer
         _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, null)
     };
 
+    /// <param name="key">Who it is, the same from frame to frame, to tell how fast they go.</param>
     private void DrawActor(
+        int key,
         int row,
         Direction facing,
         float walkPhase,
@@ -836,6 +876,7 @@ public sealed partial class ZoneRenderer
         var rect = WorldGeometry.ActorRect(worldX, worldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
 
+        _batch.Follow(key, dest.X, dest.Y);
         Act1Fixtures.DrawActorShadow(_batch, _art, dest);
 
         var cast = _art.Act1Characters ?? _art.Characters;
@@ -881,6 +922,7 @@ public sealed partial class ZoneRenderer
 
         _batch.Draw(texture, dest, src, Color.White);
 
+        _batch.Surface = Surface.OnTop;
         if (hasQuest) DrawQuestMark(dest.Center.X, dest.Y - 8, time);
         else if (hasHeartEvent) DrawHeartMark(dest.Center.X, dest.Y - 8, time);
 
@@ -936,7 +978,7 @@ public sealed partial class ZoneRenderer
         var sheet = _players.Sheet(player.PlayerId);
         if (sheet.SeatedRow != null)
         {
-            DrawActor(player.SpriteRow, Direction.S, 0f, player.WorldX, player.WorldY, ox, oy, SceneCast.NameOf(state, player), hasQuest: false, isPlayer: true, combatPoseCol: null, time, seated: true, sheet);
+            DrawActor(Players + player.PlayerId, player.SpriteRow, Direction.S, 0f, player.WorldX, player.WorldY, ox, oy, SceneCast.NameOf(state, player), hasQuest: false, isPlayer: true, combatPoseCol: null, time, seated: true, sheet);
             return;
         }
         const int drop = WorldGeometry.StandingBodyHeight - WorldGeometry.SeatedBodyHeight;
@@ -999,6 +1041,7 @@ public sealed partial class ZoneRenderer
     {
         const int cell = 64;
         var strength = state.Clock.Hour >= NightHour ? 1f : state.Clock.Hour >= 17 ? 0.55f : 0.12f;
+        if (_batch.Recording) strength *= 0.45f;
         // The strings on the roof hang close together, and all that light at once would bleach whoever is under it.
         if (zone == ZoneId.Rooftop) strength *= 0.5f;
         if (state.Combat is { Active: true } fight && fight.Zone == zone) people = [.. people, .. fight.Enemies.Where(e => e.Hp > 0f).Select(e => (e.WorldX, e.WorldY))];
@@ -1006,6 +1049,7 @@ public sealed partial class ZoneRenderer
         foreach (var line in LanternStrings.For(zone, state))
         {
             const int links = 28;
+            _batch.Surface = Surface.InAir;
             for (var i = 0; i < links; i++)
             {
                 var (from, to) = (line.At(i / (float)links), line.At((i + 1f) / links));
@@ -1023,7 +1067,9 @@ public sealed partial class ZoneRenderer
                     var light = rose ? new Color(255, 104, 62, 0) : new Color(255, 146, 52, 0);
                     Glow(x, y + 12, 104, 104, light * (0.36f * strength * flicker));
                     Glow(x, y + 62, 150, 62, light * (0.20f * strength * flicker));
+                    _batch.AddLight(x, y + 62, 50f, 118f, (rose ? new Vector3(1.0f, 0.36f, 0.20f) : new Vector3(1.0f, 0.55f, 0.20f)) * (_sceneLight.Lamps * 1.5f * flicker));
                 }
+                _batch.Surface = Surface.Standing(y + 62, glow: line.Lit ? 0.35f + 0.35f * _sceneLight.Lamps : 0f) with { Casts = false };
                 var piece = !line.Lit ? SetPiece.LanternDark : rose ? SetPiece.LanternRose : SetPiece.LanternAmber;
                 _batch.Draw(_art.Act1Story, new Rectangle(x - cell / 2, y - 40, cell, cell), new Rectangle((int)piece * cell, SetPieceRow * WorldGeometry.ActorHeight, cell, cell), Color.White * LanternAlpha(at, people));
             }
@@ -1065,13 +1111,20 @@ public sealed partial class ZoneRenderer
                 var twinkle = 0.85f + 0.15f * MathF.Sin(time * 2.3f + i * 1.9f);
                 var (x, y) = along ? (art.X + (2 * i + 1) * art.W / (2 * bulbs), art.Y + 12) : (art.CenterX, art.Y + (2 * i + 1) * art.H / (2 * bulbs));
                 Glow(ox + x, oy + y, 44, 44, new Color(255, 170, 74, 0) * (0.42f * strength * twinkle));
+                _batch.AddLight(ox + x, oy + 2 * T + 6, 2 * T - y, 74f, new Vector3(1.0f, 0.62f, 0.28f) * (0.75f * strength * twinkle));
             }
             Glow(ox + art.CenterX, oy + art.Y + art.H / 2 + 14, along ? 150 : 96, along ? 96 : 150, new Color(255, 150, 60, 0) * (0.26f * strength));
         }
     }
 
-    private void Glow(int cx, int cy, int w, int h, Color light) =>
-        _batch.Draw(_glow ??= PaintGlow(_batch.GraphicsDevice), new Rectangle(cx - w / 2, cy - h / 2, w, h), light);
+    /// <summary>A soft halo. Where lamps really light things up it is only the glare around the bulb.</summary>
+    private void Glow(int cx, int cy, int w, int h, Color light)
+    {
+        var surface = _batch.Surface;
+        _batch.Surface = Surface.InAir;
+        _batch.Draw(_glow ??= PaintGlow(_batch.GraphicsDevice), new Rectangle(cx - w / 2, cy - h / 2, w, h), _batch.Recording ? light * 0.6f : light);
+        _batch.Surface = surface;
+    }
 
     /// <summary>A round light in steps, with the edges between them dithered like the rest of the art.</summary>
     private static Texture2D PaintGlow(GraphicsDevice device)
@@ -1139,7 +1192,9 @@ public sealed partial class ZoneRenderer
             }
             if (effect.Kind == SceneEffectKind.ChalkRing)
             {
+                _batch.Surface = Surface.Floor();
                 DrawChalkRing(effect, ox, oy);
+                _batch.Surface = Surface.InAir;
                 continue;
             }
             var flicker = (int)(effect.Age * 5f) & 1;

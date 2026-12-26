@@ -51,8 +51,7 @@ namespace Microsoft.Xna.Framework
             }
 
             Sdl.GL.SetAttribute(Sdl.GL.Attribute.DoubleBuffer, 1);
-            Sdl.GL.SetAttribute(Sdl.GL.Attribute.ContextMajorVersion, 2);
-            Sdl.GL.SetAttribute(Sdl.GL.Attribute.ContextMinorVersion, 1);
+            MonoGame.OpenGL.GraphicsContext.RequestVersion(MonoGame.OpenGL.GraphicsContext.WantsCoreProfile);
 
             if (presentationParameters.MultiSampleCount > 0)
             {

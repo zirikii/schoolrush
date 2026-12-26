@@ -37,6 +37,9 @@ public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDis
     private readonly Texture2D?[] _textures = new Texture2D?[DraftSlot + 1];
     private readonly uint[] _pixels = new uint[PlayerSpriteCompositor.SheetWidth * PlayerSpriteCompositor.SheetHeight];
 
+    /// <summary>Told about every sheet that has just been painted, with its pixels.</summary>
+    public Action<Texture2D, uint[]>? Painted { get; set; }
+
     /// <summary>Sets what a slot wears. Slots 0 and 1 are the two players.</summary>
     public void Wear(int slot, PlayerAppearance look) => _worn[slot] = look;
 
@@ -50,6 +53,7 @@ public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDis
         {
             PlayerSpriteCompositor.ComposeSheet(art.PlayerLayers, look, _pixels);
             texture.SetData(_pixels);
+            Painted?.Invoke(texture, _pixels);
             _painted[slot] = look;
         }
         return new PlayerSheet(texture, 0, 1);

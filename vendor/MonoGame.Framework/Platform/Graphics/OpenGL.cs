@@ -1435,6 +1435,7 @@ namespace MonoGame.OpenGL
                 InvalidateFramebuffer = LoadFunction<InvalidateFramebufferDelegate> ("glDiscardFramebufferEXT");
             }
 
+            LoadCoreProfile();
             LoadExtensions ();
         }
 
@@ -1466,10 +1467,17 @@ namespace MonoGame.OpenGL
 
             if (Extensions.Count == 0)
             {
-                string extstring = GL.GetString(StringName.Extensions);
-                var error = GL.GetError();
-                if (!string.IsNullOrEmpty(extstring) && error == ErrorCode.NoError)
-                    Extensions.AddRange(extstring.Split(' '));
+                if (IsCoreProfile)
+                {
+                    AddCoreExtensions();
+                }
+                else
+                {
+                    string extstring = GL.GetString(StringName.Extensions);
+                    var error = GL.GetError();
+                    if (!string.IsNullOrEmpty(extstring) && error == ErrorCode.NoError)
+                        Extensions.AddRange(extstring.Split(' '));
+                }
             }
             LogExtensions();
             // now load Extensions :)

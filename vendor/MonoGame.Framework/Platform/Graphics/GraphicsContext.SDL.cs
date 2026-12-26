@@ -35,17 +35,35 @@ namespace MonoGame.OpenGL
 			get { return true; }
 		}
 
+        /// <summary>
+        /// School Rush: ask for OpenGL 3.2 core first. Set SCHOOLRUSH_GL=2.1 to go straight to the old context, for a driver
+        /// that says yes to 3.2 and then draws nothing.
+        /// </summary>
+        internal static bool WantsCoreProfile = Environment.GetEnvironmentVariable("SCHOOLRUSH_GL") != "2.1";
+
+        internal static void RequestVersion(bool core)
+        {
+            const int forwardCompatible = 2, coreProfile = 1;
+            Sdl.GL.SetAttribute(Sdl.GL.Attribute.ContextMajorVersion, core ? 3 : 2);
+            Sdl.GL.SetAttribute(Sdl.GL.Attribute.ContextMinorVersion, core ? 2 : 1);
+            // macOS has 3.2 only as a forward compatible core profile.
+            Sdl.GL.SetAttribute(Sdl.GL.Attribute.ContextFlags, core ? forwardCompatible : 0);
+            Sdl.GL.SetAttribute(Sdl.GL.Attribute.ContextProfileMAsl, core ? coreProfile : 0);
+        }
+
         public GraphicsContext(IWindowInfo info)
         {
             if (_disposed)
                 return;
             
             SetWindowHandle(info);
-#if DEBUG
-            // create debug context, so we get better error messages (glDebugMessageCallback)
-            Sdl.GL.SetAttribute(Sdl.GL.Attribute.ContextFlags, 1); // 1 = SDL_GL_CONTEXT_DEBUG_FLAG
-#endif
             _context = Sdl.GL.CreateContext(_winHandle);
+            if (_context == IntPtr.Zero && WantsCoreProfile)
+            {
+                WantsCoreProfile = false;
+                RequestVersion(core: false);
+                _context = Sdl.GL.CreateContext(_winHandle);
+            }
 
             // GL entry points must be loaded after the GL context creation, otherwise some Windows drivers will return only GL 1.3 compatible functions
             try

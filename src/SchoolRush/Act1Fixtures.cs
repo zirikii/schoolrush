@@ -35,17 +35,20 @@ public static class Act1Fixtures
     /// The soft shadow where something meets the ground. It reaches a little past the base on every side, because a
     /// shadow the sprite covers grounds nothing. The ends keep their round shape however wide the base is.
     /// </summary>
-    public static void DrawShadow(SpriteBatch batch, ContentBank art, Rectangle dest, float strength = 1f)
+    public static void DrawShadow(WorldBatch batch, ContentBank art, Rectangle dest, float strength = 1f)
     {
         const int end = 24;
         var cap = Math.Min(dest.Width / 2, dest.Height);
         var color = Color.White * strength;
+        var surface = batch.Surface;
+        batch.Surface = Surface.Underfoot;
         batch.Draw(art.Fixtures, new Rectangle(dest.X, dest.Y, cap, dest.Height), new Rectangle(Shadow.X, Shadow.Y, end, Shadow.Height), color);
         batch.Draw(art.Fixtures, new Rectangle(dest.X + cap, dest.Y, dest.Width - cap * 2, dest.Height), new Rectangle(Shadow.X + end, Shadow.Y, Shadow.Width - end * 2, Shadow.Height), color);
         batch.Draw(art.Fixtures, new Rectangle(dest.Right - cap, dest.Y, cap, dest.Height), new Rectangle(Shadow.Right - end, Shadow.Y, end, Shadow.Height), color);
+        batch.Surface = surface;
     }
 
     /// <summary>The shadow under somebody's feet, for a cell from <see cref="WorldGeometry.ActorRect"/>.</summary>
-    public static void DrawActorShadow(SpriteBatch batch, ContentBank art, Rectangle cell) =>
+    public static void DrawActorShadow(WorldBatch batch, ContentBank art, Rectangle cell) =>
         DrawShadow(batch, art, new Rectangle(cell.Center.X - 13, cell.Bottom - 8, 26, 11));
 }

@@ -37,7 +37,7 @@ public sealed class PlaytestMenu
     private static readonly UiRect Body = new(64, 96, 1472, 780);
     private static readonly UiRect Content = Body with { X = Body.X + 208, W = Body.W - 208 };
     private static readonly string[] Answers = ["First", "Second", "Third"];
-    private static readonly (string Label, int Minute)[] Times = [("Morning 07:00", 7 * 60), ("Noon 12:00", 12 * 60), ("Evening 20:00", 20 * 60), ("After curfew 22:30", 22 * 60 + 30)];
+    private static readonly (string Label, int Minute)[] Times = [("Morning 07:00", 7 * 60), ("Noon 12:00", 12 * 60), ("Sunset 17:30", 17 * 60 + 30), ("Evening 20:00", 20 * 60), ("Curfew 22:30", 22 * 60 + 30)];
 
     private readonly Action<Act1Sequence, Act1Stop> _jump;
     private readonly Action<PlaytestCommand> _run;
@@ -170,7 +170,7 @@ public sealed class PlaytestMenu
         for (var i = 0; i < Times.Length; i++)
         {
             var (label, minute) = Times[i];
-            page.Control($"time:{minute / 60:00}", new(Body.X + 184 + i * 194, row + 15, 184, 36), label, false, state == null ? null : () => StateDials.SetTime(state, minute));
+            page.Control($"time:{minute / 60:00}", new(Body.X + 170 + i * 160, row + 15, 152, 36), label, false, state == null ? null : () => StateDials.SetTime(state, minute));
         }
     }
 

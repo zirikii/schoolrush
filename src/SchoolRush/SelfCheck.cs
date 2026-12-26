@@ -9,11 +9,11 @@ namespace SchoolRush;
 
 /// <summary>
 /// Runs the parts of the game that depend on the operating system, in the real window, and reports what works:
-/// drawing, window modes, the mouse, sound, the save folder and a LAN room on this computer. Started with
+/// drawing, the lighting, window modes, the mouse, sound, the save folder and a LAN room on this computer. Started with
 /// <c>--self-check &lt;folder&gt;</c>, which leaves screenshots and <c>self-check.json</c> there. The process
 /// exits with 1 if anything failed. It never touches the player's settings or saves.
 /// </summary>
-public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow display, AudioBank audio, GameSettings settings)
+public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow display, AudioBank audio, GameSettings settings, Func<string, IEnumerable<SelfCheck.Check>> checkLighting)
 {
     /// <summary>Long enough for a window to finish animating between modes.</summary>
     private const float Settle = 2.5f;
@@ -23,7 +23,7 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
     /// <summary>The title screen has over 450 colours at any size. A blank or broken picture has a handful.</summary>
     private const int EnoughColours = 250;
 
-    private enum Step { Windowed, FullScreen, WindowedAgain, Resized, Lan, Done }
+    private enum Step { Windowed, FullScreen, WindowedAgain, Resized, Lighting, Lan, Done }
 
     private readonly List<Check> _checks = [];
     private readonly HashSet<Step> _shot = [];
@@ -69,6 +69,10 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
             case Step.Resized:
                 if (_held < Settle || _shotDue) break;
                 Add("Change window size", Size == _chosenSize, _chosenSize == _startSize ? $"{Describe()}, the only size that fits this screen" : Describe());
+                Next(() => { });
+                break;
+            case Step.Lighting:
+                foreach (var check in checkLighting(folder)) Add(check.Name, check.Ok, check.Detail);
                 Next(StartLan);
                 break;
             case Step.Lan:
@@ -83,7 +87,7 @@ public sealed class SelfCheck(string folder, GameWindow window, DisplayWindow di
             default:
                 throw new ArgumentOutOfRangeException(nameof(_step), _step, null);
         }
-        if (_held >= Settle * 0.8f && _step < Step.Lan && _shot.Add(_step)) _shotDue = true;
+        if (_held >= Settle * 0.8f && _step < Step.Lighting && _shot.Add(_step)) _shotDue = true;
         return false;
     }
 

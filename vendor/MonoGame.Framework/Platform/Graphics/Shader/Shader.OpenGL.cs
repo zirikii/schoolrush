@@ -29,38 +29,22 @@ namespace Microsoft.Xna.Framework.Graphics
             uint fragmentOutputMask = 0;
 
             // GraphicsDevice supports up to 8 simultaneous render targets.
-            // gl_FragColor and gl_FragData[0] both map to fragment output 0.
-            if (glslCode.Contains("gl_FragColor", StringComparison.Ordinal) ||
-                glslCode.Contains("gl_FragData[0]", StringComparison.Ordinal))
+            // gl_FragColor and gl_FragData[0] both map to fragment output 0. In GLSL 1.50 the outputs are mg_FragData.
+            if (glslCode.Contains("gl_FragColor", StringComparison.Ordinal))
                 fragmentOutputMask |= 1u;
 
-            if (glslCode.Contains("gl_FragData[1]", StringComparison.Ordinal))
-                fragmentOutputMask |= 1u << 1;
-
-            if (glslCode.Contains("gl_FragData[2]", StringComparison.Ordinal))
-                fragmentOutputMask |= 1u << 2;
-
-            if (glslCode.Contains("gl_FragData[3]", StringComparison.Ordinal))
-                fragmentOutputMask |= 1u << 3;
-
-            if (glslCode.Contains("gl_FragData[4]", StringComparison.Ordinal))
-                fragmentOutputMask |= 1u << 4;
-
-            if (glslCode.Contains("gl_FragData[5]", StringComparison.Ordinal))
-                fragmentOutputMask |= 1u << 5;
-
-            if (glslCode.Contains("gl_FragData[6]", StringComparison.Ordinal))
-                fragmentOutputMask |= 1u << 6;
-
-            if (glslCode.Contains("gl_FragData[7]", StringComparison.Ordinal))
-                fragmentOutputMask |= 1u << 7;
+            for (var i = 0; i < 8; i++)
+            {
+                if (glslCode.Contains($"gl_FragData[{i}]", StringComparison.Ordinal) || glslCode.Contains($"mg_FragData[{i}]", StringComparison.Ordinal))
+                    fragmentOutputMask |= 1u << i;
+            }
 
             return fragmentOutputMask;
         }
 
         private void PlatformConstruct(ShaderStage stage, byte[] shaderBytecode)
         {
-            _glslCode = System.Text.Encoding.ASCII.GetString(shaderBytecode);
+            _glslCode = GL.ModernizeShader(System.Text.Encoding.ASCII.GetString(shaderBytecode), stage == ShaderStage.Vertex);
             
             FragmentOutputMask = stage == ShaderStage.Pixel
                                  ? GetFragmentOutputMask(_glslCode)

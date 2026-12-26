@@ -1,0 +1,64 @@
+# Walks through the campus as the light changes: golden hour, night, a morning in the garden, the hallway, the Music Room and the dorm.
+# Record it with: tools/record-playtest.sh tools/playtests/lighting.txt lighting.mp4 --jump 1.2.1
+# Record it again with --graphics classic at the end to compare.
+
+press F9
+click tab:Stats
+click time:17
+click tab:Cozy
+click go:Courtyard
+say Golden hour in the courtyard. The sun is low, so everyone throws a long shadow.
+wait 2
+walk 10 8.5
+walk 17 8.5
+walk 13 7.5
+wait 1
+press F9
+click tab:Stats
+click time:20
+press F9
+say The same place at night, with the school lit from inside and fireflies over the grass.
+wait 1
+walk 9 5
+walk 17 4
+wait 1.5
+press F9
+click tab:Stats
+click time:07
+click tab:Cozy
+click garden:stages
+wait 0.3
+say Morning in the School Garden. The greenhouse glass and the puddles mirror the sky.
+wait 1.5
+walk 15 8
+walk 11 7.6
+wait 1.5
+press F9
+click tab:Cozy
+click go:ClassroomsHallway
+wait 0.5
+say Sun through the hallway windows, dust in the beams, and a waxed floor.
+wait 1
+walk 14 6
+walk 19 9
+wait 1.5
+press F9
+click tab:Music
+click room:3
+wait 0.5
+say The Music Room, with its stage lamps and polished boards.
+wait 1
+walk 12 7
+wait 2
+press F9
+click tab:Stats
+click time:20
+click tab:Cozy
+click more:Dorm desk
+click go:DormRoom
+wait 0.5
+say Dorm 204 in the evening.
+wait 1
+walk 7.5 7
+wait 3
+say

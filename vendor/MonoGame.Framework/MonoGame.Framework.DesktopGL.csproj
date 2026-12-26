@@ -70,6 +70,7 @@
     <Compile Include="Platform\Input\MessageBox.SDL.cs" />
     <Compile Include="Platform\Graphics\GraphicsContext.SDL.cs" />
     <Compile Include="Platform\Graphics\OpenGL.SDL.cs" />
+    <Compile Include="Platform\Graphics\OpenGL.CoreProfile.cs" />
     <Compile Include="Platform\Graphics\WindowInfo.SDL.cs" />
     <Compile Include="Platform\Graphics\GraphicsAdapter.Legacy.cs" />
     <Compile Include="Platform\GamePlatform.Desktop.cs" />
