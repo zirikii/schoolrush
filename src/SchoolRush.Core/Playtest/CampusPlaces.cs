@@ -14,6 +14,7 @@ public static class CampusPlaces
     {
         if (!CanGo(state)) throw new InvalidOperationException("A scene or a fight is going on.");
         var zone = WillowCreekWorld.GetZone(to);
+        MusicSystem.StopEverything(state);
         var player = state.LocalPlayer;
         SchoolLifeSystems.CloseSession(state, player.PlayerId);
         state.ActiveDialogueByPlayer.Remove(player.PlayerId);

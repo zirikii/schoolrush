@@ -6,7 +6,7 @@ namespace SchoolRush;
 
 /// <summary>
 /// Films what the game draws by handing every picture to ffmpeg. Nothing has to capture the screen, so it works the same on
-/// Windows, Ubuntu and macOS, and with no screen at all. The film has no sound.
+/// Windows, Ubuntu and macOS, and with no screen or speakers at all.
 /// </summary>
 public sealed class FrameRecorder : IDisposable
 {
@@ -19,6 +19,9 @@ public sealed class FrameRecorder : IDisposable
     private Process? _ffmpeg;
     private byte[] _pixels = [];
     private float _due;
+
+    /// <summary>What the film sounds like.</summary>
+    public SoundMixer Sound { get; } = new(Path.Combine(ContentBank.ContentRoot, "audio"));
 
     public FrameRecorder(string path)
     {
@@ -65,9 +68,21 @@ public sealed class FrameRecorder : IDisposable
             // It has already gone, and its exit code below says so.
         }
         _ffmpeg.WaitForExit();
-        Console.WriteLine(_ffmpeg.ExitCode == 0 ? $"Recorded {_path}" : $"ffmpeg could not finish {_path}.");
+        Console.WriteLine(_ffmpeg.ExitCode == 0 && AddSound() ? $"Recorded {_path}" : $"ffmpeg could not finish {_path}.");
         _ffmpeg.Dispose();
         _ffmpeg = null;
+    }
+
+    private bool AddSound()
+    {
+        var (sound, whole) = (Path.ChangeExtension(_path, ".sound.wav"), Path.ChangeExtension(_path, ".whole" + Path.GetExtension(_path)));
+        Sound.Save(sound);
+        using var mux = Process.Start(new ProcessStartInfo("ffmpeg", ["-loglevel", "error", "-y", "-i", _path, "-i", sound, "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", whole]) { UseShellExecute = false })!;
+        mux.WaitForExit();
+        File.Delete(sound);
+        if (mux.ExitCode != 0) return false;
+        File.Move(whole, _path, overwrite: true);
+        return true;
     }
 
     private Process Start(int width, int height)

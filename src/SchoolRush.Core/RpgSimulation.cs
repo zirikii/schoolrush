@@ -114,7 +114,8 @@ public static class RpgSimulation
         var prevHour = state.Clock.Hour;
         var soloTalking = state.Mode == MultiplayerMode.Solo && HasActiveDialogue(state, 0);
         var inCombat = state.Combat is { Active: true };
-        if (!soloTalking && !inCombat)
+        // A recital holds the evening still, so nobody has to leave in the middle.
+        if (!soloTalking && !inCombat && state.Music.Recital == null)
         {
             state.Clock.Advance(dt, minutesPerSecond);
         }
@@ -133,7 +134,11 @@ public static class RpgSimulation
             return;
         }
 
-        if (state.Clock.Hour != prevHour) NpcWalks.SetOff(state, prevHour);
+        if (state.Clock.Hour != prevHour)
+        {
+            NpcWalks.SetOff(state, prevHour);
+            Recitals.AnnounceNight(state);
+        }
         if (state.Combat is not { Active: true })
         {
             NpcWalks.Step(state, dt);
@@ -154,6 +159,7 @@ public static class RpgSimulation
             StepPlayer(state, player, input, dt, events);
         }
 
+        Recitals.Step(state, dt, events);
         StepSidekick(state, dt);
         CurfewStealth.Step(state, dt, events);
         SchoolLifeSystems.StepActiveSessions(state, dt);
@@ -207,28 +213,43 @@ public static class RpgSimulation
             (state.ToastMessage, state.ToastTimer) = ("Danny isn't here. You know why.", 3.5f);
             return;
         }
-        state.Sidekick.Following = !state.Sidekick.Following;
-        var danny = state.Npcs.First(n => n.Id == state.Sidekick.NpcId);
-        if (state.Sidekick.Following)
+        if (Recitals.IsInAudience(state, NpcId.Danny)) return;
+        if (!state.Sidekick.Following)
         {
-            var p = state.GetPlayer(0);
-            var zone = WillowCreekWorld.GetZone(p.Zone);
-            if (danny.Zone != p.Zone) WarpSidekickNearPlayer(state, p);
-            else
-            {
-                (state.Sidekick.Zone, state.Sidekick.Facing) = (p.Zone, danny.Facing);
-                (state.Sidekick.WorldX, state.Sidekick.WorldY) = ZoneCollision.NearestFree(zone, danny.WorldX, danny.WorldY, ZoneCollision.GetColliders(zone, state));
-            }
+            CallDanny(state);
             state.ToastMessage = "Danny Okafor is following you (+15% Investigation XP).";
         }
         else
         {
-            (danny.Zone, danny.WorldX, danny.WorldY, danny.Facing, danny.Seated) =
-                (state.Sidekick.Zone, state.Sidekick.WorldX, state.Sidekick.WorldY, state.Sidekick.Facing, false);
-            NpcWalks.Leave(state, danny);
+            LetDannyGo(state);
             state.ToastMessage = "Danny Okafor is heading back to his usual campus spot.";
         }
         state.ToastTimer = 3.5f;
+    }
+
+    /// <summary>He comes along, from where he stands if he is in sight.</summary>
+    internal static void CallDanny(GameState state)
+    {
+        state.Sidekick.Following = true;
+        var danny = state.Npcs.First(n => n.Id == state.Sidekick.NpcId);
+        var p = state.GetPlayer(0);
+        var zone = WillowCreekWorld.GetZone(p.Zone);
+        if (danny.Zone != p.Zone) WarpSidekickNearPlayer(state, p);
+        else
+        {
+            (state.Sidekick.Zone, state.Sidekick.Facing) = (p.Zone, danny.Facing);
+            (state.Sidekick.WorldX, state.Sidekick.WorldY) = ZoneCollision.NearestFree(zone, danny.WorldX, danny.WorldY, ZoneCollision.GetColliders(zone, state));
+        }
+    }
+
+    /// <summary>He goes back to his own day, on foot.</summary>
+    internal static void LetDannyGo(GameState state)
+    {
+        state.Sidekick.Following = false;
+        var danny = state.Npcs.First(n => n.Id == state.Sidekick.NpcId);
+        (danny.Zone, danny.WorldX, danny.WorldY, danny.Facing, danny.Seated) =
+            (state.Sidekick.Zone, state.Sidekick.WorldX, state.Sidekick.WorldY, state.Sidekick.Facing, false);
+        NpcWalks.Leave(danny);
     }
 
     public static void Sleep(GameState state, int playerId, List<SimSoundEvent> events)
@@ -328,7 +349,7 @@ public static class RpgSimulation
 
         foreach (var npc in state.Npcs)
         {
-            if (npc.Zone != player.Zone) continue;
+            if (npc.Zone != player.Zone || Recitals.IsInAudience(state, npc.Id)) continue;
             if (npc.Id == state.Sidekick.NpcId && state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following)
                 continue;
             if (PromptScore(player, npc.WorldX, npc.WorldY, isPerson: true) is { } score && score < bestScore &&
@@ -426,6 +447,7 @@ public static class RpgSimulation
             else
             {
                 state.ActiveDialogueByPlayer[playerId] = null;
+                if (active.Then == ActivityKind.SongPicker) SchoolLifeSystems.OpenSongPicker(state, playerId);
             }
             return;
         }
@@ -479,6 +501,11 @@ public static class RpgSimulation
 
     private static void StepPlayer(GameState state, PlayerState player, RpgInputState input, float dt, List<SimSoundEvent> events)
     {
+        if (player.Performance != null)
+        {
+            Performers.Step(state, player, dt);
+            return;
+        }
         var busy = SchoolLifeSystems.HasActiveSession(state, player.PlayerId);
         // In a talk the number keys pick an answer.
         if (!busy && !HasActiveDialogue(state, player.PlayerId) && player.Zone == ZoneId.SchoolGarden && input.HotbarSelect >= 0 && input.HotbarSelect < GardenSystem.Crops.Count)
@@ -807,6 +834,19 @@ public static class RpgSimulation
                 }
                 SkillSystem.AwardXp(state, SkillId.Charm, 12, events);
                 AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+12 Charm", "#F5A3C7");
+                if (player.Zone == ZoneId.MusicRoom && MusicSystem.IsFree(state))
+                {
+                    pages.Add(Recitals.WhyNot(state) == null
+                        ? "We're READY. I can hear it. Pick a song, and I'll go and knock on every door in this school. Twice."
+                        : state.Music.Readiness >= MusicSystem.ReadyForRecital
+                            ? "We're ready for a recital. We just need the school to stop being busy. Fridays and Saturdays are best, after five."
+                            : "One song a day. That's all I ask. It doesn't have to be good. It has to be again tomorrow.");
+                    var (nadia, organiser, face) = SceneCast.KnownAs(state, npc);
+                    OpenDialogue(state, player.PlayerId, SceneCast.KeyOf(state, id), new(nadia, organiser, face), pages);
+                    GetDialogue(state, player.PlayerId)!.Then = ActivityKind.SongPicker;
+                    events.Add(SimSoundEvent.Interact);
+                    return;
+                }
                 pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
                     ? "Nine booths, four hundred visitors and one arrest. I've started the list for next year. It's going to need more string."
                     : StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale)

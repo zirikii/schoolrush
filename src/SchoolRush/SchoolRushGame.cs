@@ -104,7 +104,7 @@ public sealed partial class SchoolRushGame : Game
     {
         _batch = new SpriteBatch(GraphicsDevice);
         _art = new ContentBank(GraphicsDevice);
-        _audio = new AudioBank(_options.Mute || _settings.Muted);
+        _audio = new AudioBank(_options.Mute || _settings.Muted, _recorder?.Sound);
         _audio.SetVolume(_settings.Volume);
         _players = new PlayerSprites(GraphicsDevice, _art);
         _skin = new UiSkin(_batch, _art, _players);
@@ -176,7 +176,7 @@ public sealed partial class SchoolRushGame : Game
         {
             UpdatePlay(dt, keys, mouse, pad);
         }
-        _audio.Update((float)gameTime.ElapsedGameTime.TotalSeconds, _screen == Screen.Play ? _state : null);
+        _audio.Update(_recorder != null ? dt : (float)gameTime.ElapsedGameTime.TotalSeconds, _screen == Screen.Play ? _state : null);
 
         _prevKeys = keys;
         _prevMouse = mouse;
@@ -366,7 +366,8 @@ public sealed partial class SchoolRushGame : Game
             return;
         }
 
-        if (!inScene && !CombatSystem.IsInActiveCombat(state, state.LocalPlayerId) && !RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) &&
+        var performing = state.LocalPlayer.Performance != null;
+        if (!inScene && !performing && !CombatSystem.IsInActiveCombat(state, state.LocalPlayerId) && !RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) &&
             (Pressed(keys, Keys.F) || (state.LocalPlayer.Zone == ZoneId.SchoolGarden && Clicked(mouse) && GardenLayout.BasketPill.Contains(mouse.X, mouse.Y))))
         {
             _overlay.Request(state, state.LocalPlayerId, new NetMessage { Type = NetMessage.GardenType, Garden = new GardenRequest { Action = GardenAction.OpenBasket } }, events);
@@ -374,7 +375,7 @@ public sealed partial class SchoolRushGame : Game
             return;
         }
 
-        if (!inScene && InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Rotate))
+        if (!inScene && !performing && InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Rotate))
         {
             RpgSimulation.ToggleSidekickFollow(state);
             _audio.Play(SfxClip.UiClick);
@@ -391,7 +392,11 @@ public sealed partial class SchoolRushGame : Game
             return;
         }
 
-        var localInput = _conversation.Gate(state, ReadPlayInput(state, keys, mouse, pad));
+        void Ask(MusicRequest music) => _overlay.Request(state, state.LocalPlayerId, new NetMessage { Type = NetMessage.MusicType, Music = music }, events);
+        IReadOnlyCollection<int> lanes = [];
+        if (performing) lanes = AutoPlaying ? PlayByItself(_overlay.Music.Play.Session) : _overlay.Music.ReadRhythm(state, keys, _prevKeys, Clicked(mouse), mouse.Position, Ask);
+        // Whoever is playing has their hands full, and the keys for walking are the keys of the song.
+        var localInput = performing ? new RpgInputState() : _conversation.Gate(state, ReadPlayInput(state, keys, mouse, pad));
 
         if (state.Mode == MultiplayerMode.Solo)
         {
@@ -418,6 +423,9 @@ public sealed partial class SchoolRushGame : Game
             DrainGuestMessages(state);
         }
 
+        _overlay.Music.Play.Update(state, dt * _assists.Speed, lanes);
+        foreach (var request in _overlay.Music.Play.Requests) Ask(request);
+        _audio.PlayNotes(_overlay.Music.Play.Sounds);
         _audio.PlayEvents(events);
         _conversation.Update(state, dt * _assists.Speed);
         _audio.Talk(_conversation);
@@ -434,6 +442,9 @@ public sealed partial class SchoolRushGame : Game
             SmoothCameraToLocalPlayer(dt);
         }
     }
+
+    /// <summary>Auto-play knows every song by heart.</summary>
+    private static int[] PlayByItself(RhythmSession? song) => song != null && RhythmBot.LaneToPress(song, 1f) is >= 0 and var lane ? [lane] : [];
 
     private void UpdateMenu(GameState state, KeyboardState keys, MouseState mouse)
     {
@@ -619,7 +630,9 @@ public sealed partial class SchoolRushGame : Game
         }
 
         var mouse = ReadMouse();
-        _hud.DrawWorldChrome(state, _settings, _conversation, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
+        // A song on the stage gets the whole picture, with nothing on it but the notes and what people say.
+        if (MusicSystem.IsMusicMade(state) && state.LocalPlayer.Performance != null || state.Music.Recital != null && state.LocalPlayer.Zone == ZoneId.MusicRoom) _hud.DrawAside(state, _conversation);
+        else _hud.DrawWorldChrome(state, _settings, _conversation, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
         if (hasOverlay)
         {
             _overlay.DrawOverlay(state, mouse.X, mouse.Y, _time);
@@ -680,6 +693,7 @@ public sealed partial class SchoolRushGame : Game
         _sceneOn = state.Scene?.Id;
         _screen = Screen.Play;
         _conversation.Reset();
+        _overlay.Music.Play.Reset();
         SnapCameraToLocalPlayer();
         _audio.BeginCampaign(state, isNew);
     }
