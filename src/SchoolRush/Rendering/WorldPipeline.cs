@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -18,6 +19,9 @@ public sealed class WorldPipeline : IDisposable
     private const int BloomLevels = 5;
     /// <summary>Quads one 16-bit index buffer can reach.</summary>
     private const int BlockQuads = 16384;
+    /// <summary>Milliseconds the lighting may take. A frame has 16.7, and the rest of the game needs some of them.</summary>
+    private const double FastEnough = 13, Hopeless = 150;
+    private const int SpeedTries = 8;
     /// <summary>Higher than anything, which is how a room that no window lights starts out.</summary>
     private static readonly Vector4 Roofed = new(999f, 0f, 0f, 1f);
 
@@ -57,7 +61,8 @@ public sealed class WorldPipeline : IDisposable
     /// <summary>
     /// Sets everything up, or explains why this computer can't. A driver without OpenGL 3.2 gets the simple renderer.
     /// </summary>
-    public static WorldPipeline? TryCreate(GraphicsDevice device, MaterialBank materials, out string? problem)
+    /// <param name="mustBeFast">Whether to turn it down when it would keep the game from reaching 60 frames a second.</param>
+    public static WorldPipeline? TryCreate(GraphicsDevice device, MaterialBank materials, bool mustBeFast, out string? problem)
     {
         problem = null;
         if (!device.IsCoreProfile)
@@ -69,8 +74,11 @@ public sealed class WorldPipeline : IDisposable
         try
         {
             pipeline = new WorldPipeline(device, materials);
-            pipeline.TryEveryPass();
-            return pipeline;
+            var took = pipeline.TryEveryPass(mustBeFast ? SpeedTries : 0);
+            if (!mustBeFast || took <= FastEnough) return pipeline;
+            problem = $"the lighting takes {took:0} ms a frame here, which is too slow to play with; --graphics full turns it on anyway";
+            pipeline.Dispose();
+            return null;
         }
         catch (Exception reason) when (reason is not OutOfMemoryException)
         {
@@ -192,8 +200,11 @@ public sealed class WorldPipeline : IDisposable
         return (atlas, irradiance);
     }
 
-    /// <summary>Draws one frame with something in every stream, which links every program and binds every target once.</summary>
-    private void TryEveryPass()
+    /// <summary>
+    /// Draws one frame with something in every stream, which links every program and binds every target once. Then draws up
+    /// to <paramref name="tries"/> more and returns the milliseconds of the fastest, because the first few are slow anywhere.
+    /// </summary>
+    private double TryEveryPass(int tries)
     {
         using var sprites = new SpriteBatch(_device);
         using var dot = new Texture2D(_device, 1, 1);
@@ -215,12 +226,25 @@ public sealed class WorldPipeline : IDisposable
         batch.AddLight(200f, 200f, 20f, 60f, Vector3.One);
         batch.HasReflections = true;
         batch.End();
-        Render(batch, SceneLighting.At(ZoneId.DormRoom, true, 15 * 60f), Vector2.Zero, new Vector2(W, H), 0f, cut: true, target, smear: true);
+        var scene = SceneLighting.At(ZoneId.DormRoom, true, 15 * 60f);
+        Render(batch, scene, Vector2.Zero, new Vector2(W, H), 0f, cut: true, target, smear: true);
 
         var pixel = new Color[1];
         target.GetData(0, new Rectangle(W / 2, H / 2, 1, 1), pixel, 0, 1);
         if (pixel[0].R + pixel[0].G + pixel[0].B < 60) throw new InvalidOperationException("the light test came out black");
+
+        var fastest = double.MaxValue;
+        for (var i = 0; i < tries && fastest > FastEnough; i++)
+        {
+            var start = Stopwatch.GetTimestamp();
+            Render(batch, scene, Vector2.Zero, new Vector2(W, H), 0f, cut: false, target);
+            // Reading a pixel back waits until the graphics card is done.
+            target.GetData(0, new Rectangle(0, 0, 1, 1), pixel, 0, 1);
+            fastest = Math.Min(fastest, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            if (fastest > Hopeless) break;
+        }
         _frame = 0;
+        return fastest;
     }
 
     /// <param name="origin">Where the top left of the map is on screen.</param>

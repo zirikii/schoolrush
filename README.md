@@ -60,7 +60,7 @@ Optional flags:
 - `--self-check <folder>` tries drawing, the lighting, window modes, the mouse, sound, saving and a LAN room on this computer, writes pictures and `self-check.json`, then exits. The exit code is 1 if anything failed
 
 - `--capture-render <folder>` saves six places at set times of day, for comparing the picture between two versions
-- `--graphics classic` leaves out the lighting, for a slow computer
+- `--graphics full` always lights the world, and `--graphics classic` never does. Without either, the game times the lighting when it starts and uses it if there is still room for 60 frames a second
 
 If the machine has no sound device, the game says so in the terminal and continues silently.
 
@@ -117,7 +117,7 @@ World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `sr
 
 ## Lighting
 
-The world is painted in pixels and then lit at the same size, so every art pixel keeps its place and its edge. The HUD and the menus never go through it. It needs OpenGL 3.2. With an older driver the game draws without it, as it does with `--graphics classic`, and says so in the terminal.
+The world is painted in pixels and then lit at the same size, so every art pixel keeps its place and its edge. The HUD and the menus never go through it. It needs OpenGL 3.2 and a graphics card. With an older driver, or one that draws in software and is too slow, the game leaves it out and says so in the terminal. Screenshots, recordings and the self-check always use it if they can.
 
 1. `ZoneRenderer` and the others draw into a `WorldBatch`, which takes the same calls as a `SpriteBatch`. Set `Surface` before drawing to say how the next pictures stand: `Standing` on a row, `Floor`, `Raised`, `InAir` for glows, `Underfoot` for soft shadows, or `OnTop` for names and marks that no light may touch.
 2. `MaterialBank` bakes normal and material maps from the art when the game starts, so no sheet needs a second one drawn. What things are made of is in `MaterialCatalog`: add a line there when a new prop isn't plain wood.

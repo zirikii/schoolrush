@@ -341,11 +341,12 @@ public class RenderingTests
     }
 
     [Fact]
-    public void GraphicsCanBeSetToSimple()
+    public void GraphicsCanBeChosen()
     {
-        Assert.Equal(GraphicsMode.Full, LaunchOptions.Parse([]).Graphics);
+        Assert.Equal(GraphicsMode.Auto, LaunchOptions.Parse([]).Graphics);
+        Assert.Equal(GraphicsMode.Full, LaunchOptions.Parse(["--graphics", "full"]).Graphics);
         Assert.Equal(GraphicsMode.Classic, LaunchOptions.Parse(["--graphics", "classic"]).Graphics);
-        Assert.Contains("full or classic", LaunchOptions.Parse(["--graphics", "ultra"]).Problem ?? "");
+        Assert.Contains("auto, full or classic", LaunchOptions.Parse(["--graphics", "ultra"]).Problem ?? "");
         Assert.Equal("shots", LaunchOptions.Parse(["--capture-render", "shots"]).CaptureRenderDir ?? "");
     }
 }

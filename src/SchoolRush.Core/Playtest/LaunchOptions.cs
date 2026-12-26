@@ -4,7 +4,9 @@ namespace SchoolRush.Core;
 
 public enum GraphicsMode
 {
-    /// <summary>Lit by the sun and lamps, where the driver can do it.</summary>
+    /// <summary>Lit when this computer can do that and still draw 60 frames a second, and classic when it can't.</summary>
+    Auto,
+    /// <summary>Lit by the sun and lamps however long that takes, where the driver can do it at all.</summary>
     Full,
     /// <summary>The art as it is painted, with no lighting. It suits old computers and ones without a graphics card.</summary>
     Classic
@@ -17,7 +19,7 @@ public sealed class LaunchOptions
         School Rush
 
           --mute                 start with the sound off
-          --graphics <full|classic>  classic leaves out the lighting, for slow computers
+          --graphics <auto|full|classic>  auto lights the world only if that is fast enough, and classic never does
           --save <file>          open this save instead of your own (or drop a .json save on the game)
           --dev                  playtest mode: F9 opens the menu, F10 shows the physics
           --jump <code>          playtest mode, starting at a sequence such as 2.3, or one stop of it such as 2.3.2
@@ -69,7 +71,7 @@ public sealed class LaunchOptions
         var (mute, dev, help) = (false, false, false);
         var answer = 0;
         var viewScale = 1f;
-        var graphics = GraphicsMode.Full;
+        var graphics = GraphicsMode.Auto;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -85,8 +87,8 @@ public sealed class LaunchOptions
                         viewScale = Math.Clamp(parsed, 0.5f, 2f);
                     break;
                 case "--graphics" when i + 1 < args.Length:
-                    if (args[++i] is "full" or "classic") graphics = args[i] == "full" ? GraphicsMode.Full : GraphicsMode.Classic;
-                    else problem = $"--graphics takes full or classic, not \"{args[i]}\".";
+                    if (args[++i] is "auto" or "full" or "classic") graphics = args[i] switch { "auto" => GraphicsMode.Auto, "full" => GraphicsMode.Full, _ => GraphicsMode.Classic };
+                    else problem = $"--graphics takes auto, full or classic, not \"{args[i]}\".";
                     break;
                 case "--mute": mute = true; break;
                 case "--dev": dev = true; break;

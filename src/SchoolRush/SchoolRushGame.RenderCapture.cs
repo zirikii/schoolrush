@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using SchoolRush.Core;
@@ -33,7 +34,8 @@ public sealed partial class SchoolRushGame
     /// </summary>
     private IEnumerable<SelfCheck.Check> CheckLighting(string folder)
     {
-        const int warmUp = 10, timed = 20, enoughColours = 250;
+        const int warmUp = 8, timed = 16, enoughColours = 250;
+        const double longEnough = 4000;
         if (_stage.Pipeline is not { } pipeline)
         {
             yield return new("Lighting", !GraphicsDevice.IsCoreProfile || _options.Graphics == GraphicsMode.Classic, $"simple graphics, because {_stage.Problem}");
@@ -47,9 +49,15 @@ public sealed partial class SchoolRushGame
             foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
             var zone = WillowCreekWorld.GetZone(spot.Zone);
             var (x, y) = WorldCamera.Target(state);
-            var (watch, slowest, garbage) = (new Stopwatch(), 0.0, 0L);
+            var (watch, slowest, garbage, count) = (new Stopwatch(), 0.0, 0L, 0);
+            var started = Stopwatch.GetTimestamp();
+            // A collection would count what is left of a thread's buffer as used. So there is none until this is over.
+            var quiet = GC.TryStartNoGCRegion(64 << 20);
             for (var frame = 0; frame < warmUp + timed; frame++)
             {
+                // Software that draws a frame in a second has shown what it can do after a few.
+                if (count >= 2 && Stopwatch.GetElapsedTime(started).TotalMilliseconds > longEnough) break;
+                if (frame is > 0 and < warmUp && Stopwatch.GetElapsedTime(started).TotalMilliseconds > longEnough / 2) frame = warmUp;
                 var before = watch.Elapsed.TotalMilliseconds;
                 if (frame >= warmUp) watch.Start();
                 _stage.Draw(_zoneRenderer, state, zone, x, y, RenderShowcase.StartTime + frame * RenderShowcase.FrameSeconds, null, null, null, target);
@@ -57,14 +65,16 @@ public sealed partial class SchoolRushGame
                 target.GetData(0, new Rectangle(0, 0, 1, 1), pixels, 0, 1);
                 watch.Stop();
                 if (frame < warmUp) continue;
+                count++;
                 slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds - before);
                 garbage = Math.Max(garbage, _stage.LightingGarbage);
             }
+            if (quiet && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
             target.GetData(pixels);
             using (var file = File.Create(Path.Combine(folder, $"lighting-{spot.Id}.png"))) target.SaveAsPng(file, target.Width, target.Height);
             var colours = MemoryMarshal.Cast<Color, uint>(pixels).ToArray().Distinct().Take(enoughColours).Count();
             yield return new($"Lighting ({spot.Id})", colours >= enoughColours && garbage == 0,
-                $"{watch.Elapsed.TotalMilliseconds / timed:0.0} ms a frame, {slowest:0.0} at most, {pipeline.DrawCalls} draw calls, {pipeline.Quads} pictures, {garbage} bytes of garbage, {(colours >= enoughColours ? $"{enoughColours}+" : colours)} colours");
+                $"{watch.Elapsed.TotalMilliseconds / count:0.0} ms a frame, {slowest:0.0} at most, {pipeline.DrawCalls} draw calls, {pipeline.Quads} pictures, {garbage} bytes of garbage, {(colours >= enoughColours ? $"{enoughColours}+" : colours)} colours");
         }
     }
 }

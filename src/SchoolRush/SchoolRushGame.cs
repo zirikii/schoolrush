@@ -116,7 +116,9 @@ public sealed partial class SchoolRushGame : Game
         _audio.SetVolume(_settings.Volume);
         _players = new PlayerSprites(GraphicsDevice, _art);
         _skin = new UiSkin(_batch, _art, _players);
-        _stage = new WorldStage(GraphicsDevice, _batch, _art, _players, _options.Graphics);
+        // Pictures and films show the game at its best, and nobody has to play while they are made.
+        var isForLater = _capture != null || _options.RecordPath != null || _options.SelfCheckDir != null;
+        _stage = new WorldStage(GraphicsDevice, _batch, _art, _players, _options.Graphics == GraphicsMode.Auto && isForLater ? GraphicsMode.Full : _options.Graphics);
         if (_stage.Problem is { } simple) Console.WriteLine($"Simple graphics: {simple}.");
         _zoneRenderer = new ZoneRenderer(_stage.Batch, _art, _players);
         _combatRenderer = new CombatRenderer(_stage.Batch, _art, _skin);

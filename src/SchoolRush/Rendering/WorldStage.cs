@@ -32,7 +32,7 @@ public sealed class WorldStage : IDisposable
             return;
         }
         _materials = new MaterialBank(device, art);
-        _pipeline = WorldPipeline.TryCreate(device, _materials, out var problem);
+        _pipeline = WorldPipeline.TryCreate(device, _materials, mustBeFast: mode == GraphicsMode.Auto, out var problem);
         Problem = problem;
         if (_pipeline != null) players.Painted = _materials.Repaint;
         else
