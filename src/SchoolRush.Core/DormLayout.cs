@@ -60,13 +60,14 @@ public static partial class DormCustomization
     };
 
     /// <summary>Every dorm prop where the player has put it.</summary>
-    public static IReadOnlyList<ZoneProp> ArrangedProps(GameState state) => Arrange(state.DormDecor);
+    public static IReadOnlyList<ZoneProp> ArrangedProps(GameState state) => Arrange(state, state.DormDecor);
 
-    private static List<ZoneProp> Arrange(IReadOnlyList<DormPlacement> decor)
+    private static List<ZoneProp> Arrange(GameState state, IReadOnlyList<DormPlacement> decor)
     {
         var props = new List<ZoneProp>();
-        foreach (var prop in Dorm.Props)
+        foreach (var plain in Dorm.Props)
         {
+            var prop = AsUpgraded(state, plain);
             var id = StarterId(prop);
             var placed = decor.FirstOrDefault(d => d.Id == id);
             props.Add(placed == null ? prop : prop.MovedTo(placed.TileX, placed.TileY, placed.Facing));
@@ -74,6 +75,14 @@ public static partial class DormCustomization
         props.AddRange(decor.Where(d => !IsStarter(d)).Select(ToProp));
         return props;
     }
+
+    /// <summary>The desk and the bag the room came with, as good as they have been made.</summary>
+    private static ZoneProp AsUpgraded(GameState state, ZoneProp prop) => prop.Kind switch
+    {
+        PropKind.StudyDesk => prop with { Tier = state.Dorm.StudyDeskTier, Label = DeskName(state.Dorm.StudyDeskTier) },
+        PropKind.PunchingBag => prop with { Tier = state.Dorm.PunchingBagTier, Label = BagName(state.Dorm.PunchingBagTier) },
+        _ => prop
+    };
 
     private static ZoneProp ToProp(DormPlacement placement) => new()
     {
@@ -87,8 +96,8 @@ public static partial class DormCustomization
         Interactive = placement.Kind is PropKind.StudyDesk or PropKind.PunchingBag || DormKeepsakes.Of(placement.Kind) != null
     };
 
-    public static ZoneProp PropFor(DormPlacement placement) =>
-        IsStarter(placement) ? Arrange([placement]).First(p => StarterId(p) == placement.Id) : ToProp(placement);
+    public static ZoneProp PropFor(GameState state, DormPlacement placement) =>
+        IsStarter(placement) ? Arrange(state, [placement]).First(p => StarterId(p) == placement.Id) : ToProp(placement);
 
     public static string LabelFor(PropKind kind) =>
         GetSpec(kind)?.Label ?? Dorm.Props.FirstOrDefault(p => p.Kind == kind)?.Label ?? kind.ToString();
@@ -117,9 +126,16 @@ public static partial class DormCustomization
     {
         var candidate = new DormPlacement { Id = movingId ?? "candidate", Kind = kind, TileX = tileX, TileY = tileY, Facing = FacingAt(kind, tileX, facing) };
         var others = state.DormDecor.Where(d => d.Id != movingId).ToList();
-        reason = FindSpotProblem(candidate, others) ?? FindPeopleProblem(state, candidate) ?? FindAccessProblem(state, candidate, others) ?? "";
+        reason = (movingId == null ? FindOwnershipProblem(state, kind) : null) ?? FindSpotProblem(candidate, others) ?? FindPeopleProblem(state, candidate) ?? FindAccessProblem(state, candidate, others) ?? "";
         return reason.Length == 0;
     }
+
+    /// <summary>What school life earns has to be earned first, and there is one of each.</summary>
+    private static string? FindOwnershipProblem(GameState state, PropKind kind) =>
+        GetSpec(kind) is not { Earned: not null } spec ? null
+        : !IsUnlocked(state, spec) ? $"Not yours yet: {spec.HowToEarn}."
+        : state.DormDecor.Any(d => d.Kind == kind) ? "You only have one of those."
+        : null;
 
     private static WorldRect Footprint(PropKind kind, int tileX, int tileY, Direction facing)
     {
@@ -176,7 +192,7 @@ public static partial class DormCustomization
 
     private static string? FindPeopleProblem(GameState state, DormPlacement item)
     {
-        var solids = PropFor(item).Colliders.ToList();
+        var solids = PropFor(state, item).Colliders.ToList();
         return PeopleInDorm(state).Any(p => solids.Any(s => s.Intersects(WorldGeometry.FootBox(p.X, p.Y))))
             ? "Someone is standing there."
             : null;
@@ -188,7 +204,7 @@ public static partial class DormCustomization
     /// </summary>
     private static string? FindAccessProblem(GameState state, DormPlacement item, IReadOnlyList<DormPlacement> others)
     {
-        var props = Arrange([.. others, item]);
+        var props = Arrange(state, [.. others, item]);
         var colliders = props.SelectMany(p => p.Colliders).ToList();
         var grid = ZoneCollision.NavGrid(Dorm, colliders);
         var door = Dorm.Portals[0];
@@ -250,11 +266,6 @@ public static partial class DormCustomization
         if (GetSpec(kind) == null)
         {
             message = $"{LabelFor(kind)} is not a placeable item.";
-            return Report(state, message, false, events);
-        }
-        if (DormKeepsakes.WhyNot(state, kind) is { } notNow)
-        {
-            message = notNow;
             return Report(state, message, false, events);
         }
         if (!CanPlaceAt(state, kind, tileX, tileY, facing, null, out message)) return Report(state, message, false, events);

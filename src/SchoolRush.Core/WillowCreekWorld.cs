@@ -18,7 +18,7 @@ public sealed class ZonePortal
     public WorldRect TriggerRect => new(TileX, TileY, TileW, TileH);
 }
 
-public sealed class ZoneProp
+public sealed record ZoneProp
 {
     public string Id { get; init; } = "";
     public PropKind Kind { get; init; }
@@ -31,9 +31,11 @@ public sealed class ZoneProp
     public string? UnlocksOnFlag { get; init; }
     /// <summary>The upgrade tiers it stands there for, or null when it always does.</summary>
     public PropTiers? Tiers { get; init; }
+    /// <summary>How far this one has been upgraded, which picks its art.</summary>
+    public int Tier { get; init; } = 1;
 
     public PropDefinition Definition => PropCatalog.Get(Kind);
-    public PropView View => Definition.View(Facing);
+    public PropView View => Definition.View(Facing, Tier);
     public int TileW => View.TileW;
     public int TileH => View.TileH;
     public bool Solid => View.Solids.Count > 0;
@@ -53,19 +55,7 @@ public sealed class ZoneProp
         part.Sprite.W,
         part.Sprite.H);
 
-    public ZoneProp MovedTo(int tileX, int tileY, Direction facing) => new()
-    {
-        Id = Id,
-        Kind = Kind,
-        Label = Label,
-        Hint = Hint,
-        TileX = tileX,
-        TileY = tileY,
-        Facing = facing,
-        Interactive = Interactive,
-        UnlocksOnFlag = UnlocksOnFlag,
-        Tiers = Tiers
-    };
+    public ZoneProp MovedTo(int tileX, int tileY, Direction facing) => this with { TileX = tileX, TileY = tileY, Facing = facing };
 }
 
 public sealed class ZoneDefinition
@@ -220,7 +210,7 @@ public static class WillowCreekWorld
         MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
         MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 8, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
         MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.Courtyard, 18.2f, 12.2f, Direction.W),
-        MakeNpc(NpcId.Clara, "Clara Osei", "School Garden Keeper", 0, SchoolGarden.AboveTheBeds),
+        MakeNpc(NpcId.Clara, "Clara Osei", "School Garden Keeper", 0, SchoolGarden.BesideTheBeds),
         MakeNpc(NpcId.Julian, "Julian Brooks", "Music Director", 1, MusicRoom.PracticeCorner)
     ];
 
@@ -291,7 +281,7 @@ public static class WillowCreekWorld
                 : OutOfSight,
             NpcId.Clara => hour switch
             {
-                >= 7 and < 12 => SchoolGarden.AboveTheBeds,
+                >= 7 and < 12 => SchoolGarden.BesideTheBeds,
                 >= 12 and < 17 => SchoolGarden.ByThePen,
                 >= 17 and < 20 => new(ZoneId.Courtyard, 14.2f, 4.4f, Direction.S),
                 >= 20 and < 22 => new(ZoneId.ClassroomsHallway, 10.5f, 13.0f, Direction.N),
@@ -503,11 +493,23 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "hall_lockers_1", Kind = PropKind.StudentLockers, Label = "North Lockers", Hint = "Snoop locker notes (+Stealth / +Investigation)", TileX = 24, TileY = 5, Facing = Direction.W },
                 new ZoneProp { Id = "hall_lockers_2", Kind = PropKind.StudentLockers, Label = "South Lockers", Hint = "Check red-chalk drop (+Investigation)", TileX = 24, TileY = 8, Facing = Direction.W },
                 new ZoneProp { Id = "hall_notice", Kind = PropKind.NoticeBoard, Label = "Hallway Notice Board", Hint = "School Fair flyer & curfew hours (22:00)", TileX = 9, TileY = 10 },
+                new ZoneProp { Id = "hall_honors", Kind = PropKind.HonorPlaque, Label = "Honor Roll Plaque", Hint = "Your standing and grade average", TileX = 2, TileY = 10 },
+                .. HallwayPlanter(1, PropKind.MarigoldPlanter, 5, 11),
+                .. HallwayPlanter(2, PropKind.MarigoldPlanter, 8, 11),
+                .. HallwayPlanter(3, PropKind.LavenderPlanter, 14, 14),
+                .. HallwayPlanter(4, PropKind.LavenderPlanter, 18, 14),
                 new ZoneProp { Id = "hall_dorm_door", Kind = PropKind.SideDoor, TileX = 0, TileY = 12, Facing = Direction.E, Interactive = false },
                 new ZoneProp { Id = "hall_music_door", Kind = PropKind.SideDoor, TileX = 25, TileY = 11, Facing = Direction.W, Interactive = false }
             ]
         };
     }
+
+    /// <summary>One planter in the hallway: bare soil until the garden has filled it, then in flower on the same spot.</summary>
+    private static ZoneProp[] HallwayPlanter(int number, PropKind flowers, int tileX, int tileY) =>
+    [
+        new() { Id = $"hall_planter_{number}", Kind = PropKind.BarePlanter, Label = "Empty Planter", Hint = "Leave a harvest from the School Garden", TileX = tileX, TileY = tileY, Tiers = new(CampusUpgradeKind.HallwayPlanters, 1, 1) },
+        new() { Id = $"hall_planter_{number}_flowers", Kind = flowers, Label = flowers == PropKind.MarigoldPlanter ? "Autumn Marigolds" : "Moonlight Lavender", Hint = "Grown in the School Garden", TileX = tileX, TileY = tileY, Tiers = new(CampusUpgradeKind.HallwayPlanters, 2) }
+    ];
 
     private static ZoneDefinition BuildCourtyard()
     {
@@ -644,7 +646,7 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "roof_vent", Kind = PropKind.AirVent, Label = "Roof Air Vent", Hint = "Listen in on hallway gossip (+Stealth / +Investigation)", TileX = 7, TileY = 2 },
                 new ZoneProp { Id = "roof_lookout", Kind = PropKind.LookoutRail, Label = "East Lookout Rail", Hint = "Scout the hedge shed (+Investigation)", TileX = 13, TileY = 1 },
                 new ZoneProp { Id = "roof_sparring", Kind = PropKind.SparringMat, Label = "Chalk Sparring Ring", Hint = "Spar & challenge Rocco (+Combat / Showdown)", TileX = 10, TileY = 7 },
-                new ZoneProp { Id = "roof_bag", Kind = PropKind.PunchingBag, Label = "Heavy Bag", Hint = "Rooftop workout (+Combat)", TileX = 16, TileY = 4 },
+                new ZoneProp { Id = "roof_bag", Kind = PropKind.PunchingBag, Tier = 2, Label = "Heavy Bag", Hint = "Rooftop workout (+Combat)", TileX = 16, TileY = 4 },
                 new ZoneProp { Id = "roof_bench", Kind = PropKind.TrainingBench, Label = "Rooftop Bench", Hint = "Quiet breeze (-Suspicion, +Stamina)", TileX = 17, TileY = 8, Facing = Direction.W },
                 new ZoneProp { Id = "roof_chamomile", Kind = PropKind.ChamomilePot, Label = "Drainage Experiment", Hint = "It smells a great deal like chamomile", TileX = 18, TileY = 6 }
             ]

@@ -35,11 +35,10 @@ wait 5
 press Space
 say So she walks there, through the gate.
 wait 5
-hold W 0.25
-hold D 4
-wait 0.6
-hold D 2.05
-hold W 0.3
+walk 21.2 6.6
+hold D 0.8
+wait 0.8
+walk 15.4 6.4
 wait 1
 say Saying hello there starts the date.
 press Space
@@ -114,6 +113,11 @@ press Q
 press Q
 press Q
 press Q
+press Q
+press Q
+press Q
+press Q
+press Q
 wait 1
 press S
 press S
@@ -121,16 +125,19 @@ press S
 wait 1
 press Space
 wait 1.5
+press Q
 press D
 press D
 wait 0.6
 press Space
 wait 1.5
+press Q
 press D
 press D
 wait 0.6
 press Space
 wait 1.5
+press Q
 press D
 press D
 wait 0.6

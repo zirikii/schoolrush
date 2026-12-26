@@ -97,10 +97,9 @@ public static class MorningHelp
                     "Chamomile, in the flask. It has had its four minutes. You were asleep, and I did not like to knock, so I have been walking very quietly past your door. Twice. - A.P.");
             case NpcId.Clara:
                 var chores = DoTheChores(state);
-                var treat = state.Clock.DayNumber % 2 == 0 ? GardenSystem.Spec(CropKind.SunBerry).ItemId : RomanceCatalog.FreshEggId;
-                var (label, description) = RomanceCatalog.Describe(treat);
-                SchoolLifeSystems.AddInventoryItem(state, treat, label, description, 1, isContraband: false);
-                return ($"{chores}+1 {label}",
+                var treat = state.Clock.DayNumber % 2 == 0 ? GardenSystem.Spec(CropKind.SunBerry).ItemId : GardenShop.EggId;
+                GardenSystem.Store(state, treat, 1);
+                return ($"{chores}+1 {GardenShop.Good(treat)!.Label}",
                     "Morning, sleepyhead! I did your garden jobs on the way past. Sorry about the mud on the step. And the mud on the door. The present's for breakfast. It isn't mud! - Clara");
             case NpcId.Julian:
                 state.Romance.TunedDay = state.Clock.DayNumber;

@@ -175,15 +175,40 @@ public sealed class PlaytestMenu
     private void BuildCozy(PageBuilder page, GameState? state)
     {
         BuildDials(page, state, StateDials.CozyGroups);
-        var card = Body with { Y = Body.Y + 540, H = 112 };
+        var card = Body with { Y = Body.Y + 540, H = 104 };
         page.Card(card);
-        page.Text(card.X + 16, card.Y + 16, "Go straight to", MenuTextTone.Heading);
+        page.Text(card.X + 16, card.Y + 14, "Go straight to", MenuTextTone.Heading);
+        var canRead = state != null && AcademicRecordSystem.CanPreview(state, state.LocalPlayerId);
+        page.Control("grades:preview", new(card.X + 742, card.Y + 5, 353, 34), "Read the report card so far", false, !canRead ? null : () =>
+        {
+            AcademicRecordSystem.Apply(state!, state!.LocalPlayerId, new GradesRequest { Open = true });
+            Open = false;
+        });
+        page.Control("grades:stamp", new(card.X + 1105, card.Y + 5, 353, 34), "End the term: stamp and pay", false, !canRead ? null : () =>
+        {
+            AcademicRecordSystem.IssueReportCard(state!);
+            Open = false;
+        });
         for (var i = 0; i < CampusPlaces.Zones.Count; i++)
         {
             var zone = CampusPlaces.Zones[i];
-            page.Control($"go:{zone}", new(card.X + 16 + i * 242, card.Y + 54, 232, 42), WillowCreekWorld.GetZone(zone).DisplayName, state?.LocalPlayer.Zone == zone, state == null || !CampusPlaces.CanGo(state) ? null : () =>
+            page.Control($"go:{zone}", new(card.X + 16 + i * 242, card.Y + 48, 232, 42), WillowCreekWorld.GetZone(zone).DisplayName, state?.LocalPlayer.Zone == zone, state == null || !CampusPlaces.CanGo(state) ? null : () =>
             {
                 CampusPlaces.Go(state, zone);
+                Open = false;
+            });
+        }
+
+        card = card with { Y = card.Bottom + 12 };
+        page.Card(card);
+        page.Text(card.X + 16, card.Y + 14, "Set up the garden", MenuTextTone.Heading);
+        for (var i = 0; i < GardenPresets.All.Count; i++)
+        {
+            var preset = GardenPresets.All[i];
+            page.Control($"garden:{preset.Id}", new(card.X + 16 + i * 242, card.Y + 48, 232, 42), preset.Label, false, state == null || !CampusPlaces.CanGo(state) ? null : () =>
+            {
+                preset.Apply(state);
+                if (state.LocalPlayer.Zone != ZoneId.SchoolGarden) CampusPlaces.Go(state, ZoneId.SchoolGarden);
                 Open = false;
             });
         }

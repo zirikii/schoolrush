@@ -187,6 +187,9 @@ public static class ActorBodies
             (player.WorldX, player.WorldY) = NudgePast(zone, colliders, player.WorldX, player.WorldY, moveX, moveY, speed, passer.WorldX, passer.WorldY, dt);
         }
 
+        foreach (var animal in player.Zone == ZoneId.SchoolGarden && state.Scene == null ? AnimalSystem.Residents(state) : [])
+            (player.WorldX, player.WorldY) = NudgePast(zone, colliders, player.WorldX, player.WorldY, moveX, moveY, speed, animal.WorldX, animal.WorldY, dt);
+
         foreach (var actor in state.Scene?.Actors ?? [])
         {
             if (!actor.InTheWay) continue;

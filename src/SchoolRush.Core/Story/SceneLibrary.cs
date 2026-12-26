@@ -590,6 +590,7 @@ public static partial class SceneLibrary
     private static void MarkQuiz(SceneStage stage, int right)
     {
         var life = stage.State.SchoolLife;
+        AcademicRecordSystem.RecordPaper(stage.State, ExamKind.WeeklyQuiz, SchoolLifeSystems.GradeFor(right));
         (life.LastGrade, life.ClassAttendedToday) = (SchoolLifeSystems.GradeFor(right), true);
         if (stage.State.WorldFlags.Contains(QuizHonestFlag)) life.Knowledge = Math.Min(100, life.Knowledge + 4 * right);
         else SkillSystem.AwardXp(stage.State, SkillId.Stealth, 10, stage.Events);

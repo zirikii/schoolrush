@@ -1,6 +1,6 @@
 namespace SchoolRush.Core;
 
-public enum PropSheet { Furniture, Act1Props, Act1Facings, Act1Fixtures, Garden, Music, Keepsakes }
+public enum PropSheet { Furniture, Act1Props, Act1Facings, Act1Fixtures, Garden, Music, Cozy, Keepsakes }
 
 /// <summary>One view's cell in a sprite sheet, trimmed to its opaque pixels.</summary>
 public readonly record struct PropSprite(PropSheet Sheet, int X, int Y, int W, int H, bool Mirrored = false);

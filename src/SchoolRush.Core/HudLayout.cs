@@ -126,6 +126,12 @@ public static class HudLayout
         return new(menu.X + 348, menu.Bottom - 54, 170, 36);
     }
 
+    public static UiRect MenuReport(int width = DesignWidth, int height = DesignHeight)
+    {
+        var menu = MenuWindow(width, height);
+        return new(menu.X + 530, menu.Bottom - 54, 186, 36);
+    }
+
     public static UiRect MenuClose(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);

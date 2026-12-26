@@ -107,7 +107,7 @@ public static class RomanceTalk
     internal static void SayChat(GameState state, int playerId, NpcState npc)
     {
         var lines = RomanceCatalog.Chats(npc.Id, RomanceSystem.BondWith(state, playerId, npc.Id));
-        Say(state, playerId, npc, lines[state.Clock.DayNumber % lines.Count]);
+        Say(state, playerId, npc, [lines[state.Clock.DayNumber % lines.Count]]);
     }
 
     internal static void SayThanks(GameState state, int playerId, NpcState npc, string itemId, GiftTaste taste)
@@ -122,7 +122,7 @@ public static class RomanceTalk
             _ => throw new ArgumentOutOfRangeException(nameof(taste), taste, null)
         };
         RpgSimulation.AddCallout(state, npc.Zone, npc.WorldX, npc.WorldY - 0.6f, text, color);
-        Say(state, playerId, npc, RomanceCatalog.ThanksFor(npc.Id, itemId));
+        Say(state, playerId, npc, [RomanceCatalog.ThanksFor(npc.Id, itemId)]);
     }
 
     private static void OpenPlaces(GameState state, int playerId, NpcState npc)
@@ -186,15 +186,15 @@ public static class RomanceTalk
         : RomanceSystem.GaveGiftToday(state, playerId, id) ? "again tomorrow"
         : $"{RomanceSystem.GiftsPerWeek - RomanceSystem.GiftsThisWeek(state, playerId, id)} left this week";
 
-    internal static void Say(GameState state, int playerId, NpcState npc, string line)
+    internal static void Say(GameState state, int playerId, NpcState npc, IReadOnlyList<string> lines)
     {
         var (name, role, look) = SceneCast.KnownAs(state, npc);
-        RpgSimulation.OpenDialogue(state, playerId, SceneCast.KeyOf(state, npc.Id), new(name, role, look), [line]);
+        RpgSimulation.OpenDialogue(state, playerId, SceneCast.KeyOf(state, npc.Id), new(name, role, look), [.. lines]);
     }
 
     private static void Ask(GameState state, int playerId, NpcState npc, string line, IReadOnlyList<TalkOption> options)
     {
-        Say(state, playerId, npc, line);
+        Say(state, playerId, npc, [line]);
         var talk = RpgSimulation.GetDialogue(state, playerId)!;
         (talk.Menu, talk.Choices) = (new TalkMenu(npc.Id, options), [.. options.Select(o => o.Label)]);
     }

@@ -17,6 +17,7 @@ public sealed class ZoneRenderer
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
     private readonly PlayerSprites _players;
+    private readonly GardenRenderer _garden;
     private readonly List<(string Text, int CenterX, int Y, Color Color)> _nameplates = [];
     private Texture2D? _glow;
 
@@ -25,6 +26,7 @@ public sealed class ZoneRenderer
         _batch = batch;
         _art = art;
         _players = players;
+        _garden = new GardenRenderer(batch, art);
     }
 
     public void DrawZone(
@@ -44,6 +46,7 @@ public sealed class ZoneRenderer
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy, state.Clock.Hour >= NightHour);
         if (zone.Id == ZoneId.ClassroomsHallway) DrawFairPosters(state, ox, oy);
+        if (zone.Id == ZoneId.SchoolGarden) _garden.DrawGround(state, ox, oy, time);
         if (state.Scene == null) DrawPortals(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
@@ -87,6 +90,12 @@ public sealed class ZoneRenderer
             var alpha = AlphaFor(prop, heldId, people);
             foreach (var part in prop.View.Parts)
                 draws.Add((prop.SortY(part), draws.Count, () => DrawPropPart(state, captured, part, ox, oy, time, alpha)));
+        }
+
+        if (zone.Id == ZoneId.SchoolGarden)
+        {
+            var roofAlpha = props.Where(p => p.Kind == PropKind.GreenhouseFront).Select(p => AlphaFor(p, heldId, people)).FirstOrDefault(1f);
+            _garden.AddDraws(state, ox, oy, time, roofAlpha, draws);
         }
 
         foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state))
@@ -165,8 +174,10 @@ public sealed class ZoneRenderer
             }
             var combatPose = ResolvePlayerCombatPose(state, captured);
             var sheet = scene is { Costume: SceneCostume.Mascot } ? _players.SheetOf(SceneCast.Mascot) : _players.Sheet(p.PlayerId);
+            // A name under the feet would lie right across the plants of whoever is working on a bed.
+            var name = zone.Id == ZoneId.SchoolGarden && RpgSimulation.FindNearbyInteractable(state, p.PlayerId)?.Plot != null ? "" : SceneCast.NameOf(state, captured);
             draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, SceneCast.NameOf(state, captured), false, isPlayer: true, combatPose, time, sheet: sheet)));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY, ox, oy, name, false, isPlayer: true, combatPose, time, sheet: sheet)));
         }
 
         draws.Sort((a, b) =>
@@ -186,10 +197,14 @@ public sealed class ZoneRenderer
                 DrawQuestMark(ox + (int)MathF.Round(target.X * T), oy + (int)MathF.Round(target.Y * T) - 26, time);
             DrawSceneEffects(scene, ox, oy);
         }
+        else if (prompt?.Plot is { } plot)
+        {
+            _garden.DrawTarget(plot, ox, oy, time, GardenSystem.TaskAt(state, state.LocalPlayer, plot) is PlotTask.Plant or PlotTask.Water or PlotTask.Harvest);
+        }
         else if (prompt != null && (prompt.NpcId is not { } nearby || !StoryPlan.IsWaitingToTalk(state, nearby)))
         {
             var px = ox + (int)MathF.Round(prompt.WorldX * T);
-            var py = oy + (int)MathF.Round(prompt.WorldY * T) - 44 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
+            var py = oy + (int)MathF.Round(prompt.WorldY * T) - (prompt.AnimalId != null ? 26 : 44) + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
             if (_art.Act1Vfx != null && prompt.NpcId != null)
             {
                 var qCol = ((int)(time * 3f) & 1) == 0 ? 2 : 3;
@@ -206,6 +221,7 @@ public sealed class ZoneRenderer
         DrawCallouts(state, zone.Id, ox, oy);
         DrawTimeOfDayTint(state, zone, ox, oy);
         DrawLanterns(state, zone.Id, ox, oy, time, people);
+        DrawFairyLight(state, zone, ox, oy, time);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
@@ -710,13 +726,12 @@ public sealed class ZoneRenderer
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
         var sprite = prop.Kind == PropKind.ClueCorkboard && prop.Facing == Direction.S && state.Dorm.CorkboardDisguised
             ? PropSprites.Facings["corkboard_disguised_s"]
-            : part.Sprite;
+            : GardenRenderer.SpriteFor(state, prop, part.Sprite);
 
         if (prop.Kind == PropKind.DormLamp)
         {
             var glow = 0.10f + 0.02f * MathF.Sin(time * 3f);
-            for (var ring = 6; ring <= 18; ring += 6)
-                Fill(dest.X - ring, dest.Y - ring / 2, dest.Width + ring * 2, dest.Height / 2 + ring, new Color(255, 224, 128) * (glow * alpha));
+            Glow(dest.Center.X, dest.Y + 12, 84, 72, new Color(255, 206, 112, 0) * (glow * 2f * alpha));
         }
 
         if (SheetFor(sprite.Sheet) is { } sheet)
@@ -725,18 +740,8 @@ public sealed class ZoneRenderer
             _batch.Draw(sheet, dest, new Rectangle(sprite.X, sprite.Y, sprite.W, sprite.H), Color.White * alpha, 0f, Vector2.Zero, effects, 0f);
         }
 
-        var tier = prop.Id switch
-        {
-            "dorm_desk" => state.Dorm.StudyDeskTier,
-            "dorm_bag" => state.Dorm.PunchingBagTier,
-            _ => 1
-        };
-        if (tier > 1)
-        {
-            Fill(dest.Right - 17, dest.Bottom - 15, 17, 12, new Color(42, 24, 16));
-            Fill(dest.Right - 16, dest.Bottom - 14, 15, 10, new Color(246, 212, 118));
-            DrawPixelText($"T{tier}", dest.Right - 16, dest.Bottom - 14, new Color(42, 24, 16));
-        }
+        if (prop.Kind == PropKind.HonorPlaque) DrawNamesInBrass(state, dest);
+        if (prop.Kind == PropKind.PavilionCoop) _garden.DrawWeathervane(dest, time, alpha);
 
         if (_art.Act1Vfx == null) return;
         var sparkle = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
@@ -748,6 +753,39 @@ public sealed class ZoneRenderer
             _batch.Draw(_art.Act1Vfx, new Rectangle(dest.Center.X - 10, dest.Y - 16, 20, 20), Act1Atlas.VfxRect((int)(time * 5f) % 4, 3), Color.White);
     }
 
+    /// <summary>
+    /// Letters the two strips of the plaque: a name on each, or one name and what it is there for. The Dean's List has a
+    /// gold star beside it.
+    /// </summary>
+    private void DrawNamesInBrass(GameState state, Rectangle plaque)
+    {
+        const int roomWithStar = 10, room = 12;
+        var names = HallwayFittings.NamesInBrass(state);
+        if (names.Count == 0) return;
+        var starred = state.Grades.Honor == HonorTier.DeansList;
+        var second = names.Count > 1 ? names[1] : AcademicRecordSystem.Label(state.Grades.Honor);
+        for (var i = 0; i < 2; i++)
+        {
+            var (x, y) = (plaque.X + 8, plaque.Y + 20 + i * 12);
+            var withStar = starred && i < names.Count;
+            DrawEngraving(HallwayFittings.Engraved(i == 0 ? names[0] : second, withStar ? roomWithStar : room), x, y + 3, new Color(255, 220, 138));
+            if (!withStar) continue;
+            var star = CozyArt.Cells["gold_star"];
+            _batch.Draw(_art.Cozy, new Rectangle(plaque.X + 49, y, star.W, star.H), new Rectangle(star.X, star.Y, star.W, star.H), Color.White);
+        }
+    }
+
+    private void DrawEngraving(string text, int x, int y, Color color)
+    {
+        var letters = CozyArt.Cells["letters"];
+        foreach (var letter in text)
+        {
+            var at = CozyArt.Letters.IndexOf(letter);
+            if (at >= 0) _batch.Draw(_art.Cozy, new Rectangle(x, y, 3, letters.H), new Rectangle(letters.X + at * 4, letters.Y, 3, letters.H), color);
+            x += 4;
+        }
+    }
+
     private Texture2D? SheetFor(PropSheet sheet) => sheet switch
     {
         PropSheet.Furniture => _art.Furniture,
@@ -756,6 +794,7 @@ public sealed class ZoneRenderer
         PropSheet.Act1Fixtures => _art.Fixtures,
         PropSheet.Garden => _art.Garden,
         PropSheet.Music => _art.Music,
+        PropSheet.Cozy => _art.Cozy,
         PropSheet.Keepsakes => _art.Keepsakes,
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
@@ -1003,6 +1042,26 @@ public sealed class ZoneRenderer
     {
         var steps = Math.Max(1, Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)));
         for (var i = 0; i < steps; i++) Fill(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, 1, 1, new Color(46, 28, 24));
+    }
+
+    /// <summary>The fairy lights in the dorm are always on, and after dark they are what lights the wall.</summary>
+    private void DrawFairyLight(GameState state, ZoneDefinition zone, int ox, int oy, float time)
+    {
+        if (zone.Id != ZoneId.DormRoom) return;
+        var strength = state.Clock.Hour >= NightHour ? 1f : state.Clock.Hour >= 17 ? 0.6f : 0.25f;
+        foreach (var prop in PropLayout.For(zone, state).Where(p => p.Kind == PropKind.FairyLights))
+        {
+            var art = prop.PartRect(prop.View.Parts[0]);
+            var along = prop.Facing == Direction.S;
+            const int bulbs = 4;
+            for (var i = 0; i < bulbs; i++)
+            {
+                var twinkle = 0.85f + 0.15f * MathF.Sin(time * 2.3f + i * 1.9f);
+                var (x, y) = along ? (art.X + (2 * i + 1) * art.W / (2 * bulbs), art.Y + 12) : (art.CenterX, art.Y + (2 * i + 1) * art.H / (2 * bulbs));
+                Glow(ox + x, oy + y, 44, 44, new Color(255, 170, 74, 0) * (0.42f * strength * twinkle));
+            }
+            Glow(ox + art.CenterX, oy + art.Y + art.H / 2 + 14, along ? 150 : 96, along ? 96 : 150, new Color(255, 150, 60, 0) * (0.26f * strength));
+        }
     }
 
     private void Glow(int cx, int cy, int w, int h, Color light) =>

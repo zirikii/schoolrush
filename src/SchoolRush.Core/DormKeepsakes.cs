@@ -1,6 +1,6 @@
 namespace SchoolRush.Core;
 
-public sealed record Keepsake(NpcId From, string ItemId, string Label, PropKind Kind, string BonusText);
+public sealed record Keepsake(NpcId From, string ItemId, string Label, PropKind Kind, string BonusText, string HowToEarn);
 
 /// <summary>
 /// What each partner gives a player at 10 hearts, to stand in Dorm Room 204. There is one of each, all four can stand
@@ -16,10 +16,10 @@ public static class DormKeepsakes
 
     public static readonly IReadOnlyList<Keepsake> All =
     [
-        new(NpcId.MsMercer, "keepsake_inkwell", "Brass Inkwell & Red-Pen Notes", PropKind.InkwellTable, "+3 Cozy, +10% Academics XP"),
-        new(NpcId.MrPembrook, "keepsake_teaset", "Rooftop Chamomile Teaset", PropKind.TeasetTable, "+3 Cozy, +15 Morning Stamina"),
-        new(NpcId.Clara, "keepsake_herbarium", "Pressed Willow Herbarium", PropKind.HerbariumEasel, "+3 Cozy, +10% Garden Harvest"),
-        new(NpcId.Julian, "keepsake_song_stand", "Signed Acoustic Sheet Stand", PropKind.SignedSongStand, "+3 Cozy, +10% Charm & Music XP")
+        new(NpcId.MsMercer, "keepsake_inkwell", "Brass Inkwell & Red-Pen Notes", PropKind.InkwellTable, "+3 Cozy, +10% Academics XP", "10 hearts with Ms. Mercer"),
+        new(NpcId.MrPembrook, "keepsake_teaset", "Rooftop Chamomile Teaset", PropKind.TeasetTable, "+3 Cozy, +15 Morning Stamina", "10 hearts with Mr. Pembrook"),
+        new(NpcId.Clara, "keepsake_herbarium", "Pressed Willow Herbarium", PropKind.HerbariumEasel, "+3 Cozy, +10% Garden Harvest", "10 hearts with Clara"),
+        new(NpcId.Julian, "keepsake_song_stand", "Signed Acoustic Sheet Stand", PropKind.SignedSongStand, "+3 Cozy, +10% Charm & Music XP", "10 hearts with Julian")
     ];
 
     public static Keepsake? Of(PropKind kind) => All.FirstOrDefault(k => k.Kind == kind);
@@ -37,15 +37,6 @@ public static class DormKeepsakes
         state.Dorm.OwnedDecorIds.Add(From(id).ItemId);
         return true;
     }
-
-    /// <summary>Why one of these can't be put down now, or null when it can, and for everything that isn't one.</summary>
-    public static string? WhyNot(GameState state, PropKind kind) =>
-        Of(kind) is not { } keepsake ? null
-        : !IsOwned(state, keepsake) ? $"{NameOf(state, keepsake.From)} gives you that at {RomanceSystem.MaxHearts} hearts."
-        : IsPlaced(state, kind) ? $"There is only one {keepsake.Label}, and it is already out."
-        : null;
-
-    private static string NameOf(GameState state, NpcId id) => state.Npcs.First(n => n.Id == id).Name;
 
     /// <summary>Lets a player look at something a partner gave them, or at the pot one of them thinks nobody knows about.</summary>
     internal static bool Interact(GameState state, PlayerState player, ZoneProp prop, List<SimSoundEvent> events)
@@ -76,9 +67,6 @@ public static class DormKeepsakes
     public static float MusicPoints(GameState state) => IsPlaced(state, PropKind.SignedSongStand) ? Boost : 1f;
 
     internal static float MorningStamina(GameState state) => IsPlaced(state, PropKind.TeasetTable) ? TeasetStamina : 0f;
-
-    /// <summary>What a harvest is worth, for anything that puts a price on one.</summary>
-    public static float HarvestValue(GameState state) => IsPlaced(state, PropKind.HerbariumEasel) ? Boost : 1f;
 
     /// <summary>How many of a crop come off the plant, given how many have been picked in all with this one.</summary>
     public static int Yield(GameState state, int pickedInAll) => IsPlaced(state, PropKind.HerbariumEasel) && pickedInAll % ExtraEvery == 0 ? 2 : 1;

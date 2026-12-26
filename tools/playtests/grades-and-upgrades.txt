@@ -1,0 +1,195 @@
+# Shows the dorm's desk and bag at every tier, the decor that school life earns, the report card in pencil and stamped,
+# the Honor Roll plaque and the hallway planters. Record it with:
+#   tools/record-playtest.sh tools/playtests/grades-and-upgrades.txt grades-and-upgrades.mp4
+
+wait 1
+press F9
+click chapter:8
+click jump:8.3.3
+press F9
+click tab:Cozy
+click go:DormRoom
+say Dorm 204, tier 1: a pine desk and a canvas bag. The tier badges are gone.
+hold D 0.8
+wait 3
+press F9
+click more:Dorm desk
+click more:Dorm bag
+press F9
+say Tier 2: a walnut desk with a hutch, and a crimson heavy bag.
+wait 3.5
+press F9
+click more:Dorm desk
+click more:Dorm bag
+press F9
+say Tier 3: an oak scholar's desk, and a pro sparring rig.
+wait 3.5
+
+say Decor is earned: crops, a recital, the Honor Roll, a bunny's friendship and a cozy room.
+press B
+wait 1
+press Q
+press Q
+press Q
+press Q
+press Q
+wait 2
+press Escape
+press F9
+click more:Earned dorm decor
+click more:Earned dorm decor
+click more:Earned dorm decor
+click more:Earned dorm decor
+click more:Earned dorm decor
+wait 1
+press F9
+say Now they are ours. Each has its own spot, shadow and collision box.
+press B
+press Q
+press Q
+press Q
+press Q
+press Q
+press D
+press W
+press W
+press W
+wait 0.4
+press Space
+wait 0.9
+press Q
+press W
+press D
+press D
+press D
+press D
+press D
+press D
+press D
+wait 0.4
+press Space
+wait 0.9
+press Q
+press A
+press A
+press A
+press A
+press A
+press A
+press A
+press A
+press A
+press A
+wait 0.4
+press Space
+wait 0.9
+press Q
+press S
+press S
+press S
+press D
+press D
+press D
+press D
+press D
+press D
+wait 0.4
+press Space
+wait 0.9
+press Q
+press W
+press W
+press W
+press A
+press A
+press A
+press A
+press A
+press A
+press A
+press A
+wait 0.4
+press Space
+wait 0.9
+press Escape
+hold D 0.7
+hold S 0.4
+wait 1
+press F9
+click tab:Stats
+click time:20
+press F9
+say After dark the fairy lights and the lamp do the work.
+wait 4
+
+say The menu has the report card so far, in pencil. This one needs work.
+press E
+wait 0.7
+click 943 754
+wait 4
+press Space
+wait 0.5
+press F9
+click tab:Stats
+click more:Day
+click more:Day
+click tab:Cozy
+click more:Every subject
+click more:Every subject
+click more:Every subject
+click more:Every subject
+click go:DormRoom
+say A good week later it is Sunday night. Sleep, and Ms. Mercer stamps it.
+hold W 0.55
+wait 1
+press Space
+wait 6
+press Space
+say The Dean's List: $100, a gold star, less Suspicion, and Mr. Pembrook stops checking.
+wait 2
+
+say Out into the hallway. The plaque is right outside the door.
+hold S 0.55
+hold D 3
+hold A 0.82
+hold W 0.5
+wait 1.5
+press Space
+wait 5
+press Space
+wait 7
+press Space
+wait 1
+
+say The planters start bare. Three harvests from the School Garden fill them.
+hold D 0.5
+wait 1
+press Space
+wait 5
+press Space
+press F9
+click tab:Cozy
+click more:Harvests donated
+click more:Harvests donated
+click more:Harvests donated
+press F9
+press Space
+wait 6
+press Space
+wait 6
+press Space
+wait 2
+
+say Marigolds by homeroom, lavender by the courtyard. In front of the first, then behind the second.
+hold S 0.35
+hold D 0.15
+wait 1.2
+hold D 1.68
+hold S 0.8
+wait 2
+hold W 0.25
+hold D 1.02
+hold S 0.8
+wait 2.5
+say
+wait 1

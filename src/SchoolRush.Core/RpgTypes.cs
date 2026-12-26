@@ -142,14 +142,37 @@ public enum PropKind
     RibbonShelf,
     InstrumentCases,
 
-    // What a date brings along, and the pot on the roof that is officially a drainage experiment.
+    // What the garden and the pen are built up to.
+    BrassPump,
+    DripManifold,
+    GreenhouseSide,
+    GreenhouseFront,
+    EggBasket,
+    CloverBasket,
+    CloverPatch,
+    PaintedCoop,
+    PaintedHutch,
+    PavilionCoop,
+    AutoFeeder,
+
+    // What grades and school life put up in the hallway and the dorm.
+    HonorPlaque,
+    BarePlanter,
+    MarigoldPlanter,
+    LavenderPlanter,
+    ChamomilePot,
+    RecitalPoster,
+    HonorRibbonShelf,
+    BunnyCushion,
+    FairyLights,
+
+    // What a date brings along.
     TeaCrate,
     CampStool,
     PicnicBlanket,
     PicnicBasket,
     GoldCushion,
     SageCushion,
-    ChamomilePot,
 
     // What the partners give at 10 hearts, for the dorm.
     InkwellTable,
@@ -221,7 +244,13 @@ public enum SimSoundEvent
     EnemyDash,
     FurniturePlaced,
     QuizCorrect,
-    QuizWrong
+    QuizWrong,
+    WaterPour,
+    SeedPlanted,
+    HarvestPop,
+    HenCluck,
+    BunnySqueak,
+    StrawRustle
 }
 
 public readonly record struct RpgInputState(
@@ -262,6 +291,8 @@ public sealed class PlayerState
     public float PortalCooldown { get; set; }
     public bool IsSneaking { get; set; }
     public bool IsHidden { get; set; }
+    /// <summary>The packet they last chose to plant from.</summary>
+    public CropKind? SeedInHand { get; set; }
 }
 
 public sealed class SidekickState
@@ -363,6 +394,9 @@ public sealed class InteractablePrompt
     public string? PropId { get; set; }
     public string? PortalId { get; set; }
     public string? SceneKey { get; set; }
+    /// <summary>The garden plot it is about, by number.</summary>
+    public int? Plot { get; set; }
+    public string? AnimalId { get; set; }
 }
 
 public sealed class GameState

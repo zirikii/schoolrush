@@ -219,22 +219,6 @@ def picnic_basket():
     return image
 
 
-def chamomile_pot():
-    image, draw = canvas(30, 42)
-    leaves(image, [(14, 17, 9, 60), (14, 10, 7, 34)], 11)
-    for x, y in ((5, 9), (12, 3), (20, 6), (24, 14), (8, 16), (16, 11), (19, 18), (3, 20)):
-        box(draw, x, y + 1, 5, 3, DAISY)
-        box(draw, x + 1, y, 3, 5, DAISY)
-        box(draw, x + 2, y + 1, 1, 2, DAISY_EYE)
-    draw.polygon((6, 27, 23, 27, 20, 41, 9, 41), fill=TERRACOTTA, outline=INK)
-    box(draw, 8, 29, 2, 10, shade(TERRACOTTA, 1.25))
-    box(draw, 4, 23, 22, 6, TERRACOTTA, INK)
-    box(draw, 5, 24, 20, 1, shade(TERRACOTTA, 1.25))
-    # The label is the only place it admits to being a plant
-    box(draw, 12, 31, 7, 5, PAPER, INK)
-    return outlined(image)
-
-
 save_sheet("act1-keepsakes.png", (256, 192), {
     "inkwell_table": inkwell_table(),
     "teaset_table": teaset_table(),
@@ -246,5 +230,4 @@ save_sheet("act1-keepsakes.png", (256, 192), {
     "cushion_sage": cushion(SAGE_CLOTH),
     "cushion_gold": cushion(STRAW),
     "picnic_basket": picnic_basket(),
-    "chamomile_pot": chamomile_pot(),
 })

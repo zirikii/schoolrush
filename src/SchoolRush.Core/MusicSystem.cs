@@ -201,6 +201,7 @@ public static class MusicSystem
         progress.Mastery = Math.Min(100f, progress.Mastery + FullPracticeMastery * worth * (MorningHelp.IsTuned(state) ? MorningHelp.TunedMastery : 1f));
         state.Music.Readiness = Math.Min(100f, state.Music.Readiness + FullPracticeReadiness * worth);
         state.Music.RankPoints += (int)MathF.Round(FullPracticePoints * worth * DormKeepsakes.MusicPoints(state));
+        AcademicRecordSystem.Earn(state, SubjectId.Music, 5f * worth);
         return true;
     }
 
@@ -211,6 +212,7 @@ public static class MusicSystem
         var progress = SongIn(state, song);
         if (medal > progress.BestMedal) progress.BestMedal = medal;
         state.Music.Readiness = 0f;
+        AcademicRecordSystem.AddCredit(state, SubjectId.Music, 4f + 2f * (int)medal);
         if (medal != RecitalMedal.None) state.Music.Ribbons.Add(new RecitalRibbon { DayNumber = state.Clock.DayNumber, Song = song, Medal = medal });
         RecitalCheering.Applaud(state, events);
         return true;

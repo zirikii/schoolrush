@@ -37,7 +37,7 @@ internal sealed class ShotProbe : Game
         var skin = new UiSkin(_batch, _art, _players);
         _zones = new ZoneRenderer(_batch, _art, _players);
         _combat = new CombatRenderer(_batch, _art, skin);
-        _overlay = new MinigameOverlay(_batch, _art, skin, new CustomizerScreen(GraphicsDevice, _art, skin, _players));
+        _overlay = new MinigameOverlay(_batch, _art, skin, new CustomizerScreen(GraphicsDevice, _art, skin, _players), new GardenScreen(skin, _art));
     }
 
     protected override void Update(GameTime gameTime)

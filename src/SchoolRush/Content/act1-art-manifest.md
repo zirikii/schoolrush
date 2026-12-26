@@ -11,10 +11,14 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | `act1-props.png` | `512 x 384` | 19 props packed on 16px grid (Section 4.3 B) |
 | `act1-prop-facings.png` | `512 x 384` | 56 straight front, back and side views; west views are the east views flipped |
 | `act1-fixtures.png` | `512 x 256` | Wall tops and faces, doors, stairs, chalkboard, mirrors, leaves, soft shadows and the water tower; regions in `Act1Fixtures.cs` |
-| `act1-garden.png` | `512 x 256` | School Garden gates, fences, beds, tools, coop, hutch and scarecrow; regions in `PropCatalog.Garden.cs` |
+| `act1-garden.png` | `512 x 448` | School Garden gates, fences, beds, tools, greenhouse, pump, drip hoses, seed crate, and the coop, hutch and trough of each tier; regions in `PropCatalog.Garden.cs` |
+| `act1-crops.png` | `192 x 336` | Six crops at four stages with their produce and seed packets, then eggs, clover, hay and the watering can; made by `tools/build_crop_art.py` |
+| `act1-animals.png` | `416 x 192` | Three hens and three lop bunnies: standing, walking, nibbling and asleep; made by `tools/build_animal_art.py` |
 | `act1-music.png` | `512 x 128` | Music Room instruments, stands, lamps, cases and ribbon shelf; regions in `PropCatalog.Music.cs` |
+| `act1-cozy-props.png` | `512 x 192` | Dorm desk and punching bag at three tiers, earned decor, hallway planters, Honor Roll plaque with its letters; regions in `PropCatalog.Cozy.cs` |
 | `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |
-| `act1-romance-cast.png` | `896 x 128` | `28 x 2` grid of `32 x 64` cells: the walk cycles of Clara Osei (row `0`) and Julian Brooks (row `1`), laid out like rows `0..9` below |
+| `act1-romance-cast.png` | `896 x 256` | `28 x 4` grid of `32 x 64` cells: the walk cycles of Clara Osei (row `0`) and Julian Brooks (row `1`), laid out like rows `0..9` below, then the same two sitting down (rows `2` and `3`) |
+| `act1-keepsakes.png` | `256 x 192` | Tea crate, stools, picnic and cushions for the campus dates, and the four dorm keepsakes; regions in `PropCatalog.Keepsakes.cs`, made by `tools/build_keepsake_art.py` |
 | `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |
 | `act1-ui.png` | `256 x 128` | Case Board pushpins, polaroid, clue card, 5 skill icons, suspicion eye, dorm grid icons |
 | `title-act1.png` | `800 x 480` | Willow Creek Boarding High golden-hour exterior |

@@ -25,12 +25,16 @@ public sealed class DormInspectionResult
     public string Summary { get; set; } = "";
 }
 
+/// <param name="Earned">What it takes to have one, or null when anybody may.</param>
+/// <param name="HowToEarn">The same in a few words, to finish the sentence "Not yours yet: ...".</param>
 public sealed record DormCatalogSpec(
     string ItemId,
     string Label,
     PropKind Kind,
     int CozyPoints,
-    string BonusText);
+    string BonusText,
+    Func<GameState, bool>? Earned = null,
+    string HowToEarn = "");
 
 /// <summary>
 /// Dorm Room 204 customization: placeable/upgradeable furniture, disguised clue corkboard,
@@ -38,6 +42,10 @@ public sealed record DormCatalogSpec(
 /// </summary>
 public static partial class DormCustomization
 {
+    public const int TopTier = 3;
+    public const string FairyLightsId = "dorm_fairy_lights";
+    private const int CozyEnoughForLights = 8;
+
     public static readonly IReadOnlyList<DormCatalogSpec> PlaceableSpecs =
     [
         new("poster_band", "Indie Band Poster", PropKind.DormPoster, 1, "+1 Cozy, +5% Charm XP"),
@@ -45,22 +53,41 @@ public static partial class DormCustomization
         new("dorm_lamp", "Brass Study Lamp", PropKind.DormLamp, 2, "+2 Cozy, +10 Morning Stamina"),
         new("study_desk_extra", "Compact Study Desk", PropKind.StudyDesk, 1, "Extra Study Desk (+Academics)"),
         new("punching_bag_extra", "Spare Training Bag", PropKind.PunchingBag, 1, "Extra Training Bag (+Combat)"),
-        .. DormKeepsakes.All.Select(k => new DormCatalogSpec(k.ItemId, k.Label, k.Kind, DormKeepsakes.CozyPoints, k.BonusText))
+        new("dorm_chamomile", "Potted Willow Chamomile", PropKind.ChamomilePot, 2, "+2 Cozy, grown by you",
+            s => s.Garden.Harvested.Values.Sum() >= 3, "harvest 3 crops"),
+        new("dorm_recital_poster", "Framed Recital Poster", PropKind.RecitalPoster, 2, "+2 Cozy, your name spelled right",
+            s => s.Music.Ribbons.Count > 0, "win a ribbon at a recital"),
+        new("dorm_honor_shelf", "Honor Roll Ribbon Shelf", PropKind.HonorRibbonShelf, 2, "+2 Cozy, dusted daily",
+            s => AcademicRecordSystem.TermsOnHonorRoll(s) > 0, "make the Honor Roll"),
+        new("dorm_bunny_cushion", "Plush Lop Bunny Cushion", PropKind.BunnyCushion, 3, "+3 Cozy, very good listener",
+            s => s.Animals.Animals.Any(a => AnimalSystem.Spec(a.Id).Kind == AnimalKind.Bunny && AnimalSystem.Hearts(a) >= 3), "3 hearts with a bunny"),
+        new(FairyLightsId, "Warm Dorm Fairy Lights", PropKind.FairyLights, 3, "+3 Cozy, lit after dark",
+            s => ComputeCozyRating(s) >= CozyEnoughForLights, $"buy them from Tessa, or reach Cozy {CozyEnoughForLights}"),
+        .. DormKeepsakes.All.Select(k => new DormCatalogSpec(k.ItemId, k.Label, k.Kind, DormKeepsakes.CozyPoints, k.BonusText, _ => false, k.HowToEarn))
     ];
+
+    public static string DeskName(int tier) => tier switch { <= 1 => "Pine Study Desk", 2 => "Walnut Study Desk", _ => "Oak Scholar's Desk" };
+
+    public static string BagName(int tier) => tier switch { <= 1 => "Punching Bag", 2 => "Crimson Heavy Bag", _ => "Pro Sparring Rig" };
+
+    public static bool IsUnlocked(GameState state, DormCatalogSpec spec) =>
+        spec.Earned == null || state.Dorm.OwnedDecorIds.Contains(spec.ItemId) || spec.Earned(state);
+
+    /// <summary>Keeps whatever has just been earned for good, and says so once nothing else is being said.</summary>
+    public static void UnlockEarnedDecor(GameState state, List<SimSoundEvent> events)
+    {
+        if (state.ToastMessage != null && state.ToastTimer > 0f) return;
+        if (PlaceableSpecs.FirstOrDefault(s => s.Earned?.Invoke(state) == true && !state.Dorm.OwnedDecorIds.Contains(s.ItemId)) is not { } earned) return;
+        state.Dorm.OwnedDecorIds.Add(earned.ItemId);
+        (state.ToastMessage, state.ToastTimer) = ($"New for Dorm 204: {earned.Label}! [B] at home.", 4.5f);
+        events.Add(SimSoundEvent.SkillUp);
+    }
 
     public static DormCatalogSpec? GetSpec(PropKind kind) =>
         PlaceableSpecs.FirstOrDefault(s => s.Kind == kind);
 
     public static DormCatalogSpec? GetSpecById(string itemId) =>
         PlaceableSpecs.FirstOrDefault(s => s.ItemId == itemId);
-
-    /// <summary>The next thing in the editor's catalogue that this room could have. Keepsakes nobody has given yet are left out, and so are those already standing here.</summary>
-    public static int NextItem(GameState state, int index)
-    {
-        do index = (index + 1) % PlaceableSpecs.Count;
-        while (DormKeepsakes.WhyNot(state, PlaceableSpecs[index].Kind) != null);
-        return index;
-    }
 
     public static int ComputeCozyRating(GameState state)
     {
@@ -78,7 +105,7 @@ public static partial class DormCustomization
                 PropKind.StudyDesk => state.Dorm.StudyDeskTier,
                 PropKind.PunchingBag => state.Dorm.PunchingBagTier,
                 PropKind.ClueCorkboard or PropKind.SecretStash or PropKind.Wardrobe => 0,
-                _ => DormKeepsakes.Of(placement.Kind) == null ? 0 : DormKeepsakes.CozyPoints
+                _ => GetSpec(placement.Kind)?.CozyPoints ?? 0
             };
         }
         return score;
@@ -155,9 +182,9 @@ public static partial class DormCustomization
 
     public static bool UpgradeStudyDesk(GameState state, List<SimSoundEvent>? events = null)
     {
-        if (state.Dorm.StudyDeskTier >= 3) return false;
+        if (state.Dorm.StudyDeskTier >= TopTier) return false;
         state.Dorm.StudyDeskTier++;
-        state.ToastMessage = $"Dorm Study Desk upgraded to Tier {state.Dorm.StudyDeskTier}! (+{(int)((StudyXpMultiplier(state) - 1f) * 100)}% Academics XP)";
+        state.ToastMessage = $"{DeskName(state.Dorm.StudyDeskTier)} delivered to Dorm 204! (+{(int)((StudyXpMultiplier(state) - 1f) * 100)}% Academics XP)";
         state.ToastTimer = 3.5f;
         events?.Add(SimSoundEvent.SkillUp);
         return true;
@@ -165,9 +192,9 @@ public static partial class DormCustomization
 
     public static bool UpgradePunchingBag(GameState state, List<SimSoundEvent>? events = null)
     {
-        if (state.Dorm.PunchingBagTier >= 3) return false;
+        if (state.Dorm.PunchingBagTier >= TopTier) return false;
         state.Dorm.PunchingBagTier++;
-        state.ToastMessage = $"Dorm Punching Bag upgraded to Tier {state.Dorm.PunchingBagTier}! (+{(int)((CombatXpMultiplier(state) - 1f) * 100)}% Combat XP)";
+        state.ToastMessage = $"{BagName(state.Dorm.PunchingBagTier)} delivered to Dorm 204! (+{(int)((CombatXpMultiplier(state) - 1f) * 100)}% Combat XP)";
         state.ToastTimer = 3.5f;
         events?.Add(SimSoundEvent.SkillUp);
         return true;
@@ -205,14 +232,17 @@ public static partial class DormCustomization
         var corkExposed = !state.Dorm.CorkboardDisguised;
         var contrabandExposed = HasUnhiddenContraband(state);
         var pembrook = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
-        var leniency = pembrook != null && pembrook.FriendshipHearts >= 2;
+        var friends = pembrook != null && pembrook.FriendshipHearts >= 2;
+        var leniency = friends || AcademicRecordSystem.IsOnHonorRoll(state);
+        var wavedThrough = AcademicRecordSystem.PassesEveryInspection(state) && (corkExposed || contrabandExposed);
 
         float rawPenalty = 0f;
         if (corkExposed) rawPenalty += 24f;
         if (contrabandExposed) rawPenalty += 20f;
 
-        if (rawPenalty <= 0f)
+        if (rawPenalty <= 0f || wavedThrough)
         {
+            AcademicRecordSystem.Earn(state, SubjectId.Conduct, 6f);
             state.Dorm.InspectionsPassed++;
             SkillSystem.AwardXp(state, SkillId.Charm, 15, events);
             SuspicionSystem.Reduce(state, 8f);
@@ -220,15 +250,19 @@ public static partial class DormCustomization
             {
                 DayNumber = state.Clock.DayNumber,
                 Passed = true,
-                CorkboardExposed = false,
-                ContrabandExposed = false,
+                CorkboardExposed = corkExposed,
+                ContrabandExposed = contrabandExposed,
                 CharmMitigated = false,
                 PembrookLeniencyApplied = leniency,
                 SuspicionAdded = 0f,
-                Summary = "Mr. Pembrook checked Dorm 204 and found only tidy textbooks and a band poster! (+15 Charm, -8 Suspicion)"
+                Summary = wavedThrough
+                    ? "Mr. Pembrook put his head round the door, saw a name from the Dean's List, and left whistling. (+15 Charm, -8 Suspicion)"
+                    : "Mr. Pembrook checked Dorm 204 and found only tidy textbooks and a band poster! (+15 Charm, -8 Suspicion)"
             };
             state.Dorm.LastInspection = passed;
-            state.ToastMessage = "Passed Mr. Pembrook's surprise dorm inspection! (-8 Suspicion)";
+            state.ToastMessage = wavedThrough
+                ? "\"Dean's List? Carry on.\" Mr. Pembrook didn't even look."
+                : "Passed Mr. Pembrook's surprise dorm inspection! (-8 Suspicion)";
             state.ToastTimer = 4f;
             events?.Add(SimSoundEvent.Interact);
             return passed;
@@ -245,6 +279,7 @@ public static partial class DormCustomization
         }
 
         state.Dorm.InspectionsFailed++;
+        AcademicRecordSystem.Earn(state, SubjectId.Conduct, -6f);
         var before = state.Suspicion;
         SuspicionSystem.Add(state, rawPenalty, "Failed Mr. Pembrook's surprise dorm inspection", events);
         var actualAdded = Math.Max(0f, state.Suspicion - before);
@@ -254,7 +289,8 @@ public static partial class DormCustomization
         if (contrabandExposed) reasons.Add("unhidden contraband");
         var reasonStr = string.Join(" and ", reasons);
         var charmNote = charmMitigated ? " Your quick Charm excuse cut the heat in half!" : "";
-        var leniencyNote = leniency ? " (Pembrook went easy thanks to your friendship.)" : "";
+        var leniencyNote = friends ? " (Pembrook went easy thanks to your friendship.)"
+            : leniency ? " (Pembrook went easy on a name from the Honor Roll.)" : "";
 
         var result = new DormInspectionResult
         {

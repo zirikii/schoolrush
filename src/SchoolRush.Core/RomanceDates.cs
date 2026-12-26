@@ -91,7 +91,7 @@ public static class RomanceDates
         if (StartIfHere(state, playerId, npc)) return true;
 
         NpcWalks.Leave(state, npc);
-        RomanceTalk.Say(state, playerId, npc, DateTalk.SeeYouThere(npc.Id));
+        RomanceTalk.Say(state, playerId, npc, [DateTalk.SeeYouThere(npc.Id)]);
         var when = state.Clock.Hour < spec.From ? $" from {spec.From}:00" : "";
         (state.ToastMessage, state.ToastTimer) = ($"{spec.Name}: meet {npc.Name} {spec.Place}{when}.", 6f);
         return true;

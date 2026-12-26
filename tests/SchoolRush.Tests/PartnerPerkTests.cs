@@ -183,7 +183,7 @@ public class PartnerPerkTests
         var garden = After(NpcId.Clara, Plant);
         Assert.Equal(MorningHelp.PlotsWatered, garden.Garden.Plots.Count(p => p.Watered));
         Assert.False(garden.Animals.TroughFilled);
-        Assert.Single(garden.Inventory, i => i.ItemId is "sun_berry" or RomanceCatalog.FreshEggId);
+        Assert.Single(garden.Inventory, i => i.ItemId is "sun_berry" or GardenShop.EggId);
         Assert.True(After(NpcId.Clara).Animals.TroughFilled, "with nothing to water she feeds the animals");
 
         var tuned = After(NpcId.Julian);
@@ -309,22 +309,15 @@ public class PartnerPerkTests
     }
 
     [Fact]
-    public void TheEditorOnlyOffersWhatThereIsToPutDown()
+    public void NobodyHasOneBeforeTenHearts()
     {
-        static List<PropKind> Offered(GameState state)
-        {
-            var kinds = new List<PropKind>();
-            for (var (i, n) = (0, 0); n < 20; n++) kinds.Add(DormCustomization.PlaceableSpecs[i = DormCustomization.NextItem(state, i)].Kind);
-            return [.. kinds.Distinct().Where(k => DormKeepsakes.Of(k) != null)];
-        }
-
         var state = With(NpcId.Clara);
         CampusPlaces.Go(state, ZoneId.DormRoom);
-        Assert.Empty(Offered(state));
+        Assert.False(DormCustomization.TryPlaceItem(state, PropKind.HerbariumEasel, 9, 9, out var message));
+        Assert.Equal("Not yours yet: 10 hearts with Clara.", message);
         RomanceSystem.SetHearts(state, 0, NpcId.Clara, 10);
-        Assert.Equal([PropKind.HerbariumEasel], Offered(state));
-        Assert.True(DormCustomization.TryPlaceItem(state, PropKind.HerbariumEasel, 9, 9, out _));
-        Assert.Empty(Offered(state));
+        Assert.True(DormCustomization.TryPlaceItem(state, PropKind.HerbariumEasel, 9, 9, out message), message);
+        Assert.False(DormCustomization.TryPlaceItem(state, PropKind.InkwellTable, 11, 9, out _));
     }
 
     [Fact]
@@ -341,7 +334,7 @@ public class PartnerPerkTests
             x += 2;
         }
         Assert.Equal((110, 110, 100), (DormKeepsakes.Boosted(state, SkillId.Academics, 100), DormKeepsakes.Boosted(state, SkillId.Charm, 100), DormKeepsakes.Boosted(state, SkillId.Combat, 100)));
-        Assert.Equal((1.1f, 1.1f), (DormKeepsakes.MusicPoints(state), DormKeepsakes.HarvestValue(state)));
+        Assert.Equal(1.1f, DormKeepsakes.MusicPoints(state));
         Assert.Equal(22, Enumerable.Range(1, 20).Sum(n => DormKeepsakes.Yield(state, n)));
         Assert.True(DormCustomization.MorningStaminaBonus(state) >= stamina + DormKeepsakes.TeasetStamina);
         Assert.True(DormCustomization.MorningStaminaBonus(state) <= 35f + DormKeepsakes.TeasetStamina);

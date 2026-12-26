@@ -134,7 +134,11 @@ public static class RpgSimulation
         }
 
         if (state.Clock.Hour != prevHour) NpcWalks.SetOff(state, prevHour);
-        if (state.Combat is not { Active: true }) NpcWalks.Step(state, dt);
+        if (state.Combat is not { Active: true })
+        {
+            NpcWalks.Step(state, dt);
+            AnimalSystem.Step(state, dt);
+        }
 
         if (inCombat)
         {
@@ -162,6 +166,7 @@ public static class RpgSimulation
         SuspicionSystem.Tick(state, dt, allSafe, anyOutCurfew, events);
 
         StartTheEveningAtHome(state);
+        CozyLife.Step(state, events);
     }
 
     /// <summary>Someone who is home by the evening gets their tea, or their night walk, without having to find the bed first.</summary>
@@ -346,7 +351,7 @@ public static class RpgSimulation
         foreach (var prop in PropLayout.For(zone, state))
         {
             if (!prop.Interactive) continue;
-            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore &&
+            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) - GardenSystem.Urgency(state, prop) is { } score && score < bestScore &&
                 PropLayout.IsWithinReach(zone, prop, player.WorldX, player.WorldY))
             {
                 bestScore = score;
@@ -358,6 +363,19 @@ public static class RpgSimulation
                     PropId = prop.Id
                 };
             }
+        }
+
+        if (GardenSystem.PlotAhead(state, player) is { } plot && plot.Score < bestScore)
+        {
+            var (tileX, tileY) = GardenSystem.TileOf(plot.Plot);
+            bestScore = plot.Score;
+            best = new InteractablePrompt { Label = GardenSystem.PromptFor(state, player, plot.Plot), WorldX = tileX + 0.5f, WorldY = tileY + 0.5f, Plot = plot.Plot };
+        }
+
+        if (AnimalSystem.AnimalAhead(state, player) is { } met && met.Score < bestScore)
+        {
+            bestScore = met.Score;
+            best = new InteractablePrompt { Label = AnimalSystem.PromptFor(met.Animal), WorldX = met.Animal.WorldX, WorldY = met.Animal.WorldY, AnimalId = met.Animal.Id };
         }
 
         if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == player.Zone)
@@ -424,6 +442,18 @@ public static class RpgSimulation
             return;
         }
 
+        if (prompt.Plot is { } plot)
+        {
+            GardenSystem.Tend(state, player, plot, events);
+            return;
+        }
+
+        if (prompt.AnimalId != null)
+        {
+            AnimalSystem.Meet(state, player, prompt.AnimalId, events);
+            return;
+        }
+
         if (prompt.PropId != null)
         {
             var zone = WillowCreekWorld.GetZone(player.Zone);
@@ -452,6 +482,9 @@ public static class RpgSimulation
     private static void StepPlayer(GameState state, PlayerState player, RpgInputState input, float dt, List<SimSoundEvent> events)
     {
         var busy = SchoolLifeSystems.HasActiveSession(state, player.PlayerId);
+        // In a talk the number keys pick an answer.
+        if (!busy && !HasActiveDialogue(state, player.PlayerId) && player.Zone == ZoneId.SchoolGarden && input.HotbarSelect >= 0 && input.HotbarSelect < GardenSystem.Crops.Count)
+            GardenSystem.Apply(state, player.PlayerId, new GardenRequest { Action = GardenAction.ChooseSeed, Crop = GardenSystem.Crops[input.HotbarSelect].Kind }, events);
         if (busy || input.InteractPressed || HasActiveDialogue(state, player.PlayerId))
         {
             player.WalkPhase = 0f;
@@ -831,6 +864,7 @@ public static class RpgSimulation
                 var xp = (int)MathF.Round((24 + roccoBoost) * bagMult);
                 SkillSystem.AwardXp(state, SkillId.Combat, xp, events);
                 AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, $"+{xp} Combat", "#F28C52");
+                AcademicRecordSystem.Earn(state, SubjectId.Conduct, 2f);
                 state.ToastMessage = $"Worked the heavy bag (+{xp} Combat XP).";
                 state.ToastTimer = 3f;
                 events.Add(SimSoundEvent.Interact);
@@ -874,6 +908,11 @@ public static class RpgSimulation
             case PropKind.DormPoster:
             case PropKind.DormRug:
             case PropKind.DormLamp:
+            case PropKind.ChamomilePot when player.Zone == ZoneId.DormRoom:
+            case PropKind.RecitalPoster:
+            case PropKind.HonorRibbonShelf:
+            case PropKind.BunnyCushion:
+            case PropKind.FairyLights:
                 SchoolLifeSystems.OpenDormEditor(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
@@ -1003,6 +1042,7 @@ public static class RpgSimulation
                     var gain = 24 + roccoBonus;
                     SkillSystem.AwardXp(state, SkillId.Combat, gain, events);
                     AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, $"+{gain} Combat", "#F28C52");
+                    AcademicRecordSystem.Earn(state, SubjectId.Conduct, 2f);
                     state.ToastMessage = $"Shadow-boxed in the rooftop chalk ring (+{gain} Combat XP).";
                     state.ToastTimer = 3f;
                     events.Add(SimSoundEvent.Interact);
@@ -1075,10 +1115,11 @@ public static class RpgSimulation
             case PropKind.HomeroomChair:
             case PropKind.MopBucket:
             case PropKind.SideDoor:
+            case PropKind.GardenBed:
                 return;
 
             default:
-                if (GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events) || DormKeepsakes.Interact(state, player, prop, events)) return;
+                if (CozyLife.Interact(state, player, prop, events)) return;
                 throw new ArgumentOutOfRangeException(nameof(prop.Kind), prop.Kind, null);
         }
     }

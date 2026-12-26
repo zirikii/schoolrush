@@ -9,6 +9,8 @@ public static class StateDials
     private const int EarliestMinute = Constants.DayStartMinute;
     private const int LatestMinute = 23 * 60;
 
+    private static readonly string[] EarnedDecor = [.. DormCustomization.PlaceableSpecs.Where(s => s.Earned != null).Select(s => s.ItemId)];
+
     public static readonly IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> Groups =
     [
         ("Day and stats",
@@ -36,10 +38,11 @@ public static class StateDials
     [
         ("Garden and animals",
         [
-            new("Planted squares", s => $"{s.Garden.Plots.Count(p => p.Crop != null)} of {s.Garden.Plots.Count}", TurnPlanted),
-            new("Days grown", s => string.Join(' ', s.Garden.Plots.Where(p => p.Crop != null).Select(p => p.DaysGrown).DefaultIfEmpty()), TurnGrowth),
+            new("Planted squares", s => $"{s.Garden.Plots.Count(p => p.Crop != null)} of {OpenPlots(s).Count()}", TurnPlanted),
+            new("Days grown", s => s.Garden.Plots.Where(p => p.Crop != null).Select(p => p.DaysGrown).DefaultIfEmpty().ToList() is var days && days.Min() == days.Max() ? $"{days.Min()}" : $"{days.Min()} to {days.Max()}", TurnGrowth),
             new("Watering can", s => $"{s.Garden.WateringCan} / {GardenSystem.FullCan}", (s, by) => s.Garden.WateringCan = Math.Clamp(s.Garden.WateringCan + by, 0, GardenSystem.FullCan)),
             new("Animal hearts", s => $"{AnimalSystem.Hearts(s.Animals.Animals[0])} each", TurnHearts),
+            new("Hay bales", s => $"{s.Animals.HayBales} / {GardenShop.MostHay}", (s, by) => s.Animals.HayBales = Math.Clamp(s.Animals.HayBales + by, 0, GardenShop.MostHay)),
             new("Hay trough", s => s.Animals.TroughFilled ? "Full" : "Empty", (s, by) => s.Animals.TroughFilled = by > 0),
             new("Eggs waiting", s => $"{s.Animals.EggsWaiting}", (s, by) => s.Animals.EggsWaiting = Math.Max(0, s.Animals.EggsWaiting + by)),
             new("Clover waiting", s => $"{s.Animals.CloverWaiting}", (s, by) => s.Animals.CloverWaiting = Math.Max(0, s.Animals.CloverWaiting + by))
@@ -51,12 +54,17 @@ public static class StateDials
             new("Practiced today", s => s.Music.PracticedToday ? "Yes" : "No", (s, by) => s.Music.PracticedToday = by > 0),
             .. Enum.GetValues<SubjectId>().Select(subject => new StateDial(subject.ToString(),
                 s => $"{AcademicRecordSystem.ScoreOf(s, subject):0} {AcademicRecordSystem.LetterFor(AcademicRecordSystem.ScoreOf(s, subject))}, GPA {AcademicRecordSystem.Gpa(s):0.0}",
-                (s, by) => AcademicRecordSystem.AddCredit(s, subject, by * 5f)))
+                (s, by) => AcademicRecordSystem.AddCredit(s, subject, by * 5f))),
+            new("Every subject", s => $"GPA {AcademicRecordSystem.Gpa(s):0.0}, {AcademicRecordSystem.Label(AcademicRecordSystem.HonorFor(AcademicRecordSystem.Gpa(s)))}", TurnEverySubject),
+            new("Honors held", s => AcademicRecordSystem.Label(s.Grades.Honor), (s, by) => s.Grades.Honor = (HonorTier)Math.Clamp((int)s.Grades.Honor + by, 0, (int)HonorTier.DeansList))
         ]),
         ("Campus upgrades",
         [
             .. Enum.GetValues<CampusUpgradeKind>().Select(kind => new StateDial(Name(kind), s => $"Tier {CampusUpgrades.TierOf(s, kind)} of {CampusUpgrades.TopTier(kind)}", (s, by) => CampusUpgrades.SetTier(s, kind, CampusUpgrades.TierOf(s, kind) + by))),
-            new("Harvests donated", s => $"{s.Campus.HarvestsDonated}", (s, by) => s.Campus.HarvestsDonated = Math.Max(0, s.Campus.HarvestsDonated + by))
+            new("Harvests donated", s => $"{s.Campus.HarvestsDonated}", (s, by) => s.Campus.HarvestsDonated = Math.Max(0, s.Campus.HarvestsDonated + by)),
+            new("Dorm desk", s => $"{s.Dorm.StudyDeskTier}: {DormCustomization.DeskName(s.Dorm.StudyDeskTier)}", (s, by) => s.Dorm.StudyDeskTier = Math.Clamp(s.Dorm.StudyDeskTier + by, 1, DormCustomization.TopTier)),
+            new("Dorm bag", s => $"{s.Dorm.PunchingBagTier}: {DormCustomization.BagName(s.Dorm.PunchingBagTier)}", (s, by) => s.Dorm.PunchingBagTier = Math.Clamp(s.Dorm.PunchingBagTier + by, 1, DormCustomization.TopTier)),
+            new("Earned dorm decor", s => $"{EarnedDecor.Count(id => s.Dorm.OwnedDecorIds.Contains(id))} of {EarnedDecor.Length}", TurnDecor)
         ])
     ];
 
@@ -135,15 +143,22 @@ public static class StateDials
     private static void TurnPlanted(GameState state, int by)
     {
         var plots = state.Garden.Plots;
-        if (by > 0 && plots.FindIndex(p => p.Crop == null) is >= 0 and var bare) (plots[bare].Crop, plots[bare].DaysGrown) = (GardenSystem.Crops[bare % GardenSystem.Crops.Count].Kind, 0);
+        if (by > 0 && OpenPlots(state).Where(i => plots[i].Crop == null).Select(i => (int?)i).FirstOrDefault() is { } bare)
+            plots[bare] = new GardenPlot { Crop = GardenSystem.Crops[bare % GardenSystem.Crops.Count].Kind, Watered = plots[bare].Watered };
         else if (by < 0 && plots.FindLastIndex(p => p.Crop != null) is >= 0 and var last) plots[last] = new GardenPlot();
     }
 
     private static void TurnGrowth(GameState state, int by)
     {
-        foreach (var plot in state.Garden.Plots)
-            if (plot.Crop is { } crop) plot.DaysGrown = Math.Clamp(plot.DaysGrown + by, 0, GardenSystem.Spec(crop).Days);
+        for (var i = 0; i < state.Garden.Plots.Count; i++)
+        {
+            if (state.Garden.Plots[i] is not { Crop: { } crop } plot) continue;
+            plot.DaysGrown = Math.Clamp(plot.DaysGrown + by, 0, GardenSystem.DaysNeeded(state, i, crop));
+            plot.Regrowing &= plot.DaysGrown > 0;
+        }
     }
+
+    private static IEnumerable<int> OpenPlots(GameState state) => Enumerable.Range(0, state.Garden.Plots.Count).Where(i => GardenSystem.IsOpen(state, i));
 
     private static void TurnHearts(GameState state, int by)
     {
@@ -163,6 +178,18 @@ public static class StateDials
         progress.GiftsThatWeek = Math.Clamp(RomanceSystem.GiftsThisWeek(state, state.LocalPlayerId, id) + by, 0, RomanceSystem.GiftsPerWeek);
         // Yesterday's, so the next one can still be given today.
         (progress.GiftWeek, progress.LastGiftDay) = (state.Clock.Week, 0);
+    }
+
+    private static void TurnEverySubject(GameState state, int by)
+    {
+        foreach (var subject in Enum.GetValues<SubjectId>()) AcademicRecordSystem.AddCredit(state, subject, by * 5f);
+    }
+
+    private static void TurnDecor(GameState state, int by)
+    {
+        var owned = state.Dorm.OwnedDecorIds;
+        if (by > 0 && EarnedDecor.FirstOrDefault(id => !owned.Contains(id)) is { } next) owned.Add(next);
+        else if (by < 0 && EarnedDecor.LastOrDefault(owned.Contains) is { } last) owned.Remove(last);
     }
 
     private static void TurnFriendship(GameState state, NpcId id, int by)
