@@ -78,7 +78,7 @@ public static class AnimalArt
 /// Draws what lives and grows in the School Garden: plants, wet soil, running water, the greenhouse floor, the hens and
 /// the bunnies. <see cref="ZoneRenderer"/> draws the props and decides the order.
 /// </summary>
-public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
+public sealed class GardenRenderer(WorldBatch batch, ContentBank art)
 {
     private const int T = Constants.TileSize;
     private const float PourSeconds = 0.75f;
@@ -92,6 +92,9 @@ public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
     private const int SoilHeight = 19;
     private static readonly int[] RootY = [25, 46];
 
+    /// <summary>How far the soil in a bed is above the ground.</summary>
+    private const float SoilHigh = 8f;
+    private static readonly SurfaceMaterial WetSoil = new(0.24f, 0.42f);
     private static readonly Color Water = new(126, 200, 232);
     private static readonly Color WaterLight = new(224, 246, 255);
 
@@ -132,6 +135,7 @@ public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
         var floor = SchoolGarden.Greenhouse;
         var (left, top, width, height) = (ox + (int)(floor.X * T), oy + (int)(floor.Y * T), (int)(floor.W * T), (int)(floor.H * T));
         const int brickW = 16, brickH = 8;
+        batch.Surface = Surface.Floor(new SurfaceMaterial(0.34f, 0.36f));
         Fill(left, top, width, height, new Color(148, 112, 88));
         for (var row = 0; row * brickH < height; row++)
         {
@@ -143,6 +147,7 @@ public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
             }
         }
         // The school wall still keeps the light off the floor at its foot.
+        batch.Surface = Surface.Underfoot;
         Fill(left, top, width, 3, new Color(30, 18, 12) * 0.30f);
         Fill(left, top + 3, width, 4, new Color(30, 18, 12) * 0.14f);
     }
@@ -189,10 +194,12 @@ public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
         foreach (var i in plots.Where(i => state.Garden.Plots[i].Watered))
         {
             var soil = SoilOf(i, ox, oy);
-            Fill(soil.X, soil.Y, soil.Width, soil.Height, new Color(26, 14, 18) * 0.44f);
+            batch.Surface = Surface.Raised(SoilHigh) with { Casts = false, Material = WetSoil };
+            Fill(soil.X, soil.Y, soil.Width, soil.Height, new Color(26, 14, 18) * (batch.Recording ? 0.5f : 0.44f));
             for (var drop = 0; drop < 3; drop++) Fill(soil.X + 4 + drop * 8, soil.Y + 4 + (drop * 7 + i * 3) % 11, 2, 1, new Color(150, 190, 214) * 0.5f);
         }
         var isPiped = CampusUpgrades.TierOf(state, CampusUpgradeKind.GardenBeds) >= GardenSystem.DripTier;
+        batch.Surface = Surface.Raised(SoilHigh) with { Casts = false };
         if (isPiped) DrawCell("drip_hoses", left, top, 1f);
 
         foreach (var i in plots)
@@ -207,10 +214,13 @@ public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
                 var sway = stage == CropStage.Ready && MathF.Sin(time * 1.6f + soil.X * 0.05f) > 0.72f ? 1 : 0;
                 var source = CropArt.Plant(crop, stage);
                 const int bend = 24;
+                batch.Surface = Surface.Standing(root);
                 batch.Draw(art.Crops, new Rectangle(middle - CropArt.CellW / 2 + sway, root - CropArt.Ground, CropArt.CellW, bend), source with { Height = bend }, Color.White);
                 batch.Draw(art.Crops, new Rectangle(middle - CropArt.CellW / 2, root - CropArt.Ground + bend, CropArt.CellW, CropArt.CellH - bend), new Rectangle(source.X, source.Y + bend, source.Width, CropArt.CellH - bend), Color.White);
+                batch.Surface = Surface.InAir;
                 if (stage == CropStage.Ready) DrawTwinkle(middle, root - 26, time + i * 0.7f);
             }
+            batch.Surface = Surface.InAir;
             DrawPuff(middle, root, time - _dugAt[i]);
             if (isPiped && !GardenSystem.IsUnderGlass(state, i)) DrawSpray(middle, root + 1, time + i * 0.21f, IsRunning(state, time));
             DrawPour(middle, root, time - _pouredAt[i], isPiped);
@@ -248,6 +258,7 @@ public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
         const int above = 30, roses = 3;
         var (left, top) = PictureOf(bed, ox, oy);
         DrawCell("mist_pipe", left, top - above, alpha);
+        batch.Surface = Surface.InAir;
         if (!IsRunning(state, time)) return;
         for (var rose = 0; rose < roses; rose++)
         {
@@ -304,9 +315,11 @@ public sealed class GardenRenderer(SpriteBatch batch, ContentBank art)
         var x = ox + (int)MathF.Round(animal.WorldX * T);
         var foot = oy + (int)MathF.Round(WorldGeometry.FootY(animal.WorldY) * T);
         var shade = 24 - lift;
+        batch.Follow(ZoneRenderer.Animals + AnimalSystem.Roster.ToList().FindIndex(a => a.Id == animal.Id), x, foot - lift);
         Act1Fixtures.DrawShadow(batch, art, new Rectangle(x - shade / 2, foot - 6, shade, 10), 0.85f - lift * 0.04f);
         batch.Draw(art.Animals, new Rectangle(x - AnimalArt.Cell / 2, foot - AnimalArt.Feet - lift, AnimalArt.Cell, AnimalArt.Cell), source, Color.White, 0f, Vector2.Zero, mirrored ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
 
+        batch.Surface = Surface.InAir;
         if (animal.Pose == AnimalPose.Sleeping)
         {
             for (var i = 0; i < 2; i++)

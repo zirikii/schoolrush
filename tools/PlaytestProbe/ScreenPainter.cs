@@ -29,10 +29,11 @@ internal sealed class ScreenPainter
         var art = new ContentBank(device);
         _players = new PlayerSprites(device, art);
         _skin = new UiSkin(_batch, art, _players) { View = view };
-        _zones = new ZoneRenderer(_batch, art, _players);
-        _combat = new CombatRenderer(_batch, art, _skin);
+        var world = new WorldBatch(_batch);
+        _zones = new ZoneRenderer(world, art, _players);
+        _combat = new CombatRenderer(world, art, _skin);
         var garden = new GardenScreen(_skin, art);
-        _overlay = new MinigameOverlay(_batch, art, _skin, new CustomizerScreen(device, art, _skin, _players), garden);
+        _overlay = new MinigameOverlay(world, art, _skin, new CustomizerScreen(device, art, _skin, _players), garden);
         _hud = new RpgHud(_skin, _players, garden);
         _world = new RenderTarget2D(device, Constants.LogicalWidth, Constants.LogicalHeight);
         Picture = new RenderTarget2D(device, view.WindowW, view.WindowH);

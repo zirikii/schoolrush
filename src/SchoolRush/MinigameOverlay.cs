@@ -19,14 +19,14 @@ public sealed class MinigameOverlay
 {
     private const int T = Constants.TileSize;
 
-    private readonly SpriteBatch _batch;
+    private readonly WorldBatch _batch;
     private readonly ContentBank _art;
     private readonly UiSkin _skin;
     private readonly CustomizerScreen _customizer;
     private readonly GardenScreen _garden;
     private readonly ReportCardScreen _reportCard;
 
-    public MinigameOverlay(SpriteBatch batch, ContentBank art, UiSkin skin, CustomizerScreen customizer, GardenScreen garden)
+    public MinigameOverlay(WorldBatch batch, ContentBank art, UiSkin skin, CustomizerScreen customizer, GardenScreen garden)
     {
         _batch = batch;
         _art = art;
@@ -71,11 +71,13 @@ public sealed class MinigameOverlay
         if (session is not { Kind: ActivityKind.DormEditor }) return;
 
         var pulse = 0.28f + 0.08f * MathF.Sin(time * 6f);
+        _batch.Surface = Surface.OnTop;
         if (PreviewAt(state, session) is { } preview)
         {
             var color = preview.Valid ? new Color(92, 214, 104) : new Color(224, 68, 56);
             DrawFootprint(preview.Prop, ox, oy, color, pulse);
             foreach (var part in preview.Prop.View.Parts) renderer.DrawPropPart(state, preview.Prop, part, ox, oy, time, 0.75f);
+            _batch.Surface = Surface.OnTop;
             if (_art.Act1Ui != null)
             {
                 _batch.Draw(_art.Act1Ui, new Rectangle(ox + session.DormCursorX * T, oy + session.DormCursorY * T, 16, 16),
@@ -125,6 +127,7 @@ public sealed class MinigameOverlay
             // Render translucent golden-yellow flashlight beam via dense radial strips (safe on all GL backends)
             var alertBlend = Math.Clamp(patrol.AlertLevel / 100f, 0f, 1f);
             var beamColor = Color.Lerp(new Color(255, 232, 108), new Color(255, 92, 68), alertBlend);
+            _batch.Surface = Surface.InAir;
             // Dim spill shows how far the torch reaches; the bright part is where this player is actually seen
             FillFlashlightWedge(pts, originX, originY, ox, oy, beamColor * 0.30f);
             if (!patrol.IsExcused(state.LocalPlayerId))
@@ -132,6 +135,7 @@ public sealed class MinigameOverlay
                 var seenRange = CurfewStealth.EffectiveDetectionRange(state, state.LocalPlayer);
                 var seen = CurfewStealth.ComputeFlashlightConePoints(patrol, zone, state, rays: 24, range: seenRange);
                 FillFlashlightWedge(seen, originX, originY, ox, oy, beamColor);
+                _batch.Surface = Surface.OnTop;
                 for (var i = 2; i < seen.Count; i++)
                     DrawLine(ox + seen[i - 1].X * T, oy + seen[i - 1].Y * T - 8f, ox + seen[i].X * T, oy + seen[i].Y * T - 8f, beamColor * 0.80f, 2f);
                 DrawLine(originX, originY, ox + seen[1].X * T, oy + seen[1].Y * T - 8f, beamColor * 0.80f, 2f);
@@ -151,6 +155,7 @@ public sealed class MinigameOverlay
             }
         }
 
+        _batch.Surface = Surface.OnTop;
         // Draw [SNEAK] / [HIDDEN] status indicator above crouching players
         foreach (var p in state.Players)
         {

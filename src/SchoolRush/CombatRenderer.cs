@@ -12,11 +12,11 @@ namespace SchoolRush;
 public sealed class CombatRenderer
 {
     private const int T = Constants.TileSize;
-    private readonly SpriteBatch _batch;
+    private readonly WorldBatch _batch;
     private readonly ContentBank _art;
     private readonly UiSkin _skin;
 
-    public CombatRenderer(SpriteBatch batch, ContentBank art, UiSkin skin)
+    public CombatRenderer(WorldBatch batch, ContentBank art, UiSkin skin)
     {
         _batch = batch;
         _art = art;
@@ -28,6 +28,7 @@ public sealed class CombatRenderer
         var combat = state.Combat;
         if (combat == null || !combat.Active || combat.Zone != zoneId) return;
 
+        _batch.Surface = ZoneRenderer.SelfLit;
         // 1. Danny's Fair Maze shortcut arrows
         if (combat.FairMaze != null)
         {
@@ -192,14 +193,14 @@ public sealed class CombatRenderer
         var combat = state.Combat;
         if (combat == null || !combat.Active || combat.Zone != zoneId) return;
 
-        foreach (var enemy in combat.Enemies)
+        for (var i = 0; i < combat.Enemies.Count; i++)
         {
-            if (!enemy.IsAlive) continue;
-            var captured = enemy;
+            var (captured, key) = (combat.Enemies[i], ZoneRenderer.Enemies + i);
+            if (!captured.IsAlive) continue;
             var finisher = captured.Archetype == EnemyArchetype.EarlyRocco ? combat.Finisher : null;
             // In the air he passes in front of everything
             var sortY = WorldGeometry.ActorSortY(captured.WorldY) + (finisher is { IsAirborne: true } ? 100f : 0f);
-            draws.Add((sortY, draws.Count, () => DrawCombatEnemy(combat, captured, finisher, ox, oy, time)));
+            draws.Add((sortY, draws.Count, () => DrawCombatEnemy(key, combat, captured, finisher, ox, oy, time)));
         }
 
         if (combat.FairMaze != null)
@@ -229,6 +230,7 @@ public sealed class CombatRenderer
         var combat = state.Combat;
         if (combat == null || !combat.Active || combat.Zone != zoneId) return;
 
+        _batch.Surface = Surface.OnTop;
         if (combat.FairMaze is { } maze)
         {
             Tag(maze.ConfettiCannonX, maze.ConfettiCannonY - 1.5f, maze.ConfettiTimer);
@@ -296,6 +298,7 @@ public sealed class CombatRenderer
             }
         }
 
+        _batch.Surface = Surface.InAir;
         // Slapstick attack slash arcs using act1-vfx.png hit bursts & crescent arcs
         foreach (var arc in combat.SlashArcs)
         {
@@ -549,15 +552,20 @@ public sealed class CombatRenderer
         _skin.HudText(value, box.Right - 18 - UiSkin.TextWidth(value, 1), y, 1, UiSkin.Ink);
     }
 
-    private void DrawCombatEnemy(CombatState combat, CombatEnemy enemy, RoccoFinisherState? finisher, int ox, int oy, float time)
+    private void DrawCombatEnemy(int key, CombatState combat, CombatEnemy enemy, RoccoFinisherState? finisher, int ox, int oy, float time)
     {
         var rect = WorldGeometry.ActorRect(enemy.WorldX, enemy.WorldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
 
+        _batch.Follow(key, dest.X, dest.Y);
+        // In the air he is drawn in front of everybody, but his shadow stays where he is.
+        _batch.Surface = Surface.Standing(dest.Bottom) with { Casts = !enemy.IsDecoy };
         // A reflection has no shadow, which is how to tell. So the real one's is easy to see while there are any.
         if (!enemy.IsDecoy) Act1Fixtures.DrawActorShadow(_batch, _art, dest);
         if (combat.Fair is { Post: FairPost.Mirrors } && enemy.IsBoss) Act1Fixtures.DrawShadow(_batch, _art, new Rectangle(dest.X - 2, dest.Bottom - 11, dest.Width + 4, 16));
 
+        var standing = _batch.Surface;
+        _batch.Surface = ZoneRenderer.SelfLit;
         if (finisher != null)
         {
             DrawFinisherGround(finisher, dest.Center.X, dest.Bottom - 6, time);
@@ -571,6 +579,7 @@ public sealed class CombatRenderer
             DrawRing(dest.Center.X, dest.Bottom - 10, 22, new Color(255, 224, 96));
         }
 
+        _batch.Surface = standing;
         var isCrew = enemy.Sheet == CastSheet.Crew;
         var sheet = isCrew ? _art.Act1Crew : _art.Act1Characters ?? _art.Characters;
         var hasAct1 = isCrew || _art.Act1Characters != null;
@@ -615,6 +624,7 @@ public sealed class CombatRenderer
                 ? new Color(255, 198, 120)
                 : (enemy.SlowTimer > 0f ? new Color(180, 236, 172) : baseTint));
         _batch.Draw(sheet, dest, src, tint);
+        _batch.Surface = Surface.InAir;
 
         if (combat.Fair is { } fair && enemy.IsBoss && _art.Act1Vfx != null)
         {
@@ -634,6 +644,7 @@ public sealed class CombatRenderer
             }
         }
 
+        _batch.Surface = Surface.OnTop;
         // Overhead HP bar. A reflection copies his, too.
         var likeBoss = enemy.IsBoss || enemy.IsDecoy;
         var shown = enemy.IsDecoy ? combat.PrimaryBoss ?? enemy : enemy;
@@ -717,6 +728,7 @@ public sealed class CombatRenderer
         var dest = DrawStanding(person.Key, person.X, person.Y, person.Facing, (int)(time * 1.5f) % 2, ox, oy);
         var label = person.Key == SceneCast.Mercer ? "MS. MERCER" : SceneCast.Get(person.Key).Name.Split(' ') is var name && name[0] == "Uncle" ? "LOU" : name[0].ToUpperInvariant();
         var w = label.Length * 7;
+        _batch.Surface = Surface.OnTop;
         Fill(dest.Center.X - w / 2 - 2, dest.Bottom, w + 4, 10, new Color(38, 84, 52) * 0.85f);
         DrawMiniText(label, dest.Center.X - w / 2, dest.Bottom + 1, new Color(214, 252, 206));
     }

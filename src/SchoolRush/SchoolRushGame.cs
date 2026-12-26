@@ -19,6 +19,7 @@ public sealed partial class SchoolRushGame : Game
     private ContentBank _art = null!;
     private AudioBank _audio = null!;
     private UiSkin _skin = null!;
+    private WorldStage _stage = null!;
     private ZoneRenderer _zoneRenderer = null!;
     private CombatRenderer _combatRenderer = null!;
     private RpgHud _hud = null!;
@@ -82,6 +83,8 @@ public sealed partial class SchoolRushGame : Game
         {
             Directory.CreateDirectory(options.CaptureRenderDir);
             _capture = new CaptureDirector(options.CaptureRenderDir, CaptureMode.RenderShowcase);
+            // Every step has to be drawn, however slow this computer is, or the pictures would differ from run to run.
+            IsFixedTimeStep = false;
         }
         else if (!string.IsNullOrWhiteSpace(options.CaptureFinalDir))
         {
@@ -113,12 +116,14 @@ public sealed partial class SchoolRushGame : Game
         _audio.SetVolume(_settings.Volume);
         _players = new PlayerSprites(GraphicsDevice, _art);
         _skin = new UiSkin(_batch, _art, _players);
-        _zoneRenderer = new ZoneRenderer(_batch, _art, _players);
-        _combatRenderer = new CombatRenderer(_batch, _art, _skin);
+        _stage = new WorldStage(GraphicsDevice, _batch, _art, _players, _options.Graphics);
+        if (_stage.Problem is { } simple) Console.WriteLine($"Simple graphics: {simple}.");
+        _zoneRenderer = new ZoneRenderer(_stage.Batch, _art, _players);
+        _combatRenderer = new CombatRenderer(_stage.Batch, _art, _skin);
         var garden = new GardenScreen(_skin, _art);
         _hud = new RpgHud(_skin, _players, garden);
         _customizer = new CustomizerScreen(GraphicsDevice, _art, _skin, _players);
-        _overlay = new MinigameOverlay(_batch, _art, _skin, _customizer, garden);
+        _overlay = new MinigameOverlay(_stage.Batch, _art, _skin, _customizer, garden);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
         StartPlaytest();
         if (_options.SelfCheckDir is { } folder)
@@ -220,6 +225,7 @@ public sealed partial class SchoolRushGame : Game
         _enlargedWorld?.Dispose();
         _audio.Dispose();
         _customizer.Dispose();
+        _stage.Dispose();
         _players.Dispose();
         _art.Dispose();
         base.UnloadContent();
@@ -635,13 +641,9 @@ public sealed partial class SchoolRushGame : Game
             ? null
             : RpgSimulation.FindNearbyInteractable(state, state.LocalPlayerId);
 
-        GraphicsDevice.SetRenderTarget(_worldTarget);
-        GraphicsDevice.Clear(new Color(44, 28, 18));
         _batch.End();
-        BeginSprites(applyViewScale: false);
         var (shakeX, shakeY) = CombatSystem.GetCameraShakeOffset(state.Combat, _time);
-        _zoneRenderer.DrawZone(state, zone, _camX + shakeX, _camY + shakeY, _time, prompt, _overlay, _combatRenderer);
-        _batch.End();
+        _stage.Draw(_zoneRenderer, state, zone, _camX + shakeX, _camY + shakeY, _time, prompt, _overlay, _combatRenderer, _worldTarget);
 
         DrawWorldToWindow(_worldTarget);
         BeginSprites(applyViewScale: true);

@@ -2,6 +2,14 @@ using System.Globalization;
 
 namespace SchoolRush.Core;
 
+public enum GraphicsMode
+{
+    /// <summary>Lit by the sun and lamps, where the driver can do it.</summary>
+    Full,
+    /// <summary>The art as it is painted, with no lighting. It suits old computers and ones without a graphics card.</summary>
+    Classic
+}
+
 public sealed class LaunchOptions
 {
     public const string Usage =
@@ -9,6 +17,7 @@ public sealed class LaunchOptions
         School Rush
 
           --mute                 start with the sound off
+          --graphics <full|classic>  classic leaves out the lighting, for slow computers
           --save <file>          open this save instead of your own (or drop a .json save on the game)
           --dev                  playtest mode: F9 opens the menu, F10 shows the physics
           --jump <code>          playtest mode, starting at a sequence such as 2.3, or one stop of it such as 2.3.2
@@ -28,6 +37,7 @@ public sealed class LaunchOptions
     public string? CaptureRenderDir { get; init; }
     public string? SelfCheckDir { get; init; }
     public bool Mute { get; init; }
+    public GraphicsMode Graphics { get; init; }
     public float CaptureViewScale { get; init; } = 1f;
 
     /// <summary>Turns on the playtest tools. Without it none of their keys do anything.</summary>
@@ -59,6 +69,7 @@ public sealed class LaunchOptions
         var (mute, dev, help) = (false, false, false);
         var answer = 0;
         var viewScale = 1f;
+        var graphics = GraphicsMode.Full;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -72,6 +83,10 @@ public sealed class LaunchOptions
                 case "--view-scale" when i + 1 < args.Length:
                     if (float.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
                         viewScale = Math.Clamp(parsed, 0.5f, 2f);
+                    break;
+                case "--graphics" when i + 1 < args.Length:
+                    if (args[++i] is "full" or "classic") graphics = args[i] == "full" ? GraphicsMode.Full : GraphicsMode.Classic;
+                    else problem = $"--graphics takes full or classic, not \"{args[i]}\".";
                     break;
                 case "--mute": mute = true; break;
                 case "--dev": dev = true; break;
@@ -106,6 +121,7 @@ public sealed class LaunchOptions
             CaptureRenderDir = captureRender,
             SelfCheckDir = selfCheck,
             Mute = mute,
+            Graphics = graphics,
             CaptureViewScale = viewScale,
             Dev = dev || jump != null || input != null,
             SavePath = save,

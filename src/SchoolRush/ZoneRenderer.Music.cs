@@ -91,6 +91,7 @@ public sealed partial class ZoneRenderer
     {
         var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
         var (x, y) = (ox + rect.X, oy + rect.Y);
+        _batch.Follow(Players + player.PlayerId, x, y);
         Act1Fixtures.DrawActorShadow(_batch, _art, new Rectangle(x, y, rect.W, rect.H));
         Part(0, 0, rect.W, HandsTop);
         Part(LeftHand + HandW, HandsTop, RightHand - LeftHand - HandW, HandsH);
@@ -135,26 +136,30 @@ public sealed partial class ZoneRenderer
     }
 
     /// <summary>Lamps, fairy lights and spotlights, the dark over the seats, and the music itself, over everyone.</summary>
-    private void DrawMusicAir(GameState state, int ox, int oy, float time)
+    private void DrawMusicAir(GameState state, ZoneDefinition zone, int ox, int oy, float time)
     {
         var tier = CampusUpgrades.TierOf(state, CampusUpgradeKind.MusicRoom);
         var recital = state.Music.Recital;
         var passed = Math.Clamp(time - _houseSeenAt, 0f, 0.1f);
         _houseSeenAt = time;
         _houseDown = Math.Clamp(_houseDown + (Recitals.LightsAreDown(state) ? passed : -passed) / 1.2f, 0f, 1f);
-        if (_houseDown > 0f) _batch.Draw(_houseDark ??= PaintHouseDark(_batch.GraphicsDevice), new Vector2(ox, oy), Color.White * _houseDown);
+        _batch.HouseDown = _houseDown;
+        if (_houseDown > 0f && !_batch.Recording) _batch.Draw(_houseDark ??= PaintHouseDark(_batch.GraphicsDevice), new Vector2(ox, oy), null, Color.White * _houseDown);
 
+        HangOnWall(zone, 12, oy);
         var glow = GlowNow(state);
         if (tier <= 2)
         {
             foreach (var x in new[] { 10.5f, 16.5f })
             {
                 Glow(ox + (int)(x * T), oy + 2 * T - 22, 70, 60, LampLight * (0.34f * glow));
-                Glow(ox + (int)((x + (13.5f - x) * 0.45f) * T), oy + 4 * T, 150, 90, LampLight * (0.20f * glow));
+                if (!_batch.Recording) Glow(ox + (int)((x + (13.5f - x) * 0.45f) * T), oy + 4 * T, 150, 90, LampLight * (0.20f * glow));
+                _batch.AddLight(ox + x * T, oy + 2 * T + 20, 48f, 150f, WarmLamp * (1.3f * glow));
             }
         }
         if (tier >= 2) DrawFairyLights(ox, oy, time, glow, tier >= 3);
         if (tier >= 3) DrawSpotlights(state, ox, oy, glow);
+        _batch.Surface = Surface.InAir;
 
         foreach (var player in state.Players.Where(p => p is { IsConnected: true, Zone: ZoneId.MusicRoom, Performance: { InPlace: true, Playing: true } })) DrawTune(player, ox, oy, time);
         if (recital is { Phase: RecitalPhase.Applause or RecitalPhase.Medal, Medal: RecitalMedal.Gold or RecitalMedal.StandingOvation }) DrawPaperRain(ox, oy, time);
@@ -179,7 +184,11 @@ public sealed partial class ZoneRenderer
                 var (x, y) = At((i + 0.5f) / bulbs);
                 var twinkle = 0.75f + 0.25f * MathF.Sin(time * 2.2f + number++ * 2.1f);
                 Fill(x - 2, y, 4, 5, new Color(42, 24, 16));
+                var wall = _batch.Surface;
+                _batch.Surface.Glow = 0.8f;
                 Fill(x - 1, y + 1, 2, 3, Color.Lerp(new Color(255, 214, 120), Color.White, twinkle - 0.5f));
+                _batch.Surface = wall;
+                if (i % 2 == 0) _batch.AddLight(x, oy + 2 * T + 4, 50f, 70f, WarmLamp * (0.7f * glow * twinkle));
                 Glow(x, y + 2, 30, 30, LampLight * (0.55f * glow * twinkle));
             }
         }
@@ -199,6 +208,7 @@ public sealed partial class ZoneRenderer
                 var wide = (int)(16 + 58 * t);
                 Glow(lampX + (int)((ox + target * T - lampX) * t), oy + lampY + 8 + (int)((foot - lampY - 8) * t), wide, wide, LampLight * (0.085f * strength));
             }
+            _batch.AddLight(ox + target * T + (x - 13.5f) * 9f, oy + foot + 10f, 46f, 128f, WarmLamp * (1.5f * strength));
             DrawMusicArt("spotlight", lampX - 10, oy + lampY - 4);
             Glow(lampX, oy + lampY + 10, 44, 44, LampLight * (0.7f * glow));
         }
@@ -207,7 +217,7 @@ public sealed partial class ZoneRenderer
     /// <summary>The pool of light the spotlights leave on the boards. It goes under everyone, so it doesn't bleach their shoes.</summary>
     private void DrawStagePool(GameState state, int ox, int oy)
     {
-        if (CampusUpgrades.TierOf(state, CampusUpgradeKind.MusicRoom) < 3) return;
+        if (_batch.Recording || CampusUpgrades.TierOf(state, CampusUpgradeKind.MusicRoom) < 3) return;
         var (target, foot, strength) = AimSpotlights(state, GlowNow(state));
         Glow(ox + (int)(target * T), oy + (int)foot, 120, 46, LampLight * (0.5f * strength));
     }
