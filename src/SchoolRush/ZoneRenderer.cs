@@ -711,8 +711,7 @@ public sealed class ZoneRenderer
         if (prop.Kind == PropKind.DormLamp)
         {
             var glow = 0.10f + 0.02f * MathF.Sin(time * 3f);
-            for (var ring = 6; ring <= 18; ring += 6)
-                Fill(dest.X - ring, dest.Y - ring / 2, dest.Width + ring * 2, dest.Height / 2 + ring, new Color(255, 224, 128) * (glow * alpha));
+            Glow(dest.Center.X, dest.Y + 12, 84, 72, new Color(255, 206, 112, 0) * (glow * 2f * alpha));
         }
 
         if (SheetFor(sprite.Sheet) is { } sheet)

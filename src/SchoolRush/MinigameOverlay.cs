@@ -803,7 +803,7 @@ public sealed class MinigameOverlay
         var under = DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY);
         var preview = PreviewAt(state, session);
 
-        _skin.HudText($"Dorm Room 204 Editor   |   Cozy: {DormCustomization.ComputeCozyRating(state)} (+{(int)DormCustomization.MorningStaminaBonus(state)} Morning ST)   |   Desk Tier {state.Dorm.StudyDeskTier}   |   Bag Tier {state.Dorm.PunchingBagTier}", bar.X + 24, bar.Y + 18, 2, UiSkin.Ink);
+        _skin.HudText($"Dorm 204  |  Cozy {DormCustomization.ComputeCozyRating(state)} (+{(int)DormCustomization.MorningStaminaBonus(state)} Morning ST)  |  {DormCustomization.DeskName(state.Dorm.StudyDeskTier)}  |  {DormCustomization.BagName(state.Dorm.PunchingBagTier)}", bar.X + 24, bar.Y + 18, 2, UiSkin.Ink);
 
         var spec = SelectedDormSpec(session);
         var subject = held != null ? $"Carrying: {DormCustomization.LabelFor(held.Kind)}" : $"New item: {spec.Label} ({spec.BonusText})";

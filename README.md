@@ -87,11 +87,21 @@ A new campaign opens on Civic Day with a short film of the fair (`Narrate`, `Pan
 
 ## School life
 
-The School Garden is through the wooden gate in the west hedge of the courtyard, and the Music Room is through the door at the east end of the hallway. Each part has its state on `GameState` and its rules in one class: `GardenSystem` and `AnimalSystem`, `MusicSystem`, `AcademicRecordSystem` for grades, and `CampusUpgrades`. `CozyLife` is the only place they join the rest of the game: a new morning, repairing a loaded save, and requests from a co-op guest. Anything that earns school credit calls `AcademicRecordSystem.AddCredit`. A prop with `Tiers` stands on its map only at those tiers of an upgrade, so an upgrade changes what people see and what they bump into together. In co-op a guest sends a `GardenRequest`, `MusicRequest` or `CampusRequest`, and the host checks it. Saves are version 4. Older ones start all of this fresh, except that the last paper Ms. Mercer marked becomes the homeroom score.
+The School Garden is through the wooden gate in the west hedge of the courtyard, and the Music Room is through the door at the east end of the hallway. Each part has its state on `GameState` and its rules in one class: `GardenSystem` and `AnimalSystem`, `MusicSystem`, `AcademicRecordSystem` for grades, and `CampusUpgrades`. `CozyLife` is the only place they join the rest of the game: a new morning, repairing a loaded save, and requests from a co-op guest. Anything that earns school credit calls `AcademicRecordSystem.Earn`, which counts up to 8 points a day in each subject. A prop with `Tiers` stands on its map only at those tiers of an upgrade, so an upgrade changes what people see and what they bump into together. In co-op a guest sends a `GardenRequest`, `MusicRequest`, `CampusRequest` or `GradesRequest`, and the host checks it. Saves are version 4. Older ones start all of this fresh, except that the last paper Ms. Mercer marked becomes the homeroom score.
+
+A term is one school week. The menu's Report Card button shows the four subjects and the average so far, in pencil. On Monday morning Ms. Mercer hands over the stamped card, which pays a scholarship and sets the perks for the week:
+
+| Average | Standing | Scholarship | Perks |
+| --- | --- | --- | --- |
+| 2.5 | Good Standing | $35 | |
+| 3.3 | Honor Roll | $65 | Your name on the plaque outside Dorm 204, 15% less Suspicion from everything, and Mr. Pembrook goes easier on your room |
+| 3.8 | Dean's List | $100 | The Honor Roll perks, a gold star on the plaque, and Mr. Pembrook passes the room every time |
+
+Each subject then starts the new term halfway back to 73. `TermReports.cs` holds the card, and `HallwayFittings` the plaque and the planters, which take three harvests to fill. The dorm desk and punching bag have a sprite for each of their three tiers, all standing on the same floor space, so an upgrade never blocks a room. Five pieces of dorm decor have to be earned (`Earned` in `DormCustomization.PlaceableSpecs`).
 
 ## Art
 
-World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. The School Garden and the Music Room are in `act1-garden.png` and `act1-music.png`, made by `python3 tools/build_garden_art.py` and `python3 tools/build_music_art.py`, which also print the sprite tables for `PropCatalog.Garden.cs` and `PropCatalog.Music.cs`. Provenance is in `ASSET-PROVENANCE.md`.
+World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. The School Garden and the Music Room are in `act1-garden.png` and `act1-music.png`, made by `python3 tools/build_garden_art.py` and `python3 tools/build_music_art.py`, which also print the sprite tables for `PropCatalog.Garden.cs` and `PropCatalog.Music.cs`. The dorm desk and bag tiers, the earned decor, the planters and the plaque are in `act1-cozy-props.png`, made by `python3 tools/build_cozy_art.py` for `PropCatalog.Cozy.cs`. Provenance is in `ASSET-PROVENANCE.md`.
 
 ## Audio
 
@@ -113,7 +123,7 @@ With a downloaded build, start the game itself with the same flag, such as `Scho
 
 | Key | What it does |
 | --- | --- |
-| F9, or the key left of 1 | Menu: jump to any part of Act 1, change story flags, friends, skills, day, time and health, set up the garden, band, grades and campus upgrades, go straight to any map, and every tool below as a button |
+| F9, or the key left of 1 | Menu: jump to any part of Act 1, change story flags, friends, skills, day, time and health, set up the garden, band, grades, campus and dorm upgrades, read or stamp the report card, go straight to any map, and every tool below as a button |
 | F2 / F3 / F4 | God mode / heal / skip to the next beat, round or fight |
 | F5 | Save to `saves/playtest.json`, beside your own save, which playtests never touch |
 | F6 / F7 | Slower / faster, from a quarter of the usual speed to four times it |
@@ -129,7 +139,7 @@ More flags:
 
 - `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
 - `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
-- `--input <script>` plays a script of key presses and clicks. `tools/playtests` has three, and `--help` lists the words they use
+- `--input <script>` plays a script of key presses and clicks. `tools/playtests` has four, and `--help` lists the words they use
 - `--record <file.mp4>` films the game, without sound, until the script ends or you close it. It needs `ffmpeg`
 - `--screenshots <folder>` changes where F12 saves
 
@@ -151,4 +161,4 @@ Get `ffmpeg` with `winget install Gyan.FFmpeg`, `sudo apt install ffmpeg` or `br
 
 Rules, layout synergies, simulation, AI, room codes, and a headless balance sim live in `SchoolRush.Core` and are covered by `tests/SchoolRush.Tests`. The balance test prints idle, skilled, and AI-vs-AI win rates. `CampaignPlaythroughTests` plays all of Act 1 with key presses alone and wins every fight by fighting.
 
-`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots. `walk <file.mp4>` films a player walking through every Act 1 map, bumping into things and going through each door (it needs `ffmpeg`). Add `cozy` to film only the way to the Music Room and the School Garden and back. `film <file.mp4> <part> <parts>` films the last two days from the lanterns to free roam; run every part at once, then join them with the sound that part 0 saves. `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size; `.cursor/skills/physics-tuning/SKILL.md` has the commands, and `.cursor/skills/world-simulation/SKILL.md` has the rules for a believable world and the video checklist.
+`tools/PlaytestProbe` compares fight difficulty and saves collision-overlay screenshots. `walk <file.mp4>` films a player walking through every Act 1 map, bumping into things and going through each door (it needs `ffmpeg`). Add `cozy` to film only the way to the Music Room and the School Garden and back. `film <file.mp4> <part> <parts>` films the last two days from the lanterns to free roam; run every part at once, then join them with the sound that part 0 saves. `story <folder> [width height]` plays the story scenes and saves a picture of every line at any window size. `upgrades <folder>` saves every dorm tier, the hallway and a report card for each standing; `.cursor/skills/physics-tuning/SKILL.md` has the commands, and `.cursor/skills/world-simulation/SKILL.md` has the rules for a believable world and the video checklist.

@@ -61,8 +61,8 @@ public static class StateDials
         [
             .. Enum.GetValues<CampusUpgradeKind>().Select(kind => new StateDial(Name(kind), s => $"Tier {CampusUpgrades.TierOf(s, kind)} of {CampusUpgrades.TopTier(kind)}", (s, by) => CampusUpgrades.SetTier(s, kind, CampusUpgrades.TierOf(s, kind) + by))),
             new("Harvests donated", s => $"{s.Campus.HarvestsDonated}", (s, by) => s.Campus.HarvestsDonated = Math.Max(0, s.Campus.HarvestsDonated + by)),
-            new("Dorm desk", s => $"Tier {s.Dorm.StudyDeskTier}, {DormCustomization.DeskName(s.Dorm.StudyDeskTier)}", (s, by) => s.Dorm.StudyDeskTier = Math.Clamp(s.Dorm.StudyDeskTier + by, 1, DormCustomization.TopTier)),
-            new("Dorm bag", s => $"Tier {s.Dorm.PunchingBagTier}, {DormCustomization.BagName(s.Dorm.PunchingBagTier)}", (s, by) => s.Dorm.PunchingBagTier = Math.Clamp(s.Dorm.PunchingBagTier + by, 1, DormCustomization.TopTier)),
+            new("Dorm desk", s => $"{s.Dorm.StudyDeskTier}: {DormCustomization.DeskName(s.Dorm.StudyDeskTier)}", (s, by) => s.Dorm.StudyDeskTier = Math.Clamp(s.Dorm.StudyDeskTier + by, 1, DormCustomization.TopTier)),
+            new("Dorm bag", s => $"{s.Dorm.PunchingBagTier}: {DormCustomization.BagName(s.Dorm.PunchingBagTier)}", (s, by) => s.Dorm.PunchingBagTier = Math.Clamp(s.Dorm.PunchingBagTier + by, 1, DormCustomization.TopTier)),
             new("Earned dorm decor", s => $"{EarnedDecor.Count(id => s.Dorm.OwnedDecorIds.Contains(id))} of {EarnedDecor.Length}", TurnDecor)
         ])
     ];

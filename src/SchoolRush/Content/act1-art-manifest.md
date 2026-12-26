@@ -13,6 +13,7 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | `act1-fixtures.png` | `512 x 256` | Wall tops and faces, doors, stairs, chalkboard, mirrors, leaves, soft shadows and the water tower; regions in `Act1Fixtures.cs` |
 | `act1-garden.png` | `512 x 256` | School Garden gates, fences, beds, tools, coop, hutch and scarecrow; regions in `PropCatalog.Garden.cs` |
 | `act1-music.png` | `512 x 128` | Music Room instruments, stands, lamps, cases and ribbon shelf; regions in `PropCatalog.Music.cs` |
+| `act1-cozy-props.png` | `512 x 192` | Dorm desk and punching bag at three tiers, earned decor, hallway planters, Honor Roll plaque with its letters; regions in `PropCatalog.Cozy.cs` |
 | `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |
 | `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |
 | `act1-ui.png` | `256 x 128` | Case Board pushpins, polaroid, clue card, 5 skill icons, suspicion eye, dorm grid icons |

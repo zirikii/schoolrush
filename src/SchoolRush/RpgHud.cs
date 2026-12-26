@@ -396,7 +396,7 @@ public sealed class RpgHud
         }
 
         _skin.ParchmentPanel(right);
-        _skin.HudText($"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | Desk T{state.Dorm.StudyDeskTier} | Bag T{state.Dorm.PunchingBagTier}", right.X + 12, right.Y + 10, 1, UiSkin.WoodDark);
+        _skin.HudText($"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | {DormCustomization.DeskName(state.Dorm.StudyDeskTier)} | {DormCustomization.BagName(state.Dorm.PunchingBagTier)}", right.X + 12, right.Y + 10, 1, UiSkin.WoodDark);
         var ry = right.Y + 34;
         var corkText = state.Dorm.CorkboardDisguised ? "Disguised (Band Poster)" : "EXPOSED (Case Clues)";
         var stashText = DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED CONTRABAND" : "Hidden / Clean";

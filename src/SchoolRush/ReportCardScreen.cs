@@ -13,11 +13,11 @@ public sealed class ReportCardScreen
     /// <summary>A new card opens by itself, so a key meant for whatever came before it must not put it away unread.</summary>
     private const float SettleSeconds = 0.6f;
 
-    private static readonly UiRect Card = new(330, 86, 940, 800);
+    private static readonly UiRect Card = new(330, 110, 940, 764);
     private static readonly UiRect Done = new(Card.CenterX - 150, Card.Bottom - 66, 300, 42);
-    private static readonly UiRect Marks = new(Card.X + 34, Card.Y + 110, 582, 372);
+    private static readonly UiRect Marks = new(Card.X + 34, Card.Y + 108, 562, 412);
     private static readonly UiRect Result = new(Marks.Right + 18, Marks.Y, Card.Right - 34 - Marks.Right - 18, Marks.H);
-    private static readonly UiRect Remark = new(Card.X + 34, Marks.Bottom + 18, Card.W - 68, 214);
+    private static readonly UiRect Remark = new(Card.X + 34, Marks.Bottom + 18, Card.W - 68, 136);
 
     private static readonly Color RedPen = new(186, 44, 40);
     private static readonly Color Pencil = new(122, 104, 92);
@@ -83,8 +83,8 @@ public sealed class ReportCardScreen
             Head(AcademicRecordSystem.Label(subject), Marks.X + 62, y + 6, UiSkin.Ink);
             _skin.ColorBar(Marks.X + 62, y + 32, 360, 14, score / AcademicRecordSystem.MaxScore, ColorOf(score));
             Note($"{score:0}", Marks.X + 432, y + 30, UiSkin.WoodDark);
-            Note(AcademicRecordSystem.CommentOn(subject, score), Marks.X + 62, y + 54, UiSkin.WoodDark);
-            _skin.Text(AcademicRecordSystem.LetterFor(score), Marks.Right - 88, y + 16, 4, pencil ? Pencil : RedPen);
+            Note(AcademicRecordSystem.CommentOn(subject, score), Marks.X + 62, y + 60, UiSkin.WoodDark);
+            _skin.Text(AcademicRecordSystem.LetterFor(score), Marks.Right - 88, y + 14, 4, pencil ? Pencil : RedPen);
         }
     }
 
@@ -93,23 +93,33 @@ public sealed class ReportCardScreen
         _skin.ParchmentPanel(Result);
         const string average = "Grade Average";
         Head(average, Result.CenterX - average.Length * HeadAdvance / 2, Result.Y + 16, UiSkin.Ink);
-        var gpa = $"{card.Gpa:0.0}";
-        _skin.Text(gpa, Result.CenterX - UiSkin.TextWidth(gpa, 6) / 2, Result.Y + 44, 6, pencil ? Pencil : RedPen);
+        DrawAverage($"{card.Gpa:0.0}", pencil ? Pencil : RedPen);
         DrawStamp(card, pencil);
 
-        var y = Result.Y + 196;
+        var y = Result.Y + 192;
         Head(pencil ? "On Sunday it would bring" : "What it brings you", Result.X + 14, y, UiSkin.Ink);
         y += 28;
         foreach (var perk in AcademicRecordSystem.PerksOf(card.Honor))
         {
+            _skin.Fill(Result.X + 17, y + 6, 6, 6, Gold);
             foreach (var line in Lines(perk, (Result.W - 44) / NoteAdvance))
             {
                 Note(line, Result.X + 32, y, UiSkin.WoodDark);
-                if (line == Lines(perk, (Result.W - 44) / NoteAdvance)[0]) _skin.Fill(Result.X + 17, y + 6, 6, 6, Gold);
-                y += NoteLine - 2;
+                y += NoteLine;
             }
-            y += 3;
+            y += 4;
         }
+    }
+
+    /// <summary>The big number. Its point sits close to both digits, which the letters of the skin don't do by themselves.</summary>
+    private void DrawAverage(string gpa, Color ink)
+    {
+        const int scale = 6;
+        var digit = UiSkin.TextWidth("0", scale);
+        var x = Result.CenterX - (digit * 5 / 2 + scale) / 2;
+        _skin.Text(gpa[..1], x, Result.Y + 46, scale, ink);
+        _skin.Text(gpa[1..2], x + digit + scale, Result.Y + 46, scale, ink);
+        _skin.Text(gpa[2..], x + digit * 3 / 2 + 2 * scale, Result.Y + 46, scale, ink);
     }
 
     /// <summary>Two inked borders with the standing between them. The Dean's List gets a star at each end.</summary>
@@ -125,7 +135,7 @@ public sealed class ReportCardScreen
         var label = AcademicRecordSystem.Label(card.Honor).ToUpperInvariant();
         var stars = card.Honor == HonorTier.DeansList;
         var w = UiSkin.TextWidth(label, 2) + (stars ? 84 : 32);
-        var box = new UiRect(Result.CenterX - w / 2, Result.Y + 128, w, 46);
+        var box = new UiRect(Result.CenterX - w / 2, Result.Y + 122, w, 46);
         for (var i = 0; i < 3; i++) _skin.Stroke(box.Inset(i), ink);
         _skin.Stroke(box.Inset(6), ink);
         _skin.Text(label, box.CenterX - UiSkin.TextWidth(label, 2) / 2, box.Y + 14, 2, ink);
@@ -137,15 +147,15 @@ public sealed class ReportCardScreen
     private void DrawRemark(ReportCard card, ReportView view)
     {
         _skin.ParchmentPanel(Remark);
-        var frame = new UiRect(Remark.X + 16, Remark.Y + 16, 104, 100);
+        var frame = new UiRect(Remark.X + 16, Remark.Y + 12, 104, 112);
         _skin.Fill(frame, new Color(226, 186, 132));
         _skin.Face(new CastLook(CastSheet.Act1, 3), frame.X + 4, frame.Y + 4, 3);
         _skin.Stroke(frame, UiSkin.WoodDark);
-        var y = Remark.Y + 18;
+        var y = Remark.Y + 16;
         foreach (var line in Lines(AcademicRecordSystem.RemarkOn(card, view), (Remark.W - 176) / HeadAdvance))
         {
             Head(line, Remark.X + 142, y, UiSkin.Ink);
-            y += 28;
+            y += 26;
         }
         _skin.Text("- E. Mercer", Remark.X + 142, y + 6, 2, view == ReportView.Preview ? Pencil : RedPen);
     }
