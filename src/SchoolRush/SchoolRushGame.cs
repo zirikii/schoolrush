@@ -485,6 +485,14 @@ public sealed partial class SchoolRushGame : Game
             _audio.Play(SfxClip.UiClick);
             return;
         }
+        if (HudLayout.MenuReport().Contains(p.X, p.Y))
+        {
+            if (!AcademicRecordSystem.CanPreview(state, state.LocalPlayerId)) return;
+            _menu.Close();
+            _overlay.Request(state, state.LocalPlayerId, new NetMessage { Type = NetMessage.GradesType, Grades = new GradesRequest { Open = true } }, []);
+            _audio.Play(SfxClip.UiClick);
+            return;
+        }
         if (HudLayout.MenuClose().Contains(p.X, p.Y)) { _menu.Close(); _audio.Play(SfxClip.UiClick); return; }
         if (HudLayout.MenuTitle().Contains(p.X, p.Y))
         {

@@ -104,6 +104,7 @@ public static class CozyLife
         GardenSystem.StartNewDay(state);
         AnimalSystem.StartNewDay(state);
         MusicSystem.StartNewDay(state);
+        AcademicRecordSystem.StartNewDay(state);
     }
 
     /// <summary>Makes what came out of a save whole again, whatever was missing from it.</summary>
@@ -117,7 +118,19 @@ public static class CozyLife
         RomanceSystem.Repair(state);
     }
 
-    /// <summary>Runs a player's garden, music, campus or romance request on the game that decides, which in co-op is the host's.</summary>
+    /// <summary>Hands over what has been earned since the last look: new things for the dorm, and a report card to read.</summary>
+    public static void Step(GameState state, List<SimSoundEvent> events)
+    {
+        if (state.Scene != null || state.Combat is { Active: true }) return;
+        DormCustomization.UnlockEarnedDecor(state, events);
+        AcademicRecordSystem.HandOutReportCards(state, events);
+    }
+
+    /// <summary>Uses a prop that belongs to the garden, the band, the grades or the campus, and returns whether it is one.</summary>
+    internal static bool Interact(GameState state, PlayerState player, ZoneProp prop, List<SimSoundEvent> events) =>
+        GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events) || HallwayFittings.Interact(state, player, prop, events);
+
+    /// <summary>Runs a player's garden, music, grades, campus or romance request on the game that decides, which in co-op is the host's.</summary>
     /// <returns>Whether the message was one of these.</returns>
     public static bool Apply(GameState state, int playerId, NetMessage message, List<SimSoundEvent>? events = null)
     {
@@ -131,6 +144,9 @@ public static class CozyLife
                 return true;
             case { Type: NetMessage.CampusType, Campus: { } campus }:
                 CampusUpgrades.Apply(state, campus, events);
+                return true;
+            case { Type: NetMessage.GradesType, Grades: { } grades }:
+                AcademicRecordSystem.Apply(state, playerId, grades, events);
                 return true;
             case { Type: NetMessage.RomanceType, Romance: { } romance }:
                 RomanceSystem.Apply(state, playerId, romance, events);

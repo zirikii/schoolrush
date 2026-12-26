@@ -99,8 +99,11 @@ public static class GardenSystem
 
     /// <summary>How far a hand reaches over a bed: from one side of it to the far row.</summary>
     private const float PlotReach = 1.75f;
-    private const float HarvestCredit = 1f;
-    private const float FirstHarvestCredit = 2f;
+    /// <summary>The school credit for one small chore: planting, watering, petting somebody or filling the trough.</summary>
+    internal const float ChoreCredit = 0.75f;
+    private const float HarvestCredit = 2f;
+    /// <summary>On top of the harvest, the first time a crop is grown.</summary>
+    private const float FirstHarvestBonus = 1f;
 
     public static readonly IReadOnlyList<CropSpec> Crops =
     [
@@ -432,6 +435,7 @@ public static class GardenSystem
         var plot = state.Garden.Plots[number];
         if (plot.Crop != null || kind is not { } crop || Crops.All(c => c.Kind != crop) || !SchoolLifeSystems.TakeInventoryItem(state, Spec(crop).SeedItemId)) return false;
         (plot.Crop, plot.DaysGrown, plot.Regrowing) = (crop, 0, false);
+        AcademicRecordSystem.Earn(state, SubjectId.Agriculture, ChoreCredit);
         return true;
     }
 
@@ -441,6 +445,7 @@ public static class GardenSystem
         if (state.Garden.Plots[number] is not { Crop: not null, Watered: false } || state.Garden.WateringCan <= 0) return false;
         foreach (var i in PouredOn(state, number)) state.Garden.Plots[i].Watered = true;
         state.Garden.WateringCan--;
+        AcademicRecordSystem.Earn(state, SubjectId.Agriculture, ChoreCredit);
         return true;
     }
 
@@ -460,7 +465,7 @@ public static class GardenSystem
         Store(state, spec.ItemId, 1);
         var isFirst = !state.Garden.Harvested.ContainsKey(crop);
         state.Garden.Harvested[crop] = state.Garden.Harvested.GetValueOrDefault(crop) + 1;
-        AcademicRecordSystem.AddCredit(state, SubjectId.Agriculture, HarvestCredit + (isFirst ? FirstHarvestCredit : 0f));
+        AcademicRecordSystem.Earn(state, SubjectId.Agriculture, HarvestCredit + (isFirst ? FirstHarvestBonus : 0f));
         SkillSystem.AwardXp(state, SkillId.Academics, isFirst ? 8 : 3, events);
         if (spec.RegrowDays is { } again) (plot.DaysGrown, plot.Regrowing) = (spec.Days - again, true);
         else (plot.Crop, plot.DaysGrown, plot.Regrowing) = (null, 0, false);

@@ -153,7 +153,18 @@ public enum PropKind
     PaintedCoop,
     PaintedHutch,
     PavilionCoop,
-    AutoFeeder
+    AutoFeeder,
+
+    // What grades and school life put up in the hallway and the dorm.
+    HonorPlaque,
+    BarePlanter,
+    MarigoldPlanter,
+    LavenderPlanter,
+    ChamomilePot,
+    RecitalPoster,
+    HonorRibbonShelf,
+    BunnyCushion,
+    FairyLights
 }
 
 public enum ZoneTileKind

@@ -11,7 +11,7 @@ public class PropCatalogTests
     private static IEnumerable<(PropDefinition Prop, Direction Facing, PropView View)> AllViews() =>
         from kind in Kinds
         let prop = PropCatalog.Get(kind)
-        from pair in prop.Views
+        from pair in prop.Views.Concat(prop.HigherTiers.SelectMany(tier => tier))
         select (prop, pair.Key, pair.Value);
 
     private static string FileFor(PropSheet sheet) => sheet switch
@@ -22,6 +22,7 @@ public class PropCatalogTests
         PropSheet.Act1Fixtures => "act1-fixtures.png",
         PropSheet.Garden => "act1-garden.png",
         PropSheet.Music => "act1-music.png",
+        PropSheet.Cozy => "act1-cozy-props.png",
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 

@@ -19,6 +19,10 @@ switch (args)
         Directory.CreateDirectory(folder);
         using (var shots = new ShotProbe(folder)) shots.Run();
         return 0;
+    case ["upgrades", var folder]:
+        Directory.CreateDirectory(folder);
+        using (var upgrades = new UpgradesProbe(folder)) upgrades.Run();
+        return 0;
     case ["story", var folder, .. var size]:
         Directory.CreateDirectory(folder);
         var (width, height) = size is [var w, var h] ? (int.Parse(w), int.Parse(h)) : (1600, 960);
@@ -31,6 +35,6 @@ switch (args)
         using (var walk = new WalkthroughProbe(film, cozyOnly: args.Length > 2)) walk.Run();
         return 0;
     default:
-        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | campaign [runs] | saves <folder> [answer 1-3] | shots <folder> | story <folder> [width height] | walk <file.mp4> [cozy] | film <file.mp4> <part> <parts>");
+        Console.Error.WriteLine("Usage: PlaytestProbe fights [rounds] | campaign [runs] | saves <folder> [answer 1-3] | shots <folder> | upgrades <folder> | story <folder> [width height] | walk <file.mp4> [cozy] | film <file.mp4> <part> <parts>");
         return 1;
 }

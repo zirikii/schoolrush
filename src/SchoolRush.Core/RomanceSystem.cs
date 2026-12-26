@@ -92,8 +92,10 @@ public static class RomanceSystem
         switch (request.Action)
         {
             case RomanceAction.Chat:
+                var hasNews = npc.Id == NpcId.MsMercer && AcademicRecordSystem.HasNewsFromMercer(state, Of(state, playerId, npc.Id).LastChatDay);
                 Chat(state, playerId, request.With, events);
-                RomanceTalk.SayChat(state, playerId, npc);
+                if (hasNews) RomanceTalk.Say(state, playerId, npc, AcademicRecordSystem.ProudOfYou(state, playerId));
+                else RomanceTalk.SayChat(state, playerId, npc);
                 return true;
             case RomanceAction.GiveGift when request.ItemId is { } item && GiveGift(state, playerId, request.With, item, events) is { } taste:
                 RomanceTalk.SayThanks(state, playerId, npc, item, taste);
