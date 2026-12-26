@@ -11,7 +11,7 @@ public static class RecitalCheering
     private const float PerExtraPartner = 0.02f;
     private const float MostForgiveness = 0.14f;
     private const float ApplauseSeconds = 4f;
-    private const int From = 8, Until = 22;
+    public const int From = 8, Until = 22;
 
     private static readonly (NpcId Id, string Cheer)[] Cheers =
         [(NpcId.MsMercer, "Bravo! Full marks!"), (NpcId.MrPembrook, "Encore! ...Quietly!"), (NpcId.Clara, "THAT'S MY PERSON!"), (NpcId.Julian, "In tune! ALL of it!")];
@@ -82,7 +82,7 @@ public static class RecitalCheering
         foreach (var (id, cheer) in Cheers)
         {
             if (SeatFor(state, id) is not { } seat) continue;
-            RpgSimulation.AddCallout(state, seat.Zone, seat.X, seat.Y - 0.7f - Audience(state).ToList().IndexOf(id) % 2 * 0.5f, cheer, "#FFB0CC");
+            RpgSimulation.AddCallout(state, seat.Zone, seat.X, seat.Y - 1.1f, cheer, "#FFD9E6");
             state.Callouts[^1].Duration = ApplauseSeconds - 1f;
         }
         (state.ToastMessage, state.ToastTimer) = ($"The front row is on its feet! +{Points} with everybody who came to cheer.", 5f);

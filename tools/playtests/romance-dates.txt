@@ -1,0 +1,149 @@
+# Shows the four campus dates, a partner's help in the morning, a front row full of partners at a recital, and the four
+# keepsakes in Dorm 204.
+# Record it with: tools/record-playtest.sh tools/playtests/romance-dates.txt romance-dates.mp4
+
+wait 1
+press F9
+click chapter:8
+wait 0.5
+click jump:8.3.3
+wait 1
+press F9
+click tab:Stats
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click tab:Romance
+say One click makes all four of them partners with 10 hearts. The new row has dates, mornings and recitals.
+wait 1.5
+click romance:all-partners
+wait 3
+click visit:Clara
+say Anyone with 4 hearts who has seen the badge can be asked out.
+wait 1.5
+press Space
+wait 3
+press D3
+wait 3
+say The place is up to the player. She is in the garden, and the picnic is in the Courtyard.
+press D4
+wait 5
+press Space
+say So she walks there, through the gate.
+wait 5
+hold W 0.25
+hold D 4
+wait 0.6
+hold D 2.05
+hold W 0.3
+wait 1
+say Saying hello there starts the date.
+press Space
+wait 1
+say
+play 34
+wait 2
+say Mr. Pembrook takes his break on the roof now, from 16:00 to 19:00, next to his drainage experiment.
+press F9
+click romance:caps
+click tab:Stats
+click more:Time
+click more:Time
+click more:Time
+click more:Time
+click more:Time
+wait 0.5
+click tab:Romance
+click visit:MrPembrook
+wait 3
+press Space
+wait 3
+press D3
+wait 2.5
+press D2
+wait 1
+say
+play 36
+wait 2
+say Everyone goes everywhere, and has their own words for it. This is a stroll round the garden with Clara.
+press F9
+click outing:date-GardenStroll
+wait 3
+say
+play 41
+wait 1
+say A duet with Julian. The notes want to be hit on the beat.
+press F9
+click outing:date-MusicDuet
+wait 3
+say
+play 34
+wait 1
+say On some mornings a partner has called before the player is up. More partners make it likelier, and they take turns.
+press F9
+click outing:morning-help
+wait 6
+press Space
+wait 0.5
+press F9
+click outing:morning-help
+wait 6
+press Space
+wait 1
+say When the band is ready for a recital, every partner comes in and takes a seat in the front row.
+press F9
+click outing:front-row
+wait 23
+say They make the notes a little kinder, and they all go home a little fonder.
+press F9
+click outing:recital
+wait 9
+say At 10 hearts each of them gives the player something for Dorm 204.
+press F9
+click tab:Cozy
+click go:DormRoom
+wait 1
+press B
+wait 1
+press Q
+press Q
+press Q
+press Q
+press Q
+wait 1
+press S
+press S
+press S
+wait 1
+press Space
+wait 1.5
+press D
+press D
+wait 0.6
+press Space
+wait 1.5
+press D
+press D
+wait 0.6
+press Space
+wait 1.5
+press D
+press D
+wait 0.6
+press Space
+wait 2.5
+press Escape
+say All four fit at once. Each has its own small bonus for as long as it stands there.
+wait 1
+hold S 0.6
+hold D 0.3
+wait 1
+press Space
+wait 5
+press Space
+wait 2
+say

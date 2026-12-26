@@ -69,6 +69,7 @@ public static class RomancePresets
 
     private static void WakeUpToHelp(GameState state)
     {
+        state.Clock.MinuteOfDay = 7 * 60;
         CampusPlaces.Go(state, ZoneId.DormRoom);
         MorningHelp.Send(state, state.LocalPlayerId);
     }
@@ -77,6 +78,7 @@ public static class RomancePresets
     private static void FillTheFrontRow(GameState state)
     {
         state.Music.Readiness = 0f;
+        if (!state.Clock.IsBetween(RecitalCheering.From, RecitalCheering.Until)) state.Clock.MinuteOfDay = 16 * 60;
         CampusPlaces.Go(state, ZoneId.MusicRoom);
         state.Music.Readiness = 100f;
     }
