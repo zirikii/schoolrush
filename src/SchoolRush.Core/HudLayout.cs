@@ -71,6 +71,16 @@ public static class HudLayout
         return new(clock.Right - 108, clock.Bottom + 6, 108, 30);
     }
 
+    /// <summary>
+    /// The student planner's badge under the money and the clues: how much of today is done, and how grades, the garden
+    /// and the band are doing. Clicking it opens the planner.
+    /// </summary>
+    public static UiRect PlannerBadge(int width = DesignWidth)
+    {
+        var chips = MoneyChip(width);
+        return new(chips.X, chips.Bottom + 6, ClockPlaque(width).W, 56);
+    }
+
     public static UiRect ToastBanner(int width = DesignWidth) =>
         new(width / 2 - 270, SafeInset, 540, 38);
 
@@ -118,31 +128,37 @@ public static class HudLayout
     public static UiRect MenuSave(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.X + 24, menu.Bottom - 54, 112, 36);
+        return new(menu.X + 24, menu.Bottom - 54, 100, 36);
     }
 
     public static UiRect MenuTitle(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.X + 146, menu.Bottom - 54, 122, 36);
+        return new(menu.X + 138, menu.Bottom - 54, 114, 36);
     }
 
     public static UiRect MenuCustomize(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.X + 278, menu.Bottom - 54, 178, 36);
+        return new(menu.X + 266, menu.Bottom - 54, 170, 36);
     }
 
     public static UiRect MenuReport(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.X + 466, menu.Bottom - 54, 204, 36);
+        return new(menu.X + 450, menu.Bottom - 54, 198, 36);
+    }
+
+    public static UiRect MenuPlanner(int width = DesignWidth, int height = DesignHeight)
+    {
+        var menu = MenuWindow(width, height);
+        return new(menu.X + 662, menu.Bottom - 54, 146, 36);
     }
 
     public static UiRect MenuClose(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.Right - 156, menu.Bottom - 54, 132, 36);
+        return new(menu.X + 822, menu.Bottom - 54, 114, 36);
     }
 
     /// <summary>The icon in front of the title of a journal page. The title starts <see cref="PageTitleIndent"/> to the right of the page.</summary>
@@ -224,6 +240,7 @@ public static class HudLayout
             ClockPlaque(width),
             MoneyChip(width),
             ClueChip(width),
+            PlannerBadge(width),
             ToastBanner(width),
             Hotbar(5, width, height),
             InteractPill(width, height)

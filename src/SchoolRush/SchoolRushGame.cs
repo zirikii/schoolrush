@@ -30,6 +30,8 @@ public sealed partial class SchoolRushGame : Game
 
     private readonly GameSettings _settings;
     private readonly GameMenuState _menu = new();
+    private readonly PlannerState _planner = new();
+    private PlannerOverlay _plannerScreen = null!;
     private Screen _screen = Screen.Title;
     private TitleField _focus = TitleField.None;
     private string _playerName = PlayerAlias.DefaultFor(0);
@@ -123,7 +125,8 @@ public sealed partial class SchoolRushGame : Game
         _zoneRenderer = new ZoneRenderer(_stage.Batch, _art, _players);
         _combatRenderer = new CombatRenderer(_stage.Batch, _art, _skin);
         var garden = new GardenScreen(_skin, _art);
-        _hud = new RpgHud(_skin, _players, garden);
+        _plannerScreen = new PlannerOverlay(_skin, _art);
+        _hud = new RpgHud(_skin, _players, garden, _plannerScreen);
         _customizer = new CustomizerScreen(GraphicsDevice, _art, _skin, _players);
         _overlay = new MinigameOverlay(_stage.Batch, _art, _skin, _customizer, garden);
         _worldTarget = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
@@ -326,6 +329,19 @@ public sealed partial class SchoolRushGame : Game
         if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Mute) && (_menu.Open || !_overlay.Claims(state, keys))) ToggleMute();
         if (Pressed(keys, Keys.F5)) QuickSave(state);
 
+        // A partner can start a scene or a fight while this one is still reading.
+        if (_planner.Open && !StudentPlanner.CanOpen(state, state.LocalPlayerId)) _planner.Close();
+        if (_planner.Open)
+        {
+            UpdatePlanner(state, dt, keys, mouse, pad);
+            return;
+        }
+        if (AsksForPlanner(state, keys, mouse, pad))
+        {
+            OpenPlanner();
+            return;
+        }
+
         var openMenu = InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Menu) ||
                        InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Pause);
         if (openMenu && (_menu.Open || !_overlay.Claims(state, keys)))
@@ -459,6 +475,34 @@ public sealed partial class SchoolRushGame : Game
         }
     }
 
+    /// <summary>The planner's key or button, or a click on its badge, at a moment when it can be read.</summary>
+    private bool AsksForPlanner(GameState state, KeyboardState keys, MouseState mouse, GamePadState pad)
+    {
+        if (_menu.ListeningFor != null || !StudentPlanner.CanOpen(state, state.LocalPlayerId)) return false;
+        return InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Planner)
+            || pad.IsButtonDown(Buttons.Y) && _prevPad.IsButtonUp(Buttons.Y)
+            || !_menu.Open && Clicked(mouse) && HudLayout.PlannerBadge().Contains(mouse.X, mouse.Y);
+    }
+
+    private void OpenPlanner()
+    {
+        _menu.Close();
+        _planner.OpenAt(PlannerTab.Today);
+        _audio.Play(SfxClip.UiClick);
+    }
+
+    private void UpdatePlanner(GameState state, float dt, KeyboardState keys, MouseState mouse, GamePadState pad)
+    {
+        var before = (_planner.Tab, _planner.Row);
+        var request = _plannerScreen.Update(_planner, keys, _prevKeys, pad, _prevPad, _settings, Clicked(mouse), mouse.Position);
+        if (request != PlannerRequest.None) _planner.Close();
+        if (request == PlannerRequest.Journal) _menu.Toggle();
+        if (request == PlannerRequest.People) _menu.OpenAt(MenuTab.Relationships);
+        if (request != PlannerRequest.None || before != (_planner.Tab, _planner.Row)) _audio.Play(SfxClip.UiClick);
+        PumpNetworkWhileInOverlay(state, dt);
+        SmoothCameraToLocalPlayer(dt);
+    }
+
     /// <summary>Auto-play knows every song by heart.</summary>
     private static int[] PlayByItself(RhythmSession? song) => song != null && RhythmBot.LaneToPress(song, 1f) is >= 0 and var lane ? [lane] : [];
 
@@ -517,6 +561,11 @@ public sealed partial class SchoolRushGame : Game
             _menu.Close();
             _overlay.Request(state, state.LocalPlayerId, new NetMessage { Type = NetMessage.GradesType, Grades = new GradesRequest { Open = true } }, []);
             _audio.Play(SfxClip.UiClick);
+            return;
+        }
+        if (HudLayout.MenuPlanner().Contains(p.X, p.Y))
+        {
+            if (StudentPlanner.CanOpen(state, state.LocalPlayerId)) OpenPlanner();
             return;
         }
         if (HudLayout.MenuClose().Contains(p.X, p.Y)) { _menu.Close(); _audio.Play(SfxClip.UiClick); return; }
@@ -624,7 +673,7 @@ public sealed partial class SchoolRushGame : Game
         foreach (var player in state.Players) _players.Wear(player.PlayerId, player.Appearance);
         var zone = WillowCreekWorld.GetZone(state.LocalPlayer.Zone);
         var hasOverlay = SchoolLifeSystems.HasActiveSession(state, state.LocalPlayerId);
-        var prompt = _menu.Open || hasOverlay || RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) || CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)
+        var prompt = _menu.Open || _planner.Open || hasOverlay || RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) || CombatSystem.IsInActiveCombat(state, state.LocalPlayerId)
             ? null
             : RpgSimulation.FindNearbyInteractable(state, state.LocalPlayerId);
 
@@ -644,7 +693,7 @@ public sealed partial class SchoolRushGame : Game
         var mouse = ReadMouse();
         // A song on the stage gets the whole picture, with nothing on it but the notes and what people say.
         if (MusicSystem.IsMusicMade(state) && state.LocalPlayer.Performance != null || state.Music.Recital != null && state.LocalPlayer.Zone == ZoneId.MusicRoom) _hud.DrawAside(state, _conversation);
-        else _hud.DrawWorldChrome(state, _settings, _conversation, prompt, mouse.X, mouse.Y, _menu.Open || hasOverlay, _time, _combatRenderer);
+        else _hud.DrawWorldChrome(state, _settings, _conversation, prompt, mouse.X, mouse.Y, _menu.Open || _planner.Open || hasOverlay, _time, _combatRenderer);
         if (hasOverlay)
         {
             _overlay.DrawOverlay(state, mouse.X, mouse.Y, _time);
@@ -652,6 +701,10 @@ public sealed partial class SchoolRushGame : Game
         if (_menu.Open)
         {
             _hud.DrawMenu(state, _menu, _settings, mouse.X, mouse.Y, _audio.Muted);
+        }
+        else if (_planner.Open)
+        {
+            _plannerScreen.Draw(state, _planner, _settings, mouse.X, mouse.Y);
         }
         else if (_showPhysics && !hasOverlay) _playtestView.DrawLegend(state);
     }
@@ -706,6 +759,7 @@ public sealed partial class SchoolRushGame : Game
         _screen = Screen.Play;
         _conversation.Reset();
         _overlay.Music.Play.Reset();
+        _planner.Close();
         SnapCameraToLocalPlayer();
         _audio.BeginCampaign(state, isNew);
     }

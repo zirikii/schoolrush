@@ -48,6 +48,8 @@ public static class MusicRoom
     private static readonly int[] SeatRows = [7, 9, 11];
     private static readonly int[] SeatColumns = [9, 10, 11, 14, 15, 16];
 
+    public static int SeatsInARow => SeatColumns.Length;
+
     /// <summary>Every seat in the audience, front row first.</summary>
     public static readonly IReadOnlyList<NpcPlacement> Seats =
     [

@@ -44,7 +44,13 @@ public enum MenuIcon
     Hangout,
     Garden,
     MusicRoom,
-    Walk
+    Walk,
+    Planner,
+    Today,
+    Notebook,
+    Gift,
+    Animals,
+    Upgrades
 }
 
 public static class MenuIcons
@@ -73,7 +79,18 @@ public static class MenuIcons
         GameAction.Bell => MenuIcon.QuickCaseBoard,
         GameAction.Menu or GameAction.Pause => MenuIcon.Journal,
         GameAction.Mute => MenuIcon.Mute,
+        GameAction.Planner => MenuIcon.Planner,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
+    };
+
+    public static MenuIcon For(PlannerTab tab) => tab switch
+    {
+        PlannerTab.Today => MenuIcon.Today,
+        PlannerTab.Grades => MenuIcon.ReportCard,
+        PlannerTab.Garden => MenuIcon.Garden,
+        PlannerTab.Music => MenuIcon.MusicRoom,
+        PlannerTab.Notebook => MenuIcon.Notebook,
+        _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
     };
 
     /// <summary>For the places in <see cref="HudLayout.MapZones"/>.</summary>

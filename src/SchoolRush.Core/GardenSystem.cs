@@ -329,7 +329,7 @@ public static class GardenSystem
         _ => 0f
     };
 
-    private static bool OpenWindow(GameState state, int playerId, ActivityKind kind)
+    internal static bool OpenWindow(GameState state, int playerId, ActivityKind kind)
     {
         if (SchoolLifeSystems.HasActiveSession(state, playerId) || RpgSimulation.HasActiveDialogue(state, playerId) || state.Combat is { Active: true }) return false;
         state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession { Kind = kind };
@@ -381,6 +381,9 @@ public static class GardenSystem
                 break;
             case PropKind.StakedGround:
                 Say("Staked-out Ground", "School Garden", "Four stakes and a length of string. A tag on one corner says: ROOM FOR ONE MORE BED. - Mercer");
+                break;
+            case PropKind.SeedCrate when BlossomPins.CanPress(state):
+                RomanceTalk.OpenFlowerPress(state, player.PlayerId);
                 break;
             case PropKind.SeedCrate:
                 OpenWindow(state, player.PlayerId, ActivityKind.SeedCrate);
@@ -459,15 +462,16 @@ public static class GardenSystem
         var plot = state.Garden.Plots[number];
         if (plot.Crop is not { } crop || StageOf(state, number) != CropStage.Ready) return false;
         var spec = Spec(crop);
-        Store(state, spec.ItemId, 1);
         var isFirst = !state.Garden.Harvested.ContainsKey(crop);
         state.Garden.Harvested[crop] = state.Garden.Harvested.GetValueOrDefault(crop) + 1;
+        var yield = DormKeepsakes.Yield(state, state.Garden.Harvested.Values.Sum());
+        Store(state, spec.ItemId, yield);
         AcademicRecordSystem.Earn(state, SubjectId.Agriculture, HarvestCredit + (isFirst ? FirstHarvestBonus : 0f));
         SkillSystem.AwardXp(state, SkillId.Academics, isFirst ? 8 : 3, events);
         if (spec.RegrowDays is { } again) (plot.DaysGrown, plot.Regrowing) = (spec.Days - again, true);
         else (plot.Crop, plot.DaysGrown, plot.Regrowing) = (null, 0, false);
         var (x, y) = TileOf(number);
-        RpgSimulation.AddCallout(state, player.Zone, x + 0.5f, y - 0.4f, $"+1 {spec.Label}", "#F2C46D");
+        RpgSimulation.AddCallout(state, player.Zone, x + 0.5f, y - 0.4f, $"+{yield} {spec.Label}", "#F2C46D");
         return true;
     }
 

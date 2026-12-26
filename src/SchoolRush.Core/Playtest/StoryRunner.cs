@@ -133,7 +133,8 @@ public static class StoryRunner
         return true;
     }
 
-    internal static void StandBeside(GameState state, StoryErrand errand)
+    /// <summary>Starts below them, so a player who arrives by jump faces up at who they are talking to, or at another side if asked.</summary>
+    internal static void StandBeside(GameState state, StoryErrand errand, float from = MathF.PI / 2f)
     {
         var player = state.LocalPlayer;
         var zone = WillowCreekWorld.GetZone(player.Zone);
@@ -143,8 +144,7 @@ public static class StoryRunner
         {
             for (var i = 0; i < 16; i++)
             {
-                // Starting below them, so a player who arrives by jump faces up at who they are talking to.
-                var angle = MathF.PI / 2f + i * MathF.PI / 8f;
+                var angle = from + i * MathF.PI / 8f;
                 var (x, y) = (target.X + MathF.Cos(angle) * distance, target.Y + MathF.Sin(angle) * distance);
                 if (ZoneCollision.NearestReachable(zone, x, y, colliders) != (x, y)) continue;
                 (player.WorldX, player.WorldY, player.Facing) = (x, y, ActorMotion.FacingFor(target.X - x, target.Y - y));

@@ -34,7 +34,7 @@ internal sealed class ScreenPainter
         _combat = new CombatRenderer(world, art, _skin);
         var garden = new GardenScreen(_skin, art);
         _overlay = new MinigameOverlay(world, art, _skin, new CustomizerScreen(device, art, _skin, _players), garden);
-        _hud = new RpgHud(_skin, _players, garden);
+        _hud = new RpgHud(_skin, _players, garden, new PlannerOverlay(_skin, art));
         _world = new RenderTarget2D(device, Constants.LogicalWidth, Constants.LogicalHeight);
         Picture = new RenderTarget2D(device, view.WindowW, view.WindowH);
     }

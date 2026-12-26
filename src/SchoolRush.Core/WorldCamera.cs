@@ -23,6 +23,13 @@ public static class WorldCamera
         return (x, y);
     }
 
+    /// <summary>Where something in the local player's zone is on the HUD canvas once the picture has settled.</summary>
+    public static UiRect OnScreen(GameState state, UiRect world)
+    {
+        var (x, y) = Target(state);
+        return new((int)((world.X - x) * Constants.DefaultZoom), (int)((world.Y - y) * Constants.DefaultZoom), world.W * Constants.DefaultZoom, world.H * Constants.DefaultZoom);
+    }
+
     /// <summary>
     /// The Music Room moves up for whoever is playing, so they stand above the sheet music, and in a recital the front
     /// row does too. The rest of the room keeps still, so nothing moves under a player who is reading notes.
@@ -39,7 +46,8 @@ public static class WorldCamera
     /// </summary>
     private static bool IsTalkingTime(GameState state) => state.Scene is { } scene
         ? scene is { Backdrop: SceneBackdrop.World, Goal: null }
-        : RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId);
+        // It stays up between his remarks too, or it would bob at every corner.
+        : RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) || CurfewWalk.IsWalking(state);
 
     /// <summary>The highest the picture can sit with everyone in the talk standing above the words.</summary>
     private static float LiftFor(GameState state, PlayerState player)

@@ -303,7 +303,7 @@ public class GradesAndUpgradesTests
             [PropKind.BunnyCushion] = s => { foreach (var a in s.Animals.Animals) a.Happiness = AnimalSystem.MaxHappiness; },
             [PropKind.FairyLights] = s => { s.Dorm.StudyDeskTier = 3; s.DormDecor.Add(new DormPlacement { Id = "lamp", Kind = PropKind.DormLamp, TileX = 6, TileY = 4 }); s.DormDecor.Add(new DormPlacement { Id = "rug", Kind = PropKind.DormRug, TileX = 6, TileY = 6 }); }
         };
-        Assert.Equal(milestones.Keys.Order(), DormCustomization.PlaceableSpecs.Where(s => s.Earned != null).Select(s => s.Kind).Order());
+        Assert.Equal(milestones.Keys.Order(), DormCustomization.PlaceableSpecs.Where(s => s.Earned != null && DormKeepsakes.Of(s.Kind) == null).Select(s => s.Kind).Order());
         foreach (var (kind, reach) in milestones)
         {
             var state = New();

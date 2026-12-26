@@ -29,9 +29,9 @@ public sealed class RhythmSession
     private readonly List<NoteSound> _sounds = [];
     private int _halfBeatsPlayed;
 
-    public RhythmSession(SongId song, InstrumentKind instrument, bool easy, int part = 0, bool forRecital = false)
+    public RhythmSession(SongId song, InstrumentKind instrument, bool easy, int part = 0, bool forRecital = false, float forgiveness = 0f)
     {
-        (Chart, Instrument, Easy, Part, ForRecital) = (SongCharts.For(song), instrument, easy, part, forRecital);
+        (Chart, Instrument, Easy, Part, ForRecital, Forgiveness) = (SongCharts.For(song), instrument, easy, part, forRecital, forgiveness);
         _results = new NoteResult[Chart.Notes.Count];
         _playedAgo = new float[Chart.Notes.Count];
         Seconds = -CountInBeats * Chart.SecondsPerBeat;
@@ -44,6 +44,8 @@ public sealed class RhythmSession
     /// <summary>Which song of a medley this is.</summary>
     public int Part { get; }
     public bool ForRecital { get; }
+    /// <summary>How much wider the timing is than usual, as a share of it. See <see cref="RecitalCheering"/>.</summary>
+    public float Forgiveness { get; }
 
     /// <summary>Where the song is. Below zero is the count-in.</summary>
     public float Seconds { get; private set; }
@@ -66,8 +68,8 @@ public sealed class RhythmSession
     public IReadOnlyList<NoteSound> Sounds => _sounds;
 
     /// <summary>How close a press has to be, in seconds. One button leaves more room, so nobody is kept out of the band.</summary>
-    public float PerfectWindow => Easy ? 0.11f : 0.065f;
-    public float GoodWindow => Easy ? 0.26f : 0.15f;
+    public float PerfectWindow => (Easy ? 0.11f : 0.065f) * (1f + Forgiveness);
+    public float GoodWindow => (Easy ? 0.26f : 0.15f) * (1f + Forgiveness);
 
     /// <summary>The share of the tune played so far, from 0 to 1. A good note is worth two thirds of a perfect one.</summary>
     public float Accuracy => Judged == 0 ? 0f : (Perfects + Goods * GoodWorth) / Judged;

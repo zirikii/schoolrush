@@ -386,6 +386,15 @@ public sealed class UiSkin
 
     public static string Trim(string text, int max) => text.Length <= max ? text : text[..Math.Max(0, max - 1)] + ".";
 
+    /// <summary>A key's name, short enough for a small key cap.</summary>
+    public static string ShortKey(string key) => key switch
+    {
+        "LeftShift" => "Shft",
+        "Space" => "Spc",
+        "Enter" => "Ent",
+        _ => Trim(key, 4)
+    };
+
     public static int TextWidth(string text, int scale) => scale == 1 ? BodyFont.Width(text) : text.Length * 7 * scale;
 
     public static int LineStep(int scale) => scale == 1 ? BodyFont.LineHeight : 12 * scale;

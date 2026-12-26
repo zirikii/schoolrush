@@ -31,6 +31,7 @@ public sealed class MaterialBank : IDisposable
         BakeRegions(art.Garden, MaterialCatalog.Wood, MaterialCatalog.RegionsOf(PropSheet.Garden));
         BakeRegions(art.Music, MaterialCatalog.Wood, MaterialCatalog.RegionsOf(PropSheet.Music));
         BakeRegions(art.Cozy, MaterialCatalog.Wood, MaterialCatalog.RegionsOf(PropSheet.Cozy));
+        BakeRegions(art.Keepsakes, MaterialCatalog.Wood, MaterialCatalog.RegionsOf(PropSheet.Keepsakes));
         BakeCells(art.Crops, CropArt.CellW, CropArt.CellH, MaterialCatalog.Leaf);
         BakeCells(art.Animals, AnimalArt.Cell, AnimalArt.Cell, MaterialCatalog.Fur);
         foreach (var people in new[] { art.Characters, art.Act1Characters, art.Act1Crew, art.Act1Romance }) BakeCells(people, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight, MaterialCatalog.Skin);

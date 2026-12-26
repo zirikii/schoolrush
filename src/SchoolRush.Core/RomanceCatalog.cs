@@ -272,6 +272,49 @@ public static class RomanceCatalog
 
     public static IReadOnlyList<string> Chats(NpcId id, Bond bond) => Hearts[id].Chats[bond];
 
+    /// <summary>What a partner says when a player brings up the two of them.</summary>
+    public static string AboutUs(NpcId id) => id switch
+    {
+        NpcId.MsMercer => "About us? Go on. I have put my pen down, and I do not do that for everyone.",
+        NpcId.MrPembrook => "About us? Of course. Let me just put the torch down. There. You have my whole attention.",
+        NpcId.Clara => "Us? Ooh. Hang on, let me take my gloves off. Okay. I'm listening. So is Mochi.",
+        NpcId.Julian => "Us? Sure. Let me stop playing. I always play when I'm nervous. There. Go on.",
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
+    public static string GladToHearIt(NpcId id) => id switch
+    {
+        NpcId.MsMercer => "Is that all? You came the whole way over to say that? ...Say it again on your way out, would you?",
+        NpcId.MrPembrook => "Happy. Well. So am I. I shall write it in the log. \"All well.\" I have never meant it so much.",
+        NpcId.Clara => "You big softie! I'm happy too! I'm so happy I've been singing to the leeks!",
+        NpcId.Julian => "Oh. Oh, that's good. I thought it was going to be a bridge, and it was a chorus. Me too. So much.",
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
+    /// <summary>What they say to staying close friends. Nobody is hurt, and nothing is over.</summary>
+    public static string StillFriends(NpcId id) => id switch
+    {
+        NpcId.MsMercer => "Thank you for saying it plainly. Close friends it is. I am keeping the pin, mind. It is an excellent pin.",
+        NpcId.MrPembrook => "I see. No, it is quite all right. The kettle holds two cups either way, and the landing light stays on.",
+        NpcId.Clara => "Oh, you. Come here. Friends is lovely. Friends is what we were first. You still have to help with the beans.",
+        NpcId.Julian => "Hey, it's okay. Really. Some songs are better as friends. You've still got that chair whenever you want it.",
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
+    /// <summary>What a partner says to being the one who always calls in the morning, or to everyone taking turns again.</summary>
+    public static string AboutMornings(NpcId id, bool always) => (id, always) switch
+    {
+        (NpcId.MsMercer, true) => "Every morning? Then I shall need a second red pen. And a third.",
+        (NpcId.MsMercer, false) => "We shall take it in turns. I will draw up a timetable. I had already drawn up a timetable.",
+        (NpcId.MrPembrook, true) => "I pass your door at six in any case, my dear. Now I shall have a reason, and a flask.",
+        (NpcId.MrPembrook, false) => "Turn and turn about. Very proper. I shall sleep until half past five like a lord.",
+        (NpcId.Clara, true) => "Every day? I'm up with the hens anyway! I'll try and leave most of the mud outside.",
+        (NpcId.Clara, false) => "Sharing's good! That's crop rotation, that is. It keeps the soil happy.",
+        (NpcId.Julian, true) => "Mornings. Right. I'm told there are two of them, one at each end. For you, I'll learn the early one.",
+        (NpcId.Julian, false) => "Everybody takes a verse. I like that. That's a better song anyway.",
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
     public static string ThanksFor(NpcId id, string itemId) =>
         Hearts[id].Remarks.TryGetValue(itemId, out var remark) ? remark : Hearts[id].Thanks[TasteOf(id, itemId)];
 
@@ -279,7 +322,7 @@ public static class RomanceCatalog
     public static (string Label, string Description) Describe(string itemId) => itemId switch
     {
         "precinct_snack" => ("Precinct Granola Bar", "Restores stamina during long training stretches."),
-        RomanceSystem.ConfessionItemId => (RomanceSystem.ConfessionItemLabel, "A pressed blossom on a pin, for asking somebody something."),
+        RomanceSystem.ConfessionItemId => (RomanceSystem.ConfessionItemLabel, "A pressed blossom on a pin. It asks one person one question."),
         _ when GardenShop.Good(itemId) is { } good => (good.Label, good.About),
         _ when SchoolLifeSystems.BlackMarketCatalog.FirstOrDefault(i => i.ItemId == itemId) is { } item => (item.Label, item.Description),
         _ => throw new ArgumentOutOfRangeException(nameof(itemId), itemId, null)

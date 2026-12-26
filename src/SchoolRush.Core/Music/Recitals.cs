@@ -32,8 +32,13 @@ public sealed class RecitalState
     public float Seconds { get; set; }
     /// <summary>How well each song so far went, from 0 to 1.</summary>
     public List<float> Accuracies { get; set; } = [];
-    /// <summary>Friends who came, in the order of their seats.</summary>
+    /// <summary>Everyone who came, in the order they come in.</summary>
     public List<NpcId> Audience { get; set; } = [];
+    /// <summary>Which of <see cref="MusicRoom.Seats"/> each of them has.</summary>
+    public Dictionary<NpcId, int> Seats { get; set; } = [];
+    /// <summary>The players' partners among them, who have the front row.</summary>
+    public List<NpcId> Cheering { get; set; } = [];
+    public float Forgiveness => RecitalCheering.Forgiveness(Cheering.Count);
     public List<RecitalRemark> Remarks { get; set; } = [];
     /// <summary>Goes up with every remark, so two that read the same still count as two.</summary>
     public int RemarksMade { get; set; }
@@ -70,7 +75,7 @@ public static class Recitals
     private const float RemarkSeconds = 4.4f;
     private const int MedleyBonus = 15;
 
-    /// <summary>Who comes, with the front row seat each likes. The first to come in goes furthest.</summary>
+    /// <summary>Who always comes, with the front row seat each likes.</summary>
     private static readonly (NpcId Who, int Seat)[] Regulars =
     [
         (NpcId.Rocco, 5), (NpcId.MsMercer, 4), (NpcId.UncleLou, 3), (NpcId.Tessa, 0), (NpcId.Danny, 1), (NpcId.Nadia, 2)
@@ -121,9 +126,9 @@ public static class Recitals
 
     /// <summary>Where a friend sits while the recital is on, or null for everyone else.</summary>
     public static NpcPlacement? SeatFor(GameState state, NpcId id) =>
-        state.Music.Recital is { } recital && recital.Audience.Contains(id) ? MusicRoom.Seats[Regulars.First(r => r.Who == id).Seat] : null;
+        state.Music.Recital is { } recital && recital.Seats.TryGetValue(id, out var seat) ? MusicRoom.Seats[seat] : null;
 
-    /// <summary>Where the recital has someone: in their seat, or in the wings for Julian, who runs the room.</summary>
+    /// <summary>Where the recital has someone: in their seat, or in the wings for Julian, who runs the room unless he has come to cheer.</summary>
     public static NpcPlacement? PlaceFor(GameState state, NpcId id) =>
         SeatFor(state, id) ?? (state.Music.Recital != null && id == NpcId.Julian ? MusicRoom.InTheWings : null);
 
@@ -143,15 +148,26 @@ public static class Recitals
             recital.DannyWasFollowing = true;
             RpgSimulation.LetDannyGo(state);
         }
-        recital.Audience = [.. Regulars.Select(r => r.Who).Where(who => IsComing(state, who))];
+        recital.Cheering = [.. RecitalCheering.WhoComes(state)];
+        recital.Seats = RecitalCheering.SeatEveryone(recital.Cheering, Regulars.Where(r => IsComing(state, r.Who)));
+        recital.Audience = [.. recital.Seats.OrderBy(s => s.Value / MusicRoom.SeatsInARow).ThenByDescending(s => FromTheAisle(s.Value)).Select(s => s.Key)];
         state.Music.Recital = recital;
         SchoolLifeSystems.OpenRhythm(state, performer.PlayerId);
         Performers.Begin(state, performer, song, instrument, forRecital: true);
-        SendThemOff(state, recital.Audience.Append(NpcId.Julian));
+        SendThemOff(state, recital.Audience.Union([NpcId.Julian]));
         if (recital.Audience.Contains(NpcId.Nadia)) Say(recital, NpcId.Nadia, "It's happening! It's HAPPENING! Everyone, find a chair! Not that one, Rocco, that one's got the wobble!", 5.2f);
         if (recital.Audience.Contains(NpcId.UncleLou)) Then(recital, NpcId.UncleLou, "I'm only here to check the floor wax. In the front row. With a program.", 4.6f);
+        if (recital.Cheering.Count > 0)
+        {
+            // Somebody different says hello each time.
+            var first = recital.Cheering[state.Music.Ribbons.Count % recital.Cheering.Count];
+            Then(recital, first, RecitalCheering.HelloFrom(first)!, 4.8f);
+        }
         return true;
     }
+
+    /// <summary>The first to come in goes furthest, so nobody has to climb over anybody. The far side fills up before the near one.</summary>
+    private static int FromTheAisle(int seat) => seat % MusicRoom.SeatsInARow is var place && place >= MusicRoom.SeatsInARow / 2 ? 10 + place : MusicRoom.SeatsInARow / 2 - place;
 
     private static bool IsComing(GameState state, NpcId who) => who switch
     {
@@ -225,7 +241,7 @@ public static class Recitals
     private static void Hush(GameState state, RecitalState recital)
     {
         foreach (var npc in Guests(state, recital).Where(n => !n.Seated)) NpcWalks.Settle(npc, SeatFor(state, npc.Id)!.Value);
-        NpcWalks.Settle(Julian(state), MusicRoom.InTheWings);
+        NpcWalks.Settle(Julian(state), PlaceFor(state, NpcId.Julian)!.Value);
         Enter(recital, RecitalPhase.Hush);
         var name = SceneCast.NameOf(state, state.GetPlayer(recital.PerformerId));
         var title = MusicSystem.Spec(recital.Song).Title;
@@ -267,7 +283,10 @@ public static class Recitals
         (NpcId.MsMercer, ["Every note in its place. I may have to raise somebody's grade.", "Steady. Count. There, you see? It's only fractions with a tune.", "Breathe, dear. The next bar doesn't know about the last one."]),
         (NpcId.Tessa, ["I could sell tickets to this. I SHOULD have sold tickets to this.", "Not bad. I've got four people humming, and one of them's Lou.", "Don't stop. A good crowd pays for nerve."]),
         (NpcId.UncleLou, ["Thirty years on the job, and nobody ever played ME anything.", "That's it, kid. Nice and easy. Nobody's chasing you in here.", "Chin up, kid. I've heard worse from a squad car."]),
-        (NpcId.Nadia, ["YES! That's the part! That's the part we PRACTICED!", "Listen to the room. They're with you. Slow down and let them sing.", "It's okay! Find the beat, it's still there! It waited for you!"])
+        (NpcId.Nadia, ["YES! That's the part! That's the part we PRACTICED!", "Listen to the room. They're with you. Slow down and let them sing.", "It's okay! Find the beat, it's still there! It waited for you!"]),
+        (NpcId.MrPembrook, ["I have confiscated a great many guitars in my time. I should like to apologise to every one.", "Good posture. Good tempo. I am tapping one foot. I would ask you not to tell the students.", "No rush at all. The kettle takes four minutes, and nobody shouts at the kettle."]),
+        (NpcId.Clara, ["Oh, that's LOVELY! The beans have to hear this! Can you do it again tomorrow, by the beans?", "That's it! Dig in! Lovely deep roots on that one!", "Doesn't matter! Bit of rain! Everything grows back! Keep going!"]),
+        (NpcId.Julian, ["That's it. That's the thing I can't teach. You're not counting any more.", "Hear that? That's you, listening. Stay there. It's nice there.", "It's okay. Leave that one behind. Here comes the good bit. I'll breathe with you."])
     ];
 
     /// <summary>Takes the result of one song. After the last there is only applause, and then the medal.</summary>
@@ -289,6 +308,7 @@ public static class Recitals
             _ => throw new ArgumentOutOfRangeException(nameof(state), recital.Medal, null)
         };
         Say(recital, who, words, ApplauseSeconds);
+        RecitalCheering.Cheer(state, recital);
         return true;
     }
 
@@ -307,6 +327,7 @@ public static class Recitals
         Enter(recital, RecitalPhase.Medal);
         (recital.Money, recital.Hearts) = RewardFor(recital.Medal, recital.Songs.Count);
         MusicSystem.Award(state, recital);
+        RecitalCheering.Thank(state, recital, events);
         if (recital.Medal == RecitalMedal.None) return;
         state.Money += recital.Money;
         foreach (var id in recital.Audience) SchoolLifeSystems.AddFriendship(state, id, recital.Hearts, events);
@@ -331,7 +352,7 @@ public static class Recitals
         if (state.Players.FirstOrDefault(p => p.PlayerId == recital.PerformerId) is { } performer) performer.Performance = null;
         SchoolLifeSystems.CloseSession(state, recital.PerformerId);
         if (recital.DannyWasFollowing) RpgSimulation.CallDanny(state);
-        SendThemOff(state, recital.Audience.Where(id => !ActorBodies.IsFollowing(state, id)).Reverse().Append(NpcId.Julian));
+        SendThemOff(state, recital.Audience.Where(id => !ActorBodies.IsFollowing(state, id)).Reverse().Union([NpcId.Julian]));
     }
 
     /// <summary>Tells players on Fridays and Saturdays that tonight would be a good night for it.</summary>

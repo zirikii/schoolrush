@@ -62,7 +62,7 @@ public sealed class RhythmPlay
         }
         if (_take != mine.Take)
         {
-            Session = new RhythmSession(mine.Song, mine.Instrument, state.Music.EasyMode, state.Music.Recital?.SongIndex ?? 0, mine.ForRecital);
+            Session = new RhythmSession(mine.Song, mine.Instrument, state.Music.EasyMode, state.Music.Recital?.SongIndex ?? 0, mine.ForRecital, mine.ForRecital ? state.Music.Recital?.Forgiveness ?? 0f : 0f);
             (_take, _reports, Result) = (mine.Take, 0, null);
         }
         if (Session is not { Finished: false } session) return;

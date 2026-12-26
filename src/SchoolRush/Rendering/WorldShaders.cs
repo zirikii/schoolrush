@@ -190,7 +190,17 @@ internal static class WorldShaders
 
         vec3 toViewer(vec2 uv) { return normalize(vec3((0.5 - uv.x) * 0.35, 1.0, 0.42 + 0.50 * uv.y)); }
         vec3 fresnel(vec3 f0, float rough, float facing) { return f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(clamp(1.0 - facing, 0.0, 1.0), 5.0); }
+        // How much of everything around it a surface mirrors, after Karis. Hair and hedges are rough, so even at a shallow
+        // angle they keep their own colour under a bright sky.
+        vec3 mirrorsAround(vec3 f0, float rough, float facing) {
+            vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+            float a = min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y;
+            return max(f0 * (r.z - 1.04 * a) + 1.04 * a + r.w, vec3(0.0));
+        }
         vec3 mirrorColor(vec3 art, float shine) { return shine > 0.75 ? art : vec3(mix(0.02, 0.34, shine * 2.0)); }
+        // The art of anything rough has its highlights painted in. More light on top may only bring out its own colours, or
+        // dark hair turns grey at midday.
+        vec3 painted(vec3 art, float rough) { return mix(vec3(1.0), min(art * 3.0, vec3(1.0)), smoothstep(0.35, 0.60, rough)); }
         // GGX with the visibility term folded in, held down so a single pixel never sparkles white.
         float highlight(vec3 n, vec3 v, vec3 l, float rough) {
             vec3 h = normalize(v + l);
@@ -325,9 +335,9 @@ internal static class WorldShaders
                 }
                 seen = mix(seen, sum / max(covered, 0.001), covered / 4.0);
             }
-            vec3 mirror = seen * fresnel(f0, rough, max(dot(n, v), 0.0)) * mix(1.0, open, 0.7);
+            vec3 mirror = seen * mirrorsAround(f0, rough, max(dot(n, v), 0.0)) * mix(1.0, open, 0.7);
             mirror += uSun.rgb * fresnel(f0, rough, max(dot(normalize(v + l), v), 0.0)) * highlight(n, v, l, rough) * sun * max(dot(n, l), 0.0);
-            mirror *= 1.0 - 0.5 * uPost.z;
+            mirror *= painted(linear(art.rgb), rough) * (1.0 - 0.5 * uPost.z);
             mg_FragData[0] = vec4(diffuse, up);
             mg_FragData[1] = vec4(mirror, 0.0);
         }
@@ -355,7 +365,7 @@ internal static class WorldShaders
             float facing = clamp((dot(n, to) + 0.35) / 1.35, 0.0, 1.0) + made.b * 0.25;
             vec3 f = fresnel(mirrorColor(linear(art.rgb), made.r), rough, max(dot(normalize(v + to), v), 0.0));
             mg_FragData[0] = vec4(light * facing, 0.0);
-            mg_FragData[1] = vec4(light * f * highlight(n, v, to, rough) * max(dot(n, to), 0.0), 0.0);
+            mg_FragData[1] = vec4(light * f * painted(linear(art.rgb), rough) * highlight(n, v, to, rough) * max(dot(n, to), 0.0), 0.0);
         }
         """;
 

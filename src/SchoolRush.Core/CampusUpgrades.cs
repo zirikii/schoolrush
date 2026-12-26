@@ -105,6 +105,7 @@ public static class CozyLife
         AnimalSystem.StartNewDay(state);
         MusicSystem.StartNewDay(state);
         AcademicRecordSystem.StartNewDay(state);
+        MorningHelp.StartNewDay(state);
     }
 
     /// <summary>Makes what came out of a save whole again, whatever was missing from it.</summary>
@@ -128,7 +129,8 @@ public static class CozyLife
 
     /// <summary>Uses a prop that belongs to the garden, the band, the grades or the campus, and returns whether it is one.</summary>
     internal static bool Interact(GameState state, PlayerState player, ZoneProp prop, List<SimSoundEvent> events) =>
-        GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events) || HallwayFittings.Interact(state, player, prop, events);
+        GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events) || HallwayFittings.Interact(state, player, prop, events)
+        || DormKeepsakes.Interact(state, player, prop, events);
 
     /// <summary>Runs a player's garden, music, grades, campus or romance request on the game that decides, which in co-op is the host's.</summary>
     /// <returns>Whether the message was one of these.</returns>

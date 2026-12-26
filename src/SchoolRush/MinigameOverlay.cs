@@ -130,7 +130,7 @@ public sealed class MinigameOverlay
             _batch.Surface = Surface.InAir;
             // Dim spill shows how far the torch reaches; the bright part is where this player is actually seen
             FillFlashlightWedge(pts, originX, originY, ox, oy, beamColor * 0.30f);
-            if (!patrol.IsExcused(state.LocalPlayerId))
+            if (CurfewStealth.IsLookingFor(state, state.LocalPlayerId))
             {
                 var seenRange = CurfewStealth.EffectiveDetectionRange(state, state.LocalPlayer);
                 var seen = CurfewStealth.ComputeFlashlightConePoints(patrol, zone, state, rays: 24, range: seenRange);
@@ -600,7 +600,7 @@ public sealed class MinigameOverlay
         if (Pressed(keys, prevKeys, Keys.D2)) { session.ShopCategory = BlackMarketCategory.SnacksAndGifts; session.SelectedIndex = 0; return; }
         if (Pressed(keys, prevKeys, Keys.D3)) { session.ShopCategory = BlackMarketCategory.SpyGadgets; session.SelectedIndex = 0; return; }
 
-        var items = SchoolLifeSystems.BlackMarketCatalog.Where(i => i.Category == session.ShopCategory).ToList();
+        var items = SchoolLifeSystems.OnTheShelf(state, session.ShopCategory);
         if (Pressed(keys, prevKeys, Keys.Up) || Pressed(keys, prevKeys, Keys.W))
             session.SelectedIndex = (session.SelectedIndex + items.Count - 1) % Math.Max(1, items.Count);
         if (Pressed(keys, prevKeys, Keys.Down) || Pressed(keys, prevKeys, Keys.S))
@@ -651,7 +651,7 @@ public sealed class MinigameOverlay
             _skin.Button(r, catLabels[i], session.ShopCategory == cats[i], r.Contains(mx, my), false);
         }
 
-        var items = SchoolLifeSystems.BlackMarketCatalog.Where(i => i.Category == session.ShopCategory).ToList();
+        var items = SchoolLifeSystems.OnTheShelf(state, session.ShopCategory);
         var listBox = new UiRect(win.X + 28, win.Y + 152, win.W - 56, 444);
         _skin.ParchmentPanel(listBox);
 

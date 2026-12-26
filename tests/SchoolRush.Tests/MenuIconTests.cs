@@ -129,7 +129,7 @@ public class MenuIconTests
             AssertInside(icon, button.Inset(4), label);
             AssertInside(text, button.Inset(4), label);
         }
-        AssertApart([HudLayout.MenuSave(), HudLayout.MenuTitle(), HudLayout.MenuCustomize(), HudLayout.MenuReport(), HudLayout.MenuClose(), HudLayout.MenuBody()]);
+        AssertApart([HudLayout.MenuSave(), HudLayout.MenuTitle(), HudLayout.MenuCustomize(), HudLayout.MenuReport(), HudLayout.MenuPlanner(), HudLayout.MenuClose(), HudLayout.MenuBody()]);
         var title = new[] { TitleLayout.NameBox, TitleLayout.Photo, TitleLayout.Customize, TitleLayout.NewSolo, TitleLayout.Continue, TitleLayout.Host, TitleLayout.FullScreen, TitleLayout.JoinCode, TitleLayout.Join };
         AssertApart(title);
         Assert.All(title, r => AssertInside(r, TitleLayout.Card, "title card"));
@@ -198,7 +198,7 @@ public class MenuIconTests
 
     private static (UiRect Button, string Label)[] Buttons() =>
     [
-        (HudLayout.MenuSave(), "Save"), (HudLayout.MenuTitle(), "Title"), (HudLayout.MenuCustomize(), "Customize"), (HudLayout.MenuReport(), "Report Card"), (HudLayout.MenuClose(), "Close"),
+        (HudLayout.MenuSave(), "Save"), (HudLayout.MenuTitle(), "Title"), (HudLayout.MenuCustomize(), "Customize"), (HudLayout.MenuReport(), "Report Card"), (HudLayout.MenuPlanner(), "Planner"), (HudLayout.MenuClose(), "Close"),
         (TitleLayout.Customize, "Customize"), (TitleLayout.NewSolo, "New Solo"), (TitleLayout.Continue, "Continue"), (TitleLayout.Host, "Host 2P Co-op"),
         (TitleLayout.FullScreen, "Full Screen"), (TitleLayout.Join, "Join 2P"), (TitleLayout.LobbyCancel, "Cancel")
     ];
@@ -208,6 +208,7 @@ public class MenuIconTests
             .Concat(Enumerable.Range(0, HudLayout.TabCount).Select(i => HudLayout.MenuTabIcon(HudLayout.MenuTab(i))))
             .Concat(Enumerable.Range(0, SettingsPage.Rows.Count).Select(i => HudLayout.SettingIcon(HudLayout.SettingRow(i))))
             .Concat(HudLayout.MapZones.Select(z => HudLayout.MapCardIcon(HudLayout.MapCard(z))))
+            .Concat(PlannerState.Tabs.Select((t, i) => HudLayout.ButtonFace(PlannerLayout.Tab(i), PlannerState.Label(t)).Icon))
             .Append(HudLayout.MenuPageIcon())
             .Append(HudLayout.HeadingIcon(400, 300))
             .Append(TitleLayout.LobbyIcon);

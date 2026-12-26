@@ -76,7 +76,8 @@ public sealed partial class ZoneRenderer
             var foot = Math.Abs(dest.Bottom - bottom) <= 14 ? dest.Bottom : bottom;
             var depth = prop.Colliders.Select(c => c.H * T).DefaultIfEmpty(0f).Max();
             var isSolidBlock = dest.Width >= 22 && depth >= 10f && prop.Kind is not (PropKind.WillowTree or PropKind.WaterTower or PropKind.FlowerPlanter or PropKind.FairgroundArch
-                or PropKind.GardenGate or PropKind.PenGate or PropKind.TimberFence or PropKind.TimberFenceCorner or PropKind.Scarecrow or PropKind.GreenhouseSide or PropKind.GreenhouseFront or PropKind.ShedGate);
+                or PropKind.GardenGate or PropKind.PenGate or PropKind.TimberFence or PropKind.TimberFenceCorner or PropKind.Scarecrow or PropKind.GreenhouseSide or PropKind.GreenhouseFront or PropKind.ShedGate
+                or PropKind.HerbariumEasel or PropKind.SignedSongStand);
             // The far edge of the top is as far back as the thing is deep, but a picture that is mostly front stays that.
             var top = isSolidBlock ? MathF.Min(depth, dest.Height * (depth > T ? 0.8f : 0.4f)) : 0f;
             return Surface.Standing(foot, isSolidBlock ? dest.Height - top : 0f);

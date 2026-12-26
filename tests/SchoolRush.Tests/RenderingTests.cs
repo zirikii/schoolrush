@@ -118,7 +118,8 @@ public class RenderingTests
         var files = new Dictionary<PropSheet, string>
         {
             [PropSheet.Furniture] = "furniture.png", [PropSheet.Act1Props] = "act1-props.png", [PropSheet.Act1Facings] = "act1-prop-facings.png",
-            [PropSheet.Act1Fixtures] = "act1-fixtures.png", [PropSheet.Garden] = "act1-garden.png", [PropSheet.Music] = "act1-music.png", [PropSheet.Cozy] = "act1-cozy-props.png"
+            [PropSheet.Act1Fixtures] = "act1-fixtures.png", [PropSheet.Garden] = "act1-garden.png", [PropSheet.Music] = "act1-music.png", [PropSheet.Cozy] = "act1-cozy-props.png",
+            [PropSheet.Keepsakes] = "act1-keepsakes.png"
         };
         foreach (var sheet in Enum.GetValues<PropSheet>())
         {
@@ -139,6 +140,23 @@ public class RenderingTests
         Assert.Equal(MaterialRule.Canopy, MaterialCatalog.ForProp("willow_tree").Rule);
         Assert.Equal(MaterialRule.LitBulbs, MaterialCatalog.ForProp("stage_lamp").Rule);
         Assert.Equal(MaterialCatalog.Wood, MaterialCatalog.ForProp("something new").Material);
+        // Gold cloth and yellow flowers are not brass.
+        Assert.Equal((MaterialCatalog.Cloth, MaterialRule.None), MaterialCatalog.ForProp("cushion_gold"));
+        Assert.Equal(MaterialRule.None, MaterialCatalog.ForProp("herbarium_easel").Rule);
+        Assert.Equal(MaterialRule.BrassTrim, MaterialCatalog.ForProp("inkwell_table").Rule);
+    }
+
+    [Fact]
+    public void EveryPropIsMadeOfSomething()
+    {
+        var known = MaterialCatalog.AllSprites().Select(s => s.Sprite with { Mirrored = false }).ToHashSet();
+        foreach (var kind in Enum.GetValues<PropKind>())
+        {
+            var prop = PropCatalog.Get(kind);
+            foreach (var view in prop.Views.Values.Concat(prop.HigherTiers.SelectMany(tier => tier.Values)))
+                foreach (var part in view.Parts)
+                    Assert.True(known.Contains(part.Sprite with { Mirrored = false }), $"{kind} draws {part.Sprite}, which no table in MaterialCatalog.AllSprites has");
+        }
     }
 
     private static void AssertPlausible(string name, SurfaceMaterial m) => Assert.True(

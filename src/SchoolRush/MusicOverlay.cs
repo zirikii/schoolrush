@@ -140,14 +140,17 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
     {
         if (state.LocalPlayer.Performance is not { } performance) return;
         var recital = performance.ForRecital ? state.Music.Recital : null;
-        if (recital?.Phase == RecitalPhase.Gathering) DrawNotice("Everyone is finding a seat...   [Space] Start now");
+        if (recital?.Phase == RecitalPhase.Gathering)
+        {
+            DrawNotice(MusicLayout.Notice, "Everyone is finding a seat...   [Space] Start now");
+            if (RecitalCheering.WhatItDoes(recital) is { } words) DrawNotice(MusicLayout.FrontRowNote, words);
+        }
         if (recital?.Phase == RecitalPhase.Medal) DrawMedal(state, recital, mouseX, mouseY, time);
         if (Play.Session is { Finished: false } session) DrawSheet(session, time);
     }
 
-    private void DrawNotice(string words)
+    private void DrawNotice(UiRect plate, string words)
     {
-        var plate = MusicLayout.Notice;
         skin.WoodPlate(plate);
         skin.Body(words, plate.CenterX - words.Length * NoteAdvance / 2, plate.Y + 13, NotePx, NoteAdvance, UiSkin.Cream);
     }
@@ -450,6 +453,11 @@ public sealed class MusicOverlay(UiSkin skin, ContentBank art)
             for (var star = 0; star < 3; star++) DrawStar(card.Right - 190 + star * 26, y - 3, 22, MusicSystem.StarsFor(accuracy) > star);
             skin.Body($"{accuracy * 100f:0}%", card.Right - 96, y, NotePx, NoteAdvance, UiSkin.WoodDark);
             y += 32;
+        }
+        if (recital.Cheering.Count > 0)
+        {
+            skin.Heart(left, y + 128, filled: true, scale: 2);
+            skin.Body($"+{RecitalCheering.Points} more with {(recital.Cheering.Count == 1 ? "your partner" : $"all {recital.Cheering.Count} partners")}", left + 30, y + 130, NotePx, NoteAdvance, UiSkin.Confirm);
         }
         skin.Body($"Best streak {recital.BestStreak}", left, y + 4, NotePx, NoteAdvance, UiSkin.WoodDark);
         if (recital.Medal == RecitalMedal.None)

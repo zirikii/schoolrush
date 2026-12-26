@@ -1,0 +1,228 @@
+# Shows the four campus dates, a partner's help in the morning, a front row full of partners at a live recital, what Mr.
+# Pembrook does at inspections and after curfew, and the four keepsakes in Dorm 204.
+# Record it with: tools/record-playtest.sh tools/playtests/romance-dates.txt romance-dates.mp4
+
+wait 1
+press F9
+click chapter:8
+wait 0.5
+click jump:8.3.3
+wait 1
+press F9
+click tab:Stats
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click less:Time
+click tab:Romance
+say One click makes all four of them partners with 10 hearts. The new row has dates and everything partners do.
+wait 1.5
+click romance:all-partners
+wait 3
+click visit:Clara
+say Anyone with 4 hearts who has seen the badge can be asked out.
+wait 1.5
+press Space
+wait 3
+press D4
+wait 3
+say The place is up to the player. She is in the garden, and the picnic is in the Courtyard.
+press D4
+wait 5
+press Space
+say So she walks there, through the gate.
+wait 5
+walk 21.2 6.6
+hold D 0.8
+wait 0.8
+walk 15.4 6.4
+wait 1
+say Saying hello there starts the date.
+press Space
+wait 1
+say
+play 34
+wait 2
+say Mr. Pembrook takes his break on the roof now, from 16:00 to 19:00, next to his drainage experiment.
+press F9
+click romance:caps
+click tab:Stats
+click more:Time
+click more:Time
+click more:Time
+click more:Time
+click more:Time
+wait 0.5
+click tab:Romance
+click visit:MrPembrook
+wait 3
+press Space
+wait 3
+press D4
+wait 2.5
+press D2
+wait 1
+say
+play 36
+wait 2
+say Everyone goes everywhere, and has their own words for it. This is a stroll round the garden with Clara.
+press F9
+click outing:date-GardenStroll
+wait 3
+say
+play 41
+wait 1
+say A duet with Julian. The notes want to be hit on the beat.
+press F9
+click outing:date-MusicDuet
+wait 3
+say
+play 34
+wait 1
+say On some mornings a partner has called before the player is up. More partners make it likelier, and they take turns.
+press F9
+click outing:morning-help
+wait 6
+press Space
+wait 0.5
+press F9
+click outing:morning-help
+wait 6
+press Space
+wait 1
+say A recital, live. Every partner comes in by the door and gets the front row. The other friends make room, and the timing is 14% kinder.
+press F9
+click outing:front-row
+perform 0.9
+say Each of them is worth 15 points on top of the medal.
+wait 13
+press Space
+wait 5
+say Mr. Pembrook does two more things for a partner. The first is that he inspects their room without looking at it.
+press F9
+click outing:inspection
+wait 6
+press Space
+wait 1
+say The second is curfew. From 22:00 to 23:00 they are down for his round, so the torch is not looking for them.
+press F9
+click outing:curfew-walk
+wait 2.5
+press Space
+wait 4
+say Once a night they can walk it with him, all the way round and back to Dorm 204.
+press D1
+wait 2
+walk 5.2 12.1
+wait 0.6
+walk 7 12.1
+wait 0.6
+walk 8.8 12.1
+wait 0.6
+walk 10.6 12.1
+wait 0.6
+walk 12.4 12.1
+wait 0.6
+wait 1.7
+walk 14.2 12.1
+wait 0.6
+walk 16 12.1
+wait 0.6
+walk 17.8 12.1
+wait 0.6
+walk 18.6 12.1
+wait 0.6
+wait 1.7
+walk 18.6 10.4
+wait 0.6
+walk 18.6 8.7
+wait 0.6
+walk 18.6 7
+wait 0.6
+walk 18.6 6.1
+wait 0.6
+wait 1.7
+walk 17 6.1
+wait 0.6
+walk 15.4 6.1
+wait 0.6
+wait 1.7
+walk 15.4 7.8
+wait 0.6
+walk 15.4 9.5
+wait 0.6
+walk 15.4 11.2
+wait 0.6
+walk 15.4 12.1
+wait 0.6
+wait 1.7
+walk 13.6 12.1
+wait 0.6
+walk 11.8 12.1
+wait 0.6
+walk 10 12.1
+wait 0.6
+walk 8.2 12.1
+wait 0.6
+walk 6.4 12.1
+wait 0.6
+walk 4.6 12.1
+wait 0.6
+say
+wait 7
+say At 10 hearts each of them gives the player something for Dorm 204.
+press F9
+click tab:Cozy
+click go:DormRoom
+wait 1
+press B
+wait 1
+press Q
+press Q
+press Q
+press Q
+press Q
+press Q
+press Q
+press Q
+press Q
+press Q
+wait 1
+press S
+press S
+press S
+wait 1
+press Space
+wait 1.5
+press Q
+press D
+press D
+wait 0.6
+press Space
+wait 1.5
+press Q
+press D
+press D
+wait 0.6
+press Space
+wait 1.5
+press Q
+press D
+press D
+wait 0.6
+press Space
+wait 2.5
+press Escape
+say All four fit at once. Each has its own small bonus for as long as it stands there.
+wait 1
+hold S 0.6
+hold D 0.3
+wait 1
+press Space
+wait 5
+press Space
+wait 2
+say

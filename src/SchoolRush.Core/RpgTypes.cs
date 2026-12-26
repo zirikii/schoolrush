@@ -170,7 +170,21 @@ public enum PropKind
     UprightPiano,
     DrumKit,
     GlockenspielRig,
-    TrophyStand
+    TrophyStand,
+
+    // What a date brings along.
+    TeaCrate,
+    CampStool,
+    PicnicBlanket,
+    PicnicBasket,
+    GoldCushion,
+    SageCushion,
+
+    // What the partners give at 10 hearts, for the dorm.
+    InkwellTable,
+    TeasetTable,
+    HerbariumEasel,
+    SignedSongStand
 }
 
 public enum ZoneTileKind
@@ -242,7 +256,11 @@ public enum SimSoundEvent
     HarvestPop,
     HenCluck,
     BunnySqueak,
-    StrawRustle
+    StrawRustle,
+    /// <summary>One of the four grown-ups got a heart closer.</summary>
+    RomanceHeart,
+    /// <summary>One of them said yes.</summary>
+    RomanceConfess
 }
 
 public readonly record struct RpgInputState(

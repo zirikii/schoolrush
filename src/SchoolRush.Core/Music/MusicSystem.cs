@@ -59,6 +59,8 @@ public sealed class RecitalRibbon
     public RecitalMedal Medal { get; set; }
     /// <summary>Two songs in one evening. The ribbon gets a second tail.</summary>
     public bool Medley { get; set; }
+    /// <summary>The partners who had the front row that evening, so they remember it from there.</summary>
+    public List<NpcId> Cheering { get; set; } = [];
 }
 
 public sealed class MusicState
@@ -324,9 +326,9 @@ public static class MusicSystem
         // Turning up is worth something even when it goes badly.
         var worth = 0.4f + 0.6f * accuracy;
         var rank = RankOf(state);
-        progress.Mastery = Math.Min(100f, progress.Mastery + FullPracticeMastery * worth);
+        progress.Mastery = Math.Min(100f, progress.Mastery + FullPracticeMastery * worth * (MorningHelp.IsTuned(state) ? MorningHelp.TunedMastery : 1f));
         state.Music.Readiness = Math.Min(100f, state.Music.Readiness + FullPracticeReadiness * worth);
-        state.Music.RankPoints += (int)MathF.Round(FullPracticePoints * worth);
+        state.Music.RankPoints += (int)MathF.Round(FullPracticePoints * worth * DormKeepsakes.MusicPoints(state));
         SkillSystem.AwardXp(state, SkillId.Charm, (int)MathF.Round(FullPracticeCharm * worth), events);
         SchoolLifeSystems.AddFriendship(state, NpcId.Nadia, (int)MathF.Round(FullPracticeHearts * worth), events);
         AcademicRecordSystem.Earn(state, SubjectId.Music, FullPracticeCredit * worth);
@@ -347,7 +349,7 @@ public static class MusicSystem
         var rank = RankOf(state);
         state.Music.Readiness = 0f;
         state.Music.RankPoints += 25 + (int)recital.Medal * 10;
-        state.Music.Ribbons.Add(new RecitalRibbon { DayNumber = state.Clock.DayNumber, Song = recital.Songs[0], Medal = recital.Medal, Medley = recital.Songs.Count > 1 });
+        state.Music.Ribbons.Add(new RecitalRibbon { DayNumber = state.Clock.DayNumber, Song = recital.Songs[0], Medal = recital.Medal, Medley = recital.Songs.Count > 1, Cheering = [.. recital.Cheering] });
         AnnounceRank(state, rank);
     }
 
@@ -381,8 +383,9 @@ public static class MusicSystem
         foreach (var song in music.Songs.Where(s => s.Value == null).Select(s => s.Key).ToList()) music.Songs.Remove(song);
         foreach (var song in music.Songs.Values) (song.Mastery, song.BestAccuracy) = (Math.Clamp(song.Mastery, 0f, 100f), Math.Clamp(song.BestAccuracy, 0f, 1f));
         music.Ribbons.RemoveAll(r => r == null);
+        foreach (var ribbon in music.Ribbons) ribbon.Cheering ??= [];
         (music.RankPoints, music.Readiness) = (Math.Max(0, music.RankPoints), Math.Clamp(music.Readiness, 0f, 100f));
-        if (music.Recital is { } recital) recital.Audience ??= [];
+        if (music.Recital is { } recital) (recital.Audience, recital.Cheering, recital.Seats) = (recital.Audience ?? [], recital.Cheering ?? [], recital.Seats ?? []);
         // Half a song can't be picked up again, so everyone goes home and the band is still ready.
         StopEverything(state);
     }

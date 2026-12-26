@@ -73,5 +73,6 @@ public static class MusicLayout
     public static UiRect MedalButton => new(Medal.X + 250, Medal.Bottom - 74, 300, 48);
 
     /// <summary>What is going on before a recital, across the top.</summary>
+    public static UiRect FrontRowNote => Notice with { X = (HudLayout.DesignWidth - 640) / 2, Y = Notice.Bottom + 8, W = 640 };
     public static UiRect Notice => new((HudLayout.DesignWidth - 760) / 2, 22, 760, 44);
 }

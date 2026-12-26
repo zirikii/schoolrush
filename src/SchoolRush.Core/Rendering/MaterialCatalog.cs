@@ -90,6 +90,7 @@ public static class MaterialCatalog
         ("upright_piano", Lacquer, MaterialRule.None),
         ("guitar", Lacquer with { Roughness = 0.22f }, MaterialRule.None),
         ("instrument_cases", new SurfaceMaterial(0.42f, 0.3f), MaterialRule.None),
+        ("camp_stool", Cloth, MaterialRule.None),
         ("stool", PolishedWood, MaterialRule.None),
         ("stage_boards", PolishedWood, MaterialRule.None),
         ("stage_", PolishedWood, MaterialRule.None),
@@ -105,7 +106,12 @@ public static class MaterialCatalog
         ("bed_", Cloth, MaterialRule.None),
         ("bag_", new SurfaceMaterial(0.42f, 0.28f), MaterialRule.None),
         ("punching_bag", new SurfaceMaterial(0.42f, 0.28f), MaterialRule.None),
-        ("bunny_cushion", Cloth, MaterialRule.None),
+        ("cushion", Cloth, MaterialRule.None),
+        ("picnic_blanket", Cloth, MaterialRule.None),
+        ("picnic_basket", Straw, MaterialRule.None),
+        ("herbarium_easel", Wood, MaterialRule.None),
+        ("song_stand", PolishedWood, MaterialRule.None),
+        ("tea_crate", Wood, MaterialRule.None),
         ("poster", Paper, MaterialRule.None),
         ("willow", Leaf, MaterialRule.Canopy),
         ("clover", Straw, MaterialRule.Leaves),
@@ -142,7 +148,7 @@ public static class MaterialCatalog
 
     public static IEnumerable<(string Name, PropSprite Sprite)> AllSprites()
     {
-        foreach (var table in new[] { PropSprites.Facings, PropSprites.Act1, MusicArt.Cells, GardenArt.Cells, CozyArt.Cells })
+        foreach (var table in new[] { PropSprites.Facings, PropSprites.Act1, MusicArt.Cells, GardenArt.Cells, CozyArt.Cells, KeepsakeArt.Cells })
             foreach (var (name, sprite) in table) yield return (name, sprite);
         yield return ("planter", PropSprites.Planter);
         yield return ("water_tower", PropSprites.WaterTower);

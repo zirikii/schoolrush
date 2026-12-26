@@ -131,9 +131,10 @@ public sealed partial class ZoneRenderer
                 continue;
             var captured = npc;
             var hasQuest = state.Music.Recital == null && StoryPlan.IsWaitingToTalk(state, npc.Id) || npc.Id == NpcId.Nadia && Recitals.IsCalling(state);
+            var hasHeartEvent = RomanceEvents.IsWaiting(state, state.LocalPlayerId, npc.Id);
             var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(Npcs + (int)captured.Id, captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
+                DrawActor(Npcs + (int)captured.Id, captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look), hasHeartEvent)));
         }
 
         var scene = state.Scene;
@@ -172,6 +173,11 @@ public sealed partial class ZoneRenderer
                     if (scene.Costume == SceneCostume.Mascot) DrawSetPiece(SetPiece.FallenMascot, captured.WorldX, captured.WorldY, ox, oy);
                     else DrawFallenPlayer(captured, ox, oy);
                 }));
+                continue;
+            }
+            if (scene is { LeaderSits: true } && p.PlayerId == scene.LeaderId)
+            {
+                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawPlayerSittingWithUs(state, captured, ox, oy, time)));
                 continue;
             }
             if (scene is { PlayersSeated: true })
@@ -792,37 +798,25 @@ public sealed partial class ZoneRenderer
             _batch.Draw(_art.Act1Vfx, new Rectangle(dest.Center.X - 10, dest.Y - 16, 20, 20), Act1Atlas.VfxRect((int)(time * 5f) % 4, 3), Color.White);
     }
 
-    /// <summary>
-    /// Letters the two strips of the plaque: a name on each, or one name and what it is there for. The Dean's List has a
-    /// gold star beside it.
-    /// </summary>
     private void DrawNamesInBrass(GameState state, Rectangle plaque)
     {
-        const int roomWithStar = 10, room = 12;
-        var names = HallwayFittings.NamesInBrass(state);
-        if (names.Count == 0) return;
-        var starred = state.Grades.Honor == HonorTier.DeansList;
-        var second = names.Count > 1 ? names[1] : AcademicRecordSystem.Label(state.Grades.Honor);
-        for (var i = 0; i < 2; i++)
+        foreach (var strip in HallwayFittings.StripsOf(state))
         {
-            var (x, y) = (plaque.X + 8, plaque.Y + 20 + i * 12);
-            var withStar = starred && i < names.Count;
-            DrawEngraving(HallwayFittings.Engraved(i == 0 ? names[0] : second, withStar ? roomWithStar : room), x, y + 3, new Color(255, 220, 138));
-            if (!withStar) continue;
+            Engrave(strip.Text, (letter, x) => _batch.Draw(_art.Cozy, new Rectangle(plaque.X + strip.X + x, plaque.Y + strip.Y + 3, letter.Width, letter.Height), letter, Brass));
+            if (!strip.HasStar) continue;
             var star = CozyArt.Cells["gold_star"];
-            _batch.Draw(_art.Cozy, new Rectangle(plaque.X + 49, y, star.W, star.H), new Rectangle(star.X, star.Y, star.W, star.H), Color.White);
+            _batch.Draw(_art.Cozy, new Rectangle(plaque.X + HallwayFittings.StarX, plaque.Y + strip.Y, star.W, star.H), new Rectangle(star.X, star.Y, star.W, star.H), Color.White);
         }
     }
 
-    private void DrawEngraving(string text, int x, int y, Color color)
+    internal static readonly Color Brass = new(255, 220, 138);
+
+    /// <summary>Goes through the small capitals of an engraving, each with how far along the strip it is.</summary>
+    internal static void Engrave(string text, Action<Rectangle, int> draw)
     {
         var letters = CozyArt.Cells["letters"];
-        foreach (var letter in text)
-        {
-            var at = CozyArt.Letters.IndexOf(letter);
-            if (at >= 0) _batch.Draw(_art.Cozy, new Rectangle(x, y, 3, letters.H), new Rectangle(letters.X + at * 4, letters.Y, 3, letters.H), color);
-            x += 4;
-        }
+        for (var i = 0; i < text.Length; i++)
+            if (CozyArt.Letters.IndexOf(text[i]) is >= 0 and var at) draw(new Rectangle(letters.X + at * 4, letters.Y, 3, letters.H), i * 4);
     }
 
     private Texture2D? SheetFor(PropSheet sheet) => sheet switch
@@ -834,6 +828,7 @@ public sealed partial class ZoneRenderer
         PropSheet.Garden => _art.Garden,
         PropSheet.Music => _art.Music,
         PropSheet.Cozy => _art.Cozy,
+        PropSheet.Keepsakes => _art.Keepsakes,
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 
@@ -875,7 +870,8 @@ public sealed partial class ZoneRenderer
         int? combatPoseCol,
         float time,
         bool seated = false,
-        PlayerSheet? sheet = null)
+        PlayerSheet? sheet = null,
+        bool hasHeartEvent = false)
     {
         var rect = WorldGeometry.ActorRect(worldX, worldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
@@ -886,7 +882,7 @@ public sealed partial class ZoneRenderer
         var cast = _art.Act1Characters ?? _art.Characters;
         var hasAct1Chars = _art.Act1Characters != null;
         var safeRow = Math.Clamp(row, 0, hasAct1Chars ? 9 : Math.Max(0, cast.Height / WorldGeometry.ActorHeight - 1));
-        var (texture, walkRow, combatRow) = sheet ?? new PlayerSheet(cast, safeRow, 20 + safeRow);
+        var (texture, walkRow, combatRow, seatedRow) = sheet ?? new PlayerSheet(cast, safeRow, 20 + safeRow, 10 + safeRow);
 
         Rectangle src;
         if (hasAct1Chars && combatPoseCol.HasValue)
@@ -897,11 +893,11 @@ public sealed partial class ZoneRenderer
                 WorldGeometry.ActorWidth,
                 WorldGeometry.ActorHeight);
         }
-        else if (hasAct1Chars && seated)
+        else if (hasAct1Chars && seated && seatedRow is { } sitting)
         {
             src = new Rectangle(
                 (SeatedColumn(facing) + (int)(time * 1.2f + safeRow) % 2) * WorldGeometry.ActorWidth,
-                (10 + safeRow) * WorldGeometry.ActorHeight,
+                sitting * WorldGeometry.ActorHeight,
                 WorldGeometry.ActorWidth,
                 WorldGeometry.ActorHeight);
         }
@@ -928,9 +924,19 @@ public sealed partial class ZoneRenderer
 
         _batch.Surface = Surface.OnTop;
         if (hasQuest) DrawQuestMark(dest.Center.X, dest.Y - 8, time);
+        else if (hasHeartEvent) DrawHeartMark(dest.Center.X, dest.Y - 8, time);
 
         // Drawn after everyone and everything, so furniture never cuts a name in half.
         if (name.Length > 0) _nameplates.Add((name, dest.Center.X, dest.Bottom + 1, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210)));
+    }
+
+    /// <summary>Somebody would like a word, and it has nothing to do with the case.</summary>
+    private void DrawHeartMark(int centerX, int centerY, float time)
+    {
+        if (_art.Act1Vfx == null) return;
+        const int size = 20;
+        var y = centerY + (int)MathF.Round(MathF.Sin(time * 3f) * 2f);
+        _batch.Draw(_art.Act1Vfx, new Rectangle(centerX - size / 2, y - size / 2, size, size), Act1Atlas.VfxRect(6 + ((int)(time * 2f) & 1), 2), Color.White);
     }
 
     /// <summary>The bobbing exclamation mark over whoever or whatever comes next.</summary>
@@ -961,6 +967,29 @@ public sealed partial class ZoneRenderer
         var frame = sheet.WalkFrame(Direction.N, (int)(time * 1.2f + player.PlayerId) % 2);
         _batch.Draw(sheet.Texture, new Rectangle(ox + rect.X, oy + rect.Y + drop, rect.W, shown), new Rectangle(frame.X, frame.Y, frame.Width, shown), Color.White);
         _nameplates.Add((player.Name, ox + rect.CenterX, oy + rect.Bottom + 1, new Color(255, 244, 196)));
+    }
+
+    /// <summary>
+    /// A player on a bench or a cushion, from the front. Painted players have no seated frames, so theirs is the standing
+    /// one with the thighs, which point at the camera now, taken out of the middle.
+    /// </summary>
+    private void DrawPlayerSittingWithUs(GameState state, PlayerState player, int ox, int oy, float time)
+    {
+        var sheet = _players.Sheet(player.PlayerId);
+        if (sheet.SeatedRow != null)
+        {
+            DrawActor(Players + player.PlayerId, player.SpriteRow, Direction.S, 0f, player.WorldX, player.WorldY, ox, oy, SceneCast.NameOf(state, player), hasQuest: false, isPlayer: true, combatPoseCol: null, time, seated: true, sheet);
+            return;
+        }
+        const int drop = WorldGeometry.StandingBodyHeight - WorldGeometry.SeatedBodyHeight;
+        const int waist = 44;
+        var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
+        var frame = sheet.WalkFrame(Direction.S, (int)(time * 1.2f + player.PlayerId) % 2);
+        const int shins = waist + drop;
+        Act1Fixtures.DrawActorShadow(_batch, _art, new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H));
+        _batch.Draw(sheet.Texture, new Rectangle(ox + rect.X, oy + rect.Y + shins, rect.W, rect.H - shins), new Rectangle(frame.X, frame.Y + shins, frame.Width, frame.Height - shins), Color.White);
+        _batch.Draw(sheet.Texture, new Rectangle(ox + rect.X, oy + rect.Y + drop, rect.W, waist), new Rectangle(frame.X, frame.Y, frame.Width, waist), Color.White);
+        _nameplates.Add((SceneCast.NameOf(state, player), ox + rect.CenterX, oy + rect.Bottom + 1, new Color(255, 244, 196)));
     }
 
     /// <summary>A player flat on their back, which is their front view turned on its side.</summary>
@@ -1146,6 +1175,11 @@ public sealed partial class ZoneRenderer
                 DrawNote(effect.X, effect.Y, effect.Age, life, ox, oy);
                 continue;
             }
+            if (effect.Kind == SceneEffectKind.Leaf)
+            {
+                DrawLeaf(effect, life, ox, oy);
+                continue;
+            }
             if (effect.Kind == SceneEffectKind.Splash)
             {
                 DrawSplash(effect, life, ox, oy);
@@ -1154,6 +1188,13 @@ public sealed partial class ZoneRenderer
             if (effect.Kind == SceneEffectKind.Sponge)
             {
                 DrawSponge(effect, life, ox, oy);
+                continue;
+            }
+            if (effect.Kind == SceneEffectKind.ChalkRing)
+            {
+                _batch.Surface = Surface.Floor();
+                DrawChalkRing(effect, ox, oy);
+                _batch.Surface = Surface.InAir;
                 continue;
             }
             var flicker = (int)(effect.Age * 5f) & 1;
@@ -1192,6 +1233,40 @@ public sealed partial class ZoneRenderer
         Fill((int)x - 4, top + 2, 3, 3, new Color(206, 158, 52));
         Fill((int)x + 2, top + 6, 3, 3, new Color(206, 158, 52));
         Fill((int)x - 1, top - 6, 2, 4, new Color(126, 200, 227));
+    }
+
+    /// <summary>A willow leaf on its way down, in no hurry.</summary>
+    private void DrawLeaf(SceneEffect effect, float life, int ox, int oy)
+    {
+        var sway = MathF.Sin(effect.Age * 2.6f + effect.X * 2f);
+        var (x, y) = (ox + (int)MathF.Round(effect.X * T + sway * 9f), oy + (int)MathF.Round(effect.Y * T + life * 46f));
+        var fade = Math.Min(1f, (1f - life) * 4f);
+        var lean = sway > 0f ? 1 : -1;
+        Fill(x - 3, y - 1, 7, 3, new Color(52, 78, 40) * fade);
+        Fill(x - 2, y - 1 + lean, 5, 2, new Color(150, 184, 84) * fade);
+        Fill(x + 2 * lean, y, 2, 1, new Color(206, 220, 128) * fade);
+    }
+
+    /// <summary>One radish, bitten on the left, with a careful chalk line all the way round it.</summary>
+    private void DrawChalkRing(SceneEffect effect, int ox, int oy)
+    {
+        const int dots = 22;
+        var (x, y) = (ox + (int)(effect.X * T), oy + (int)(effect.Y * T));
+        for (var i = 0; i < dots; i++)
+        {
+            if (i % 5 == 4) continue;
+            var angle = MathF.Tau * i / dots;
+            Fill(x + (int)(MathF.Cos(angle) * 17f) - 1, y + (int)(MathF.Sin(angle) * 11f) - 1, 3, 2, new Color(250, 248, 240));
+        }
+        Color outline = new(74, 26, 40), skin = new(222, 74, 104), light = new(246, 140, 158), leaf = new(104, 164, 74);
+        Fill(x - 5, y - 4, 11, 9, outline);
+        Fill(x - 4, y - 3, 9, 7, skin);
+        Fill(x + 1, y - 2, 3, 2, light);
+        Fill(x - 6, y - 2, 4, 4, new Color(255, 246, 240));
+        Fill(x - 1, y + 5, 2, 3, new Color(250, 226, 226));
+        Fill(x + 5, y - 7, 5, 3, leaf);
+        Fill(x + 4, y - 5, 4, 3, new Color(74, 126, 56));
+        Fill(x + 7, y - 3, 5, 2, leaf);
     }
 
     private void DrawNote(float worldX, float worldY, float age, float life, int ox, int oy)
