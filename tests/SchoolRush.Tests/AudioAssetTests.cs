@@ -8,15 +8,16 @@ namespace SchoolRush.Tests;
 public class AudioAssetTests
 {
     private const int ShippedEventCount = 18;
+    private static readonly string[] LocalChimes = ["romance_heart_chime.wav", "romance_confession.wav"];
 
     [Fact]
     public void AllThirtyClipsAreInTheManifestWithValidWavHeaders()
     {
         var entries = Manifest().ToDictionary(e => e.File);
         Assert.Equal(30, entries.Count);
-        Assert.Equal(30, AllAssets().Count);
+        Assert.Equal(30 + LocalChimes.Length, AllAssets().Count);
 
-        foreach (var (asset, channels) in AllAssets())
+        foreach (var (asset, channels) in AllAssets().Where(a => !LocalChimes.Contains(a.Asset.File)))
         {
             var file = "src/SchoolRush/Content/audio/" + asset.File.Replace('\\', '/');
             Assert.True(entries.TryGetValue(file, out var entry), $"{file} is not in the manifest");
@@ -28,6 +29,20 @@ public class AudioAssetTests
             Assert.Equal(entry!.Bytes, new FileInfo(path).Length);
             Assert.True(Math.Abs(entry.Seconds - header.Seconds) < 0.02f, $"{file} is {header.Seconds}s, manifest says {entry.Seconds}s");
         }
+    }
+
+    /// <summary>The ones tools/build_romance_sfx.py makes. They are short, and quiet enough to sit under the talking.</summary>
+    [Fact]
+    public void TheRomanceChimesAreMadeHereAndPlayable()
+    {
+        foreach (var (file, longest) in LocalChimes.Zip([1.2f, 3f]))
+        {
+            var header = WavHeader.TryRead(Path.Combine(AudioRoot(), file));
+            Assert.True(header != null, $"{file} has no playable WAV header");
+            Assert.Equal((1, 44100), (header!.Channels, header.SampleRate));
+            Assert.True(header.Seconds > 0.4f && header.Seconds < longest, $"{file} is {header.Seconds}s");
+        }
+        Assert.Equal(LocalChimes, new[] { SimSoundEvent.RomanceHeart, SimSoundEvent.RomanceConfess }.Select(e => AudioCatalog.AssetFor(AudioCatalog.CueFor(e).Clip).File).ToArray());
     }
 
     [Fact]
@@ -56,9 +71,9 @@ public class AudioAssetTests
             else unmapped.Add(ev);
         }
 
-        // The manifest names no clip for a gadget throw, nor for the five events added for it
+        // The manifest names no clip for a gadget throw, nor for the five events added for it, nor for the local chimes
         Assert.Equal(
-            [SimSoundEvent.GadgetThrow, SimSoundEvent.EnemyKo, SimSoundEvent.EnemyDash, SimSoundEvent.FurniturePlaced, SimSoundEvent.QuizCorrect, SimSoundEvent.QuizWrong],
+            [SimSoundEvent.GadgetThrow, SimSoundEvent.EnemyKo, SimSoundEvent.EnemyDash, SimSoundEvent.FurniturePlaced, SimSoundEvent.QuizCorrect, SimSoundEvent.QuizWrong, SimSoundEvent.RomanceHeart, SimSoundEvent.RomanceConfess],
             unmapped);
     }
 

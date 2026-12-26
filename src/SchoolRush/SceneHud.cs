@@ -106,7 +106,7 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
             DrawGroupPhoto(state);
             return;
         }
-        var card = SceneLayout.Photo;
+        var card = SceneLayout.PhotoClearOf(state);
         var picture = new UiRect(card.X + edge, card.Y + edge, card.W - edge * 2, card.W - edge * 2 - 16);
         skin.Fill(card.X + 8, card.Y + 10, card.W, card.H, UiSkin.Ink * 0.35f);
         skin.Fill(card.Inset(-3), UiSkin.Ink);
@@ -159,6 +159,14 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
             case ScenePhoto.Posters:
                 DrawPosterMap(picture);
                 note = "in, through, out";
+                break;
+            case ScenePhoto.Badge:
+                DrawWallet(state, picture);
+                note = "the real one";
+                break;
+            case ScenePhoto.Pin:
+                DrawPin(picture);
+                note = "for asking";
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(photo), photo, null);
@@ -257,6 +265,94 @@ public sealed class SceneHud(UiSkin skin, PlayerSprites players, DialoguePanel p
         skin.Line(Mark(0).X, Mark(0).Y, Mark(1).X, Mark(1).Y, 6, chalk);
         skin.Line(Mark(1).X, Mark(1).Y, Mark(2).X, Mark(2).Y, 6, chalk);
         for (var i = 0; i < spots.Length; i++) skin.Fill(Mark(i).X - 9, Mark(i).Y - 9, 18, 18, chalk);
+    }
+
+    /// <summary>A police wallet, open on a desk: the star above, and below it the card with the leader's own face on it.</summary>
+    private void DrawWallet(GameState state, UiRect picture)
+    {
+        const int star = 128, faceScale = 3;
+        Color leather = new(74, 44, 34), stitch = new(166, 116, 78), pocket = new(52, 30, 26);
+        skin.Fill(picture, new Color(196, 148, 98));
+        for (var y = picture.Y + 42; y < picture.Bottom; y += 58) skin.Fill(picture.X, y, picture.W, 3, new Color(168, 120, 78));
+
+        var wallet = new UiRect(picture.X + 24, picture.Y + 12, picture.W - 48, picture.H - 24);
+        skin.Fill(wallet.X + 7, wallet.Y + 8, wallet.W, wallet.H, UiSkin.Ink * 0.35f);
+        skin.Fill(wallet.Inset(-3), UiSkin.Ink);
+        skin.Fill(wallet, leather);
+        for (var x = wallet.X + 8; x + 8 < wallet.Right; x += 14)
+        {
+            skin.Fill(x, wallet.Y + 7, 8, 2, stitch);
+            skin.Fill(x, wallet.Bottom - 9, 8, 2, stitch);
+        }
+        var fold = wallet.Y + wallet.H / 2;
+        skin.Fill(wallet.X, fold - 3, wallet.W, 6, pocket);
+        skin.Fill(wallet.CenterX - star / 2 - 8, wallet.Y + 14, star + 16, fold - wallet.Y - 24, pocket);
+        skin.Act1Icon(Act1Atlas.UiMayorsStarBadgeLg, wallet.CenterX - star / 2, wallet.Y + 16, star, star);
+
+        var card = new UiRect(wallet.X + 16, fold + 14, wallet.W - 32, wallet.Bottom - fold - 32);
+        skin.Fill(card, new Color(246, 242, 226));
+        skin.Fill(card.X, card.Y, card.W, 22, new Color(52, 84, 128));
+        skin.Text("METRO POLICE", card.CenterX - UiSkin.TextWidth("METRO POLICE", 1) / 2, card.Y + 4, 1, UiSkin.Cream);
+        var leader = state.GetPlayer(state.Scene?.LeaderId ?? state.LocalPlayerId);
+        var face = new UiRect(card.X + 8, card.Y + 30, 32 * faceScale - 14, card.H - 38);
+        skin.Fill(face, new Color(168, 196, 216));
+        skin.Face(new CastLook(CastSheet.Act1, leader.PlayerId), face.X - 7, face.Bottom - HudLayout.FaceRows * faceScale, faceScale);
+        skin.Text("DETECTIVE", face.Right + 12, face.Y + 4, 2, UiSkin.Ink);
+        var signature = new Color(44, 62, 122);
+        for (var i = 0; i < 26; i++) skin.Fill(face.Right + 14 + i * 5, face.Y + 48 + (int)(MathF.Sin(i * 1.1f) * (11f - i * 0.3f)), 5, 3, signature);
+        skin.Fill(face.Right + 12, face.Y + 66, 142, 2, UiSkin.Ink * 0.5f);
+    }
+
+    /// <summary>A pressed double chamomile on a brass pin, on a square of felt.</summary>
+    private void DrawPin(UiRect picture)
+    {
+        const int dot = 8;
+        skin.Fill(picture, new Color(112, 58, 78));
+        for (var y = picture.Y + 4; y < picture.Bottom - 3; y += 12)
+            for (var x = picture.X + 4 + (y - picture.Y) / 12 % 2 * 6; x < picture.Right - 3; x += 12)
+                skin.Fill(x, y, 3, 3, new Color(126, 68, 88));
+
+        var (middleX, middleY) = (picture.CenterX, picture.Y + 142);
+        void Dot(int x, int y, Color color) => skin.Fill(middleX + x * dot, middleY + y * dot, dot, dot, color);
+        Color stem = new(92, 138, 84), stemDark = new(62, 100, 66), lavender = new(168, 142, 214), lavenderDark = new(128, 100, 178);
+        for (var y = 5; y < 22; y++)
+        {
+            Dot(y / 8 - 1, y, stem);
+            Dot(y / 8, y, stemDark);
+        }
+        foreach (var (x, y) in new[] { (3, 13), (4, 12), (5, 11), (6, 10), (-3, 16), (-4, 15), (-5, 14) }) Dot(x, y, stem);
+        foreach (var (x, y) in new[] { (7, 9), (8, 7), (9, 5), (-6, 13), (-7, 11), (-8, 9) })
+        {
+            Dot(x, y, lavender);
+            Dot(x + 1, y, lavenderDark);
+            Dot(x, y - 1, lavenderDark);
+            Dot(x + 1, y - 1, lavender);
+        }
+        for (var x = -15; x <= 15; x++)
+        {
+            Dot(x, 18, new Color(244, 208, 112));
+            Dot(x, 19, new Color(178, 128, 52));
+        }
+        Dot(-16, 18, new Color(255, 240, 180));
+        Dot(16, 18, new Color(206, 158, 72));
+
+        const int reach = 11, petals = 9;
+        for (var y = -reach; y <= reach; y++)
+        {
+            for (var x = -reach; x <= reach; x++)
+            {
+                var (distance, angle) = (MathF.Sqrt(x * x + y * y), MathF.Atan2(y, x));
+                var edge = 7.4f + 2.6f * MathF.Abs(MathF.Cos(angle * petals / 2f));
+                if (distance > edge + 0.8f) continue;
+                var inner = 4.6f + 1.6f * MathF.Abs(MathF.Sin(angle * petals / 2f));
+                Dot(x, y, distance > edge ? new Color(150, 126, 140)
+                    : distance < 2.4f ? new Color(246, 198, 74)
+                    : distance < 3.4f ? new Color(212, 150, 48)
+                    : distance > inner && distance < inner + 0.9f ? new Color(226, 208, 214)
+                    : MathF.Abs(MathF.Cos(angle * petals / 2f)) < 0.3f ? new Color(232, 216, 220)
+                    : new Color(255, 250, 240));
+            }
+        }
     }
 
     private static readonly string[] Suspects = [SceneCast.Rocco, SceneCast.Tessa, SceneCast.Victor, SceneCast.Pembrook];

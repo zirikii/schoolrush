@@ -1,0 +1,148 @@
+# Shows the heart events: the answers in a talk, Julian Brooks seeing the badge at 5 hearts, a blossom pin from Tessa,
+# Clara Osei and then Julian saying yes at 8 hearts, and Clara's lanterns at 10.
+# Record it with: tools/record-playtest.sh tools/playtests/romance-events.txt romance-events.mp4
+
+wait 1
+press F9
+click chapter:1
+wait 0.4
+click jump:1.2.1
+wait 0.8
+press F9
+click tab:Romance
+click romance:presents
+click more:Hearts: Julian
+click more:Hearts: Julian
+click more:Hearts: Julian
+click more:Hearts: Julian
+click more:Hearts: Julian
+wait 1
+say Julian Brooks is at 5 hearts. He thinks he is talking to a student, so that is as far as it goes.
+click visit:Julian
+wait 2.5
+say The heart over his head means he has something to say. It comes first in the answers, above chatting and presents.
+press Space
+wait 4
+press S
+wait 0.8
+press S
+wait 0.8
+press Space
+wait 2.5
+press D1
+wait 4.5
+press Space
+wait 1
+say 5 hearts: Show the Badge
+press Space
+wait 2.5
+press Space
+play 47.5
+say
+wait 1.5
+press Space
+wait 1.5
+say The question takes a Willow Pressed-Blossom Pin. Tessa sells them, or you can press one at the garden crate.
+press F9
+click romance:ready-to-ask
+click tab:Stats
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click more:Money
+click tab:Cozy
+click go:Courtyard
+wait 1
+hold W 0.7
+hold A 1.45
+wait 0.5
+press Space
+wait 1
+press D2
+wait 1
+press S
+press S
+press S
+wait 1.2
+press Space
+wait 2
+press Escape
+wait 0.8
+press F9
+click tab:Romance
+click visit:Clara
+wait 1.5
+say At 8 hearts, with a pin in the bag, there is one more answer.
+press Space
+wait 3
+press S
+wait 0.6
+press S
+wait 1
+press Space
+wait 1
+say 8 hearts: Clara Osei
+play 37.8
+say
+wait 1.5
+press Space
+wait 1.5
+say Hearts are not a race and nobody is jealous. Every one of the four can be asked. Here comes Julian, with a second pin.
+press F9
+click romance:pins
+click visit:Julian
+wait 1.5
+press Space
+wait 3
+press D3
+wait 1
+say 8 hearts: Julian Brooks
+play 39.6
+say
+wait 1.5
+press Space
+wait 1.5
+press E
+wait 0.5
+press Right
+press Right
+say Two partners, and two more to go.
+wait 4
+press Escape
+wait 0.5
+press F9
+click more:Hearts: Clara
+click more:Hearts: Clara
+wait 0.5
+click visit:Clara
+wait 1.5
+say At 10 hearts Clara has been up a ladder.
+press Space
+wait 3.5
+press D1
+wait 1
+say 10 hearts: Lantern Night
+play 46
+say
+wait 1.5
+press Space
+wait 2.5
+say The F9 menu plays any of the sixteen heart events, with the hearts and the badge each one needs.
+press F9
+wait 1.5
+click event:MrPembrook:10
+wait 9
+press Back
+wait 2
+press F9
+click romance:all-partners
+wait 1
+press F9
+wait 0.5
+press E
+wait 1
+say All four, at 10 hearts.
+wait 4
+say

@@ -23,7 +23,9 @@ public enum SfxClip
     SuspicionAlert,
     FurniturePlace,
     QuizCorrect,
-    QuizWrong
+    QuizWrong,
+    HeartChime,
+    Confession
 }
 
 public enum VoiceLine
@@ -49,7 +51,8 @@ public readonly record struct SfxCue(SfxClip Clip, float Volume);
 
 /// <summary>
 /// Which file each clip lives in and which clip each simulation event plays. Mirrors
-/// Content/audio/elevenlabs/audio-manifest.json; AudioCatalogTests keeps the two in step.
+/// Content/audio/elevenlabs/audio-manifest.json; AudioCatalogTests keeps the two in step. The two romance chimes are made
+/// by tools/build_romance_sfx.py instead.
 /// </summary>
 public static class AudioCatalog
 {
@@ -78,6 +81,8 @@ public static class AudioCatalog
         SfxClip.FurniturePlace => Sfx("sfx_furniture_place", "place"),
         SfxClip.QuizCorrect => Sfx("sfx_quiz_correct", "success"),
         SfxClip.QuizWrong => Sfx("sfx_quiz_wrong", "dash"),
+        SfxClip.HeartChime => new("romance_heart_chime.wav", "success.wav"),
+        SfxClip.Confession => new("romance_confession.wav", "fanfare.wav"),
         _ => throw new ArgumentOutOfRangeException(nameof(clip), clip, null)
     };
 
@@ -124,6 +129,8 @@ public static class AudioCatalog
         SimSoundEvent.FurniturePlaced => new(SfxClip.FurniturePlace, 0.65f),
         SimSoundEvent.QuizCorrect => new(SfxClip.QuizCorrect, 0.65f),
         SimSoundEvent.QuizWrong => new(SfxClip.QuizWrong, 0.55f),
+        SimSoundEvent.RomanceHeart => new(SfxClip.HeartChime, 0.60f),
+        SimSoundEvent.RomanceConfess => new(SfxClip.Confession, 0.65f),
         _ => throw new ArgumentOutOfRangeException(nameof(ev), ev, null)
     };
 

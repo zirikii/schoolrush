@@ -206,7 +206,11 @@ public enum SimSoundEvent
     EnemyDash,
     FurniturePlaced,
     QuizCorrect,
-    QuizWrong
+    QuizWrong,
+    /// <summary>One of the four grown-ups got a heart closer.</summary>
+    RomanceHeart,
+    /// <summary>One of them said yes.</summary>
+    RomanceConfess
 }
 
 public readonly record struct RpgInputState(

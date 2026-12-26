@@ -150,6 +150,9 @@ public static class GardenSystem
             case PropKind.StakedGround:
                 Say("Staked-out Ground", "School Garden", "Four stakes and a length of string. A tag on one corner says: ROOM FOR ONE MORE BED. - Mercer");
                 break;
+            case PropKind.SeedCrate when BlossomPins.IsPressOut(state):
+                RomanceTalk.OpenFlowerPress(state, player.PlayerId);
+                break;
             case PropKind.SeedCrate:
                 Say("Seed & Produce Crate", "School Garden", "Seed packets along the back, yesterday's picking in front. The slate says PAY WHAT'S FAIR. Nobody has ever cheated it. Best evidence in town that this school is worth saving.");
                 break;

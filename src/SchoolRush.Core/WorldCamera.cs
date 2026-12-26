@@ -22,6 +22,13 @@ public static class WorldCamera
         return (x, y);
     }
 
+    /// <summary>Where something in the local player's zone is on the HUD canvas once the picture has settled.</summary>
+    public static UiRect OnScreen(GameState state, UiRect world)
+    {
+        var (x, y) = Target(state);
+        return new((int)((world.X - x) * Constants.DefaultZoom), (int)((world.Y - y) * Constants.DefaultZoom), world.W * Constants.DefaultZoom, world.H * Constants.DefaultZoom);
+    }
+
     /// <summary>
     /// In a scene the picture stays put from one line to the next, and only settles back when the players can walk again.
     /// </summary>

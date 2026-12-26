@@ -631,6 +631,7 @@ public static class WillowCreekWorld
             [
                 new ZoneProp { Id = "roof_tower", Kind = PropKind.WaterTower, Label = "Water Tower", Hint = "Old Willow Creek water tower", TileX = 2, TileY = 2, Interactive = false },
                 new ZoneProp { Id = "roof_vent", Kind = PropKind.AirVent, Label = "Roof Air Vent", Hint = "Listen in on hallway gossip (+Stealth / +Investigation)", TileX = 7, TileY = 2 },
+                new ZoneProp { Id = "roof_marigolds", Kind = PropKind.FlowerPlanter, Label = "Marigolds", Hint = "Officially", TileX = 10, TileY = 2, Interactive = false },
                 new ZoneProp { Id = "roof_lookout", Kind = PropKind.LookoutRail, Label = "East Lookout Rail", Hint = "Scout the hedge shed (+Investigation)", TileX = 13, TileY = 1 },
                 new ZoneProp { Id = "roof_sparring", Kind = PropKind.SparringMat, Label = "Chalk Sparring Ring", Hint = "Spar & challenge Rocco (+Combat / Showdown)", TileX = 10, TileY = 7 },
                 new ZoneProp { Id = "roof_bag", Kind = PropKind.PunchingBag, Label = "Heavy Bag", Hint = "Rooftop workout (+Combat)", TileX = 16, TileY = 4 },

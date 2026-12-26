@@ -38,7 +38,23 @@ public enum SceneId
     LanternNight,
     FairOpens,
     VipersShow,
-    Goodbyes
+    Goodbyes,
+    MercerRedInk,
+    MercerBadge,
+    MercerConfession,
+    MercerFinale,
+    PembrookSteep,
+    PembrookBadge,
+    PembrookConfession,
+    PembrookFinale,
+    ClaraRadish,
+    ClaraBadge,
+    ClaraConfession,
+    ClaraFinale,
+    JulianTempo,
+    JulianBadge,
+    JulianConfession,
+    JulianFinale
 }
 
 /// <summary>What fills the screen behind a scene: the zone the players stand in, the Chief's video call, or the corkboard up close.</summary>
@@ -47,13 +63,14 @@ public enum SceneBackdrop { World, VideoCall, CaseBoard }
 /// <summary>What every player wears for a scene instead of their own clothes.</summary>
 public enum SceneCostume { None, Mascot }
 
-public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge, Splash }
+public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge, Splash, ChalkRing }
 
 /// <summary>
-/// The photo someone is holding up for the players to see. Danny takes most of them. The posters are Viper's. The group
-/// photo is bigger than the rest, because everybody is in it. See <see cref="GroupPhoto"/>.
+/// What someone is holding up for the players to see. Danny takes most of the photos, and the posters are Viper's. The
+/// group photo is bigger than the rest, because everybody is in it. See <see cref="GroupPhoto"/>. The badge and the pin are
+/// the leader's own.
 /// </summary>
-public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve, Posters, Group }
+public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve, Posters, Group, Badge, Pin }
 
 /// <summary>
 /// Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear. Unseen is for

@@ -236,6 +236,16 @@ public class AudioStoryTests
         // Fighting: hold still beside Rocco and use every move over a bounded time
         heard.UnionWith(Brawl(state));
 
+        // Somebody says yes
+        var romance = Campaign();
+        romance.Scene = null;
+        RomancePresets.PlayEvent(romance, RomanceEvents.For(NpcId.Clara, RomanceSystem.ConfessionHearts));
+        var asking = new ScenePlayer(romance);
+        Assert.True(asking.PlayScene(SceneId.ClaraConfession));
+        heard.UnionWith(asking.Events);
+        Assert.True(SchoolLifeSystems.AddFriendship(romance, NpcId.Julian, RomanceSystem.PointsFor(1), events) > 0);
+        heard.UnionWith(events);
+
         // Flipping through a menu. In a talk, the page has its own sound with the voices.
         heard.Add(SimSoundEvent.DialogueAdvance);
 
