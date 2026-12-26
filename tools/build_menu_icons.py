@@ -29,6 +29,7 @@ PLUM = (150, 74, 116, 255)
 SKIN, SKIN_DEEP = (238, 184, 136, 255), (150, 92, 58, 255)
 HAIR, HAIR_DARK = (112, 60, 34, 255), (58, 36, 32, 255)
 GOLD_COAT = (238, 180, 62, 255)
+PETAL, PETAL_DARK = (244, 150, 172, 255), (206, 88, 124, 255)
 
 ICONS = {}
 
@@ -595,6 +596,39 @@ def upgrades(pen):
     pen.ink()
     pen.shape([(9.6, 6), (15, 2), (29, 13.4), (24.6, 19), (18.4, 14), (15.4, 14)], IRON_LIGHT)
     pen.shape([(24, 9.4), (29, 13.4), (24.6, 19), (20, 15.2)], IRON, lit=False)
+
+
+# The Hearts page of the planner
+
+@icon
+def hearts(pen):
+    def heart(x, y):
+        dx, dy = (x - 16) / 11.6, (18.2 - y) / 11.6
+        return (dx * dx + dy * dy - 1) ** 3 - dx * dx * dy ** 3 <= 0
+    pen.fill(heart, RED)
+    pen.oval(9.6, 10.6, 2.8, 2.2, PETAL, lit=False)
+
+
+@icon
+def police_badge(pen):
+    pen.shape([(16, 1.6), (20, 5), (28.6, 5), (28.6, 16), (25, 24), (16, 30.6), (7, 24), (3.4, 16), (3.4, 5), (12, 5)], BRASS)
+    pen.shape([(16, 6.4), (24.8, 8.4), (24.8, 15.6), (22, 21.6), (16, 26.4), (10, 21.6), (7.2, 15.6), (7.2, 8.4)], BLUE_DARK, lit=False)
+    star(pen, 16, 15.6, 7, BRASS_LIGHT)
+
+
+@icon
+def blossom_pin(pen):
+    pen.line([(17, 17), (28.4, 28.6)], 2.6, IRON_LIGHT)
+    pen.ink()
+    pen.shape([(17, 24), (24, 18), (30, 18), (27, 24)], LEAF_LIGHT)
+    pen.ink()
+    for turn in range(5):
+        angle = math.radians(turn * 72 - 90)
+        pen.oval(13.4 + math.cos(angle) * 6.6, 13.6 + math.sin(angle) * 6.6, 5.2, 5.2, PETAL)
+    for turn in range(5):
+        angle = math.radians(turn * 72 - 54)
+        pen.line([(13.4, 13.6), (13.4 + math.cos(angle) * 7, 13.6 + math.sin(angle) * 7)], 1.2, PETAL_DARK)
+    pen.oval(13.4, 13.6, 3.4, 3.4, BRASS_LIGHT)
 
 
 def main(preview=None):

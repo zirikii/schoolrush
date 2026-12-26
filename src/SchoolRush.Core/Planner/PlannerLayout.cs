@@ -3,7 +3,7 @@ namespace SchoolRush.Core;
 /// <summary>Where the open student planner sits on the 1600x960 canvas: a row of tabs, two pages, and a strip along the bottom.</summary>
 public static class PlannerLayout
 {
-    /// <summary>How many tabs the row has room for. There are five now, and one more page is on its way.</summary>
+    /// <summary>How many tabs the row has room for. All of it is taken.</summary>
     public const int MostTabs = 6;
 
     /// <summary>Space between the edge of a page and what is written on it.</summary>
@@ -13,6 +13,7 @@ public static class PlannerLayout
     private const int TabGap = 8;
     private const int TabH = 48;
     private const int TaskStep = 82;
+    private const int PersonStep = 116;
 
     public static readonly UiRect Window = new(140, 104, 1320, 792);
 
@@ -36,6 +37,16 @@ public static class PlannerLayout
         var page = Inside(LeftPage);
         return new(page.X, page.Y + 78 + row * TaskStep, page.W, TaskStep - 8);
     }
+
+    /// <summary>One of the four on the Hearts page. Clicking it fills the page beside it.</summary>
+    public static UiRect Person(int row)
+    {
+        var page = Inside(LeftPage);
+        return new(page.X, page.Y + 70 + row * PersonStep, page.W, PersonStep - 8);
+    }
+
+    /// <summary>The bar at the foot of the Hearts page about who calls in the morning. Clicking it changes who that is.</summary>
+    public static UiRect Mornings => Inside(RightPage) is var page ? new(page.X, page.Bottom - 48, page.W, 48) : default;
 
     /// <summary>What goes where on <see cref="HudLayout.PlannerBadge"/>: a line with the day so far, and one with three small signs.</summary>
     public static class Badge

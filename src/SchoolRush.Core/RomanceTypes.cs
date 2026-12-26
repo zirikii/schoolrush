@@ -103,7 +103,9 @@ public enum RomanceAction
     /// <summary>Makes someone the one who calls in the morning, or goes back to taking turns.</summary>
     PinHelper,
     /// <summary>Goes round with Mr. Pembrook after curfew.</summary>
-    WalkTheRound
+    WalkTheRound,
+    /// <summary>The same choice as <see cref="PinHelper"/>, written down in the planner instead of said to somebody's face.</summary>
+    PlanMornings
 }
 
 /// <summary>Something a player does with one of the candidates. A co-op guest sends it to the host, who checks it.</summary>

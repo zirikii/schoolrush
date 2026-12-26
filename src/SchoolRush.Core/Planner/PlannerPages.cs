@@ -5,10 +5,12 @@ public static partial class PlannerPages
 {
     private const int Tight = 8;
 
-    /// <param name="row">The line of today's list that the arrow keys are on.</param>
+    /// <param name="row">What the arrow keys are on, on the pages where that is anything.</param>
     public static IReadOnlyList<PlannerMark> Build(GameState state, int playerId, PlannerTab tab, int row = 0)
     {
         List<PlannerMark> marks = [];
+        // The last line of today's list can go away while the planner is open.
+        row = Math.Clamp(row, 0, Math.Max(0, StudentPlanner.RowsOn(state, playerId, tab) - 1));
         var (left, right) = (new PageWriter(marks, PlannerLayout.LeftPage), new PageWriter(marks, PlannerLayout.RightPage));
         switch (tab)
         {
@@ -31,6 +33,10 @@ public static partial class PlannerPages
             case PlannerTab.Notebook:
                 Case(state, left);
                 Projects(state, right);
+                break;
+            case PlannerTab.Hearts:
+                HeartsList(state, playerId, row, left);
+                HeartsOf(state, playerId, RomanceSystem.Candidates[row], right);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(tab), tab, null);
@@ -73,6 +79,15 @@ public static partial class PlannerPages
         }
 
         var note = PlannerLayout.Task(tasks.Count);
+        if (StudentPlanner.Reminder(state, playerId) is { } reminder)
+        {
+            page.Panel(note, focus == tasks.Count);
+            page.Icon(reminder.Icon, note.X + 14, note.CenterY - 16, 32);
+            page.Text(reminder.Label, note.X + 60, note.Y + 12, PlannerType.Head);
+            page.TextRight(reminder.When, note.Right - 14, note.Y + 14, PlannerType.Note, PlannerInk.Waiting);
+            page.Text(reminder.Hint, note.X + 60, note.Y + 42, PlannerType.Note, PlannerInk.Soft);
+            return;
+        }
         page.Icon(MenuIcon.Notebook, note.X + 14, note.Y + 14, 32);
         page.Wrapped(NotesToSelf[state.Clock.DayNumber % NotesToSelf.Length], note.X + 60, note.Y + 12, note.W - 74, PlannerType.Note, PlannerInk.Soft);
     }

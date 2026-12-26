@@ -1,0 +1,180 @@
+# The Hearts page of the student planner: strangers, friends, the badge, four partners at once, a date, who calls in the
+# morning, the curfew round and the keepsakes, with the line they put on Today. Record it with:
+#   tools/record-playtest.sh tools/playtests/romance-hearts-page.txt romance-hearts-page.mp4 --jump 1.2.1
+
+wait 1
+press F9
+click tab:Romance
+click romance:start-over
+wait 0.5
+press F9
+wait 0.6
+say J opens the Student Planner. It has six tabs now, and the last one is Hearts.
+press J
+wait 3
+press D
+wait 1.2
+press D
+wait 1.2
+press D
+wait 1.2
+press D
+wait 1.2
+press D
+wait 1
+say Nobody knows Sam yet. Four faces, no hearts, and every present is three question marks.
+wait 5
+press S
+wait 2
+press S
+wait 3.5
+press J
+wait 0.6
+
+say A present for Clara, for real. It is one she loves, and that makes two hearts.
+press F9
+click romance:presents
+wait 0.4
+click visit:Clara
+wait 0.8
+press Space
+wait 2.5
+press D2
+wait 1.8
+press D4
+wait 5
+press Space
+wait 0.8
+say So Today has a line about her. Space on it opens Hearts on the right person.
+press J
+wait 3
+press S
+press S
+press S
+press S
+press S
+press S
+wait 2
+press Space
+say The talk, the present and what she thought of it are all there. They are friends, and only friends.
+wait 7
+press J
+wait 0.5
+
+say Five hearts, and the badge is all that is left to say.
+press F9
+click tab:Jump
+click chapter:8
+wait 0.4
+click jump:8.3.3
+wait 1
+press F9
+click tab:Romance
+click event:Julian:5
+wait 1
+play 50
+wait 1
+press J
+wait 3
+press D6
+press S
+press S
+press S
+wait 5
+press J
+wait 0.5
+
+say Days later all four have been asked, one pin each. It says so at the top, and everybody knows.
+press F9
+click tab:Stats
+click time:07
+click tab:Romance
+click romance:all-partners
+click romance:presents
+wait 1
+press F9
+wait 0.5
+press J
+wait 3
+press D6
+wait 5
+press S
+wait 4
+press S
+wait 4
+press S
+wait 4
+say With two or more, Space or a click on the bar chooses who calls in the morning.
+press Space
+wait 2.5
+press W
+wait 1
+click 1100 776
+wait 2.5
+press Space
+wait 2.5
+press J
+wait 0.5
+
+say Asking Clara to the picnic puts it on Today, with the hours.
+press F9
+click tab:Stats
+click time:12
+click tab:Romance
+click visit:Clara
+wait 1
+press Space
+wait 2.5
+press D4
+wait 2.5
+press D4
+wait 5
+press Space
+wait 0.6
+press J
+wait 4
+press W
+press S
+press S
+press S
+press S
+press S
+press S
+wait 1.2
+press Space
+wait 5
+press J
+wait 0.5
+
+say Another day it is Ms. Mercer's turn. Her page counts the picnic, and has her keepsake in its box.
+press F9
+click outing:date-WillowPicnic
+wait 1
+play 40
+wait 1
+press J
+wait 1
+press D6
+wait 5
+press J
+wait 0.5
+
+say Past curfew, Mr. Pembrook has room for one more on his round.
+press F9
+click outing:curfew-walk
+wait 1.5
+press J
+wait 4
+press D6
+press S
+wait 5
+press J
+wait 0.6
+
+say The People page wears the same pins, and friends have hearts of their own color.
+press E
+wait 0.6
+press Right
+press Right
+wait 6
+say

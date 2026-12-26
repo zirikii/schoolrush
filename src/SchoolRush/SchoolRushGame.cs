@@ -313,6 +313,15 @@ public sealed partial class SchoolRushGame : Game
         if (InputMap.Pressed(keys, _prevKeys, _settings, GameAction.Mute) && (_menu.Open || !_overlay.Claims(state, keys))) ToggleMute();
         if (Pressed(keys, Keys.F5)) QuickSave(state);
 
+        var link = state.Mode == MultiplayerMode.Guest && _lan is { Connected: true } ? _lan : null;
+        _overlay.SendDormRequest = link == null
+            ? null
+            : request => link.Send(new NetMessage { Type = "dorm_request", PlayerId = state.LocalPlayerId, Dorm = request });
+        _overlay.SendAppearanceRequest = link == null
+            ? null
+            : request => link.Send(new NetMessage { Type = "appearance_request", PlayerId = state.LocalPlayerId, Look = request });
+        _overlay.SendToHost = link == null ? null : link.Send;
+
         // A partner can start a scene or a fight while this one is still reading.
         if (_planner.Open && !StudentPlanner.CanOpen(state, state.LocalPlayerId)) _planner.Close();
         if (_planner.Open)
@@ -342,15 +351,6 @@ public sealed partial class SchoolRushGame : Game
             _audio.Play(SfxClip.UiClick);
             return;
         }
-
-        var link = state.Mode == MultiplayerMode.Guest && _lan is { Connected: true } ? _lan : null;
-        _overlay.SendDormRequest = link == null
-            ? null
-            : request => link.Send(new NetMessage { Type = "dorm_request", PlayerId = state.LocalPlayerId, Dorm = request });
-        _overlay.SendAppearanceRequest = link == null
-            ? null
-            : request => link.Send(new NetMessage { Type = "appearance_request", PlayerId = state.LocalPlayerId, Look = request });
-        _overlay.SendToHost = link == null ? null : link.Send;
 
         if (_menu.Open)
         {
@@ -478,8 +478,10 @@ public sealed partial class SchoolRushGame : Game
     private void UpdatePlanner(GameState state, float dt, KeyboardState keys, MouseState mouse, GamePadState pad)
     {
         var before = (_planner.Tab, _planner.Row);
-        var request = _plannerScreen.Update(_planner, keys, _prevKeys, pad, _prevPad, _settings, Clicked(mouse), mouse.Position);
-        if (request != PlannerRequest.None) _planner.Close();
+        var request = _plannerScreen.Update(state, _planner, keys, _prevKeys, pad, _prevPad, _settings, Clicked(mouse), mouse.Position);
+        if (request == PlannerRequest.Mornings)
+            _overlay.Request(state, state.LocalPlayerId, new NetMessage { Type = NetMessage.RomanceType, Romance = new RomanceRequest { Action = RomanceAction.PlanMornings, With = RomanceSystem.Candidates[_planner.Row] } }, []);
+        else if (request != PlannerRequest.None) _planner.Close();
         if (request == PlannerRequest.Journal) _menu.Toggle();
         if (request == PlannerRequest.People) _menu.OpenAt(MenuTab.Relationships);
         if (request != PlannerRequest.None || before != (_planner.Tab, _planner.Row)) _audio.Play(SfxClip.UiClick);

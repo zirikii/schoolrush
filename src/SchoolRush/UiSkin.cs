@@ -307,9 +307,9 @@ public sealed class UiSkin
         _batch.Draw(_art.Act1Vfx, new Rectangle(x, y, w, h), Act1Atlas.VfxRect(col, row), tint ?? Color.White);
     }
 
-    public void Heart(int x, int y, bool filled, int scale = 1)
+    public void Heart(int x, int y, bool filled, int scale = 1, bool isFriendship = false)
     {
-        var c = filled ? new Color(216, 66, 76) : new Color(176, 144, 114);
+        var c = filled ? isFriendship ? new Color(228, 150, 42) : new Color(216, 66, 76) : new Color(176, 144, 114);
         Part(1, 0, 4, 3);
         Part(7, 0, 4, 3);
         Part(0, 2, 12, 4);

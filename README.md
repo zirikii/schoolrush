@@ -32,7 +32,7 @@ Saves and settings are kept apart from the game, so a new download carries on wh
 - Year: four terms, then a Year Finale. Enter starts the next year
 - First term shows a dismissible parchment hint near the object it talks about
 - Esc, E, or Tab opens the pause menu (Case Board, Skills, People, Campus Map, Dorm & Bag, Settings)
-- J, or a click on the badge under the clock, opens the Student Planner: A/D or 1 to 5 turn the page, W/S pick a line of today's list and Space opens the page about it. J or Esc puts it away. The key can be changed in Settings
+- J, or a click on the badge under the clock, opens the Student Planner: A/D or 1 to 6 turn the page, W/S pick a line of today's list and Space opens the page about it. On Hearts, W/S or a click pick a person, and with two or more partners Space chooses who calls in the morning. J or Esc puts it away. The key can be changed in Settings
 - F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too. On a Mac, where F11 shows the desktop, use Ctrl+Cmd+F or Option+Enter
 - Ctrl sneaks. On a Mac, Option does too, because Ctrl with an arrow key switches spaces
 - The window can be resized or maximized, and its size and mode are remembered
@@ -101,7 +101,7 @@ A term is one school week. The menu's Report Card button shows the four subjects
 
 Each subject then starts the new term halfway back to 73. `TermReports.cs` holds the card, and `HallwayFittings` the plaque and the planters, which take three harvests to fill. The dorm desk and punching bag have a sprite for each of their three tiers, all standing on the same floor space, so an upgrade never blocks a room. Some of the dorm decor has to be earned (`Earned` in `DormCustomization.PlaceableSpecs`).
 
-**The Student Planner.** Five pages about the day: Today, Grades, Garden, Music and Notebook. `StudentPlanner` reads everything out of `GameState` and changes nothing, so the planner adds nothing to the save or to the LAN messages, and a guest's says the same as the host's. `PlannerPages` writes a page as a list of `PlannerMark`s, each with the place it takes up, and `PlannerOverlay` only draws them, so the tests can check every page of every kind of day for overlaps without a screen. To add a page, add a `PlannerTab`; the row has room for a sixth. The badge under the clock shows how much of the day is done, the average letter, what the beds want and how the band is doing. It blinks when a line gets ticked, and goes away during fights and scenes.
+**The Student Planner.** Six pages about the day: Today, Grades, Garden, Music, Notebook and Hearts. `StudentPlanner` reads everything out of `GameState` and changes nothing, so the planner adds nothing to the save or to the LAN messages, and a guest's says the same as the host's. `PlannerPages` writes a page as a list of `PlannerMark`s, each with the place it takes up, and `PlannerOverlay` only draws them, so the tests can check every page of every kind of day for overlaps without a screen. The tab row is full at six. Hearts (`PlannerPages.Hearts.cs`) has a card for each of the four people Sam can go out with and a page about the one picked: moments, presents, dates and what it brings. Its one button, who calls in the morning, sends the host a `RomanceAction.PlanMornings` like any other romance request. The last line of Today is a romance reminder when there is one: today's date, a moment that's waiting, somebody to ask, or Mr. Pembrook's round. The badge under the clock shows how much of the day is done, the average letter, what the beds want and how the band is doing. It blinks when a line gets ticked, and goes away during fights and scenes.
 
 People bring up the rest of a player's day when they chat. `CampusChatter` holds what each of them makes of a recital, the Honor Roll, ripe beds, happy hens, a class and band practice. A new ribbon or a new place on the Honor Roll comes first, and otherwise the news takes turns with their usual line from day to day. The four who can be courted talk to a student until that player has shown them the badge.
 
@@ -166,7 +166,7 @@ More flags:
 
 - `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
 - `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
-- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has ten, and `--help` lists the words they use
+- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has twelve, and `--help` lists the words they use
 - `--record <file.mp4>` films the game, with its sound, until the script ends or you close it. It needs `ffmpeg`
 - `--screenshots <folder>` changes where F12 saves
 

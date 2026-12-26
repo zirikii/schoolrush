@@ -87,10 +87,15 @@ public sealed record ToolMark(UiRect Area, GardenTool Tool) : PlannerMark(Area);
 
 public sealed record AnimalMark(UiRect Area, string AnimalId) : PlannerMark(Area);
 
-public sealed record HeartsMark(UiRect Area, int Filled, int Most) : PlannerMark(Area)
+/// <param name="IsFriendship">Friendship is a different color from the hearts that lead somewhere.</param>
+public sealed record HeartsMark(UiRect Area, int Filled, int Most, int Scale = 1, bool IsFriendship = false) : PlannerMark(Area)
 {
+    /// <summary>From one heart to the next at a scale of 1.</summary>
     public const int Step = 14;
 }
+
+/// <summary>Somebody's face, from the hair down to the collar.</summary>
+public sealed record FaceMark(UiRect Area, CastLook Look) : PlannerMark(Area);
 
 public sealed record StarsMark(UiRect Area, int Filled, int Most) : PlannerMark(Area)
 {

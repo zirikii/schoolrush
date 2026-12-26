@@ -330,13 +330,15 @@ public sealed class RpgHud
             _skin.ParchmentPanel(card);
             var (name, role, look) = SceneCast.KnownAs(state, npc);
             _skin.Portrait(look, card.X + 10, card.Y + 10, 34, 68);
-            _skin.HudText(name, card.X + 54, card.Y + 8, 2, UiSkin.Ink);
-            _skin.HudText($"{role} | {SceneCast.WhereIs(state, npc)}", card.X + 54, card.Y + 32, 1, UiSkin.WoodDark);
             var courted = RomanceSystem.IsCandidate(npc.Id);
+            _skin.HudText(name, card.X + 54, card.Y + 8, 2, UiSkin.Ink);
+            if (courted && RomanceSystem.IsPartner(state, state.LocalPlayerId, npc.Id))
+                _skin.Icon(MenuIcon.BlossomPin, new UiRect(card.X + 62 + UiSkin.TextWidth(name, 2), card.Y + 4, 24, 24));
+            _skin.HudText($"{role} | {SceneCast.WhereIs(state, npc)}", card.X + 54, card.Y + 32, 1, UiSkin.WoodDark);
             var (hearts, most) = courted ? (RomanceSystem.Hearts(state, state.LocalPlayerId, npc.Id), RomanceSystem.MaxHearts) : (npc.FriendshipHearts, SchoolLifeSystems.MaxFriendshipHearts);
             for (var h = 0; h < most; h++)
             {
-                _skin.Heart(card.X + 54 + h * 16, card.Y + 50, h < hearts);
+                _skin.Heart(card.X + 54 + h * 16, card.Y + 50, h < hearts, isFriendship: !courted);
             }
             var perkUnlocked = SchoolLifeSystems.HasFriendshipPerk(state, npc.Id);
             var standing = courted ? RomanceSystem.Standing(state, state.LocalPlayerId, npc.Id) : null;

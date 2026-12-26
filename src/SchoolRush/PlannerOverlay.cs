@@ -13,7 +13,9 @@ public enum PlannerRequest
     /// <summary>The journal, where it was left.</summary>
     Journal,
     /// <summary>The journal's page about friends.</summary>
-    People
+    People,
+    /// <summary>A change to who calls in the morning. The planner stays open.</summary>
+    Mornings
 }
 
 /// <summary>The student planner on screen: the open book, its badge under the clock, and the keys, mouse and controller for both.</summary>
@@ -32,7 +34,7 @@ public sealed class PlannerOverlay(UiSkin skin, ContentBank art)
     private (int Day, int Done) _lastSeen;
     private float _glowUntil;
 
-    public PlannerRequest Update(PlannerState planner, KeyboardState keys, KeyboardState before, GamePadState pad, GamePadState padBefore, GameSettings settings, bool clicked, Point mouse)
+    public PlannerRequest Update(GameState state, PlannerState planner, KeyboardState keys, KeyboardState before, GamePadState pad, GamePadState padBefore, GameSettings settings, bool clicked, Point mouse)
     {
         if (Hit(Keys.Escape) || Bound(GameAction.Planner) || Pad(Buttons.B) || Pad(Buttons.Y) || clicked && PlannerLayout.Close.Contains(mouse.X, mouse.Y)) return PlannerRequest.Close;
         if (Bound(GameAction.Menu)) return PlannerRequest.Journal;
@@ -41,20 +43,27 @@ public sealed class PlannerOverlay(UiSkin skin, ContentBank art)
         if (Bound(GameAction.MoveRight) || Pad(Buttons.RightShoulder) || Pad(Buttons.DPadRight)) planner.StepTab(1);
         for (var i = 0; i < PlannerState.Tabs.Length; i++)
             if (Hit(Keys.D1 + i) || clicked && PlannerLayout.Tab(i).Contains(mouse.X, mouse.Y)) planner.SelectTab(PlannerState.Tabs[i]);
-        if (planner.Tab != PlannerTab.Today) return PlannerRequest.None;
+        var rows = StudentPlanner.RowsOn(state, state.LocalPlayerId, planner.Tab);
+        if (rows == 0) return PlannerRequest.None;
 
-        if (Bound(GameAction.MoveUp) || Pad(Buttons.DPadUp)) planner.MoveRow(-1);
-        if (Bound(GameAction.MoveDown) || Pad(Buttons.DPadDown)) planner.MoveRow(1);
+        if (Bound(GameAction.MoveUp) || Pad(Buttons.DPadUp)) planner.MoveRow(-1, rows);
+        if (Bound(GameAction.MoveDown) || Pad(Buttons.DPadDown)) planner.MoveRow(1, rows);
         var go = Bound(GameAction.Interact) || Pad(Buttons.A);
-        for (var i = 0; clicked && i < StudentPlanner.DailyTasks; i++)
+        planner.MoveRow(0, rows);
+        for (var i = 0; clicked && i < rows; i++)
         {
-            if (!PlannerLayout.Task(i).Contains(mouse.X, mouse.Y)) continue;
-            planner.SelectRow(i);
-            go = true;
+            if (!(planner.Tab == PlannerTab.Hearts ? PlannerLayout.Person(i) : PlannerLayout.Task(i)).Contains(mouse.X, mouse.Y)) continue;
+            planner.SelectRow(i, rows);
+            go = planner.Tab == PlannerTab.Today;
+        }
+        if (planner.Tab == PlannerTab.Hearts)
+        {
+            go |= clicked && PlannerLayout.Mornings.Contains(mouse.X, mouse.Y);
+            return go && MorningHelp.CanChoose(state, state.LocalPlayerId, RomanceSystem.Candidates[planner.Row]) ? PlannerRequest.Mornings : PlannerRequest.None;
         }
         if (!go) return PlannerRequest.None;
         if (StudentPlanner.PageFor(planner.Row) is not { } page) return PlannerRequest.People;
-        planner.SelectTab(page);
+        planner.SelectTab(page, page == PlannerTab.Hearts && StudentPlanner.Reminder(state, state.LocalPlayerId) is { } about ? Array.IndexOf([.. RomanceSystem.Candidates], about.With) : 0);
         return PlannerRequest.None;
 
         bool Hit(Keys key) => keys.IsKeyDown(key) && before.IsKeyUp(key);
@@ -104,7 +113,7 @@ public sealed class PlannerOverlay(UiSkin skin, ContentBank art)
         DrawPaper(PlannerLayout.RightPage);
         DrawRings();
         foreach (var mark in PlannerPages.Build(state, state.LocalPlayerId, planner.Tab, planner.Row)) Draw(state, mark);
-        DrawKeys(planner, settings);
+        DrawKeys(state, planner, settings);
         skin.Button(PlannerLayout.Close, "Close", false, PlannerLayout.Close.Contains(mouseX, mouseY), false, MenuIcon.Close);
 
         void DrawTab(int index)
@@ -135,7 +144,7 @@ public sealed class PlannerOverlay(UiSkin skin, ContentBank art)
         }
     }
 
-    private void DrawKeys(PlannerState planner, GameSettings settings)
+    private void DrawKeys(GameState state, PlannerState planner, GameSettings settings)
     {
         var x = PlannerLayout.Keys.X + 10;
         var y = PlannerLayout.Keys.Y + 14;
@@ -149,6 +158,17 @@ public sealed class PlannerOverlay(UiSkin skin, ContentBank art)
             Say("pick a line");
             Key(settings.KeyName(GameAction.Interact));
             Say("more about it");
+        }
+        if (planner.Tab == PlannerTab.Hearts)
+        {
+            Key(settings.KeyName(GameAction.MoveUp));
+            Key(settings.KeyName(GameAction.MoveDown));
+            Say("pick a person");
+            if (MorningHelp.CanChoose(state, state.LocalPlayerId, RomanceSystem.Candidates[planner.Row]))
+            {
+                Key(settings.KeyName(GameAction.Interact));
+                Say("choose mornings");
+            }
         }
         Key(settings.KeyName(GameAction.Planner));
         Say("put it away");
@@ -219,7 +239,10 @@ public sealed class PlannerOverlay(UiSkin skin, ContentBank art)
                 skin.Image(art.Animals, AnimalArt.Frame(new SchoolAnimal { Id = animal.AnimalId, Facing = Direction.S }, 0f).Source, at.X, at.Y, at.W / AnimalArt.Cell);
                 break;
             case HeartsMark hearts:
-                for (var i = 0; i < hearts.Most; i++) skin.Heart(at.X + i * HeartsMark.Step, at.Y, i < hearts.Filled);
+                for (var i = 0; i < hearts.Most; i++) skin.Heart(at.X + i * HeartsMark.Step * hearts.Scale, at.Y, i < hearts.Filled, hearts.Scale, hearts.IsFriendship);
+                break;
+            case FaceMark face:
+                skin.Face(face.Look, at.X, at.Y, at.W / WorldGeometry.ActorWidth);
                 break;
             case StarsMark stars:
                 var star = CozyArt.Cells["gold_star"];
