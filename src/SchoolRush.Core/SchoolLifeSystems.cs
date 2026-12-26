@@ -89,6 +89,11 @@ public enum ActivityKind
     BlackMarket,
     DormEditor,
     Customizer,
+    /// <summary>Buying, selling and building at the Seed &amp; Produce Crate.</summary>
+    SeedCrate,
+    /// <summary>What came out of the garden, to eat, brew or give away.</summary>
+    Basket,
+    ReportCard,
     /// <summary>The song book of the Music Room.</summary>
     SongPicker,
     /// <summary>Playing a song. The world goes on around it.</summary>
@@ -108,6 +113,8 @@ public sealed class PlayerActivitySession
     /// <summary>The placed item being carried in the dorm editor, or null when choosing a new one.</summary>
     public string? DormHeldId { get; set; }
     public CustomizerState? Customizer { get; set; }
+    public CrateTab CrateTab { get; set; }
+    public ReportView Report { get; set; }
     public SongPickerState? Songs { get; set; }
 }
 
@@ -178,6 +185,7 @@ public static class SchoolLifeSystems
         new("disguise_poster_kit", "Band Poster Kit", BlackMarketCategory.DormUpgrades, 45, false, false, "Disguises Clue Corkboard & adds a Cozy Band Poster."),
         new("dorm_lamp", "Brass Study Lamp", BlackMarketCategory.DormUpgrades, 40, false, false, "Placeable Dorm decor (+2 Cozy, +10 Morning Stamina)."),
         new("dorm_rug", "Plaid Reading Rug", BlackMarketCategory.DormUpgrades, 50, false, false, "Placeable Dorm decor (+2 Cozy, +Charm & Stamina)."),
+        new(DormCustomization.FairyLightsId, "Warm Dorm Fairy Lights", BlackMarketCategory.DormUpgrades, 45, false, false, "Placeable Dorm decor (+3 Cozy). They light the wall after dark."),
 
         // Snacks & Gifts
         new("cafeteria_bento", "Cafeteria Bento", BlackMarketCategory.SnacksAndGifts, 20, false, false, "Restores +55 Stamina & +25 HP anytime."),
@@ -210,6 +218,7 @@ public static class SchoolLifeSystems
 
     public static void CloseSession(GameState state, int playerId)
     {
+        if (GetSession(state, playerId) is { Kind: ActivityKind.ReportCard, Report: ReportView.Issued }) state.Grades.Unread.Remove(playerId);
         state.SchoolLife.ActiveByPlayer[playerId] = null;
     }
 
@@ -263,6 +272,7 @@ public static class SchoolLifeSystems
         SkillSystem.AwardXp(state, SkillId.Academics, xp, events);
         state.SchoolLife.Knowledge = Math.Min(100, state.SchoolLife.Knowledge + knowledgeGain);
         SuspicionSystem.Reduce(state, 3f);
+        AcademicRecordSystem.Earn(state, SubjectId.Homeroom, 2.5f);
         state.ToastMessage = $"Studied at {sourceLabel} (+{xp} Academics, +{knowledgeGain} Knowledge, -3 Suspicion).";
         state.ToastTimer = 3.4f;
         events?.Add(SimSoundEvent.Interact);
@@ -363,6 +373,7 @@ public static class SchoolLifeSystems
 
                 exam.CheatsCaught++;
                 var penalty = 18f * mercerDiscount;
+                AcademicRecordSystem.Earn(state, SubjectId.Conduct, -4f);
                 SuspicionSystem.Add(state, penalty, "Caught peeking at crib sheet in class", events);
                 exam.Feedback = "BUSTED! Ms. Mercer spun around with her red pen! (+Suspicion)";
                 var p = state.GetPlayer(playerId);
@@ -392,6 +403,7 @@ public static class SchoolLifeSystems
 
                 exam.CheatsCaught++;
                 var penalty = 16f * mercerDiscount;
+                AcademicRecordSystem.Earn(state, SubjectId.Conduct, -4f);
                 SuspicionSystem.Add(state, penalty, "Paper note intercepted by Ms. Mercer", events);
                 exam.Feedback = partnerPresent
                     ? "Ms. Mercer caught the paper note mid-air! (+Suspicion)"
@@ -453,9 +465,10 @@ public static class SchoolLifeSystems
         if (exam.QuestionIndex < exam.Questions.Count) return;
 
         exam.Completed = true;
-        state.SchoolLife.ClassAttendedToday = true;
         var passed = exam.CorrectCount >= 2;
         exam.FinalGrade = GradeFor(exam.CorrectCount);
+        AcademicRecordSystem.RecordPaper(state, exam.Kind, exam.FinalGrade);
+        state.SchoolLife.ClassAttendedToday = true;
         state.SchoolLife.LastGrade = exam.FinalGrade;
 
         if (passed)
@@ -574,6 +587,7 @@ public static class SchoolLifeSystems
                 var xp = (int)MathF.Round(28 * bonusMult * DormCustomization.CharmXpMultiplier(state));
                 SkillSystem.AwardXp(state, SkillId.Charm, xp, events);
                 AddFriendship(state, NpcId.Nadia, 16, events);
+                AcademicRecordSystem.Earn(state, SubjectId.Music, 3f);
                 state.WorldFlags.Add("club_music_perk");
                 drill.Feedback = $"Music Club jam complete! (+{xp} Charm, +Nadia hearts, Fair Stage Perk)";
                 break;
@@ -583,6 +597,7 @@ public static class SchoolLifeSystems
                 var xp = (int)MathF.Round(30 * bonusMult * DormCustomization.CombatXpMultiplier(state));
                 SkillSystem.AwardXp(state, SkillId.Combat, xp, events);
                 AddFriendship(state, NpcId.Rocco, 16, events);
+                AcademicRecordSystem.Earn(state, SubjectId.Conduct, 3f);
                 if (state.SchoolLife.MartialArtsStatUps < 6)
                 {
                     state.SchoolLife.MartialArtsStatUps++;
@@ -683,6 +698,7 @@ public static class SchoolLifeSystems
     {
         var npc = state.Npcs.FirstOrDefault(n => n.Id == id);
         if (npc == null || points <= 0) return 0;
+        if (RomanceSystem.IsCandidate(id)) return RomanceSystem.AddPointsForEveryone(state, id, points, events);
 
         var oldHearts = npc.FriendshipHearts;
         npc.FriendshipPoints = Math.Min(MaxFriendshipHearts * PointsPerHeart, npc.FriendshipPoints + points);
@@ -697,8 +713,13 @@ public static class SchoolLifeSystems
         return gained;
     }
 
+    /// <summary>Whether someone would take a present from a player now.</summary>
+    public static bool CanGiveGift(GameState state, int playerId, NpcId id) =>
+        RomanceSystem.IsCandidate(id) ? RomanceSystem.CanGiveGift(state, playerId, id) : !state.SchoolLife.GiftedToday.Contains(id);
+
     public static bool GiveGift(GameState state, int playerId, NpcId id, string itemId, List<SimSoundEvent>? events = null)
     {
+        if (RomanceSystem.IsCandidate(id)) return RomanceSystem.GiveGift(state, playerId, id, itemId, events) != null;
         if (state.SchoolLife.GiftedToday.Contains(id))
         {
             state.ToastMessage = "Already gave them a gift today!";
@@ -718,7 +739,7 @@ public static class SchoolLifeSystems
         if (stack.Quantity <= 0) state.Inventory.Remove(stack);
         state.SchoolLife.GiftedToday.Add(id);
 
-        var pts = itemId is "mint_gift_box" or "cafeteria_bento" ? 25 : 15;
+        var pts = GardenShop.GiftPoints(id, itemId);
         AddFriendship(state, id, pts, events);
         var npc = state.Npcs.FirstOrDefault(n => n.Id == id);
         if (npc != null)
@@ -746,6 +767,8 @@ public static class SchoolLifeSystems
         NpcId.Tessa => "2+ Hearts: Extra 10% Black Market discount",
         NpcId.Nadia => "2+ Hearts: +20% Charm XP & Fair backstage perk",
         NpcId.ViperCrane => SceneCast.IsViperUnmasked(state) ? "Act 1 Syndicate Boss" : "Carries everyone's bags",
+        NpcId.Clara => "Likes what the garden grows",
+        NpcId.Julian => "Likes mint, tea and Fizzy Study Cola",
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 
@@ -774,6 +797,16 @@ public static class SchoolLifeSystems
         };
     }
 
+    public static void OpenReportCard(GameState state, int playerId, ReportView report) =>
+        state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession { Kind = ActivityKind.ReportCard, Report = report };
+
+    /// <summary>What an item is called today. The desk and the bag are sold one step at a time, each under its own name.</summary>
+    public static string LabelOf(GameState state, BlackMarketItem item) => item.ItemId switch
+    {
+        "desk_upgrade" => DormCustomization.DeskName(Math.Min(DormCustomization.TopTier, state.Dorm.StudyDeskTier + 1)),
+        "bag_upgrade" => DormCustomization.BagName(Math.Min(DormCustomization.TopTier, state.Dorm.PunchingBagTier + 1)),
+        _ => item.Label
+    };
     public static void OpenSongPicker(GameState state, int playerId, SongId song = SongId.WillowMorning, InstrumentKind instrument = InstrumentKind.Guitar, string note = "") =>
         state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession
         {
@@ -831,10 +864,10 @@ public static class SchoolLifeSystems
                 events?.Add(SimSoundEvent.Error);
                 return false;
             }
+            message = $"Bought {LabelOf(state, item)} for ${price}!";
             state.Money -= price;
             DormCustomization.UpgradeStudyDesk(state, events);
             AddFriendship(state, NpcId.Tessa, 8, events);
-            message = $"Bought {item.Label} for ${price}!";
             return true;
         }
 
@@ -846,10 +879,10 @@ public static class SchoolLifeSystems
                 events?.Add(SimSoundEvent.Error);
                 return false;
             }
+            message = $"Bought {LabelOf(state, item)} for ${price}!";
             state.Money -= price;
             DormCustomization.UpgradePunchingBag(state, events);
             AddFriendship(state, NpcId.Tessa, 8, events);
-            message = $"Bought {item.Label} for ${price}!";
             return true;
         }
 
@@ -859,7 +892,7 @@ public static class SchoolLifeSystems
             state.Dorm.CorkboardDisguised = true;
             if (!state.Dorm.OwnedDecorIds.Contains("poster_band")) state.Dorm.OwnedDecorIds.Add("poster_band");
         }
-        else if (itemId is "dorm_lamp" or "dorm_rug")
+        else if (itemId is "dorm_lamp" or "dorm_rug" or DormCustomization.FairyLightsId)
         {
             if (!state.Dorm.OwnedDecorIds.Contains(itemId)) state.Dorm.OwnedDecorIds.Add(itemId);
         }

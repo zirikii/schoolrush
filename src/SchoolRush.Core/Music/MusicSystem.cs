@@ -122,7 +122,7 @@ public static class MusicSystem
     private const int FullPracticePoints = 20;
     private const int FullPracticeCharm = 14;
     private const int FullPracticeHearts = 6;
-    private const float FullPracticeCredit = 2f;
+    private const float FullPracticeCredit = 5f;
 
     public static readonly IReadOnlyList<SongSpec> Songs =
     [
@@ -329,7 +329,7 @@ public static class MusicSystem
         state.Music.RankPoints += (int)MathF.Round(FullPracticePoints * worth);
         SkillSystem.AwardXp(state, SkillId.Charm, (int)MathF.Round(FullPracticeCharm * worth), events);
         SchoolLifeSystems.AddFriendship(state, NpcId.Nadia, (int)MathF.Round(FullPracticeHearts * worth), events);
-        AcademicRecordSystem.AddCredit(state, SubjectId.Music, FullPracticeCredit * worth);
+        AcademicRecordSystem.Earn(state, SubjectId.Music, FullPracticeCredit * worth);
         AnnounceRank(state, rank);
         return true;
     }

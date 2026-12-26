@@ -35,7 +35,8 @@ public static class NpcWalks
     private const float Arrived = 0.08f;
     private const float SeatReach = 1.3f;
     private const float FrontOfChair = 0.8f;
-    private const float TalkingDistance = 2.4f;
+    /// <summary>As far as people go on standing still for someone who is talking to them.</summary>
+    internal const float TalkingDistance = 2.4f;
 
     private readonly record struct Exit(ZoneId To, WorldRect Doorway, float ArriveX, float ArriveY, Direction ArriveFacing);
 

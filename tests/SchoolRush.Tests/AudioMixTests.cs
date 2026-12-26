@@ -59,7 +59,7 @@ public class AudioMixTests
         foreach (var kind in Enum.GetValues<ActivityKind>())
         {
             state.SchoolLife.ActiveByPlayer[0] = new PlayerActivitySession { Kind = kind };
-            var sneaky = kind is ActivityKind.None or ActivityKind.BlackMarket or ActivityKind.Customizer or ActivityKind.SongPicker or ActivityKind.Rhythm;
+            var sneaky = kind is ActivityKind.None or ActivityKind.BlackMarket or ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket or ActivityKind.SongPicker or ActivityKind.Rhythm;
             Assert.Equal(sneaky ? MusicTrack.StealthInvestigation : MusicTrack.ClassroomStudy, MusicSelector.Select(state));
         }
     }

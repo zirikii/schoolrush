@@ -59,7 +59,7 @@ public enum ScenePhoto { None, Thumb, Blur, Dog, Sleeve, Posters, Group }
 /// Which sheet a person or set piece is drawn from. Act1 rows 0 and 1 are the players in what they wear. Unseen is for
 /// a spot in the room to go to, which only gets a marker.
 /// </summary>
-public enum CastSheet { Act1, School, Story, SetPiece, Unseen, Crew }
+public enum CastSheet { Act1, School, Story, SetPiece, Unseen, Crew, Romance }
 
 public readonly record struct CastLook(CastSheet Sheet, int Row);
 

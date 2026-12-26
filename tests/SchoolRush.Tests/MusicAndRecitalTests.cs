@@ -202,6 +202,7 @@ public class MusicAndRecitalTests
         Assert.True(play.Result is { Accuracy: 1f, IsBest: true, Counted: true, MasteryBefore: 0f });
         Assert.Equal((3, 25f, 30f), (MusicSystem.ProgressOf(state, SongId.WillowMorning).Stars, MusicSystem.ProgressOf(state, SongId.WillowMorning).Mastery, state.Music.Readiness));
         Assert.True(state.Npcs.Single(n => n.Id == NpcId.Nadia).FriendshipPoints > hearts);
+        Assert.Equal((AcademicRecordSystem.StartingScore + 5f, 5f), (AcademicRecordSystem.ScoreOf(state, SubjectId.Music), state.Grades.EarnedToday[SubjectId.Music]));
         Assert.True(state.LocalPlayer.Performance == null);
         Assert.Equal(ActivityKind.SongPicker, SchoolLifeSystems.GetSession(state, 0)?.Kind);
 
@@ -236,6 +237,135 @@ public class MusicAndRecitalTests
                 Assert.True(state.LocalPlayer.Performance!.InPlace && furthest < 0.2f, $"{on} from {from}: stopped at ({x}, {y}), longest step {furthest}");
                 var zone = WillowCreekWorld.GetZone(ZoneId.MusicRoom);
                 Assert.False(ZoneCollision.FeetBlocked(zone, x, y, ZoneCollision.GetColliders(zone, state)), $"{on} is played inside something");
+            }
+        }
+    }
+
+    [Fact]
+    public void PracticeSharesTheDaysMusicCreditWithEverythingElseAndARecitalDoesNot()
+    {
+        var state = OnRecitalNight();
+        AcademicRecordSystem.Earn(state, SubjectId.Music, 6f);
+        Assert.True(Ask(state, MusicAction.StartPractice) && Ask(state, MusicAction.FinishPractice, accuracy: 1f));
+        Assert.Equal(AcademicRecordSystem.StartingScore + AcademicRecordSystem.MostCreditPerDay, AcademicRecordSystem.ScoreOf(state, SubjectId.Music));
+
+        Assert.True(Ask(state, MusicAction.Leave) && Ask(state, MusicAction.BeginRecital) && Ask(state, MusicAction.Hurry));
+        Run(state, new RhythmPlay(), 1f, 90f, () => state.Music.Recital is { Phase: RecitalPhase.Medal });
+        Assert.Equal(AcademicRecordSystem.StartingScore + AcademicRecordSystem.MostCreditPerDay + 12f, AcademicRecordSystem.ScoreOf(state, SubjectId.Music));
+        Assert.Equal(AcademicRecordSystem.MostCreditPerDay, state.Grades.EarnedToday[SubjectId.Music]);
+    }
+
+    /// <summary>Everybody's whole day, seen from inside the room, with the furniture of every tier in it.</summary>
+    [Fact]
+    public void NobodyIsBlockedByTheFurnitureOfAnyTier()
+    {
+        foreach (var tier in new[] { 1, 2, 3 })
+        foreach (var day in new[] { DayOfWeekId.Tue, DayOfWeekId.Sat })
+        {
+            var state = InTheRoom(tier);
+            var zone = WillowCreekWorld.GetZone(ZoneId.MusicRoom);
+            var colliders = ZoneCollision.GetColliders(zone, state);
+            // Out of the way of everyone, in the corner behind the last row.
+            (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (2f, 11.5f);
+            (state.Clock.DayOfWeek, state.Clock.MinuteOfDay) = (day, 7 * 60);
+            RpgSimulation.RefreshNpcSchedules(state);
+            var walked = new HashSet<NpcId>();
+            for (var hour = 8; hour <= 21; hour++)
+            {
+                state.Clock.MinuteOfDay = hour * 60 - 1;
+                while (state.Clock.Hour < hour || state.Npcs.Any(n => n.WalkSeconds != 0f))
+                {
+                    var before = state.Npcs.Where(n => n.Zone == ZoneId.MusicRoom).Select(n => (Npc: n, n.WorldX, n.WorldY)).ToList();
+                    Step(state);
+                    foreach (var (npc, x, y) in before.Where(b => b.Npc.Zone == ZoneId.MusicRoom))
+                    {
+                        var where = $"tier {tier}, {day} {hour}:00: {npc.Id} at ({npc.WorldX}, {npc.WorldY})";
+                        var moved = CombatSystem.Hypot(npc.WorldX - x, npc.WorldY - y);
+                        Assert.True(moved < 0.12f, $"{where} jumped from ({x}, {y})");
+                        Assert.True(npc.WalkSeconds < 15f, $"{where} is stuck");
+                        Assert.False(ZoneCollision.FeetBlocked(zone, npc.WorldX, npc.WorldY, colliders), $"{where} is inside something");
+                        if (moved > 0f) walked.Add(npc.Id);
+                    }
+                }
+            }
+            Assert.True(walked.Contains(NpcId.Julian) && walked.Contains(NpcId.Nadia), $"tier {tier}: only {string.Join(", ", walked)} walked");
+        }
+    }
+
+    [Fact]
+    public void JulianIsNeverInFrontOfAnInstrumentOrWhoeverPlaysIt()
+    {
+        foreach (var tier in new[] { 1, 2, 3 })
+        {
+            var state = InTheRoom(tier);
+            state.Clock.MinuteOfDay = 14 * 60;
+            foreach (var spot in new[] { MusicRoom.PracticeCorner, MusicRoom.TuningOnStage, MusicRoom.InTheWings })
+            {
+                var him = WorldGeometry.ActorBodyRect(spot.X, spot.Y);
+                foreach (var instrument in Enum.GetValues<InstrumentKind>().Where(i => MusicSystem.HasInstrument(state, i)))
+                foreach (var forRecital in new[] { false, true })
+                {
+                    var player = MusicRoom.SpotFor(instrument, forRecital);
+                    Assert.False(him.Overlaps(WorldGeometry.ActorBodyRect(player.X, player.Y)), $"tier {tier}: ({spot.X}, {spot.Y}) covers whoever plays the {instrument}");
+                }
+            }
+            RpgSimulation.RefreshNpcSchedules(state);
+            Assert.Equal((MusicRoom.TuningOnStage.X, MusicRoom.TuningOnStage.Y), state.Npcs.Where(n => n.Id == NpcId.Julian).Select(n => (n.WorldX, n.WorldY)).Single());
+            foreach (var prop in PropLayout.For(WillowCreekWorld.GetZone(ZoneId.MusicRoom), state).Where(p => p.Interactive))
+                Assert.True(CanUse(state, prop), $"tier {tier}: Julian is in the way of the {prop.Label}");
+        }
+
+        static bool CanUse(GameState state, ZoneProp prop)
+        {
+            var zone = WillowCreekWorld.GetZone(ZoneId.MusicRoom);
+            var colliders = ZoneCollision.GetColliders(zone, state);
+            for (var y = 2.5f; y < 12.5f; y += 0.25f)
+                for (var x = 1f; x < 17f; x += 0.25f)
+                {
+                    if (ZoneCollision.FeetBlocked(zone, x, y, colliders)) continue;
+                    foreach (var facing in Enum.GetValues<Direction>())
+                    {
+                        (state.LocalPlayer.WorldX, state.LocalPlayer.WorldY, state.LocalPlayer.Facing) = (x, y, facing);
+                        if (RpgSimulation.FindNearbyInteractable(state, 0)?.PropId == prop.Id) return true;
+                    }
+                }
+            return false;
+        }
+    }
+
+    [Fact]
+    public void JulianWatchesEveryRecitalFromTheWingsAndGoesBackToHisDay()
+    {
+        foreach (var tier in new[] { 1, 2, 3 })
+        foreach (var hour in new[] { 15, 18, 20 })
+        {
+            var state = OnRecitalNight(tier);
+            state.Clock.MinuteOfDay = hour * 60;
+            RpgSimulation.RefreshNpcSchedules(state);
+            var julian = state.Npcs.Single(n => n.Id == NpcId.Julian);
+            var home = WillowCreekWorld.ScheduledPlacement(NpcId.Julian, state);
+            var where = $"tier {tier}, {hour}:00";
+            Assert.True(Ask(state, MusicAction.BeginRecital));
+            Walk(() => state.Music.Recital!.Phase != RecitalPhase.Gathering, 20f);
+            Assert.Equal((ZoneId.MusicRoom, MusicRoom.InTheWings.X, MusicRoom.InTheWings.Y, Direction.E, false), (julian.Zone, julian.WorldX, julian.WorldY, julian.Facing, julian.Seated));
+            Assert.False(MusicRoom.Stage.Contains(julian.WorldX, julian.WorldY), $"{where}: he is on the stage");
+            Recitals.End(state);
+            Walk(() => julian.WalkSeconds == 0f, 30f);
+            Assert.Equal((home.Zone, home.X, home.Y), (julian.Zone, julian.WorldX, julian.WorldY));
+
+            void Walk(Func<bool> until, float seconds)
+            {
+                var zone = WillowCreekWorld.GetZone(ZoneId.MusicRoom);
+                var colliders = ZoneCollision.GetColliders(zone, state);
+                for (var t = 0f; !until(); t += Dt)
+                {
+                    Assert.True(t < seconds, $"{where}: he is stuck at ({julian.WorldX}, {julian.WorldY})");
+                    var (from, x, y) = (julian.Zone, julian.WorldX, julian.WorldY);
+                    Step(state);
+                    if (julian.Zone != ZoneId.MusicRoom) continue;
+                    if (from == ZoneId.MusicRoom) Assert.True(CombatSystem.Hypot(julian.WorldX - x, julian.WorldY - y) < 0.12f, $"{where}: he jumped from ({x}, {y})");
+                    Assert.False(ZoneCollision.FeetBlocked(zone, julian.WorldX, julian.WorldY, colliders), $"{where}: he is inside something at ({julian.WorldX}, {julian.WorldY})");
+                }
             }
         }
     }
@@ -376,6 +506,7 @@ public class MusicAndRecitalTests
             if (state.Music.Recital!.Phase == RecitalPhase.Playing && state.LocalPlayer.Performance!.Seconds > 0f) Ask(state, MusicAction.FinishRecital, accuracy: 0.2f);
         }
         Assert.Equal((RecitalMedal.None, 80f, 0, money), (state.Music.Recital!.Medal, state.Music.Readiness, state.Music.Ribbons.Count, state.Money));
+        Assert.Equal(AcademicRecordSystem.StartingScore, AcademicRecordSystem.ScoreOf(state, SubjectId.Music));
         Ask(state, MusicAction.TakeBow);
         Assert.True(Ask(state, MusicAction.BeginRecital), "the band is still ready");
     }
@@ -520,7 +651,7 @@ public class MusicAndRecitalTests
         {
             var state = RpgSimulation.CreateNewCampaign();
             state.Scene = null;
-            var menu = new PlaytestMenu((_, _) => { }, _ => { }, _ => null) { Tab = PlaytestTab.Cozy };
+            var menu = new PlaytestMenu((_, _) => { }, _ => { }, _ => null) { Tab = PlaytestTab.Music };
             menu.Build(state).Named(name)!.Click!();
             Assert.Equal(ZoneId.MusicRoom, state.LocalPlayer.Zone);
             if (name.StartsWith("song:")) Assert.Equal(name[5..], state.LocalPlayer.Performance!.Song.ToString());

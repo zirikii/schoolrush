@@ -13,6 +13,7 @@ namespace SchoolRush;
 /// - After-School Clubs & Odd Jobs hub + live timing drill
 /// - Tessa's School Black Market shop
 /// - The wardrobe's character customizer
+/// - The garden's seed crate and basket
 /// </summary>
 public sealed class MinigameOverlay
 {
@@ -22,13 +23,17 @@ public sealed class MinigameOverlay
     private readonly ContentBank _art;
     private readonly UiSkin _skin;
     private readonly CustomizerScreen _customizer;
+    private readonly GardenScreen _garden;
+    private readonly ReportCardScreen _reportCard;
 
-    public MinigameOverlay(SpriteBatch batch, ContentBank art, UiSkin skin, CustomizerScreen customizer)
+    public MinigameOverlay(SpriteBatch batch, ContentBank art, UiSkin skin, CustomizerScreen customizer, GardenScreen garden)
     {
         _batch = batch;
         _art = art;
         _skin = skin;
         _customizer = customizer;
+        _garden = garden;
+        _reportCard = new ReportCardScreen(skin);
         Music = new MusicOverlay(skin, art);
     }
 
@@ -45,7 +50,7 @@ public sealed class MinigameOverlay
         var kind = held?.Kind ?? SelectedDormSpec(session).Kind;
         var valid = DormCustomization.CanPlaceAt(state, kind, session.DormCursorX, session.DormCursorY, session.DormFacing, held?.Id, out var reason);
         if (!valid && held == null && DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY) != null) return null;
-        var prop = DormCustomization.PropFor(new DormPlacement
+        var prop = DormCustomization.PropFor(state, new DormPlacement
         {
             Id = held?.Id ?? "preview",
             Kind = kind,
@@ -79,7 +84,7 @@ public sealed class MinigameOverlay
         }
         else if (DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY) is { } item)
         {
-            DrawFootprint(DormCustomization.PropFor(item), ox, oy, new Color(255, 214, 96), pulse);
+            DrawFootprint(DormCustomization.PropFor(state, item), ox, oy, new Color(255, 214, 96), pulse);
         }
         Stroke(ox + session.DormCursorX * T, oy + session.DormCursorY * T, T, T, new Color(255, 246, 228));
     }
@@ -173,11 +178,11 @@ public sealed class MinigameOverlay
         return kind switch
         {
             ActivityKind.DormEditor => keys.IsKeyDown(Keys.Escape) || DormKeys.Any(k => keys.IsKeyDown(k.Key)),
-            ActivityKind.ClubHub or ActivityKind.BlackMarket => keys.IsKeyDown(Keys.Escape),
+            ActivityKind.ClubHub or ActivityKind.BlackMarket or ActivityKind.ReportCard => keys.IsKeyDown(Keys.Escape),
+            ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket => true,
             // The song book uses letters that open other things elsewhere.
             ActivityKind.SongPicker => true,
             ActivityKind.Rhythm => MusicOverlay.Claims(state, keys),
-            ActivityKind.Customizer => true,
             ActivityKind.None or ActivityKind.Exam or ActivityKind.ClubDrill => false,
             _ => throw new ArgumentOutOfRangeException(nameof(state), kind, null)
         };
@@ -198,7 +203,7 @@ public sealed class MinigameOverlay
         var clicked = mouse.LeftButton == ButtonState.Pressed && prevMouse.LeftButton == ButtonState.Released;
         var mp = mouse.Position;
 
-        if (session.Kind is not (ActivityKind.Customizer or ActivityKind.SongPicker or ActivityKind.Rhythm) && Pressed(keys, prevKeys, Keys.Escape))
+        if (session.Kind is not (ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket or ActivityKind.ReportCard or ActivityKind.SongPicker or ActivityKind.Rhythm) && Pressed(keys, prevKeys, Keys.Escape))
         {
             if (session.Kind == ActivityKind.DormEditor) CancelDormEditor(state, pid, session, events);
             else SchoolLifeSystems.CloseSession(state, pid);
@@ -225,6 +230,17 @@ public sealed class MinigameOverlay
                 return true;
             case ActivityKind.Customizer:
                 UpdateCustomizer(state, pid, session, keys, prevKeys, clicked, mp, events);
+                return true;
+            case ActivityKind.ReportCard:
+                if (_reportCard.Update(keys, prevKeys, clicked, mp))
+                {
+                    Request(state, pid, new NetMessage { Type = NetMessage.GradesType, Grades = new GradesRequest { Open = false } }, events);
+                    events.Add(SimSoundEvent.DialogueAdvance);
+                }
+                return true;
+            case ActivityKind.SeedCrate:
+            case ActivityKind.Basket:
+                _garden.Update(state, session, keys, prevKeys, clicked, mp, message => Request(state, pid, message, events));
                 return true;
             case ActivityKind.SongPicker:
                 if (Music.UpdateBook(state, session.Songs!, keys, prevKeys, clicked, mp,
@@ -264,6 +280,13 @@ public sealed class MinigameOverlay
                 break;
             case ActivityKind.Customizer:
                 if (session.Customizer is { } draft) _customizer.Draw(draft, mouseX, mouseY, time, asForm: state.Scene != null);
+                break;
+            case ActivityKind.ReportCard:
+                _reportCard.Draw(state, session.Report, mouseX, mouseY, time);
+                break;
+            case ActivityKind.SeedCrate:
+            case ActivityKind.Basket:
+                _garden.Draw(state, session, mouseX, mouseY);
                 break;
             case ActivityKind.SongPicker:
                 Music.DrawBook(state, session.Songs!, mouseX, mouseY, time);
@@ -635,7 +658,7 @@ public sealed class MinigameOverlay
             var price = SchoolLifeSystems.GetEffectivePrice(state, item);
             var owned = state.Inventory.FirstOrDefault(s => s.ItemId == item.ItemId)?.Quantity ?? 0;
 
-            _skin.HudText(item.Label, row.X + 14, row.Y + 8, 2, UiSkin.Ink);
+            _skin.HudText(SchoolLifeSystems.LabelOf(state, item), row.X + 14, row.Y + 8, 2, UiSkin.Ink);
             if (item.IsContraband)
             {
                 _skin.HudText("[CONTRABAND]", row.X + 360, row.Y + 12, 1, UiSkin.AlertRed);
@@ -647,7 +670,8 @@ public sealed class MinigameOverlay
             _skin.HudText(item.Description, row.X + 14, row.Y + 36, 1, UiSkin.WoodDark);
 
             var buyBtn = ShopBuyBtn(i);
-            _skin.Button(buyBtn, $"Buy ${price}", state.Money >= price, buyBtn.Contains(mx, my), false);
+            var soldOut = item.ItemId == "desk_upgrade" && state.Dorm.StudyDeskTier >= DormCustomization.TopTier || item.ItemId == "bag_upgrade" && state.Dorm.PunchingBagTier >= DormCustomization.TopTier;
+            _skin.Button(buyBtn, soldOut ? "In 204" : $"Buy ${price}", !soldOut && state.Money >= price, buyBtn.Contains(mx, my), false);
         }
 
         var closeBtn = new UiRect(1180, 742, 160, 40);
@@ -809,7 +833,7 @@ public sealed class MinigameOverlay
         var under = DormCustomization.PlacementAt(state, session.DormCursorX, session.DormCursorY);
         var preview = PreviewAt(state, session);
 
-        _skin.HudText($"Dorm Room 204 Editor   |   Cozy: {DormCustomization.ComputeCozyRating(state)} (+{(int)DormCustomization.MorningStaminaBonus(state)} Morning ST)   |   Desk Tier {state.Dorm.StudyDeskTier}   |   Bag Tier {state.Dorm.PunchingBagTier}", bar.X + 24, bar.Y + 18, 2, UiSkin.Ink);
+        _skin.HudText($"Dorm 204  |  Cozy {DormCustomization.ComputeCozyRating(state)} (+{(int)DormCustomization.MorningStaminaBonus(state)} Morning ST)  |  {DormCustomization.DeskName(state.Dorm.StudyDeskTier)}  |  {DormCustomization.BagName(state.Dorm.PunchingBagTier)}", bar.X + 24, bar.Y + 18, 2, UiSkin.Ink);
 
         var spec = SelectedDormSpec(session);
         var subject = held != null ? $"Carrying: {DormCustomization.LabelFor(held.Kind)}" : $"New item: {spec.Label} ({spec.BonusText})";

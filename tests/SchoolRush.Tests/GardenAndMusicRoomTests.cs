@@ -176,7 +176,7 @@ public class GardenAndMusicRoomTests
         foreach (var id in new[] { ZoneId.SchoolGarden, ZoneId.MusicRoom })
         {
             var zone = WillowCreekWorld.GetZone(id);
-            foreach (var prop in zone.Props.Where(p => p.Interactive && p.Kind is not (PropKind.TrainingBench or PropKind.WaterBarrel or PropKind.HayTrough)))
+            foreach (var prop in zone.Props.Where(p => p.Interactive && p.Kind is not (PropKind.TrainingBench or PropKind.WaterBarrel or PropKind.BrassPump or PropKind.HayTrough or PropKind.SeedCrate)))
             {
                 var state = At(id, 0f, 0f);
                 if (prop.Tiers is { } tiers) CampusUpgrades.SetTier(state, tiers.Upgrade, tiers.From);

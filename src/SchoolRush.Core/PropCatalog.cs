@@ -35,12 +35,19 @@ public sealed record PropDefinition(
 {
     private static readonly Direction[] TurnOrder = [Direction.S, Direction.W, Direction.N, Direction.E];
 
+    /// <summary>How it looks once it has been upgraded, from the second tier up. Most props never are.</summary>
+    public IReadOnlyList<IReadOnlyDictionary<Direction, PropView>> HigherTiers { get; init; } = [];
+
     public bool CanTurn => Views.Count > 1;
 
     public bool Has(Direction facing) => Views.ContainsKey(facing);
 
     /// <summary>Falls back to the front view, so an unexpected facing in a save still loads.</summary>
-    public PropView View(Direction facing) => Views.TryGetValue(facing, out var view) ? view : Views[Direction.S];
+    public PropView View(Direction facing, int tier = 1)
+    {
+        var views = tier <= 1 || HigherTiers.Count == 0 ? Views : HigherTiers[Math.Min(tier - 2, HigherTiers.Count - 1)];
+        return views.TryGetValue(facing, out var view) ? view : views[Direction.S];
+    }
 
     public Direction NextFacing(Direction current)
     {
@@ -77,10 +84,7 @@ public static partial class PropCatalog
             N(Deep(2, 2, 56, Art("bed_n"))),
             Sides(Deep(2, 2, 62, Art("bed_e")))),
 
-        PropKind.StudyDesk => Floor(kind, false,
-            S(Block(2, 1, 58, 8, Art("study_desk_s"), Direction.S)),
-            N(Block(2, 1, 58, 8, Art("study_desk_n"), Direction.N)),
-            Sides(Deep(1, 2, 28, Art("study_desk_e"), Direction.E))),
+        PropKind.StudyDesk => Desk(),
 
         PropKind.TeacherPodium => Floor(kind, false,
             S(Block(2, 1, 60, 8, Art("teacher_desk_s"), Direction.S)),
@@ -111,9 +115,7 @@ public static partial class PropCatalog
             N(Block(2, 1, 42, 10, Art("trunk_n"), Direction.N)),
             Sides(Deep(1, 2, 24, Art("trunk_e"), Direction.E))),
 
-        PropKind.PunchingBag => Floor(kind, false,
-            S(Block(1, 1, 30, 12, PropSprites.Act1["punching_bag"])),
-            [(Direction.E, Block(1, 1, 30, 12, Art("punching_bag_e")))]),
+        PropKind.PunchingBag => Bag(),
 
         PropKind.DormLamp => Floor(kind, false, S(Block(1, 1, 16, 18, Art("lamp")))),
 
@@ -202,7 +204,7 @@ public static partial class PropCatalog
             N(Block(2, 1, 36, 10, Art("confetti_cannon_n"))),
             Sides(Block(2, 1, 50, 10, Art("confetti_cannon_e")))),
 
-        _ => BuildGardenProp(kind) ?? BuildMusicProp(kind) ?? throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+        _ => BuildGardenProp(kind) ?? BuildMusicProp(kind) ?? BuildCozyProp(kind) ?? throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
     private static PropSprite Art(string view) => PropSprites.Facings[view];

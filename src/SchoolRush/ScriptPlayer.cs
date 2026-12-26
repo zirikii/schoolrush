@@ -13,6 +13,7 @@ public sealed class ScriptPlayer
     /// <summary>Keys come up in between, or pressing the same one twice would look like holding it.</summary>
     private const float ReleaseSeconds = 0.05f;
     private const float LabelSeconds = 1.2f;
+    private const float LongestWalk = 20f;
     private const float NoteSeconds = 0.06f;
     /// <summary>A recital fills the room before it starts.</summary>
     private const float LongestWaitForSong = 60f;
@@ -62,21 +63,22 @@ public sealed class ScriptPlayer
     }
 
     /// <param name="find">Gives the place of a named control of the playtest menu.</param>
+    /// <param name="route">Gives the keys that take the player towards a place on the map, or null once they are there.</param>
     /// <param name="song">The song the player has in their hands, or null.</param>
-    public void Step(float dt, Func<string, UiRect> find, RhythmSession? song)
+    public void Step(float dt, Func<string, UiRect> find, Func<float, float, Keys[]?> route, RhythmSession? song)
     {
         _labelLeft -= dt;
         if (_labelLeft <= 0f) KeyLabel = null;
         Keys = default;
         ButtonDown = false;
-        while (!Done && Run(_steps[_index], find, song, dt)) Next();
+        while (!Done && Run(_steps[_index], find, route, song, dt)) Next();
         _time += dt;
     }
 
     private void Next() => (_index, _time, _target, _from) = (_index + 1, 0f, null, _pointer);
 
     /// <summary>Returns true once the step is over.</summary>
-    private bool Run(ScriptStep step, Func<string, UiRect> find, RhythmSession? song, float dt)
+    private bool Run(ScriptStep step, Func<string, UiRect> find, Func<float, float, Keys[]?> route, RhythmSession? song, float dt)
     {
         switch (step)
         {
@@ -91,6 +93,11 @@ public sealed class ScriptPlayer
                 if (_time >= hold.Seconds) return _time >= hold.Seconds + ReleaseSeconds;
                 Keys = new KeyboardState([.. hold.Keys.Select(k => InputMap.TryParse(k, out var key) ? key : throw new ArgumentOutOfRangeException(nameof(step), k, null))]);
                 (KeyLabel, _labelLeft) = (string.Join(" + ", hold.Keys), LabelSeconds);
+                return false;
+            case ScriptStep.WalkTo walk:
+                if (route(walk.X, walk.Y) is not { } keys) return true;
+                if (_time > LongestWalk) throw new PlaytestException($"The script walks to ({walk.X}, {walk.Y}), but the player never got there.");
+                Keys = new KeyboardState(keys);
                 return false;
             case ScriptStep.Perform perform:
                 return Perform(perform.Skill, song, dt);

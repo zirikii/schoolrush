@@ -36,7 +36,7 @@ public static class PoliceStation
             Tiles = tiles,
             Props =
             [
-                Fitting("station_desk", PropKind.StudyDesk, 6, 4),
+                Fitting("station_desk", PropKind.StudyDesk, 6, 4) with { Tier = 3 },
                 Fitting("station_case_board", PropKind.ClueCorkboard, 5, 1),
                 Fitting("station_notices", PropKind.NoticeBoard, 13, 1),
                 Fitting("station_files", PropKind.Wardrobe, 1, 2),

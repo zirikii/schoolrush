@@ -14,9 +14,10 @@ public class AudioAssetTests
     {
         var entries = Manifest().ToDictionary(e => e.File);
         Assert.Equal(30, entries.Count);
-        Assert.Equal(30, AllAssets().Count);
+        var recorded = AllAssets().Where(a => a.Asset.File.StartsWith("elevenlabs")).ToList();
+        Assert.Equal(30, recorded.Count);
 
-        foreach (var (asset, channels) in AllAssets())
+        foreach (var (asset, channels) in recorded)
         {
             var file = "src/SchoolRush/Content/audio/" + asset.File.Replace('\\', '/');
             Assert.True(entries.TryGetValue(file, out var entry), $"{file} is not in the manifest");
@@ -27,6 +28,20 @@ public class AudioAssetTests
             Assert.Equal(44100, header.SampleRate);
             Assert.Equal(entry!.Bytes, new FileInfo(path).Length);
             Assert.True(Math.Abs(entry.Seconds - header.Seconds) < 0.02f, $"{file} is {header.Seconds}s, manifest says {entry.Seconds}s");
+        }
+    }
+
+    [Fact]
+    public void TheGardenHasSixShortSoundsOfItsOwn()
+    {
+        var made = AllAssets().Where(a => a.Asset.File.StartsWith("garden")).ToList();
+        Assert.Equal(6, made.Count);
+        foreach (var (asset, channels) in made)
+        {
+            var header = WavHeader.TryRead(Path.Combine(AudioRoot(), asset.File));
+            Assert.True(header != null, $"{asset.File} has no playable WAV header");
+            Assert.Equal((channels, 44100), (header!.Channels, header.SampleRate));
+            Assert.True(header.Seconds is > 0.15f and < 1f, $"{asset.File} lasts {header.Seconds} s");
         }
     }
 
@@ -56,9 +71,10 @@ public class AudioAssetTests
             else unmapped.Add(ev);
         }
 
-        // The manifest names no clip for a gadget throw, nor for the five events added for it
+        // The manifest names no clip for a gadget throw, nor for the events added since.
         Assert.Equal(
-            [SimSoundEvent.GadgetThrow, SimSoundEvent.EnemyKo, SimSoundEvent.EnemyDash, SimSoundEvent.FurniturePlaced, SimSoundEvent.QuizCorrect, SimSoundEvent.QuizWrong],
+            [SimSoundEvent.GadgetThrow, SimSoundEvent.EnemyKo, SimSoundEvent.EnemyDash, SimSoundEvent.FurniturePlaced, SimSoundEvent.QuizCorrect, SimSoundEvent.QuizWrong,
+                SimSoundEvent.WaterPour, SimSoundEvent.SeedPlanted, SimSoundEvent.HarvestPop, SimSoundEvent.HenCluck, SimSoundEvent.BunnySqueak, SimSoundEvent.StrawRustle],
             unmapped);
     }
 

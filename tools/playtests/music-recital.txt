@@ -3,7 +3,7 @@
 
 wait 0.5
 press F9
-click tab:Cozy
+click tab:Music
 wait 0.5
 click room:1
 say Tier 1. One guitar, one stage and three rows of six chairs.
