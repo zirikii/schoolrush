@@ -125,7 +125,11 @@ public sealed class RpgHud
         var lookBtn = HudLayout.MenuCustomize();
         var canChange = CharacterCustomization.CanOpen(state, state.LocalPlayerId);
         _skin.Button(lookBtn, canChange ? "Customize" : "(Busy)", canChange, canChange && lookBtn.Contains(mouseX, mouseY), false, MenuIcon.Customize, canChange);
-        _skin.HudText("Esc close  Arrows tabs  F5 save", lookBtn.Right + 16, window.Bottom - 42, 1, UiSkin.Ink);
+        var reportBtn = HudLayout.MenuReport();
+        var canRead = AcademicRecordSystem.CanPreview(state, state.LocalPlayerId);
+        _skin.Button(reportBtn, "Report Card", canRead, canRead && reportBtn.Contains(mouseX, mouseY), false, MenuIcon.ReportCard, canRead);
+        const string hint = "Esc close";
+        _skin.HudText(hint, (reportBtn.Right + closeBtn.X - UiSkin.TextWidth(hint, 1)) / 2, window.Bottom - 42, 1, UiSkin.Ink);
 
         if (hovered != null)
         {
@@ -399,23 +403,21 @@ public sealed class RpgHud
         }
 
         _skin.ParchmentPanel(right);
-        _skin.Heading(MenuIcon.Dorm, $"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | Desk T{state.Dorm.StudyDeskTier} | Bag T{state.Dorm.PunchingBagTier}", right.X, right.Y + 10);
+        _skin.Heading(MenuIcon.Dorm, $"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)}", right.X, right.Y + 10);
         var ry = right.Y + 38;
         var corkText = state.Dorm.CorkboardDisguised ? "Disguised (Band Poster)" : "EXPOSED (Case Clues)";
         var stashText = DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED CONTRABAND" : "Hidden / Clean";
-        _skin.HudText($"Corkboard: {corkText}", right.X + 14, ry, 1, UiSkin.Ink);
-        ry += 17;
-        _skin.HudText($"Stash: {stashText}", right.X + 14, ry, 1, UiSkin.Ink);
-        ry += 17;
-        foreach (var d in state.DormDecor.Take(6))
+        string[] room204 = [$"{DormCustomization.DeskName(state.Dorm.StudyDeskTier)} | {DormCustomization.BagName(state.Dorm.PunchingBagTier)}", $"Corkboard: {corkText}", $"Stash: {stashText}",
+            .. state.DormDecor.Take(6).Select(d => $"- {DormCustomization.LabelFor(d.Kind)}")];
+        foreach (var line in room204)
         {
-            _skin.HudText($"- {d.Kind} at tile ({d.TileX}, {d.TileY})", right.X + 14, ry, 1, UiSkin.Ink);
+            _skin.HudText(line, right.X + 14, ry, 1, UiSkin.Ink);
             ry += 17;
         }
         ry += 8;
         _skin.Heading(MenuIcon.ReportCard, "Report Card", right.X, ry);
         ry += 24;
-        _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | Last Grade: {state.SchoolLife.LastGrade} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
+        _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | GPA {AcademicRecordSystem.Gpa(state):0.0} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
         ry += 26;
         _skin.Heading(MenuIcon.Incidents, $"Incident Log (Cover blows: {state.CoverBlownCount} | Pass-outs: {state.PassOutCount})", right.X, ry);
         ry += 24;

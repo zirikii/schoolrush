@@ -118,19 +118,25 @@ public static class HudLayout
     public static UiRect MenuSave(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.X + 24, menu.Bottom - 54, 132, 36);
+        return new(menu.X + 24, menu.Bottom - 54, 112, 36);
     }
 
     public static UiRect MenuTitle(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.X + 166, menu.Bottom - 54, 132, 36);
+        return new(menu.X + 146, menu.Bottom - 54, 122, 36);
     }
 
     public static UiRect MenuCustomize(int width = DesignWidth, int height = DesignHeight)
     {
         var menu = MenuWindow(width, height);
-        return new(menu.X + 308, menu.Bottom - 54, 190, 36);
+        return new(menu.X + 278, menu.Bottom - 54, 178, 36);
+    }
+
+    public static UiRect MenuReport(int width = DesignWidth, int height = DesignHeight)
+    {
+        var menu = MenuWindow(width, height);
+        return new(menu.X + 466, menu.Bottom - 54, 204, 36);
     }
 
     public static UiRect MenuClose(int width = DesignWidth, int height = DesignHeight)

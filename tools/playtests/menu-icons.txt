@@ -117,12 +117,14 @@ press Right
 wait 0.3
 press Right
 wait 0.8
-say Save, Title, Customize and Close.
+say Save, Title, Customize, Report Card and Close.
 point 410 754
 wait 1
 point 552 754
 wait 1
-point 723 754
+point 687 754
+wait 1
+point 888 754
 wait 1
 point 1190 754
 wait 1
@@ -132,6 +134,12 @@ click 723 754
 wait 2
 press Escape
 wait 0.8
+press E
+wait 0.8
+click 888 754
+wait 2
+press Space
+wait 0.6
 press E
 wait 0.8
 say

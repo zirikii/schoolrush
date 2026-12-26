@@ -16,7 +16,7 @@ public static class SuspicionSystem
     private static bool Raise(GameState state, float rawAmount, string reason, List<SimSoundEvent>? events)
     {
         var blazerMult = SchoolLifeSystems.HasItem(state, "disguise_blazer") ? 0.80f : 1.0f;
-        var scaled = rawAmount * SkillSystem.SuspicionGainMultiplier(SkillSystem.GetLevel(state, SkillId.Stealth)) * blazerMult;
+        var scaled = rawAmount * SkillSystem.SuspicionGainMultiplier(SkillSystem.GetLevel(state, SkillId.Stealth)) * blazerMult * AcademicRecordSystem.SuspicionGainMultiplier(state);
         state.Suspicion = Math.Clamp(state.Suspicion + scaled, 0f, Constants.MaxSuspicion);
         if (state.Suspicion >= Constants.MaxSuspicion)
         {
@@ -60,6 +60,7 @@ public static class SuspicionSystem
     public static void HandleCoverBlown(GameState state, string reason, List<SimSoundEvent>? events = null)
     {
         state.CoverBlownCount++;
+        AcademicRecordSystem.Earn(state, SubjectId.Conduct, -8f);
         state.Clock.SleepToMorning();
         state.Money = Math.Max(0, state.Money - Constants.CoverBlownFine);
         state.Suspicion = Constants.CoverBlownResetSuspicion;

@@ -203,10 +203,10 @@ public class SaveMigrationTests
         state.Campus.Tiers[CampusUpgradeKind.AnimalPen] = 40;
 
         var loaded = Load(SaveSystem.Serialize(state));
+        Assert.Equal((100f, AcademicRecordSystem.StartingScore), (loaded.Grades.Scores[SubjectId.Music], loaded.Grades.Scores[SubjectId.Conduct]));
         AssertWhole(loaded);
         Assert.Equal((CropStage.Ready, 0), (GardenSystem.StageOf(loaded, 0), loaded.Garden.Plots[1].DaysGrown));
         Assert.Equal(AnimalSystem.MaxHappiness, loaded.Animals.Animals.Single(a => a.Id == "hen_pippin").Happiness);
-        Assert.Equal((100f, AcademicRecordSystem.StartingScore), (loaded.Grades.Scores[SubjectId.Music], loaded.Grades.Scores[SubjectId.Conduct]));
         Assert.Equal(CampusUpgrades.TopTier(CampusUpgradeKind.AnimalPen), CampusUpgrades.TierOf(loaded, CampusUpgradeKind.AnimalPen));
     }
 

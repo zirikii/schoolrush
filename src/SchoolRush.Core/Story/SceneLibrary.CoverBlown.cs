@@ -152,6 +152,7 @@ public static partial class SceneLibrary
     private static void MarkTermExam(SceneStage stage, int right)
     {
         var (state, life) = (stage.State, stage.State.SchoolLife);
+        AcademicRecordSystem.RecordPaper(state, ExamKind.TermExam, SchoolLifeSystems.GradeFor(right));
         (life.LastGrade, life.ClassAttendedToday) = (SchoolLifeSystems.GradeFor(right), true);
         if (right >= 2)
         {

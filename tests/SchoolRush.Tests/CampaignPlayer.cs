@@ -117,9 +117,11 @@ public sealed class CampaignPlayer(GameState state)
         Assert.True(arrived(), $"stuck in {state.LocalPlayer.Zone} at {state.LocalPlayer.WorldX:0.0},{state.LocalPlayer.WorldY:0.0} on the way to {x:0.0},{y:0.0}");
     }
 
+    /// <summary>Plays one frame, and puts away a report card as soon as it is handed over.</summary>
     private void Step(RpgInputState input)
     {
         RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = input }, Tick, []);
         Seconds += Tick;
+        AcademicRecordSystem.Apply(state, 0, new GradesRequest { Open = false });
     }
 }

@@ -25,6 +25,7 @@ public static class StoryRunner
         }
         (state.ToastMessage, state.ToastTimer) = (null, 0f);
         state.Callouts.Clear();
+        state.Grades.Unread.Clear();
         return state;
     }
 

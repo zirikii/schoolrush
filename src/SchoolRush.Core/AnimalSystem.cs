@@ -165,6 +165,7 @@ public static class AnimalSystem
         animal.Happiness = Math.Min(MaxHappiness, animal.Happiness + HappinessPerPet);
         (animal.Pose, animal.Goal, animal.Rest) = (AnimalPose.Standing, null, 1.6f);
         animal.Facing = ActorMotion.Turn(animal.Facing, player.WorldX - animal.WorldX, player.WorldY - animal.WorldY);
+        AcademicRecordSystem.Earn(state, SubjectId.Agriculture, GardenSystem.ChoreCredit);
         SkillSystem.AwardXp(state, SkillId.Charm, 3, events);
         var name = Spec(animal.Id).Name;
         RpgSimulation.AddCallout(state, ZoneId.SchoolGarden, animal.WorldX, animal.WorldY - 0.35f,
@@ -178,6 +179,7 @@ public static class AnimalSystem
     {
         if (state.Animals.TroughFilled || state.Animals.HayBales <= 0 || !IsAt(state, player, PropKind.HayTrough)) return false;
         state.Animals.HayBales--;
+        AcademicRecordSystem.Earn(state, SubjectId.Agriculture, GardenSystem.ChoreCredit);
         return state.Animals.TroughFilled = true;
     }
 
@@ -191,7 +193,7 @@ public static class AnimalSystem
         if (isEggs) pen.EggsWaiting = 0;
         else pen.CloverWaiting = 0;
         GardenSystem.Store(state, isEggs ? GardenShop.EggId : GardenShop.CloverId, waiting);
-        AcademicRecordSystem.AddCredit(state, SubjectId.Agriculture, ProduceCredit * waiting);
+        AcademicRecordSystem.Earn(state, SubjectId.Agriculture, ProduceCredit * waiting);
         SkillSystem.AwardXp(state, SkillId.Charm, 3 * waiting, events);
         RpgSimulation.AddCallout(state, player.Zone, player.WorldX, player.WorldY - 1.1f,
             isEggs ? $"+{waiting} Fresh Egg{(waiting > 1 ? "s" : "")}" : $"+{waiting} Clover Bundle{(waiting > 1 ? "s" : "")}", "#F2C46D");
