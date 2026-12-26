@@ -17,6 +17,7 @@ public sealed class ZoneRenderer
     private readonly SpriteBatch _batch;
     private readonly ContentBank _art;
     private readonly PlayerSprites _players;
+    private readonly GardenRenderer _garden;
     private readonly List<(string Text, int CenterX, int Y, Color Color)> _nameplates = [];
     private Texture2D? _glow;
 
@@ -25,6 +26,7 @@ public sealed class ZoneRenderer
         _batch = batch;
         _art = art;
         _players = players;
+        _garden = new GardenRenderer(batch, art);
     }
 
     public void DrawZone(
@@ -44,6 +46,7 @@ public sealed class ZoneRenderer
         DrawTiles(zone, ox, oy, time);
         DrawWallDecor(zone, ox, oy, state.Clock.Hour >= NightHour);
         if (zone.Id == ZoneId.ClassroomsHallway) DrawFairPosters(state, ox, oy);
+        if (zone.Id == ZoneId.SchoolGarden) _garden.DrawGround(state, ox, oy, time);
         if (state.Scene == null) DrawPortals(state, zone, ox, oy, time);
         combatRenderer?.DrawWorldGroundEffects(state, zone.Id, ox, oy, time);
 
@@ -87,6 +90,12 @@ public sealed class ZoneRenderer
             var alpha = AlphaFor(prop, heldId, people);
             foreach (var part in prop.View.Parts)
                 draws.Add((prop.SortY(part), draws.Count, () => DrawPropPart(state, captured, part, ox, oy, time, alpha)));
+        }
+
+        if (zone.Id == ZoneId.SchoolGarden)
+        {
+            var roofAlpha = props.Where(p => p.Kind == PropKind.GreenhouseFront).Select(p => AlphaFor(p, heldId, people)).FirstOrDefault(1f);
+            _garden.AddDraws(state, ox, oy, time, roofAlpha, draws);
         }
 
         foreach (var student in WillowCreekWorld.SeatedClassmates(zone.Id, state))
@@ -181,10 +190,14 @@ public sealed class ZoneRenderer
                 DrawQuestMark(ox + (int)MathF.Round(target.X * T), oy + (int)MathF.Round(target.Y * T) - 26, time);
             DrawSceneEffects(scene, ox, oy);
         }
+        else if (prompt?.Plot is { } plot)
+        {
+            _garden.DrawTarget(plot, ox, oy, time, GardenSystem.TaskAt(state, state.LocalPlayer, plot) is PlotTask.Plant or PlotTask.Water or PlotTask.Harvest);
+        }
         else if (prompt != null && (prompt.NpcId is not { } nearby || !StoryPlan.IsWaitingToTalk(state, nearby)))
         {
             var px = ox + (int)MathF.Round(prompt.WorldX * T);
-            var py = oy + (int)MathF.Round(prompt.WorldY * T) - 44 + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
+            var py = oy + (int)MathF.Round(prompt.WorldY * T) - (prompt.AnimalId != null ? 26 : 44) + (int)MathF.Round(MathF.Sin(time * 5f) * 2f);
             if (_art.Act1Vfx != null && prompt.NpcId != null)
             {
                 var qCol = ((int)(time * 3f) & 1) == 0 ? 2 : 3;
@@ -705,7 +718,7 @@ public sealed class ZoneRenderer
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
         var sprite = prop.Kind == PropKind.ClueCorkboard && prop.Facing == Direction.S && state.Dorm.CorkboardDisguised
             ? PropSprites.Facings["corkboard_disguised_s"]
-            : part.Sprite;
+            : GardenRenderer.SpriteFor(state, prop, part.Sprite);
 
         if (prop.Kind == PropKind.DormLamp)
         {
@@ -719,6 +732,8 @@ public sealed class ZoneRenderer
             var effects = sprite.Mirrored ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
             _batch.Draw(sheet, dest, new Rectangle(sprite.X, sprite.Y, sprite.W, sprite.H), Color.White * alpha, 0f, Vector2.Zero, effects, 0f);
         }
+
+        if (prop.Kind == PropKind.PavilionCoop) _garden.DrawWeathervane(dest, time, alpha);
 
         var tier = prop.Id switch
         {

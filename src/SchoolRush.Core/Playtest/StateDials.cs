@@ -36,10 +36,11 @@ public static class StateDials
     [
         ("Garden and animals",
         [
-            new("Planted squares", s => $"{s.Garden.Plots.Count(p => p.Crop != null)} of {s.Garden.Plots.Count}", TurnPlanted),
-            new("Days grown", s => string.Join(' ', s.Garden.Plots.Where(p => p.Crop != null).Select(p => p.DaysGrown).DefaultIfEmpty()), TurnGrowth),
+            new("Planted squares", s => $"{s.Garden.Plots.Count(p => p.Crop != null)} of {OpenPlots(s).Count()}", TurnPlanted),
+            new("Days grown", s => s.Garden.Plots.Where(p => p.Crop != null).Select(p => p.DaysGrown).DefaultIfEmpty().ToList() is var days && days.Min() == days.Max() ? $"{days.Min()}" : $"{days.Min()} to {days.Max()}", TurnGrowth),
             new("Watering can", s => $"{s.Garden.WateringCan} / {GardenSystem.FullCan}", (s, by) => s.Garden.WateringCan = Math.Clamp(s.Garden.WateringCan + by, 0, GardenSystem.FullCan)),
             new("Animal hearts", s => $"{AnimalSystem.Hearts(s.Animals.Animals[0])} each", TurnHearts),
+            new("Hay bales", s => $"{s.Animals.HayBales} / {GardenShop.MostHay}", (s, by) => s.Animals.HayBales = Math.Clamp(s.Animals.HayBales + by, 0, GardenShop.MostHay)),
             new("Hay trough", s => s.Animals.TroughFilled ? "Full" : "Empty", (s, by) => s.Animals.TroughFilled = by > 0),
             new("Eggs waiting", s => $"{s.Animals.EggsWaiting}", (s, by) => s.Animals.EggsWaiting = Math.Max(0, s.Animals.EggsWaiting + by)),
             new("Clover waiting", s => $"{s.Animals.CloverWaiting}", (s, by) => s.Animals.CloverWaiting = Math.Max(0, s.Animals.CloverWaiting + by))
@@ -116,15 +117,22 @@ public static class StateDials
     private static void TurnPlanted(GameState state, int by)
     {
         var plots = state.Garden.Plots;
-        if (by > 0 && plots.FindIndex(p => p.Crop == null) is >= 0 and var bare) (plots[bare].Crop, plots[bare].DaysGrown) = (GardenSystem.Crops[bare % GardenSystem.Crops.Count].Kind, 0);
+        if (by > 0 && OpenPlots(state).Where(i => plots[i].Crop == null).Select(i => (int?)i).FirstOrDefault() is { } bare)
+            plots[bare] = new GardenPlot { Crop = GardenSystem.Crops[bare % GardenSystem.Crops.Count].Kind, Watered = plots[bare].Watered };
         else if (by < 0 && plots.FindLastIndex(p => p.Crop != null) is >= 0 and var last) plots[last] = new GardenPlot();
     }
 
     private static void TurnGrowth(GameState state, int by)
     {
-        foreach (var plot in state.Garden.Plots)
-            if (plot.Crop is { } crop) plot.DaysGrown = Math.Clamp(plot.DaysGrown + by, 0, GardenSystem.Spec(crop).Days);
+        for (var i = 0; i < state.Garden.Plots.Count; i++)
+        {
+            if (state.Garden.Plots[i] is not { Crop: { } crop } plot) continue;
+            plot.DaysGrown = Math.Clamp(plot.DaysGrown + by, 0, GardenSystem.DaysNeeded(state, i, crop));
+            plot.Regrowing &= plot.DaysGrown > 0;
+        }
     }
+
+    private static IEnumerable<int> OpenPlots(GameState state) => Enumerable.Range(0, state.Garden.Plots.Count).Where(i => GardenSystem.IsOpen(state, i));
 
     private static void TurnHearts(GameState state, int by)
     {

@@ -136,7 +136,20 @@ public enum PropKind
     MicStand,
     StageLamp,
     RibbonShelf,
-    InstrumentCases
+    InstrumentCases,
+
+    // What the garden and the pen are built up to.
+    BrassPump,
+    DripManifold,
+    GreenhouseSide,
+    GreenhouseFront,
+    EggBasket,
+    CloverBasket,
+    CloverPatch,
+    PaintedCoop,
+    PaintedHutch,
+    PavilionCoop,
+    AutoFeeder
 }
 
 public enum ZoneTileKind
@@ -202,7 +215,13 @@ public enum SimSoundEvent
     EnemyDash,
     FurniturePlaced,
     QuizCorrect,
-    QuizWrong
+    QuizWrong,
+    WaterPour,
+    SeedPlanted,
+    HarvestPop,
+    HenCluck,
+    BunnySqueak,
+    StrawRustle
 }
 
 public readonly record struct RpgInputState(
@@ -243,6 +262,8 @@ public sealed class PlayerState
     public float PortalCooldown { get; set; }
     public bool IsSneaking { get; set; }
     public bool IsHidden { get; set; }
+    /// <summary>The packet they last chose to plant from.</summary>
+    public CropKind? SeedInHand { get; set; }
 }
 
 public sealed class SidekickState
@@ -338,6 +359,9 @@ public sealed class InteractablePrompt
     public string? PropId { get; set; }
     public string? PortalId { get; set; }
     public string? SceneKey { get; set; }
+    /// <summary>The garden plot it is about, by number.</summary>
+    public int? Plot { get; set; }
+    public string? AnimalId { get; set; }
 }
 
 public sealed class GameState

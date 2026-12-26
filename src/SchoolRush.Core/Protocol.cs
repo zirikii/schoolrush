@@ -162,6 +162,8 @@ public sealed class RpgSnapshot
     public DialogueState? GuestDialogue { get; set; }
     public bool GuestEditingDorm { get; set; }
     public bool GuestCustomizing { get; set; }
+    /// <summary>The seed crate or the basket, while the guest has one of them open.</summary>
+    public ActivityKind? GuestGardenWindow { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
     public SceneState? Scene { get; set; }
@@ -200,6 +202,7 @@ public sealed class RpgSnapshot
         GuestDialogue = RpgSimulation.GetDialogue(state, 1),
         GuestEditingDorm = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.DormEditor },
         GuestCustomizing = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.Customizer },
+        GuestGardenWindow = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.SeedCrate or ActivityKind.Basket } window ? window.Kind : null,
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
         Scene = state.Scene,
@@ -237,6 +240,10 @@ public sealed class RpgSnapshot
         {
             if (open is { Kind: ActivityKind.Customizer }) state.SchoolLife.ActiveByPlayer[1] = open;
             else CharacterCustomization.Open(state, 1);
+        }
+        else if (GuestGardenWindow is { } window)
+        {
+            state.SchoolLife.ActiveByPlayer[1] = open?.Kind == window ? open : new PlayerActivitySession { Kind = window };
         }
         state.ToastMessage = ToastMessage;
         state.ToastTimer = ToastTimer;
