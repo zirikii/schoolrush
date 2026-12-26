@@ -72,8 +72,8 @@ public static class SceneLighting
         var span = (to.Minute - from.Minute + Day) % Day;
         // The night is one long moment. It only turns into morning over its last hour.
         var since = (minute - from.Minute + Day) % Day;
-        var t = Math.Clamp(since / span, 0f, 1f);
-        if (span > 6 * 60) t = 0f;
+        var turning = span > 6 * 60 ? 60f : span;
+        var t = Math.Clamp((since - (span - turning)) / turning, 0f, 1f);
         t = t * t * (3f - 2f * t);
 
         // Nothing stands between the roof and the sky, and nothing gets into the boiler shed.

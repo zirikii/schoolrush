@@ -134,7 +134,10 @@ public sealed class WorldBatch(SpriteBatch batch)
     public void Begin(Vector2 origin, bool cut)
     {
         Recording = true;
-        foreach (var stream in new[] { Solid, Shade, Air, Overlay }) stream.Clear();
+        Solid.Clear();
+        Shade.Clear();
+        Air.Clear();
+        Overlay.Clear();
         Lights.Clear();
         Windows.Clear();
         _still = cut ? Vector2.Zero : origin - _lastOrigin;

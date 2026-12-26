@@ -129,7 +129,7 @@ public sealed partial class SchoolRushGame : Game
         if (_options.SelfCheckDir is { } folder)
         {
             Directory.CreateDirectory(folder);
-            _selfCheck = new SelfCheck(folder, Window, _display, _audio, _settings);
+            _selfCheck = new SelfCheck(folder, Window, _display, _audio, _settings, CheckLighting);
         }
     }
 

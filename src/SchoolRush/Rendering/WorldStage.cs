@@ -50,6 +50,9 @@ public sealed class WorldStage : IDisposable
     /// <summary>Why there is no lighting, or null when there is.</summary>
     public string? Problem { get; }
 
+    /// <summary>Bytes the last frame's lighting left for the garbage collector, which should be none.</summary>
+    public long LightingGarbage { get; private set; }
+
     public void Draw(ZoneRenderer zones, GameState state, ZoneDefinition zone, float camX, float camY, float time, InteractablePrompt? prompt, MinigameOverlay? overlay, CombatRenderer? combat, RenderTarget2D target)
     {
         var device = _sprites.GraphicsDevice;
@@ -75,7 +78,9 @@ public sealed class WorldStage : IDisposable
         {
             Batch.End();
         }
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
         _pipeline.Render(Batch, zones.Light, origin, new Vector2(zone.Width * Constants.TileSize, zone.Height * Constants.TileSize), time, cut, target);
+        LightingGarbage = GC.GetAllocatedBytesForCurrentThread() - allocated;
     }
 
     public void Dispose()

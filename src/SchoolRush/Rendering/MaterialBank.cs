@@ -44,9 +44,6 @@ public sealed class MaterialBank : IDisposable
     public void Repaint(Texture2D texture, uint[] pixels) =>
         Store(texture, MaterialBaker.Bake(pixels, texture.Width, texture.Height, WorldGeometry.ActorWidth, WorldGeometry.ActorHeight, MaterialCatalog.Skin));
 
-    /// <summary>Gives a texture made of something else than paint its maps.</summary>
-    public void Set(Texture2D texture, uint[] normals, uint[] materials) => Store(texture, (normals, materials));
-
     private void BakeCells(Texture2D? sheet, int cellW, int cellH, SurfaceMaterial material)
     {
         if (sheet != null) Store(sheet, MaterialBaker.Bake(Read(sheet), sheet.Width, sheet.Height, cellW, cellH, material));

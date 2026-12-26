@@ -48,7 +48,7 @@ internal sealed class ShaderPass : IDisposable
         _textures = [.. textures.Select(t => _effect.Parameters[t])];
     }
 
-    /// <summary>Links the program, so a driver that can't says so now and not in the middle of the game.</summary>
+    /// <summary>Makes this the shader to draw with. A picture that is null is one the caller binds itself.</summary>
     public void Apply(Vector4[] values, ReadOnlySpan<Texture2D?> textures)
     {
         for (var i = 0; i < values.Length; i++) _values[i].SetValue(values[i]);

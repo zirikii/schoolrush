@@ -57,7 +57,10 @@ Optional flags:
 
 - `--mute`
 - `--capture-final <folder>` saves a picture of the main places in the game, then exits
-- `--self-check <folder>` tries drawing, window modes, the mouse, sound, saving and a LAN room on this computer, writes pictures and `self-check.json`, then exits. The exit code is 1 if anything failed
+- `--self-check <folder>` tries drawing, the lighting, window modes, the mouse, sound, saving and a LAN room on this computer, writes pictures and `self-check.json`, then exits. The exit code is 1 if anything failed
+
+- `--capture-render <folder>` saves six places at set times of day, for comparing the picture between two versions
+- `--graphics classic` leaves out the lighting, for a slow computer
 
 If the machine has no sound device, the game says so in the terminal and continues silently.
 
@@ -111,6 +114,17 @@ The students are friends, with up to 5 hearts. The four grown-ups on the staff c
 ## Art
 
 World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. The School Garden and the Music Room are in `act1-garden.png` and `act1-music.png`, made by `python3 tools/build_garden_art.py` and `python3 tools/build_music_art.py`, which also print the sprite tables for `PropCatalog.Garden.cs` and `PropCatalog.Music.cs`. Clara and Julian are in `act1-romance-cast.png`, made by `python3 tools/build_romance_cast_art.py`. `python3 tools/build_crop_art.py` and `python3 tools/build_animal_art.py` draw the crops and the animals, and `python3 tools/build_garden_sounds.py` makes their sounds. The dorm desk and bag tiers, the earned decor, the planters and the plaque are in `act1-cozy-props.png`, made by `python3 tools/build_cozy_art.py` for `PropCatalog.Cozy.cs`. Provenance is in `ASSET-PROVENANCE.md`.
+
+## Lighting
+
+The world is painted in pixels and then lit at the same size, so every art pixel keeps its place and its edge. The HUD and the menus never go through it. It needs OpenGL 3.2. With an older driver the game draws without it, as it does with `--graphics classic`, and says so in the terminal.
+
+1. `ZoneRenderer` and the others draw into a `WorldBatch`, which takes the same calls as a `SpriteBatch`. Set `Surface` before drawing to say how the next pictures stand: `Standing` on a row, `Floor`, `Raised`, `InAir` for glows, `Underfoot` for soft shadows, or `OnTop` for names and marks that no light may touch.
+2. `MaterialBank` bakes normal and material maps from the art when the game starts, so no sheet needs a second one drawn. What things are made of is in `MaterialCatalog`: add a line there when a new prop isn't plain wood.
+3. `SceneLighting` turns the clock into light, with one table for outdoors and one for rooms. `LightProbe` paints the high dynamic range surroundings for each time of day, which give soft light from all around and the reflections in water, glass and wax.
+4. `WorldPipeline` runs the passes: surfaces, a shadow map, what floors reflect, the sun, the lamps, light shafts, bloom and a filmic grade. Only the light is averaged from frame to frame, never the art. The shaders are plain GLSL in `WorldShaders`, packed by `EffectContainer` at start, so nothing has to be compiled beforehand.
+
+`--self-check` draws all six showcase places, saves them, and reports the time for a frame and that the lighting leaves nothing for the garbage collector.
 
 ## Audio
 
