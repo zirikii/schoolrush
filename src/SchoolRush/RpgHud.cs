@@ -26,6 +26,9 @@ public sealed class RpgHud
         _scenes = new SceneHud(skin, players, _talk);
     }
 
+    /// <summary>All there is on screen while somebody plays: whoever has something to say about it.</summary>
+    public void DrawAside(GameState state, Conversation conversation) => _talk.DrawAside(state, conversation);
+
     public void DrawWorldChrome(
         GameState state,
         GameSettings settings,

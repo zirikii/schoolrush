@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework.Input;
 using SchoolRush.Core;
+using Key = Microsoft.Xna.Framework.Input.Keys;
 
 namespace SchoolRush;
 
@@ -13,6 +14,9 @@ public sealed class ScriptPlayer
     private const float ReleaseSeconds = 0.05f;
     private const float LabelSeconds = 1.2f;
     private const float LongestWalk = 20f;
+    private const float NoteSeconds = 0.06f;
+    /// <summary>A recital fills the room before it starts.</summary>
+    private const float LongestWaitForSong = 60f;
 
     private readonly IReadOnlyList<ScriptStep> _steps;
     private int _index;
@@ -21,6 +25,9 @@ public sealed class ScriptPlayer
     private (float X, float Y) _pointer = (HudLayout.DesignWidth / 2f, HudLayout.DesignHeight / 2f);
     private (float X, float Y)? _target;
     private float _labelLeft;
+    private bool _playing;
+    private float _keyLeft;
+    private Key _noteKey;
 
     private ScriptPlayer(IReadOnlyList<ScriptStep> steps) => _steps = steps;
 
@@ -57,20 +64,21 @@ public sealed class ScriptPlayer
 
     /// <param name="find">Gives the place of a named control of the playtest menu.</param>
     /// <param name="route">Gives the keys that take the player towards a place on the map, or null once they are there.</param>
-    public void Step(float dt, Func<string, UiRect> find, Func<float, float, Keys[]?> route)
+    /// <param name="song">The song the player has in their hands, or null.</param>
+    public void Step(float dt, Func<string, UiRect> find, Func<float, float, Keys[]?> route, RhythmSession? song)
     {
         _labelLeft -= dt;
         if (_labelLeft <= 0f) KeyLabel = null;
         Keys = default;
         ButtonDown = false;
-        while (!Done && Run(_steps[_index], find, route)) Next();
+        while (!Done && Run(_steps[_index], find, route, song, dt)) Next();
         _time += dt;
     }
 
     private void Next() => (_index, _time, _target, _from) = (_index + 1, 0f, null, _pointer);
 
     /// <summary>Returns true once the step is over.</summary>
-    private bool Run(ScriptStep step, Func<string, UiRect> find, Func<float, float, Keys[]?> route)
+    private bool Run(ScriptStep step, Func<string, UiRect> find, Func<float, float, Keys[]?> route, RhythmSession? song, float dt)
     {
         switch (step)
         {
@@ -91,6 +99,8 @@ public sealed class ScriptPlayer
                 if (_time > LongestWalk) throw new PlaytestException($"The script walks to ({walk.X}, {walk.Y}), but the player never got there.");
                 Keys = new KeyboardState(keys);
                 return false;
+            case ScriptStep.Perform perform:
+                return Perform(perform.Skill, song, dt);
             case ScriptStep.PointAt point:
                 _target ??= (point.X, point.Y);
                 return Glide(point.Click);
@@ -105,6 +115,38 @@ public sealed class ScriptPlayer
                 throw new ArgumentOutOfRangeException(nameof(step), step, null);
         }
     }
+
+    private bool Perform(float skill, RhythmSession? song, float dt)
+    {
+        if (song is not { Finished: false })
+        {
+            // The song is over, unless it has not begun.
+            if (!_playing) return _time > LongestWaitForSong ? throw new PlaytestException("The script performs a song, but nobody started one.") : false;
+            _playing = false;
+            return true;
+        }
+        _playing = true;
+        _keyLeft -= dt;
+        var lane = RhythmBot.LaneToPress(song, skill);
+        if (lane < 0)
+        {
+            if (_keyLeft > 0f) Keys = new KeyboardState(_noteKey);
+            return false;
+        }
+        // One frame with nothing down, so the same key twice is two presses.
+        if (_keyLeft > 0f && _noteKey == KeyFor(lane, song.Easy))
+        {
+            _keyLeft = 0f;
+            return false;
+        }
+        (_noteKey, _keyLeft) = (KeyFor(lane, song.Easy), NoteSeconds);
+        Keys = new KeyboardState(_noteKey);
+        (KeyLabel, _labelLeft) = (_noteKey.ToString(), 0.3f);
+        return false;
+    }
+
+    private static Key KeyFor(int lane, bool easy) =>
+        easy ? Key.Space : lane switch { 0 => Key.A, 1 => Key.S, _ => Key.D };
 
     private bool Glide(bool click)
     {

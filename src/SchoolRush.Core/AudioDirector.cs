@@ -83,7 +83,9 @@ public sealed class AudioDirector(Func<MusicTrack, string?> musicFile, Func<Voic
         var speaking = Voice.Current != null;
         _ducker.Update(dt, speaking ? MusicDucker.DuckedLevel : isTalking ? AudioMix.MusicUnderTalk : 1f);
 
-        var hushTo = state?.Scene is { } scene && SceneDirector.IsHushed(scene) ? AudioMix.HushedMusic : 1f;
+        var hushTo = state?.Scene is { } scene && SceneDirector.IsHushed(scene) ? AudioMix.HushedMusic
+            // Two tunes at once are none, so the room's own music is all there is.
+            : state != null && MusicSystem.IsMusicMade(state) ? 0f : 1f;
         _hush += Math.Clamp(hushTo - _hush, -dt / AudioMix.HushSeconds, dt / AudioMix.HushSeconds);
 
         var track = MusicSelector.Select(state);

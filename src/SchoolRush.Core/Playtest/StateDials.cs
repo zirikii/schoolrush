@@ -68,6 +68,12 @@ public static class StateDials
         ])
     ];
 
+    /// <summary>How well each song has gone.</summary>
+    public static readonly IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> MusicGroups =
+    [
+        ("Songs", [.. MusicSystem.Songs.Select(song => new StateDial(song.Title, s => $"{MusicSystem.ProgressOf(s, song.Id).Stars} of 3 stars", (s, by) => MusicPlaytest.TurnStars(s, song.Id, by)))])
+    ];
+
     /// <summary>The four who can be courted, as the player at this machine knows them.</summary>
     public static readonly IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> RomanceGroups =
     [

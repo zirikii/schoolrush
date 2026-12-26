@@ -39,13 +39,16 @@ internal sealed class FilmProbe : Game
     {
         var performance = new FairPerformance();
         var state = performance.State;
-        var mixer = new SoundMixer(Path.Combine(ContentBank.ContentRoot, "audio"), state);
+        var mixer = new SoundMixer(Path.Combine(ContentBank.ContentRoot, "audio"));
+        var director = mixer.NewDirector();
+        director.BeginCampaign(state, isNew: false);
         var talk = new Conversation();
         var (ticks, chapter) = (0, "");
         foreach (var events in performance.Play())
         {
             talk.Update(state, FairPerformance.Tick);
-            mixer.Tick(state, events, talk, FairPerformance.Tick);
+            director.Sfx.Add(events);
+            mixer.Tick(director, director.Update(FairPerformance.Tick, state, talk.IsTalking), talk.Sounds, [], talk.Phrase, talk.IsTalking, FairPerformance.Tick);
             var now = state.Scene is { } scene ? scene.Id.ToString() : state.Combat is { Active: true, Fair: { } fair } ? $"Round {fair.Round + 1}" : state.Act1Victory is { Showing: true } ? "Summary" : state.LocalPlayer.Zone.ToString();
             if (now != chapter) Console.WriteLine($"{TimeSpan.FromSeconds(ticks * FairPerformance.Tick):mm\\:ss\\.f} {chapter = now}");
             ticks++;

@@ -171,6 +171,8 @@ public sealed class RpgSnapshot
     public ActivityKind? GuestGardenWindow { get; set; }
     /// <summary>The report card the guest has open, or null when they aren't reading one.</summary>
     public ReportView? GuestReport { get; set; }
+    /// <summary>The song book, or a song being played, when the guest has one of those open.</summary>
+    public ActivityKind GuestMusic { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
     public SceneState? Scene { get; set; }
@@ -212,6 +214,7 @@ public sealed class RpgSnapshot
         GuestCustomizing = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.Customizer },
         GuestGardenWindow = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.SeedCrate or ActivityKind.Basket } window ? window.Kind : null,
         GuestReport = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.ReportCard } reading ? reading.Report : null,
+        GuestMusic = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.SongPicker or ActivityKind.Rhythm } music ? music.Kind : ActivityKind.None,
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
         Scene = state.Scene,
@@ -255,6 +258,12 @@ public sealed class RpgSnapshot
             state.SchoolLife.ActiveByPlayer[1] = open?.Kind == window ? open : new PlayerActivitySession { Kind = window };
         }
         else if (GuestReport is { } report) SchoolLifeSystems.OpenReportCard(state, 1, report);
+        else if (GuestMusic != ActivityKind.None)
+        {
+            if (open?.Kind == GuestMusic) state.SchoolLife.ActiveByPlayer[1] = open;
+            else if (GuestMusic == ActivityKind.Rhythm) SchoolLifeSystems.OpenRhythm(state, 1);
+            else SchoolLifeSystems.OpenSongPicker(state, 1);
+        }
         state.ToastMessage = ToastMessage;
         state.ToastTimer = ToastTimer;
         state.ZoneTransitionCounter = ZoneTransitionCounter;
