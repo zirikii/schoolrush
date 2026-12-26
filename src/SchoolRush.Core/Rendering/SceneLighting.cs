@@ -52,13 +52,13 @@ public static class SceneLighting
     // Indoors the sun comes through the windows in the north wall, so its light falls into the room.
     private static readonly Moment[] Inside =
     [
-        new(5 * 60, ProbeKind.RoomByLamp, new(0.56f, 0.47f, 0.42f), new(0.20f, 0.28f, 0.50f), new(-0.60f, 1.05f), new(0.62f, 0.42f, 0.26f), 0.05f, 0.45f, 1.03f, 1.00f, new(1.00f, 0.99f, 1.03f), 1.05f, 0.85f),
-        new(7 * 60 + 30, ProbeKind.RoomByDay, new(0.70f, 0.66f, 0.60f), new(1.45f, 1.08f, 0.66f), new(-0.95f, 1.25f), new(1.00f, 0.84f, 0.60f), 0.05f, 0.95f, 1.00f, 0.35f, new(1.00f, 0.99f, 1.02f), 1.06f, 0.70f),
-        new(12 * 60, ProbeKind.RoomByDay, new(0.76f, 0.74f, 0.69f), new(1.30f, 1.16f, 0.86f), new(-0.20f, 0.95f), new(0.96f, 0.92f, 0.80f), 0.04f, 0.75f, 0.98f, 0.12f, new(1.00f, 1.00f, 1.01f), 1.06f, 0.60f),
-        new(15 * 60 + 30, ProbeKind.RoomByDay, new(0.70f, 0.66f, 0.60f), new(1.55f, 1.14f, 0.66f), new(0.62f, 1.20f), new(1.05f, 0.86f, 0.58f), 0.05f, 1.00f, 1.00f, 0.25f, new(1.00f, 0.99f, 1.02f), 1.08f, 0.70f),
-        new(17 * 60 + 45, ProbeKind.RoomByDay, new(0.62f, 0.52f, 0.46f), new(1.70f, 0.92f, 0.38f), new(1.05f, 1.45f), new(1.15f, 0.70f, 0.38f), 0.06f, 1.15f, 1.02f, 0.65f, new(1.00f, 0.98f, 1.04f), 1.08f, 0.85f),
-        new(19 * 60, ProbeKind.RoomByLamp, new(0.56f, 0.46f, 0.42f), new(0.52f, 0.30f, 0.32f), new(1.20f, 1.35f), new(0.80f, 0.48f, 0.30f), 0.05f, 0.70f, 1.04f, 0.92f, new(1.00f, 0.98f, 1.05f), 1.06f, 0.92f),
-        new(20 * 60 + 15, ProbeKind.RoomByLamp, new(0.50f, 0.43f, 0.43f), new(0.24f, 0.34f, 0.62f), new(0.55f, 1.05f), new(0.60f, 0.40f, 0.26f), 0.05f, 0.55f, 1.06f, 1.00f, new(1.00f, 0.99f, 1.05f), 1.06f, 0.95f)
+        new(5 * 60, ProbeKind.RoomByLamp, new(0.60f, 0.49f, 0.43f), new(0.20f, 0.28f, 0.50f), new(-0.60f, 1.05f), new(0.62f, 0.42f, 0.26f), 0.05f, 0.45f, 1.03f, 1.00f, new(1.00f, 0.99f, 1.03f), 1.12f, 0.85f),
+        new(7 * 60 + 30, ProbeKind.RoomByDay, new(0.84f, 0.79f, 0.73f), new(1.95f, 1.46f, 0.90f), new(-0.95f, 1.25f), new(1.00f, 0.84f, 0.60f), 0.05f, 0.95f, 1.00f, 0.35f, new(1.00f, 0.99f, 1.02f), 1.13f, 0.70f),
+        new(12 * 60, ProbeKind.RoomByDay, new(0.90f, 0.88f, 0.83f), new(1.70f, 1.52f, 1.15f), new(-0.20f, 0.95f), new(0.96f, 0.92f, 0.80f), 0.04f, 0.75f, 0.98f, 0.12f, new(1.00f, 1.00f, 1.01f), 1.13f, 0.60f),
+        new(15 * 60 + 30, ProbeKind.RoomByDay, new(0.84f, 0.79f, 0.73f), new(2.10f, 1.56f, 0.92f), new(0.62f, 1.20f), new(1.05f, 0.86f, 0.58f), 0.05f, 1.00f, 1.00f, 0.25f, new(1.00f, 0.99f, 1.02f), 1.15f, 0.70f),
+        new(17 * 60 + 45, ProbeKind.RoomByDay, new(0.74f, 0.63f, 0.56f), new(2.20f, 1.20f, 0.52f), new(1.05f, 1.45f), new(1.15f, 0.70f, 0.38f), 0.06f, 1.15f, 1.02f, 0.65f, new(1.00f, 0.98f, 1.04f), 1.15f, 0.85f),
+        new(19 * 60, ProbeKind.RoomByLamp, new(0.67f, 0.56f, 0.52f), new(0.52f, 0.30f, 0.32f), new(1.20f, 1.35f), new(0.80f, 0.48f, 0.30f), 0.05f, 0.70f, 1.04f, 0.92f, new(1.00f, 0.98f, 1.05f), 1.13f, 0.92f),
+        new(20 * 60 + 15, ProbeKind.RoomByLamp, new(0.50f, 0.43f, 0.43f), new(0.24f, 0.34f, 0.62f), new(0.55f, 1.05f), new(0.60f, 0.40f, 0.26f), 0.05f, 0.55f, 1.06f, 1.00f, new(1.00f, 0.99f, 1.05f), 1.13f, 0.95f)
     ];
 
     private const int Day = 24 * 60;

@@ -80,7 +80,7 @@ public static class MaterialCatalog
         ("lamp", Brass, MaterialRule.LitBulbs),
         ("boiler", Iron, MaterialRule.Fire),
         ("lockbox", PaintedMetal, MaterialRule.BrassTrim),
-        ("locker", PaintedMetal, MaterialRule.None),
+        ("locker", PaintedMetal with { Roughness = 0.40f, Shine = 0.24f }, MaterialRule.None),
         ("air_vent", PaintedMetal with { Roughness = 0.45f }, MaterialRule.None),
         ("shed_gate", Iron, MaterialRule.None),
         ("confetti_cannon", PaintedMetal, MaterialRule.BrassTrim),
@@ -152,9 +152,9 @@ public static class MaterialCatalog
     /// <summary>What a floor is made of. How wet or waxed it is decides what can be seen in it.</summary>
     public static SurfaceMaterial ForFloor(ZoneTileKind kind) => kind switch
     {
-        ZoneTileKind.HallwayTile => new(0.15f, 0.62f, Relief: 0.45f),
-        ZoneTileKind.StageBoards => new(0.17f, 0.60f, Relief: 0.7f),
-        ZoneTileKind.ClassroomPlank => new(0.24f, 0.46f, Relief: 0.7f),
+        ZoneTileKind.HallwayTile => new(0.11f, 0.70f, Relief: 0.45f),
+        ZoneTileKind.StageBoards => new(0.14f, 0.66f, Relief: 0.7f),
+        ZoneTileKind.ClassroomPlank => new(0.20f, 0.52f, Relief: 0.7f),
         ZoneTileKind.DormFloor => new(0.28f, 0.40f, Relief: 0.7f),
         ZoneTileKind.DormRug or ZoneTileKind.PortalMat => Cloth,
         ZoneTileKind.Grass or ZoneTileKind.GrassLeaves => new(0.90f, 0.02f, Translucency: 0.30f, Relief: 1.2f),

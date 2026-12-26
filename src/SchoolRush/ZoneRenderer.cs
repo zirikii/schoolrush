@@ -250,6 +250,7 @@ public sealed partial class ZoneRenderer
         DrawLanterns(state, zone.Id, ox, oy, time, people);
         if (zone.Id == ZoneId.MusicRoom) DrawMusicAir(state, zone, ox, oy, time);
         DrawFairyLight(state, zone, ox, oy, time);
+        LightCeiling(zone, ox, oy);
         DrawMotes(zone, ox, oy, time);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }

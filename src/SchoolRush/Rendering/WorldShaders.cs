@@ -190,7 +190,7 @@ internal static class WorldShaders
 
         vec3 toViewer(vec2 uv) { return normalize(vec3((0.5 - uv.x) * 0.35, 1.0, 0.42 + 0.50 * uv.y)); }
         vec3 fresnel(vec3 f0, float rough, float facing) { return f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(clamp(1.0 - facing, 0.0, 1.0), 5.0); }
-        vec3 mirrorColor(vec3 art, float shine) { return shine > 0.75 ? art : vec3(mix(0.02, 0.26, shine * 2.0)); }
+        vec3 mirrorColor(vec3 art, float shine) { return shine > 0.75 ? art : vec3(mix(0.02, 0.34, shine * 2.0)); }
         // GGX with the visibility term folded in, held down so a single pixel never sparkles white.
         float highlight(vec3 n, vec3 v, vec3 l, float rough) {
             vec3 h = normalize(v + l);
@@ -264,12 +264,13 @@ internal static class WorldShaders
             if (art.a < 0.5) { mg_FragData[0] = vec4(0.0); mg_FragData[1] = vec4(0.0); return; }
             vec2 px = floor(vUv * uView.xy) + 0.5;
             vec4 slope = texture(sSlope, vUv), made = texture(sMade, vUv);
-            float up = shape.x, rough = max(slope.z, 0.04);
+            float up = shape.x, rough = max(slope.z, 0.04), wet = 0.0;
             vec3 at = vec3(px.x, px.y + up, up), n = unpackNormal(slope.xy), v = toViewer(vUv);
             // Still water is never quite still.
             if (rough < 0.08 && made.r > 0.3 && made.r < 0.75 && n.z > 0.6) {
                 vec2 w = at.xy - uZone.xy; float t = uFrame.w;
-                n = normalize(n + vec3(sin(w.y * 0.55 + t * 1.7) + sin(w.x * 0.31 - t * 1.1), sin(w.x * 0.47 + t * 1.3) + sin(w.y * 0.8 - t * 2.1), 0.0) * 0.030);
+                n = normalize(n + vec3(sin(w.y * 0.55 + t * 1.7) + sin(w.x * 0.31 - t * 1.1), sin(w.x * 0.27 + t * 1.3) + sin(w.y * 0.9 - t * 2.1), 0.0) * 0.045);
+                wet = 1.0;
             }
 
             float contact = mix(1.0, texture(sShade, vUv).r, clamp(1.0 - up / 7.0, 0.0, 1.0));
@@ -283,15 +284,34 @@ internal static class WorldShaders
             vec3 diffuse = ambient(n) * open + uSun.rgb * (facing + through) * sun;
             // Sunlit ground throws some of its light back up at whatever stands on it.
             diffuse += uSun.rgb * vec3(0.17, 0.14, 0.09) * clamp(n.y, 0.0, 1.0) * open * (0.4 + 0.6 * sun) * (1.0 - 0.7 * uSlope.z);
+            // And what faces the viewer is what has to be read, so it never sinks into its own shade.
+            diffuse += uAmbient.rgb * clamp(n.y, 0.0, 1.0) * mix(0.26, 0.42, uSlope.z) * open;
             diffuse *= 1.0 - 0.62 * uPost.z;
 
             vec3 f0 = mirrorColor(linear(art.rgb), made.r);
             vec3 mirrored = reflect(-v, n);
             vec3 seen = surroundings(mirrored, rough);
+            if (wet > 0.0) {
+                // Clouds drift across the water, bright from the horizon over the deeper blue from above.
+                vec2 w = at.xy - uZone.xy; float t = uFrame.w;
+                float cloud = noise(vec2(w.x * 0.045 + t * 0.10, w.y * 0.14)) * 0.65 + noise(vec2(w.x * 0.13 - t * 0.07, w.y * 0.40)) * 0.35;
+                vec3 low = surroundings(normalize(vec3(mirrored.xy, 0.12)), 0.1);
+                seen = mix(seen * vec3(0.62, 0.86, 1.15), low * 1.45, 0.85 * smoothstep(0.50, 0.62, cloud));
+                float glint = noise(vec2(w.x * 0.21 + t * 0.6, w.y * 0.95 - t * 0.35));
+                seen += (low + uSun.rgb) * 2.2 * step(0.90, glint) * step(0.45, cloud);
+            }
+            if (rough < 0.10 && made.r > 0.3 && made.r < 0.75 && n.y > 0.5) {
+                // A pane shows the sky in long slanting bands, with the clear glass between them.
+                float slant = (px.x - uZone.x) + (px.y - uZone.y) * 0.62;
+                float band = noise(vec2(slant * 0.043, 5.0)) * 0.7 + noise(vec2(slant * 0.15, 2.0)) * 0.3;
+                seen *= mix(vec3(0.24, 0.30, 0.38), vec3(1.55, 1.75, 1.95), smoothstep(0.56, 0.62, band));
+            }
             if (made.r > 0.16 && n.z > 0.6 && up < 2.0) {
                 // A floor shows whatever stands on it upside down, more blurred the rougher it is and the higher the thing.
                 vec3 sum = vec3(0.0); float covered = 0.0;
                 float turn = grain(px, 31.0) * 2.0 * PI;
+                // An even wall in the wax would only grey the floor. What stands on it is what makes it look polished.
+                seen *= mix(1.0, 0.62, uSlope.z);
                 for (int i = 0; i < 4; i++) {
                     float a = turn + float(i) * 1.5708;
                     float high = texture(sMirrorShape, vUv).r * 255.0;
@@ -300,7 +320,7 @@ internal static class WorldShaders
                     vec4 art2 = texture(sMirror, q); vec4 shape2 = texture(sMirrorShape, q);
                     float w = art2.a * exp(-shape2.r * 255.0 / 95.0);
                     vec3 lit = ambient(vec3(0.0, 0.85, 0.5)) + uSun.rgb * 0.42 * (1.0 - uSlope.z * 0.6);
-                    sum += linear(art2.rgb) * (lit + shape2.g * 5.0) * w;
+                    sum += linear(art2.rgb) * (lit * 1.35 + shape2.g * 7.0) * w;
                     covered += w;
                 }
                 seen = mix(seen, sum / max(covered, 0.001), covered / 4.0);
@@ -324,7 +344,7 @@ internal static class WorldShaders
             if (art.a < 0.5) discard;
             vec2 px = floor(uv * uView.xy) + 0.5;
             vec4 slope = texture(sSlope, uv), made = texture(sMade, uv);
-            float up = shape.x, rough = max(slope.z, 0.08);
+            float up = shape.x, rough = max(slope.z, 0.27);
             vec3 at = vec3(px.x, px.y + up, up), n = unpackNormal(slope.xy), v = toViewer(uv);
             vec3 to = vec3(vPlace.zw, vMotion.x) - at;
             float far = length(to), reach = clamp(1.0 - far * far / (vAxes.w * vAxes.w), 0.0, 1.0);
@@ -349,7 +369,7 @@ internal static class WorldShaders
         out vec4 mg_FragData[1];
         void main() {
             vec2 px = vUv * uView.xy;
-            float from = texture(sShape, vUv).x, top = mix(120.0, 100.0, uSlope.z), sum = 0.0, total = 0.0;
+            float from = texture(sShape, vUv).x, top = 120.0, sum = 0.0, total = 0.0;
             float start = grain(floor(px * 0.5), 7.0);
             for (int i = 0; i < 14; i++) {
                 float t = mix(from, top, (float(i) + start) / 14.0);
@@ -358,8 +378,13 @@ internal static class WorldShaders
                 sum += step(texture(sShadow, (ground - uMap.xy) * uMap.zw).r, t + 2.0) * thick;
                 total += thick;
             }
-            vec2 world = (px - uZone.xy) * 0.028;
-            float dust = 0.62 + 0.76 * noise(world + vec2(uFrame.w * 0.10, -uFrame.w * 0.05));
+            vec2 world = px - uZone.xy;
+            float dust = 0.62 + 0.76 * noise(world * 0.028 + vec2(uFrame.w * 0.10, -uFrame.w * 0.05));
+            // Under an open sky the air is lit everywhere, which is only a fog. Gaps in the clouds and leaves are what make beams.
+            vec2 along = normalize(vec2(uSlope.x, uSlope.y + 1.0));
+            float across = dot(world, vec2(-along.y, along.x));
+            float beam = smoothstep(0.42, 0.92, 0.65 * noise(vec2(across * 0.017 + uFrame.w * 0.012, 3.0)) + 0.45 * noise(vec2(across * 0.055 - uFrame.w * 0.02, 9.0)));
+            dust *= mix(beam * (1.0 - 0.55 * vUv.y), 1.0, uSlope.z);
             mg_FragData[0] = vec4(sum / total * dust * clamp((top - from) / 60.0, 0.0, 1.0), 0.0, 0.0, 1.0);
         }
         """;
@@ -407,9 +432,12 @@ internal static class WorldShaders
             vec4 made = texture(sMade, vUv), light = texture(sLight, vUv), gloss = texture(sGloss, vUv);
             vec3 own = linear(art.rgb);
             float metal = step(0.75, made.r);
-            vec3 color = own * mix(light.rgb, vec3(1.0), clamp(made.b * 2.0, 0.0, 1.0)) * (1.0 - 0.85 * metal) + gloss.rgb;
+            // What a surface mirrors it can't scatter as well.
+            float kept = mix(1.0 - 0.55 * made.r, 0.15, metal);
+            vec3 color = own * mix(light.rgb, vec3(1.0), clamp(made.b * 2.0, 0.0, 1.0)) * kept + gloss.rgb;
             color += own * max(made.b - 0.5, 0.0) * 2.0 * 4.5;
-            color += uSun.rgb * gloss.a * uSlope.w;
+            // Beams over something dark would only look like smoke.
+            color += uSun.rgb * gloss.a * uSlope.w * mix(0.22, 1.0, smoothstep(0.01, 0.20, luma(own)));
             float ground = vUv.y + texture(sShape, vUv).x * uView.w;
             float away = clamp(1.0 - ground, 0.0, 1.0);
             color = mix(color, uHaze.rgb * 0.75, uHaze.w * away * away);
@@ -487,7 +515,10 @@ internal static class WorldShaders
             vec3 color = picture.rgb + texture(sBloom, vUv).rgb * uPost.x;
             vec2 edge = (vUv - 0.5) * vec2(1.0, 0.9);
             color *= mix(vec3(1.0), vec3(0.80, 0.74, 0.72), smoothstep(0.30, 0.72, length(edge)));
-            color = film(color * uAmbient.w * 0.80);
+            // The curve on each channel bleaches strong colours, and on brightness alone it keeps them. This is some of each.
+            color *= uAmbient.w * 0.66;
+            float before = luma(color);
+            color = mix(film(color), min(color * film(vec3(before)).r / max(before, 0.0001), vec3(1.0)), 0.55);
             float bright = luma(color);
             color = max(mix(vec3(bright), color, uGrade.w), vec3(0.0));
             color *= mix(uGrade.rgb, vec3(1.025, 1.0, 0.965), smoothstep(0.0, 0.55, bright));

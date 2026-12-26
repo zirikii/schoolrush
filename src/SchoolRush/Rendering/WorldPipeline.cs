@@ -339,7 +339,7 @@ public sealed class WorldPipeline : IDisposable
         Set("uView", new(W, H, 1f / W, 1f / H));
         Set("uFrame", new(jitter.X, jitter.Y, _frame % 1024, time % 3600f));
         Set("uMap", new(-MapMarginX, -MapMarginY, 1f / _map.Width, 1f / _map.Height));
-        Set("uSlope", new(scene.ShadowSlope.X, scene.ShadowSlope.Y, scene.Indoors ? 1f : 0f, scene.Shafts * 0.17f));
+        Set("uSlope", new(scene.ShadowSlope.X, scene.ShadowSlope.Y, scene.Indoors ? 1f : 0f, scene.Shafts * (scene.Indoors ? 0.42f : 0.17f)));
         Set("uSun", new(scene.Sun.X, scene.Sun.Y, scene.Sun.Z, scene.Lamps));
         Set("uSunDir", new(sun.X, sun.Y, sun.Z, 1f));
         Set("uAmbient", new(scene.Ambient.X, scene.Ambient.Y, scene.Ambient.Z, scene.Exposure));

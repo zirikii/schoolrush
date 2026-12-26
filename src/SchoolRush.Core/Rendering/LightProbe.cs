@@ -62,10 +62,10 @@ public static class LightProbe
     /// <summary>A panelled room: pale walls over dark wood, tall windows on the north side, and lamps overhead.</summary>
     private static Vector3 Room(Vector3 d, bool lamps)
     {
-        var wall = lamps ? new Vector3(0.62f, 0.40f, 0.22f) : new Vector3(0.86f, 0.74f, 0.56f);
+        var wall = lamps ? new Vector3(0.62f, 0.40f, 0.22f) : new Vector3(0.74f, 0.60f, 0.42f);
         var light = d.Z switch
         {
-            > 0.72f => lamps ? new Vector3(0.52f, 0.36f, 0.22f) : new Vector3(0.90f, 0.82f, 0.68f),
+            > 0.72f => lamps ? new Vector3(0.52f, 0.36f, 0.22f) : new Vector3(0.78f, 0.68f, 0.52f),
             > -0.10f => wall,
             > -0.35f => wall * new Vector3(0.52f, 0.40f, 0.32f),
             _ => wall * new Vector3(0.58f, 0.40f, 0.24f)
@@ -75,7 +75,7 @@ public static class LightProbe
             // Three windows with a bar across the middle of each.
             var along = d.X / -d.Y;
             var pane = MathF.Abs(MathF.IEEERemainder(along, 0.8f)) < 0.27f && MathF.Abs(along) < 1.3f && MathF.Abs(d.Z - 0.4f) > 0.025f;
-            if (pane) light = lamps ? new Vector3(0.10f, 0.13f, 0.32f) : new Vector3(5.2f, 5.0f, 4.4f);
+            if (pane) light = lamps ? new Vector3(0.10f, 0.13f, 0.32f) : new Vector3(1.7f, 1.55f, 1.25f);
         }
         if (d.Z > 0.55f)
         {

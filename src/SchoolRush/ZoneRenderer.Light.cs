@@ -18,6 +18,7 @@ public sealed partial class ZoneRenderer
 
     private const float WallHigh = 2 * T, HedgeHigh = T, TopCasts = 44f;
     private static readonly Vector3 WarmLamp = new(1.0f, 0.70f, 0.38f);
+    private static readonly Vector3 CeilingLamp = new(1.0f, 0.82f, 0.58f);
     private static readonly SurfaceMaterial WindowGlass = MaterialCatalog.Glass with { Roughness = 0.05f };
     private static readonly SurfaceMaterial Puddle = new(0.045f, 0.80f);
 
@@ -78,6 +79,25 @@ public sealed partial class ZoneRenderer
             // The far edge of the top is as far back as the thing is deep, but a picture that is mostly front stays that.
             var top = isSolidBlock ? MathF.Min(depth, dest.Height * (depth > T ? 0.8f : 0.4f)) : 0f;
             return Surface.Standing(foot, isSolidBlock ? dest.Height - top : 0f);
+        }
+    }
+
+    /// <summary>
+    /// The lamps on the ceiling, which is above the picture. They throw the pools of light down the middle of the bigger rooms.
+    /// </summary>
+    private void LightCeiling(ZoneDefinition zone, int ox, int oy)
+    {
+        if (!_batch.Recording || !zone.IsIndoor || zone.Id is ZoneId.DormRoom or ZoneId.GangHangout) return;
+        // The picture ends below the top of the wall, and up there is a row of tall windows.
+        var foot = oy + FootRow(zone, zone.Width / 2, 0) * T;
+        for (var x = 2; x < zone.Width - 2; x += 5) _batch.Windows.Add(new WindowLight(new Rectangle(ox + x * T, foot - 152, 66, 74), foot));
+        const int across = 7, down = 6;
+        for (var y = 4; y < zone.Height - 1; y += down)
+        {
+            for (var x = 4; x < zone.Width - 1; x += across)
+            {
+                if (IsFloor(zone, x, y)) _batch.AddLight(ox + (x + 0.5f) * T, oy + (y + 0.5f) * T, 84f, 176f, CeilingLamp * (0.40f + 0.62f * _sceneLight.Lamps));
+            }
         }
     }
 
