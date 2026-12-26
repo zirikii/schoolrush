@@ -220,7 +220,7 @@ public static class WillowCreekWorld
         MakeNpc(NpcId.Tessa, "Tessa Nguyen", "Supply Exchange", 7, ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
         MakeNpc(NpcId.Nadia, "Nadia Al-Mansoor", "Music & Fair Lead", 8, ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
         MakeNpc(NpcId.ViperCrane, "Viper Crane", "Red Chalk Boss", 9, ZoneId.Courtyard, 18.2f, 12.2f, Direction.W),
-        MakeNpc(NpcId.Clara, "Clara Osei", "School Garden Keeper", 0, SchoolGarden.AboveTheBeds),
+        MakeNpc(NpcId.Clara, "Clara Osei", "School Garden Keeper", 0, SchoolGarden.BesideTheBeds),
         MakeNpc(NpcId.Julian, "Julian Brooks", "Music Director", 1, MusicRoom.PracticeCorner)
     ];
 
@@ -279,7 +279,7 @@ public static class WillowCreekWorld
                 : OutOfSight,
             NpcId.Clara => hour switch
             {
-                >= 7 and < 12 => SchoolGarden.AboveTheBeds,
+                >= 7 and < 12 => SchoolGarden.BesideTheBeds,
                 >= 12 and < 17 => SchoolGarden.ByThePen,
                 >= 17 and < 20 => new(ZoneId.Courtyard, 14.2f, 4.4f, Direction.S),
                 >= 20 and < 22 => new(ZoneId.ClassroomsHallway, 10.5f, 13.0f, Direction.N),

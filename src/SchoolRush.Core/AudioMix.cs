@@ -33,10 +33,12 @@ public static class AudioMix
         _ => throw new ArgumentOutOfRangeException(nameof(line), line, null)
     };
 
-    /// <summary>Fighting sounds repeat quickly, so they vary in pitch by up to a semitone. Tuned stings do not.</summary>
+    /// <summary>Fighting and gardening sounds repeat quickly, so they vary in pitch by up to a semitone, and no two hens cluck alike. Tuned stings do not vary.</summary>
     public static float PitchSpread(SfxClip clip) => clip switch
     {
         SfxClip.Dash or SfxClip.DodgeWhoosh or SfxClip.PunchHit or SfxClip.HeavyHit or SfxClip.BlockParry or SfxClip.EnemyKo => 1f / 12f,
+        SfxClip.WaterPour or SfxClip.SeedPlanted or SfxClip.HarvestPop or SfxClip.StrawRustle => 1f / 12f,
+        SfxClip.HenCluck or SfxClip.BunnySqueak => 0.1f,
         SfxClip.UiClick or SfxClip.MenuConfirm or SfxClip.QuestFanfare or SfxClip.SchoolBell or SfxClip.ClueFound or
             SfxClip.SuspicionAlert or SfxClip.FurniturePlace or SfxClip.QuizCorrect or SfxClip.QuizWrong or SfxClip.HeartChime or SfxClip.Confession => 0f,
         _ => throw new ArgumentOutOfRangeException(nameof(clip), clip, null)

@@ -68,6 +68,9 @@ public static class CampusUpgrades
     public static void SetTier(GameState state, CampusUpgradeKind kind, int tier)
     {
         state.Campus.Tiers[kind] = Math.Clamp(tier, 1, TopTier(kind));
+        // Something that works by itself is switched on the day it is fitted.
+        if (kind == CampusUpgradeKind.GardenBeds) GardenSystem.RunDripHoses(state);
+        if (kind == CampusUpgradeKind.AnimalPen) AnimalSystem.RunAutoFeeder(state);
         RpgSimulation.FreeBlockedPlayers(state);
     }
 

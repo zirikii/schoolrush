@@ -24,6 +24,12 @@ public enum SfxClip
     FurniturePlace,
     QuizCorrect,
     QuizWrong,
+    WaterPour,
+    SeedPlanted,
+    HarvestPop,
+    StrawRustle,
+    HenCluck,
+    BunnySqueak,
     HeartChime,
     Confession
 }
@@ -51,8 +57,8 @@ public readonly record struct SfxCue(SfxClip Clip, float Volume);
 
 /// <summary>
 /// Which file each clip lives in and which clip each simulation event plays. Mirrors
-/// Content/audio/elevenlabs/audio-manifest.json; AudioCatalogTests keeps the two in step. The two romance chimes are made
-/// by tools/build_romance_sfx.py instead.
+/// Content/audio/elevenlabs/audio-manifest.json; AudioCatalogTests keeps the two in step. The garden's sounds are made by
+/// tools/build_garden_sounds.py and the two romance chimes by tools/build_romance_sfx.py.
 /// </summary>
 public static class AudioCatalog
 {
@@ -81,6 +87,12 @@ public static class AudioCatalog
         SfxClip.FurniturePlace => Sfx("sfx_furniture_place", "place"),
         SfxClip.QuizCorrect => Sfx("sfx_quiz_correct", "success"),
         SfxClip.QuizWrong => Sfx("sfx_quiz_wrong", "dash"),
+        SfxClip.WaterPour => Garden("water_pour", "place"),
+        SfxClip.SeedPlanted => Garden("seed_planted", "place"),
+        SfxClip.HarvestPop => Garden("harvest_pop", "click"),
+        SfxClip.StrawRustle => Garden("straw_rustle", "place"),
+        SfxClip.HenCluck => Garden("hen_cluck", "click"),
+        SfxClip.BunnySqueak => Garden("bunny_squeak", "click"),
         SfxClip.HeartChime => new("romance_heart_chime.wav", "success.wav"),
         SfxClip.Confession => new("romance_confession.wav", "fanfare.wav"),
         _ => throw new ArgumentOutOfRangeException(nameof(clip), clip, null)
@@ -129,6 +141,12 @@ public static class AudioCatalog
         SimSoundEvent.FurniturePlaced => new(SfxClip.FurniturePlace, 0.65f),
         SimSoundEvent.QuizCorrect => new(SfxClip.QuizCorrect, 0.65f),
         SimSoundEvent.QuizWrong => new(SfxClip.QuizWrong, 0.55f),
+        SimSoundEvent.WaterPour => new(SfxClip.WaterPour, 0.60f),
+        SimSoundEvent.SeedPlanted => new(SfxClip.SeedPlanted, 0.65f),
+        SimSoundEvent.HarvestPop => new(SfxClip.HarvestPop, 0.60f),
+        SimSoundEvent.StrawRustle => new(SfxClip.StrawRustle, 0.60f),
+        SimSoundEvent.HenCluck => new(SfxClip.HenCluck, 0.60f),
+        SimSoundEvent.BunnySqueak => new(SfxClip.BunnySqueak, 0.55f),
         SimSoundEvent.RomanceHeart => new(SfxClip.HeartChime, 0.60f),
         SimSoundEvent.RomanceConfess => new(SfxClip.Confession, 0.65f),
         _ => throw new ArgumentOutOfRangeException(nameof(ev), ev, null)
@@ -146,5 +164,6 @@ public static class AudioCatalog
 
     private static AudioAsset Music(string id) => new(Path.Combine("elevenlabs", "music", id + ".wav"), "music.wav");
     private static AudioAsset Sfx(string id, string fallback) => new(Path.Combine("elevenlabs", "sfx", id + ".wav"), fallback + ".wav");
+    private static AudioAsset Garden(string id, string fallback) => new(Path.Combine("garden", id + ".wav"), fallback + ".wav");
     private static AudioAsset Voice(string id) => new(Path.Combine("elevenlabs", "voice", id + ".wav"), null);
 }

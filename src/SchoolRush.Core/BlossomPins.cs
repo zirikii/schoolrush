@@ -23,18 +23,13 @@ public static class BlossomPins
         (CampusUpgrades.TierOf(state, CampusUpgradeKind.GardenBeds) >= BedsWithAPress ||
          state.Players.Any(p => RomanceSystem.Candidates.Any(id => RomanceSystem.Hearts(state, p.PlayerId, id) >= RomanceSystem.ConfessionHearts)));
 
-    /// <summary>What is still missing to press one, or null when it can be done now.</summary>
-    public static string? Missing(GameState state)
-    {
-        var missing = Pressed.Where(id => !state.Inventory.Any(i => i.ItemId == id && i.Quantity > 0)).Select(id => $"one {RomanceCatalog.Describe(id).Label}").ToList();
-        if (state.Money < PressCost) missing.Add($"${PressCost} for the brass");
-        return missing.Count == 0 ? null : string.Join(" and ", missing);
-    }
+    public static bool CanPress(GameState state) => IsPressOut(state) && state.Money >= PressCost &&
+        Pressed.All(id => state.Inventory.Any(i => i.ItemId == id && i.Quantity > 0));
 
     /// <summary>Presses one blossom onto a pin. Returns whether it was made.</summary>
     public static bool Press(GameState state, List<SimSoundEvent>? events = null)
     {
-        if (!IsPressOut(state) || Missing(state) != null) return false;
+        if (!CanPress(state)) return false;
         foreach (var id in Pressed) SchoolLifeSystems.TakeInventoryItem(state, id);
         state.Money -= PressCost;
         Pack(state, 1);

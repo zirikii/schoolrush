@@ -13,7 +13,7 @@ public class SaveMigrationTests
     /// <summary>Written by the last build with version 3 saves, with both players standing where the new doors are.</summary>
     private static string Version3 => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "save-v3.json"));
 
-    /// <summary>Written by the last build with version 4 saves, with a garden going and a player on the spot where each newcomer works.</summary>
+    /// <summary>Written by the last build with version 4 saves, with a garden going.</summary>
     private static string Version4 => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "save-v4.json"));
 
     private static GameState Load(string json) => SaveSystem.Deserialize(json) ?? throw new InvalidDataException("The save did not load.");
@@ -72,7 +72,10 @@ public class SaveMigrationTests
     [Fact]
     public void TheNewStaffTurnUpAtWorkInEveryOldSaveWithoutStandingOnAnyone()
     {
-        foreach (var save in new[] { Version3, Version4 })
+        var inTheirWay = JsonNode.Parse(Version4)!;
+        foreach (var (player, spot) in new[] { (0, SchoolGarden.BesideTheBeds), (1, MusicRoom.PracticeCorner) })
+            (inTheirWay["players"]![player]!["worldX"], inTheirWay["players"]![player]!["worldY"]) = (spot.X, spot.Y);
+        foreach (var save in new[] { Version3, Version4, inTheirWay.ToJsonString() })
         {
             var loaded = Load(save);
             foreach (var id in new[] { NpcId.Clara, NpcId.Julian })
@@ -201,7 +204,7 @@ public class SaveMigrationTests
 
         var loaded = Load(SaveSystem.Serialize(state));
         AssertWhole(loaded);
-        Assert.Equal((CropStage.Ready, 0), (GardenSystem.StageOf(loaded.Garden.Plots[0]), loaded.Garden.Plots[1].DaysGrown));
+        Assert.Equal((CropStage.Ready, 0), (GardenSystem.StageOf(loaded, 0), loaded.Garden.Plots[1].DaysGrown));
         Assert.Equal(AnimalSystem.MaxHappiness, loaded.Animals.Animals.Single(a => a.Id == "hen_pippin").Happiness);
         Assert.Equal((100f, AcademicRecordSystem.StartingScore), (loaded.Grades.Scores[SubjectId.Music], loaded.Grades.Scores[SubjectId.Conduct]));
         Assert.Equal(CampusUpgrades.TopTier(CampusUpgradeKind.AnimalPen), CampusUpgrades.TierOf(loaded, CampusUpgradeKind.AnimalPen));

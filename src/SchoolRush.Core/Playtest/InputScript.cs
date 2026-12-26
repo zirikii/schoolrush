@@ -10,6 +10,9 @@ public abstract record ScriptStep
     /// <summary>Holds keys down together. Key names are the ones MonoGame uses, such as F9, D, Space or LeftShift.</summary>
     public sealed record Hold(string[] Keys, float Seconds) : ScriptStep;
 
+    /// <summary>Holds the walking keys until the player is at a place on the map, going round whatever is in the way.</summary>
+    public sealed record WalkTo(float X, float Y) : ScriptStep;
+
     /// <summary>Glides the mouse to a place on the 1600x960 picture and clicks, or just points when <paramref name="Click"/> is off.</summary>
     public sealed record PointAt(int X, int Y, bool Click) : ScriptStep;
 
@@ -36,6 +39,7 @@ public static class InputScript
         wait 1.5            do nothing for a while
         press F9            tap a key
         hold D 2            hold a key; hold D+LeftShift 2 holds two
+        walk 18 11.5        walk to a place on the map, in tiles
         click 800 400       glide the mouse there and click (the picture is 1600 x 960)
         point 800 400       glide the mouse there
         click jump:2.3.2    click a control of the playtest menu by its name
@@ -63,21 +67,22 @@ public static class InputScript
         var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return words switch
         {
-            ["wait", var time] when Seconds(time) is { } seconds => new ScriptStep.Wait(seconds),
+            ["wait", var time] when Number(time) is { } seconds => new ScriptStep.Wait(seconds),
             ["press", var key] => new ScriptStep.Hold([key], TapSeconds),
-            ["hold", var keys, var time] when Seconds(time) is { } seconds => new ScriptStep.Hold(keys.Split('+'), seconds),
+            ["hold", var keys, var time] when Number(time) is { } seconds => new ScriptStep.Hold(keys.Split('+'), seconds),
+            ["walk", var x, var y] when Number(x) is { } tileX && Number(y) is { } tileY => new ScriptStep.WalkTo(tileX, tileY),
             ["click", var x, var y] when Pixels(x, y) is { } at => new ScriptStep.PointAt(at.X, at.Y, Click: true),
             ["point", var x, var y] when Pixels(x, y) is { } at => new ScriptStep.PointAt(at.X, at.Y, Click: false),
             ["click", _] => new ScriptStep.ClickOn(words[1]),
             ["click", var name, ..] when name.Contains(':') => new ScriptStep.ClickOn(line["click".Length..].Trim()),
-            ["play", var time] when Seconds(time) is { } seconds => new ScriptStep.AutoPlay(seconds),
+            ["play", var time] when Number(time) is { } seconds => new ScriptStep.AutoPlay(seconds),
             ["say", ..] => new ScriptStep.Say(line["say".Length..].Trim()),
             _ => null
         };
     }
 
-    private static float? Seconds(string word) =>
-        float.TryParse(word, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds >= 0f ? seconds : null;
+    private static float? Number(string word) =>
+        float.TryParse(word, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number >= 0f ? number : null;
 
     private static (int X, int Y)? Pixels(string x, string y) =>
         int.TryParse(x, out var px) && int.TryParse(y, out var py) && HudLayout.FullView().Contains(px, py) ? (px, py) : null;

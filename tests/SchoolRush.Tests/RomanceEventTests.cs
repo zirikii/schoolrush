@@ -238,9 +238,8 @@ public class RomanceEventTests
 
         state.Inventory.Clear();
         foreach (var id in RomanceSystem.Candidates) RomanceSystem.SetPartner(state, 0, id, true);
-        state.Romance.Players[1].PartnerOrder = [];
-        Assert.False(OnTheShelf() && state.Players.Count == 1, "everybody has said yes");
-        if (state.Players.Count == 1) Assert.False(BlossomPins.IsPressOut(state));
+        Assert.False(OnTheShelf(), "everybody has said yes");
+        Assert.False(BlossomPins.IsPressOut(state));
 
         RomanceSystem.StepBackToFriends(state, 0, NpcId.Julian);
         Assert.True(OnTheShelf(), "it can be asked again");
@@ -262,14 +261,19 @@ public class RomanceEventTests
             Step(state, Nothing);
             Step(state, Interact);
         }
+        ActivityKind? Window() => SchoolLifeSystems.GetSession(state, 0)?.Kind;
+
         OpenCrate();
-        var talk = RpgSimulation.GetDialogue(state, 0)!;
-        Assert.True(talk.CurrentText.Contains("Willow Chamomile", StringComparison.Ordinal) && talk.CurrentText.Contains("Moonlight Lavender", StringComparison.Ordinal), talk.CurrentText);
-        Assert.True(DialogueLayout.Wrap(talk.CurrentText, DialogueLayout.TextChars).Count <= 4, talk.CurrentText);
-        Assert.Equal(["Look the crate over", "Leave it"], talk.Choices);
+        Assert.Equal((ActivityKind.SeedCrate, false), (Window(), RpgSimulation.HasActiveDialogue(state, 0)));
+        SchoolLifeSystems.CloseSession(state, 0);
 
         foreach (var flower in BlossomPins.Pressed) SchoolLifeSystems.AddInventoryItem(state, flower, flower, "", 1, false);
-        state.ActiveDialogueByPlayer.Clear();
+        OpenCrate();
+        Step(state, Nothing);
+        Answer(state, "Open the crate");
+        Assert.True(Window() == ActivityKind.SeedCrate, "the seeds are still for sale with the press beside them");
+        SchoolLifeSystems.CloseSession(state, 0);
+
         OpenCrate();
         Step(state, Nothing);
         Answer(state, "Press a blossom pin");

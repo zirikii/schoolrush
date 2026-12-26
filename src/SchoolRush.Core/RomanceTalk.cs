@@ -19,7 +19,7 @@ public enum TalkAnswer
     StayFriends,
     /// <summary>Makes a pin at the garden crate.</summary>
     PressPin,
-    LookInCrate,
+    OpenCrate,
     Leave
 }
 
@@ -52,15 +52,15 @@ public static class RomanceTalk
         Ask(state, playerId, npc, RomanceCatalog.Greeting(npc.Id, RomanceSystem.BondWith(state, playerId, npc.Id)), options);
     }
 
-    /// <summary>The flower press beside the seed crate, for making a pin instead of buying one.</summary>
+    /// <summary>The flower press beside the seed crate. It is only offered when a pin can be made, so the crate's own window is never a question away without a reason.</summary>
     public static void OpenFlowerPress(GameState state, int playerId)
     {
-        var missing = BlossomPins.Missing(state);
         RpgSimulation.Describe(state, playerId, "Seed & Produce Crate", "School Garden",
-            [$"Seed packets along the back, yesterday's picking in front. Beside them is a flower press, just big enough for a pin.{(missing == null ? "" : $" It wants {missing}.")}"]);
+            ["Seed packets along the back, yesterday's picking in front. Beside them is a flower press, just big enough for a pin."]);
         Offer(state, playerId, null,
         [
-            missing == null ? new($"Press a blossom pin (${BlossomPins.PressCost}, chamomile, lavender)", TalkAnswer.PressPin) : new("Look the crate over", TalkAnswer.LookInCrate),
+            new("Open the crate", TalkAnswer.OpenCrate),
+            new($"Press a blossom pin (${BlossomPins.PressCost}, chamomile, lavender)", TalkAnswer.PressPin),
             new("Leave it", TalkAnswer.Leave)
         ]);
     }
@@ -141,13 +141,14 @@ public static class RomanceTalk
 
     private static void PickAtTheCrate(GameState state, int playerId, TalkAnswer answer, List<SimSoundEvent> events)
     {
-        if (answer == TalkAnswer.Leave) return;
-        var made = answer == TalkAnswer.PressPin && BlossomPins.Press(state, events);
-        RpgSimulation.Describe(state, playerId, made ? RomanceSystem.ConfessionItemLabel : "Seed & Produce Crate", "School Garden",
-        [
-            made ? "You turn the little brass screw and count to a hundred. When you open the press there is a flower on a pin, flat as a stamp and twice as pretty."
-            : "The slate says PAY WHAT'S FAIR. Nobody has ever cheated it. Best evidence in town that this school is worth saving."
-        ]);
+        if (answer == TalkAnswer.OpenCrate || answer == TalkAnswer.PressPin && !BlossomPins.Press(state, events))
+        {
+            GardenSystem.OpenWindow(state, playerId, ActivityKind.SeedCrate);
+            return;
+        }
+        if (answer != TalkAnswer.PressPin) return;
+        RpgSimulation.Describe(state, playerId, RomanceSystem.ConfessionItemLabel, "School Garden",
+            ["You turn the little brass screw and count to a hundred. When you open the press there is a flower on a pin, flat as a stamp and twice as pretty."]);
     }
 
     private static void SayWherePinsAre(GameState state, int playerId, NpcState npc)
@@ -155,7 +156,7 @@ public static class RomanceTalk
         var price = SchoolLifeSystems.GetEffectivePrice(state, SchoolLifeSystems.BlackMarketCatalog.First(i => i.ItemId == RomanceSystem.ConfessionItemId));
         RpgSimulation.Describe(state, playerId, "The Right Words", npc.Name,
         [
-            $"In Willow Creek you say it with a pressed blossom on a pin. Tessa can get you one for ${price}. Or use the flower press at the School Garden crate, with chamomile and lavender."
+            $"In Willow Creek you say it with a pressed blossom on a pin. Tessa can get you one for ${price}. Or bring the School Garden crate one chamomile, one lavender and ${BlossomPins.PressCost}, and press your own."
         ]);
     }
 

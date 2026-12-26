@@ -129,13 +129,6 @@ say
 wait 1.5
 press Space
 wait 2.5
-say The F9 menu plays any of the sixteen heart events, with the hearts and the badge each one needs.
-press F9
-wait 1.5
-click event:MrPembrook:10
-wait 9
-press Back
-wait 2
 press F9
 click romance:all-partners
 wait 1
@@ -145,4 +138,12 @@ press E
 wait 1
 say All four, at 10 hearts.
 wait 4
+press Escape
+wait 0.5
+say The F9 menu plays any of the sixteen heart events, with the hearts and the badge each one needs.
+press F9
+wait 1.5
+click event:MrPembrook:10
+wait 2
+play 14
 say
