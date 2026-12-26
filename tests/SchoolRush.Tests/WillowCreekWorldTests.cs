@@ -6,12 +6,12 @@ namespace SchoolRush.Tests;
 public class WillowCreekWorldTests
 {
     [Fact]
-    public void AllFiveZonesAreConnectedByBidirectionalPortalsWithUnblockedSpawns()
+    public void EveryZoneIsConnectedByBidirectionalPortalsWithUnblockedSpawns()
     {
         var state = RpgSimulation.CreateNewCampaign(MultiplayerMode.Solo);
         state.WorldFlags.Add("shed_gate_unlocked");
 
-        // BFS from DormRoom across portals must reach all 5 Willow Creek zones.
+        // BFS from DormRoom across portals must reach every Willow Creek zone.
         var visited = new HashSet<ZoneId> { ZoneId.DormRoom };
         var queue = new Queue<ZoneId>();
         queue.Enqueue(ZoneId.DormRoom);
@@ -35,8 +35,7 @@ public class WillowCreekWorldTests
             }
         }
 
-        Assert.Equal(5, visited.Count);
-        foreach (var zid in WillowCreekWorld.AllZones) Assert.Contains(zid, visited);
+        Assert.Equal(WillowCreekWorld.AllZones.Order(), visited.Order());
     }
 
     [Fact]

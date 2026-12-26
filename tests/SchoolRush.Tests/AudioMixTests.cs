@@ -20,14 +20,14 @@ public class AudioMixTests
     }
 
     [Fact]
-    public void BeingOutAfterCurfewIsSneakyEverywhereButTheDorm()
+    public void BeingOutAfterCurfewIsSneakyEverywhereButTheDormAndTheMusicRoom()
     {
         var state = Campaign();
         state.Clock.MinuteOfDay = Constants.CurfewMinute;
         foreach (var zone in Enum.GetValues<ZoneId>())
         {
             state.LocalPlayer.Zone = zone;
-            Assert.Equal(zone == ZoneId.DormRoom ? MusicTrack.ClassroomStudy : MusicTrack.StealthInvestigation, MusicSelector.Select(state));
+            Assert.Equal(zone is ZoneId.DormRoom or ZoneId.MusicRoom ? MusicTrack.ClassroomStudy : MusicTrack.StealthInvestigation, MusicSelector.Select(state));
         }
     }
 

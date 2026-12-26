@@ -32,6 +32,7 @@ public static class SaveSystem
             if (loaded == null || loaded.Players.Count == 0 || loaded.CaseBoard.Milestones.Count == 0)
                 return null;
             loaded.ActiveDialogueByPlayer = [];
+            CozyLife.Repair(loaded);
             SkillSystem.SyncDerivedPlayerStats(loaded);
             if (loaded.SaveVersion < 2) UpgradeToTurnableProps(loaded);
             if (loaded.SaveVersion < 3)
@@ -39,6 +40,7 @@ public static class SaveSystem
                 // Saves from before the customizer always showed the two drawn characters.
                 foreach (var player in loaded.Players) player.Appearance = PlayerAppearance.DefaultFor(player.PlayerId);
             }
+            if (loaded.SaveVersion < 4) UpgradeToCozyLife(loaded);
             // Half a scene cannot be picked up again, because its people and lines are not all in the save.
             if (loaded.Scene is { } scene) SceneDirector.Start(loaded, scene.Id, leaderId: 0);
             loaded.SaveVersion = Math.Max(loaded.SaveVersion, Constants.SaveSchemaVersion);
@@ -64,6 +66,23 @@ public static class SaveSystem
         if (state.Combat is not { } combat) return;
         foreach (var enemy in combat.Enemies)
             (enemy.WorldX, enemy.WorldY) = StepClear(state, combat.Zone, enemy.WorldX, enemy.WorldY);
+    }
+
+    /// <summary>
+    /// Version 3 saves predate the garden, the music room and report cards. Everyone starts those fresh, except for the
+    /// last paper they had marked. A player may also have stopped where a new door is now, and would be through it at the
+    /// first key press.
+    /// </summary>
+    private static void UpgradeToCozyLife(GameState state)
+    {
+        AcademicRecordSystem.CreditEarlierPapers(state);
+        foreach (var player in state.Players)
+        {
+            var feet = WorldGeometry.FootBox(player.WorldX, player.WorldY);
+            if (WillowCreekWorld.GetZone(player.Zone).Portals.FirstOrDefault(p => p.TargetZone is ZoneId.SchoolGarden or ZoneId.MusicRoom && feet.Intersects(p.TriggerRect)) is not { } door) continue;
+            var back = WillowCreekWorld.GetZone(door.TargetZone).Portals.First(p => p.TargetZone == player.Zone);
+            (player.WorldX, player.WorldY) = StepClear(state, player.Zone, back.TargetX, back.TargetY);
+        }
     }
 
     private static (float X, float Y) StepClear(GameState state, ZoneId zoneId, float x, float y)

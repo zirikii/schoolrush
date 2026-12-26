@@ -331,7 +331,7 @@ public sealed class RpgHud
 
     private void DrawMapTab(GameState state, UiRect body)
     {
-        _skin.HudText("Willow Creek Boarding High - 5-Zone Campus Map", body.X, body.Y, 2, UiSkin.Ink);
+        _skin.HudText("Willow Creek Boarding High - Campus Map", body.X, body.Y, 2, UiSkin.Ink);
         var activeZone = StoryPlan.Next(state).Zone;
 
         var rects = new Dictionary<ZoneId, UiRect>
@@ -340,13 +340,17 @@ public sealed class RpgHud
             [ZoneId.ClassroomsHallway] = new(body.X + 250, body.Y + 200, 240, 130),
             [ZoneId.Rooftop] = new(body.X + 270, body.Y + 46, 200, 110),
             [ZoneId.Courtyard] = new(body.X + 528, body.Y + 200, 200, 130),
-            [ZoneId.GangHangout] = new(body.X + 754, body.Y + 210, 150, 110)
+            [ZoneId.GangHangout] = new(body.X + 754, body.Y + 210, 150, 110),
+            [ZoneId.SchoolGarden] = new(body.X + 528, body.Y + 46, 200, 110),
+            [ZoneId.MusicRoom] = new(body.X + 270, body.Y + 356, 200, 96)
         };
 
         // Connection bridges
         _skin.Fill(rects[ZoneId.DormRoom].Right, body.Y + 260, 36, 8, UiSkin.WoodDark);
         _skin.Fill(rects[ZoneId.Rooftop].CenterX - 4, rects[ZoneId.Rooftop].Bottom, 8, 44, UiSkin.WoodDark);
         _skin.Fill(rects[ZoneId.ClassroomsHallway].Right, body.Y + 260, 38, 8, UiSkin.WoodDark);
+        _skin.Fill(rects[ZoneId.SchoolGarden].CenterX - 4, rects[ZoneId.SchoolGarden].Bottom, 8, 44, UiSkin.WoodDark);
+        _skin.Fill(rects[ZoneId.ClassroomsHallway].CenterX - 4, rects[ZoneId.ClassroomsHallway].Bottom, 8, 26, UiSkin.WoodDark);
         var shedOpen = state.WorldFlags.Contains("shed_gate_unlocked");
         _skin.Fill(rects[ZoneId.Courtyard].Right, body.Y + 260, 26, 8, shedOpen ? UiSkin.Confirm : UiSkin.AlertRed);
 

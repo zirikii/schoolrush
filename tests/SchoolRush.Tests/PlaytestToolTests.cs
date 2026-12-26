@@ -107,7 +107,7 @@ public sealed class PlaytestToolTests
     [Fact]
     public void EveryDialTurnsBothWaysAndTheGameStillRunsAndSaves()
     {
-        foreach (var (_, dials) in StateDials.Groups)
+        foreach (var (_, dials) in StateDials.Groups.Concat(StateDials.CozyGroups))
         {
             foreach (var dial in dials)
             {
@@ -115,6 +115,7 @@ public sealed class PlaytestToolTests
                 state.LocalPlayer.Hp *= 0.5f;
                 state.LocalPlayer.Stamina *= 0.5f;
                 state.Suspicion = 40f;
+                state.Garden.Plots[0].Crop = CropKind.SunBerry;
                 foreach (var npc in state.Npcs) npc.FriendshipHearts = 2;
                 dial.Turn(state, -1);
                 var low = dial.Value(state);

@@ -58,7 +58,7 @@ public sealed record PropDefinition(
 /// The single definition of every prop: footprint, solid boxes, depth and art for each facing.
 /// Drawing, collision, depth sorting, interaction and the dorm editor all read it.
 /// </summary>
-public static class PropCatalog
+public static partial class PropCatalog
 {
     private const float Px = 1f / Constants.TileSize;
 
@@ -202,7 +202,7 @@ public static class PropCatalog
             N(Block(2, 1, 36, 10, Art("confetti_cannon_n"))),
             Sides(Block(2, 1, 50, 10, Art("confetti_cannon_e")))),
 
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+        _ => BuildGardenProp(kind) ?? BuildMusicProp(kind) ?? throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
     private static PropSprite Art(string view) => PropSprites.Facings[view];

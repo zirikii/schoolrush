@@ -23,7 +23,9 @@ public enum ZoneId
     /// <summary>Only story scenes happen here.</summary>
     SchoolGate,
     /// <summary>Only story scenes happen here.</summary>
-    PoliceStation
+    PoliceStation,
+    SchoolGarden,
+    MusicRoom
 }
 
 public enum DayOfWeekId
@@ -109,7 +111,32 @@ public enum PropKind
     ConfettiCannon,
     HomeroomChair,
     MopBucket,
-    SideDoor
+    SideDoor,
+
+    // The School Garden.
+    GardenGate,
+    TimberFence,
+    TimberFenceCorner,
+    PenGate,
+    GardenBed,
+    StakedGround,
+    SeedCrate,
+    WaterBarrel,
+    ToolRack,
+    HenCoop,
+    RabbitHutch,
+    HayTrough,
+    StrawBedding,
+    Scarecrow,
+
+    // The Music Room.
+    GuitarStand,
+    MusicStool,
+    SheetMusicStand,
+    MicStand,
+    StageLamp,
+    RibbonShelf,
+    InstrumentCases
 }
 
 public enum ZoneTileKind
@@ -139,7 +166,9 @@ public enum ZoneTileKind
     /// <summary>Open ground in a zone whose floor is one painted picture.</summary>
     PaintedGround,
     /// <summary>Anything solid in a zone whose floor is one painted picture.</summary>
-    PaintedWall
+    PaintedWall,
+    /// <summary>A low platform, one step up. People walk on and off it.</summary>
+    StageBoards
 }
 
 public enum MultiplayerMode
@@ -339,6 +368,11 @@ public sealed class GameState
     public DormState Dorm { get; set; } = new();
     public WardenPatrolState CurfewPatrol { get; set; } = new();
     public SchoolLifeState SchoolLife { get; set; } = new();
+    public GardenState Garden { get; set; } = new();
+    public AnimalPenState Animals { get; set; } = new();
+    public MusicState Music { get; set; } = new();
+    public AcademicRecordState Grades { get; set; } = new();
+    public CampusState Campus { get; set; } = new();
     public HashSet<string> ClubsJoined { get; set; } = [];
     public int ExamsPassed { get; set; }
     public string? ActiveEncounterId { get; set; }

@@ -333,6 +333,7 @@ public sealed partial class SchoolRushGame : Game
         _overlay.SendAppearanceRequest = link == null
             ? null
             : request => link.Send(new NetMessage { Type = "appearance_request", PlayerId = state.LocalPlayerId, Look = request });
+        _overlay.SendToHost = link == null ? null : link.Send;
 
         if (_menu.Open)
         {
@@ -777,6 +778,12 @@ public sealed partial class SchoolRushGame : Game
             {
                 var sounds = new List<SimSoundEvent>();
                 CharacterCustomization.Apply(_state, 1, msg.Look, sounds);
+                _guestSounds.UnionWith(sounds);
+            }
+            else if (_state != null)
+            {
+                var sounds = new List<SimSoundEvent>();
+                CozyLife.Apply(_state, 1, msg, sounds);
                 _guestSounds.UnionWith(sounds);
             }
         }

@@ -175,7 +175,10 @@ public class ZoneLayoutTests
             for (var i = 0; i < zone.Props.Count; i++)
             {
                 for (var j = i + 1; j < zone.Props.Count; j++)
+                {
+                    if (zone.Props[i].Tiers is { } tiers && zone.Props[j].Tiers is { } others && !tiers.CanMeet(others)) continue;
                     Assert.False(zone.Props[i].Footprint.Intersects(zone.Props[j].Footprint), $"{zone.Props[i].Id} overlaps {zone.Props[j].Id}");
+                }
             }
         }
     }

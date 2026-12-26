@@ -29,6 +29,8 @@ public sealed class ZoneProp
     public Direction Facing { get; init; } = Direction.S;
     public bool Interactive { get; init; } = true;
     public string? UnlocksOnFlag { get; init; }
+    /// <summary>The upgrade tiers it stands there for, or null when it always does.</summary>
+    public PropTiers? Tiers { get; init; }
 
     public PropDefinition Definition => PropCatalog.Get(Kind);
     public PropView View => Definition.View(Facing);
@@ -61,7 +63,8 @@ public sealed class ZoneProp
         TileY = tileY,
         Facing = facing,
         Interactive = Interactive,
-        UnlocksOnFlag = UnlocksOnFlag
+        UnlocksOnFlag = UnlocksOnFlag,
+        Tiers = Tiers
     };
 }
 
@@ -103,7 +106,9 @@ public static class WillowCreekWorld
         ZoneId.ClassroomsHallway,
         ZoneId.Courtyard,
         ZoneId.Rooftop,
-        ZoneId.GangHangout
+        ZoneId.GangHangout,
+        ZoneId.SchoolGarden,
+        ZoneId.MusicRoom
     ];
 
     private static readonly Dictionary<ZoneId, ZoneDefinition> Zones = new()
@@ -116,14 +121,16 @@ public static class WillowCreekWorld
         [ZoneId.SchoolFairMaze] = SchoolFairMaze.BuildZone(),
         [ZoneId.CivicDay] = BuildCivicDay(),
         [ZoneId.SchoolGate] = BuildSchoolGate(),
-        [ZoneId.PoliceStation] = PoliceStation.BuildZone()
+        [ZoneId.PoliceStation] = PoliceStation.BuildZone(),
+        [ZoneId.SchoolGarden] = SchoolGarden.BuildZone(),
+        [ZoneId.MusicRoom] = MusicRoom.BuildZone()
     };
 
     /// <summary>Where players come back to when they leave the School Fair: on the path, just north of the arch.</summary>
     public static (float X, float Y) FairArchFront => (12.0f, 10.8f);
 
     /// <summary>World point of someone sitting on a homeroom chair that faces north.</summary>
-    private static (float X, float Y) ChairSeat(int tileX, int tileY) =>
+    internal static (float X, float Y) ChairSeat(int tileX, int tileY) =>
         (tileX + 0.5f, WorldGeometry.WorldYForFoot(tileY + 0.7f));
 
     private static readonly (float X, float Y) DannySeat = ChairSeat(9, 8);
@@ -198,6 +205,7 @@ public static class WillowCreekWorld
         ZoneTileKind.StairsDown or
         ZoneTileKind.PortalMat or
         ZoneTileKind.FairGround or
+        ZoneTileKind.StageBoards or
         ZoneTileKind.PaintedGround => false,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
@@ -234,6 +242,7 @@ public static class WillowCreekWorld
                 ? new(ZoneId.Courtyard, 10.2f, 4.2f, Direction.S)
                 : new(ZoneId.ClassroomsHallway, 15.0f, 4.0f, Direction.S),
             NpcId.MsMercer when StoryPlan.MercerIsDue(state) || StoryPlan.TermExamIsDue(state) => new(ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
+            NpcId.MsMercer when state.Clock.IsWeekend && hour is >= 9 and < 17 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CaughtCheating) => SchoolGarden.TendingTheBeds,
             NpcId.MsMercer => hour >= 17 && CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.CaughtCheating)
                 ? new(ZoneId.Courtyard, 7.0f, 9.8f, Direction.S)
                 : new(ZoneId.ClassroomsHallway, 6.0f, 3.6f, Direction.S),
@@ -259,6 +268,7 @@ public static class WillowCreekWorld
                 ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
                 : new(ZoneId.Courtyard, 5.6f, 4.6f, Direction.S),
             NpcId.Nadia when StoryPlan.BandPracticeIsDue(state) => new(ZoneId.ClassroomsHallway, 14.2f, 7.4f, Direction.S),
+            NpcId.Nadia when hour is >= 18 and < 21 && !finaleReady && !StoryPlan.SettingUpIsDue(state) && StoryPlan.LeadWith(state, id) == null => MusicRoom.ByTheRug,
             NpcId.Nadia => (hour >= 14 || finaleReady || StoryPlan.SettingUpIsDue(state)) && StoryPlan.LeadWith(state, id) == null
                 ? new(ZoneId.Courtyard, 15.4f, 11.4f, Direction.W)
                 : new(ZoneId.ClassroomsHallway, 20.0f, 4.2f, Direction.S),
@@ -368,6 +378,7 @@ public static class WillowCreekWorld
         PaintRect(tiles, w, 1, 12, 1, 2, ZoneTileKind.PortalMat);
         PaintRect(tiles, w, 22, 2, 2, 2, ZoneTileKind.StairsUp);
         PaintRect(tiles, w, 15, 14, 3, 1, ZoneTileKind.PortalMat);
+        PaintRect(tiles, w, 24, 11, 1, 2, ZoneTileKind.PortalMat);
 
         return new ZoneDefinition
         {
@@ -421,6 +432,19 @@ public static class WillowCreekWorld
                     TargetX = 12.0f,
                     TargetY = 4.0f,
                     TargetFacing = Direction.S
+                },
+                new ZonePortal
+                {
+                    Id = "hall_to_music",
+                    Label = "To Music Room",
+                    TileX = 24,
+                    TileY = 11,
+                    TileW = 1,
+                    TileH = 2,
+                    TargetZone = ZoneId.MusicRoom,
+                    TargetX = 2.6f,
+                    TargetY = 6.8f,
+                    TargetFacing = Direction.E
                 }
             ],
             Props =
@@ -445,7 +469,8 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "hall_lockers_1", Kind = PropKind.StudentLockers, Label = "North Lockers", Hint = "Snoop locker notes (+Stealth / +Investigation)", TileX = 24, TileY = 5, Facing = Direction.W },
                 new ZoneProp { Id = "hall_lockers_2", Kind = PropKind.StudentLockers, Label = "South Lockers", Hint = "Check red-chalk drop (+Investigation)", TileX = 24, TileY = 8, Facing = Direction.W },
                 new ZoneProp { Id = "hall_notice", Kind = PropKind.NoticeBoard, Label = "Hallway Notice Board", Hint = "School Fair flyer & curfew hours (22:00)", TileX = 9, TileY = 10 },
-                new ZoneProp { Id = "hall_dorm_door", Kind = PropKind.SideDoor, TileX = 0, TileY = 12, Facing = Direction.E, Interactive = false }
+                new ZoneProp { Id = "hall_dorm_door", Kind = PropKind.SideDoor, TileX = 0, TileY = 12, Facing = Direction.E, Interactive = false },
+                new ZoneProp { Id = "hall_music_door", Kind = PropKind.SideDoor, TileX = 25, TileY = 11, Facing = Direction.W, Interactive = false }
             ]
         };
     }
@@ -457,6 +482,7 @@ public static class WillowCreekWorld
         for (var x = 0; x < w; x++) tiles[x] = ZoneTileKind.BrickWall;
         PaintRect(tiles, w, 10, 2, 4, 13, ZoneTileKind.CobblePath);
         PaintRect(tiles, w, 2, 7, 21, 3, ZoneTileKind.CobblePath);
+        PaintRect(tiles, w, 0, 7, 2, 2, ZoneTileKind.CobblePath);
         // Paving along the school wall, under the doors, the notice board and the vending machine.
         PaintRect(tiles, w, 3, 2, 14, 2, ZoneTileKind.CobblePath);
         // Leaves lie where they fall, round the foot of each willow.
@@ -510,6 +536,19 @@ public static class WillowCreekWorld
                     TargetFacing = Direction.E,
                     RequiredFlag = "shed_gate_unlocked",
                     LockedMessage = "Locked iron gate! Beat Rocco on the Rooftop (or bring Stealth Lv 3) to unlock."
+                },
+                new ZonePortal
+                {
+                    Id = "courtyard_to_garden",
+                    Label = "Garden Gate",
+                    TileX = 0,
+                    TileY = 7,
+                    TileW = 2,
+                    TileH = 2,
+                    TargetZone = ZoneId.SchoolGarden,
+                    TargetX = 21.0f,
+                    TargetY = 7.8f,
+                    TargetFacing = Direction.W
                 }
             ],
             Props =
@@ -523,7 +562,8 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "courtyard_tree_sw", Kind = PropKind.WillowTree, Label = "Weeping Willow", Hint = "Golden willow shade", TileX = 3, TileY = 12, Interactive = false },
                 new ZoneProp { Id = "courtyard_bench", Kind = PropKind.TrainingBench, Label = "Courtyard Bench", Hint = "Catch your breath (+Stamina / +Charm)", TileX = 6, TileY = 11 },
                 new ZoneProp { Id = "courtyard_fair_arch", Kind = PropKind.FairgroundArch, Label = "School Fair Arch", Hint = "Autumn School Fair Maze entrance (Act 1 Finale)", TileX = 10, TileY = 12 },
-                new ZoneProp { Id = "courtyard_shed_gate", Kind = PropKind.ShedGate, Label = "Locked Shed Gate", Hint = "Inspect padlock (Stealth Lv 3 or Rocco's key)", TileX = 21, TileY = 7, Facing = Direction.W, UnlocksOnFlag = "shed_gate_unlocked" }
+                new ZoneProp { Id = "courtyard_shed_gate", Kind = PropKind.ShedGate, Label = "Locked Shed Gate", Hint = "Inspect padlock (Stealth Lv 3 or Rocco's key)", TileX = 21, TileY = 7, Facing = Direction.W, UnlocksOnFlag = "shed_gate_unlocked" },
+                new ZoneProp { Id = "courtyard_garden_gate", Kind = PropKind.GardenGate, TileX = 0, TileY = 7, Facing = Direction.E, Interactive = false }
             ]
         };
     }
