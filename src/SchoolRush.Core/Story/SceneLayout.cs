@@ -72,6 +72,17 @@ public static class SceneLayout
 
     /// <summary>A photo held up above the talk, clear of its answers.</summary>
     public static UiRect Photo => new(960, 104, 400, 432);
+    public static UiRect PhotoOnTheLeft => Photo with { X = Width - Photo.Right };
+
+    /// <summary>The photo goes on the right, unless that hides somebody the left would not.</summary>
+    public static UiRect PhotoClearOf(GameState state)
+    {
+        if (state.Scene is not { Backdrop: SceneBackdrop.World } scene) return Photo;
+        var people = scene.Actors.Where(a => a.Look.Sheet is not (CastSheet.SetPiece or CastSheet.Unseen)).Select(a => (a.X, a.Y))
+            .Concat(state.Players.Where(p => p.Zone == state.LocalPlayer.Zone).Select(p => (X: p.WorldX, Y: p.WorldY)))
+            .Select(p => WorldCamera.OnScreen(state, WorldGeometry.ActorRect(p.X, p.Y))).ToList();
+        return people.Count(PhotoOnTheLeft.Overlaps) < people.Count(Photo.Overlaps) ? PhotoOnTheLeft : Photo;
+    }
 
     /// <summary>The goodbye photo fills the screen above the talk.</summary>
     public static UiRect GroupPhoto => new(Width / 2 - 500, 44, 1000, 640);

@@ -29,7 +29,9 @@ public enum SfxClip
     HarvestPop,
     StrawRustle,
     HenCluck,
-    BunnySqueak
+    BunnySqueak,
+    HeartChime,
+    Confession
 }
 
 public enum VoiceLine
@@ -56,7 +58,7 @@ public readonly record struct SfxCue(SfxClip Clip, float Volume);
 /// <summary>
 /// Which file each clip lives in and which clip each simulation event plays. Mirrors
 /// Content/audio/elevenlabs/audio-manifest.json; AudioCatalogTests keeps the two in step. The garden's sounds are made by
-/// tools/build_garden_sounds.py.
+/// tools/build_garden_sounds.py and the two romance chimes by tools/build_romance_sfx.py.
 /// </summary>
 public static class AudioCatalog
 {
@@ -91,6 +93,8 @@ public static class AudioCatalog
         SfxClip.StrawRustle => Garden("straw_rustle", "place"),
         SfxClip.HenCluck => Garden("hen_cluck", "click"),
         SfxClip.BunnySqueak => Garden("bunny_squeak", "click"),
+        SfxClip.HeartChime => new("romance_heart_chime.wav", "success.wav"),
+        SfxClip.Confession => new("romance_confession.wav", "fanfare.wav"),
         _ => throw new ArgumentOutOfRangeException(nameof(clip), clip, null)
     };
 
@@ -143,6 +147,8 @@ public static class AudioCatalog
         SimSoundEvent.StrawRustle => new(SfxClip.StrawRustle, 0.60f),
         SimSoundEvent.HenCluck => new(SfxClip.HenCluck, 0.60f),
         SimSoundEvent.BunnySqueak => new(SfxClip.BunnySqueak, 0.55f),
+        SimSoundEvent.RomanceHeart => new(SfxClip.HeartChime, 0.60f),
+        SimSoundEvent.RomanceConfess => new(SfxClip.Confession, 0.65f),
         _ => throw new ArgumentOutOfRangeException(nameof(ev), ev, null)
     };
 

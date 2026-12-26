@@ -329,7 +329,7 @@ public static class GardenSystem
         _ => 0f
     };
 
-    private static bool OpenWindow(GameState state, int playerId, ActivityKind kind)
+    internal static bool OpenWindow(GameState state, int playerId, ActivityKind kind)
     {
         if (SchoolLifeSystems.HasActiveSession(state, playerId) || RpgSimulation.HasActiveDialogue(state, playerId) || state.Combat is { Active: true }) return false;
         state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession { Kind = kind };
@@ -381,6 +381,9 @@ public static class GardenSystem
                 break;
             case PropKind.StakedGround:
                 Say("Staked-out Ground", "School Garden", "Four stakes and a length of string. A tag on one corner says: ROOM FOR ONE MORE BED. - Mercer");
+                break;
+            case PropKind.SeedCrate when BlossomPins.CanPress(state):
+                RomanceTalk.OpenFlowerPress(state, player.PlayerId);
                 break;
             case PropKind.SeedCrate:
                 OpenWindow(state, player.PlayerId, ActivityKind.SeedCrate);

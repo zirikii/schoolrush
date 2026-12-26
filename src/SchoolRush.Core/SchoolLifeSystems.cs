@@ -191,6 +191,7 @@ public static class SchoolLifeSystems
         new("cafeteria_bento", "Cafeteria Bento", BlackMarketCategory.SnacksAndGifts, 20, false, false, "Restores +55 Stamina & +25 HP anytime."),
         new("espresso_soda", "Fizzy Study Cola", BlackMarketCategory.SnacksAndGifts, 15, false, false, "Restores +35 Stamina & adds +8 Study Knowledge."),
         new("mint_gift_box", "Willow Mint Tin", BlackMarketCategory.SnacksAndGifts, 25, false, false, "Universally loved gift (+25 Friendship with any NPC)."),
+        new(RomanceSystem.ConfessionItemId, RomanceSystem.ConfessionItemLabel, BlackMarketCategory.SnacksAndGifts, BlossomPins.ShopPrice, false, false, "For asking one of the four grown-ups to be yours, at 8 hearts."),
 
         // Undercover Gear & Combat/Stealth Gadgets (wire directly into Combat Hotbar!)
         new("walkie_talkie", "Precinct Walkie-Talkie", BlackMarketCategory.SpyGadgets, 60, true, true, "Enables Partner Distractions & overcharges Walkie Decoys in combat."),
@@ -824,6 +825,12 @@ public static class SchoolLifeSystems
         return Math.Min(45, charmPct + tessaPct);
     }
 
+    /// <summary>What is on one of Tessa's shelves today. She only keeps blossom pins while somebody has a use for one.</summary>
+    public static IReadOnlyList<BlackMarketItem> OnTheShelf(GameState state, BlackMarketCategory category) =>
+        [.. BlackMarketCatalog.Where(i => i.Category == category && IsStocked(state, i))];
+
+    private static bool IsStocked(GameState state, BlackMarketItem item) => item.ItemId != RomanceSystem.ConfessionItemId || BlossomPins.IsNeeded(state);
+
     public static int GetEffectivePrice(GameState state, BlackMarketItem item)
     {
         var pct = GetTotalDiscountPercent(state);
@@ -838,7 +845,7 @@ public static class SchoolLifeSystems
         List<SimSoundEvent>? events = null)
     {
         var item = BlackMarketCatalog.FirstOrDefault(i => i.ItemId == itemId);
-        if (item == null)
+        if (item == null || !IsStocked(state, item))
         {
             message = "Item not stocked by Tessa.";
             events?.Add(SimSoundEvent.Error);

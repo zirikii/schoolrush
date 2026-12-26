@@ -365,6 +365,7 @@ public static class SceneDirector
         }
         else state.Scene = null;
         RpgSimulation.RefreshNpcSchedules(state);
+        if (state.Scene == null) RomanceEvents.PartWays(state, scene);
     }
 
     private static void Speak(SceneStage stage, string who, string text, VoiceLine? voice, List<string> choices)
@@ -395,6 +396,7 @@ public static class SceneDirector
         { Costume: SceneCostume.Mascot } => new(SceneCast.NameOf(state, player), "Willow Creek Police", SceneCast.Mascot),
         { Id: SceneId.Goodbyes } => new(player.Name, "Detective", new(CastSheet.Act1, player.PlayerId)),
         { Id: SceneId.StudentId } or { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, "Junior officer", new(CastSheet.Act1, player.PlayerId)),
+        _ when RomanceEvents.OwnerOf(scene.Id) is { } heart && RomanceSystem.KnowsTheBadge(state, player.PlayerId, heart.With) => new(player.Name, "Detective", new(CastSheet.Act1, player.PlayerId)),
         _ => new(player.Name, "New student", new(CastSheet.Act1, player.PlayerId))
     };
 

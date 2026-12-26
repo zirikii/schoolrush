@@ -55,7 +55,23 @@ public static partial class SceneLibrary
         [SceneId.LanternNight] = LanternNight(),
         [SceneId.FairOpens] = FairOpens(),
         [SceneId.VipersShow] = VipersShow(),
-        [SceneId.Goodbyes] = Goodbyes()
+        [SceneId.Goodbyes] = Goodbyes(),
+        [SceneId.MercerRedInk] = MercerRedInk(),
+        [SceneId.MercerBadge] = MercerBadge(),
+        [SceneId.MercerConfession] = MercerConfession(),
+        [SceneId.MercerFinale] = MercerFinale(),
+        [SceneId.PembrookSteep] = PembrookSteep(),
+        [SceneId.PembrookBadge] = PembrookBadge(),
+        [SceneId.PembrookConfession] = PembrookConfession(),
+        [SceneId.PembrookFinale] = PembrookFinale(),
+        [SceneId.ClaraRadish] = ClaraRadish(),
+        [SceneId.ClaraBadge] = ClaraBadge(),
+        [SceneId.ClaraConfession] = ClaraConfession(),
+        [SceneId.ClaraFinale] = ClaraFinale(),
+        [SceneId.JulianTempo] = JulianTempo(),
+        [SceneId.JulianBadge] = JulianBadge(),
+        [SceneId.JulianConfession] = JulianConfession(),
+        [SceneId.JulianFinale] = JulianFinale()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];
