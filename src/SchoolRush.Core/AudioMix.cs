@@ -42,7 +42,7 @@ public static class AudioMix
         SfxClip.WaterPour or SfxClip.SeedPlanted or SfxClip.HarvestPop or SfxClip.StrawRustle => 1f / 12f,
         SfxClip.HenCluck or SfxClip.BunnySqueak => 0.1f,
         SfxClip.UiClick or SfxClip.MenuConfirm or SfxClip.QuestFanfare or SfxClip.SchoolBell or SfxClip.ClueFound or
-            SfxClip.SuspicionAlert or SfxClip.FurniturePlace or SfxClip.QuizCorrect or SfxClip.QuizWrong => 0f,
+            SfxClip.SuspicionAlert or SfxClip.FurniturePlace or SfxClip.QuizCorrect or SfxClip.QuizWrong or SfxClip.HeartChime or SfxClip.Confession => 0f,
         _ => throw new ArgumentOutOfRangeException(nameof(clip), clip, null)
     };
 }

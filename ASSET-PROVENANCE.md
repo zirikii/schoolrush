@@ -27,6 +27,7 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | Character talk sounds | `src/SchoolRush/Content/audio/talk/*.wav` | Synthesized by `tools/build_talk_voices.py`; no recordings or outside services | Original work for this project |
 | Instruments and applause | `src/SchoolRush/Content/audio/instruments/*.wav` | Synthesized by `tools/build_music_notes.py`, 2026-12-26; no recordings or outside services. The songs in `SongCharts` were written for this project | Original work for this project |
 | School Garden sounds | `src/SchoolRush/Content/audio/garden/*.wav` | Synthesized by `tools/build_garden_sounds.py`; no recordings or outside services | Original work for this project |
+| Romance chimes | `src/SchoolRush/Content/audio/romance_heart_chime.wav`, `src/SchoolRush/Content/audio/romance_confession.wav` | Synthesized by `tools/build_romance_sfx.py`; no recordings or outside services | Original work for this project |
 | Fallback audio | `src/SchoolRush/Content/audio/*.wav` | Existing project synthesis, played only when an ElevenLabs clip is missing | Original work for this project |
 
 Reference screenshots and sprite crops used only for the style study are kept outside this repository. They are not shipped.

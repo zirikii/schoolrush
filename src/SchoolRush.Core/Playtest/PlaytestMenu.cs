@@ -256,9 +256,9 @@ public sealed class PlaytestMenu
             page.Control($"romance:{name}", new(presets.X + 16, presets.Y + 52 + i * 52, presets.W - 32, 42), label, false, state == null ? null : () => run(state));
         }
 
-        var visits = Body with { Y = Body.Y + 540, H = 112 };
+        var visits = Body with { Y = Body.Y + 540, H = 160 };
         page.Card(visits);
-        page.Text(visits.X + 16, visits.Y + 16, "Go and see", MenuTextTone.Heading);
+        page.Text(visits.X + 16, visits.Y + 16, "Go and see, or play a heart event", MenuTextTone.Heading);
         for (var i = 0; i < RomanceSystem.Candidates.Count; i++)
         {
             var id = RomanceSystem.Candidates[i];
@@ -267,6 +267,15 @@ public sealed class PlaytestMenu
                 RomancePresets.Visit(state, id);
                 Open = false;
             });
+            for (var step = 0; step < RomanceEvents.Hearts.Count; step++)
+            {
+                var heart = RomanceEvents.For(id, RomanceEvents.Hearts[step]);
+                page.Control($"event:{id}:{heart.Hearts}", new(visits.X + 16 + i * 242 + step * 59, visits.Y + 102, 55, 42), $"{heart.Hearts}H", false, state == null || !CampusPlaces.CanGo(state) ? null : () =>
+                {
+                    RomancePresets.PlayEvent(state, heart);
+                    Open = false;
+                });
+            }
         }
         page.Text(Body.X, visits.Bottom + 14, "Hearts past 5 show the badge, and hearts past 8 make a partner, so a setup is always one that play could reach.", MenuTextTone.Faint);
     }

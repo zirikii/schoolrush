@@ -123,9 +123,10 @@ public sealed partial class ZoneRenderer
                 continue;
             var captured = npc;
             var hasQuest = state.Music.Recital == null && StoryPlan.IsWaitingToTalk(state, npc.Id) || npc.Id == NpcId.Nadia && Recitals.IsCalling(state);
+            var hasHeartEvent = RomanceEvents.IsWaiting(state, state.LocalPlayerId, npc.Id);
             var (name, _, look) = SceneCast.KnownAs(state, npc);
             draws.Add((WorldGeometry.ActorSortY(npc.WorldY), draws.Count, () =>
-                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look))));
+                DrawActor(captured.SpriteRow, captured.Facing, captured.WalkPhase, captured.WorldX, captured.WorldY - Clapping(state, captured, time), ox, oy, ShortNpcName(name), hasQuest, isPlayer: false, combatPoseCol: null, time, captured.Seated, look.Sheet == CastSheet.Act1 ? null : _players.SheetOf(look), hasHeartEvent)));
         }
 
         var scene = state.Scene;
@@ -835,7 +836,8 @@ public sealed partial class ZoneRenderer
         int? combatPoseCol,
         float time,
         bool seated = false,
-        PlayerSheet? sheet = null)
+        PlayerSheet? sheet = null,
+        bool hasHeartEvent = false)
     {
         var rect = WorldGeometry.ActorRect(worldX, worldY);
         var dest = new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H);
@@ -886,9 +888,19 @@ public sealed partial class ZoneRenderer
         _batch.Draw(texture, dest, src, Color.White);
 
         if (hasQuest) DrawQuestMark(dest.Center.X, dest.Y - 8, time);
+        else if (hasHeartEvent) DrawHeartMark(dest.Center.X, dest.Y - 8, time);
 
         // Drawn after everyone and everything, so furniture never cuts a name in half.
         if (name.Length > 0) _nameplates.Add((name, dest.Center.X, dest.Bottom + 1, isPlayer ? new Color(255, 244, 196) : new Color(246, 232, 210)));
+    }
+
+    /// <summary>Somebody would like a word, and it has nothing to do with the case.</summary>
+    private void DrawHeartMark(int centerX, int centerY, float time)
+    {
+        if (_art.Act1Vfx == null) return;
+        const int size = 20;
+        var y = centerY + (int)MathF.Round(MathF.Sin(time * 3f) * 2f);
+        _batch.Draw(_art.Act1Vfx, new Rectangle(centerX - size / 2, y - size / 2, size, size), Act1Atlas.VfxRect(6 + ((int)(time * 2f) & 1), 2), Color.White);
     }
 
     /// <summary>The bobbing exclamation mark over whoever or whatever comes next.</summary>
@@ -1103,6 +1115,11 @@ public sealed partial class ZoneRenderer
                 DrawSponge(effect, life, ox, oy);
                 continue;
             }
+            if (effect.Kind == SceneEffectKind.ChalkRing)
+            {
+                DrawChalkRing(effect, ox, oy);
+                continue;
+            }
             var flicker = (int)(effect.Age * 5f) & 1;
             var (cell, size, color, rise) = effect.Kind switch
             {
@@ -1139,6 +1156,28 @@ public sealed partial class ZoneRenderer
         Fill((int)x - 4, top + 2, 3, 3, new Color(206, 158, 52));
         Fill((int)x + 2, top + 6, 3, 3, new Color(206, 158, 52));
         Fill((int)x - 1, top - 6, 2, 4, new Color(126, 200, 227));
+    }
+
+    /// <summary>One radish, bitten on the left, with a careful chalk line all the way round it.</summary>
+    private void DrawChalkRing(SceneEffect effect, int ox, int oy)
+    {
+        const int dots = 22;
+        var (x, y) = (ox + (int)(effect.X * T), oy + (int)(effect.Y * T));
+        for (var i = 0; i < dots; i++)
+        {
+            if (i % 5 == 4) continue;
+            var angle = MathF.Tau * i / dots;
+            Fill(x + (int)(MathF.Cos(angle) * 17f) - 1, y + (int)(MathF.Sin(angle) * 11f) - 1, 3, 2, new Color(250, 248, 240));
+        }
+        Color outline = new(74, 26, 40), skin = new(222, 74, 104), light = new(246, 140, 158), leaf = new(104, 164, 74);
+        Fill(x - 5, y - 4, 11, 9, outline);
+        Fill(x - 4, y - 3, 9, 7, skin);
+        Fill(x + 1, y - 2, 3, 2, light);
+        Fill(x - 6, y - 2, 4, 4, new Color(255, 246, 240));
+        Fill(x - 1, y + 5, 2, 3, new Color(250, 226, 226));
+        Fill(x + 5, y - 7, 5, 3, leaf);
+        Fill(x + 4, y - 5, 4, 3, new Color(74, 126, 56));
+        Fill(x + 7, y - 3, 5, 2, leaf);
     }
 
     private void DrawNote(float worldX, float worldY, float age, float life, int ox, int oy)
