@@ -157,7 +157,7 @@ More flags:
 
 - `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
 - `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
-- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has nine, and `--help` lists the words they use
+- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has ten, and `--help` lists the words they use
 - `--record <file.mp4>` films the game, with its sound, until the script ends or you close it. It needs `ffmpeg`
 - `--screenshots <folder>` changes where F12 saves
 
