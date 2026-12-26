@@ -342,7 +342,7 @@ public class PlayerAppearanceTests
         for (var i = 0; i < AppearanceCatalog.Presets.Count; i++) Assert.True(Within(CustomizerLayout.Preset(i), CustomizerLayout.PresetsPanel));
         Assert.True(Within(CustomizerLayout.Character, CustomizerLayout.PreviewPanel));
 
-        UiRect[] menu = [HudLayout.MenuSave(), HudLayout.MenuTitle(), HudLayout.MenuCustomize(), HudLayout.MenuClose()];
+        UiRect[] menu = [HudLayout.MenuSave(), HudLayout.MenuTitle(), HudLayout.MenuCustomize(), HudLayout.MenuReport(), HudLayout.MenuClose()];
         for (var i = 1; i < menu.Length; i++) Assert.True(menu[i].X >= menu[i - 1].Right);
     }
 

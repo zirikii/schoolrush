@@ -247,21 +247,21 @@ public sealed partial class SchoolRushGame : Game
         if (!Clicked(mouse)) return;
         var p = mouse.Position;
 
-        if (Hit(p, 520, 628, 300, 36)) { _focus = TitleField.Name; return; }
-        if (Hit(p, 520, 770, 170, 36)) { _focus = TitleField.Join; return; }
+        if (TitleLayout.NameBox.Contains(p.X, p.Y)) { _focus = TitleField.Name; return; }
+        if (TitleLayout.JoinCode.Contains(p.X, p.Y)) { _focus = TitleField.Join; return; }
         _focus = TitleField.None;
 
-        if (TitleCustomizeButton.Contains(p.X, p.Y))
+        if (TitleLayout.Customize.Contains(p.X, p.Y))
         {
             _titleCustomizer = new CustomizerState(_playerLook ?? PlayerAppearance.Sam, PlayerAlias.Clean(_playerName));
             _audio.Play(SfxClip.UiClick);
             return;
         }
-        if (Hit(p, 520, 680, 260, 44)) { StartSolo(opening: true); return; }
-        if (Hit(p, 796, 680, 260, 44) && SaveSystem.HasSave(_options.SavePath)) { ContinueSolo(); return; }
-        if (Hit(p, 520, 732, 260, 32)) { StartHost(); return; }
-        if (TitleFullscreenButton.Contains(p.X, p.Y)) { ToggleFullscreen(); return; }
-        if (Hit(p, 706, 770, 160, 36) && Protocol.IsValidRoomCode(_joinCode)) { StartJoin(); return; }
+        if (TitleLayout.NewSolo.Contains(p.X, p.Y)) { StartSolo(opening: true); return; }
+        if (TitleLayout.Continue.Contains(p.X, p.Y) && SaveSystem.HasSave(_options.SavePath)) { ContinueSolo(); return; }
+        if (TitleLayout.Host.Contains(p.X, p.Y)) { StartHost(); return; }
+        if (TitleLayout.FullScreen.Contains(p.X, p.Y)) { ToggleFullscreen(); return; }
+        if (TitleLayout.Join.Contains(p.X, p.Y) && Protocol.IsValidRoomCode(_joinCode)) { StartJoin(); return; }
     }
 
     private void UpdateTitleCustomizer(CustomizerState draft, KeyboardState keys, MouseState mouse)
@@ -276,7 +276,7 @@ public sealed partial class SchoolRushGame : Game
 
     private void UpdateLobby(KeyboardState keys, MouseState mouse)
     {
-        if (Pressed(keys, Keys.Escape) || (Clicked(mouse) && Hit(mouse.Position, 560, 660, 180, 40)))
+        if (Pressed(keys, Keys.Escape) || (Clicked(mouse) && TitleLayout.LobbyCancel.Contains(mouse.X, mouse.Y)))
         {
             _lan?.Dispose();
             _lan = null;
@@ -480,9 +480,8 @@ public sealed partial class SchoolRushGame : Game
 
         if (_menu.Tab == MenuTab.Settings)
         {
-            var totalRows = 4 + GameSettings.BindableActions.Length;
-            if (Pressed(keys, Keys.Up)) _menu.MoveFocus(-1, totalRows);
-            if (Pressed(keys, Keys.Down)) _menu.MoveFocus(1, totalRows);
+            if (Pressed(keys, Keys.Up)) _menu.MoveFocus(-1, SettingsPage.Rows.Count);
+            if (Pressed(keys, Keys.Down)) _menu.MoveFocus(1, SettingsPage.Rows.Count);
             if (Pressed(keys, Keys.Left)) ApplySettingsStep(-1);
             if (Pressed(keys, Keys.Right)) ApplySettingsStep(1);
             if (Pressed(keys, Keys.Enter) || Pressed(keys, Keys.Space)) ActivateSettingsRow();
@@ -530,25 +529,17 @@ public sealed partial class SchoolRushGame : Game
 
         if (_menu.Tab == MenuTab.Settings)
         {
-            var body = HudLayout.MenuBody();
-            var totalRows = 4 + GameSettings.BindableActions.Length;
-            for (var row = 0; row < totalRows; row++)
+            for (var row = 0; row < SettingsPage.Rows.Count; row++)
             {
-                var col = row < 8 ? 0 : 1;
-                var idx = row < 8 ? row : row - 8;
-                var hit = new UiRect(body.X + col * 440 - 6, body.Y + 42 + idx * 38 - 4, 420, 32);
-                if (hit.Contains(p.X, p.Y))
+                if (HudLayout.SettingRow(row).Contains(p.X, p.Y))
                 {
-                    _menu.MoveFocus(row - _menu.FocusIndex, totalRows);
+                    _menu.MoveFocus(row - _menu.FocusIndex, SettingsPage.Rows.Count);
                     ActivateSettingsRow();
                     return;
                 }
             }
         }
     }
-
-    private static UiRect TitleCustomizeButton => new(890, 630, 166, 36);
-    private static UiRect TitleFullscreenButton => new(796, 732, 260, 32);
 
     private void DrawTitle()
     {
@@ -576,12 +567,12 @@ public sealed partial class SchoolRushGame : Game
 
         if (_screen == Screen.Lobby)
         {
-            var lobby = new UiRect(520, 480, 560, 240);
-            _skin.Window(lobby);
-            _skin.HudText(_lobbyMode == MultiplayerMode.Host ? "Hosting 2P Co-op Room" : "Joining 2P Co-op Room", 560, 514, 2, UiSkin.Ink);
+            _skin.Window(TitleLayout.Lobby);
+            _skin.Icon(_lobbyMode == MultiplayerMode.Host ? MenuIcon.HostRoom : MenuIcon.JoinRoom, TitleLayout.LobbyIcon);
+            _skin.HudText(_lobbyMode == MultiplayerMode.Host ? "Hosting 2P Co-op Room" : "Joining 2P Co-op Room", TitleLayout.LobbyIcon.Right + 10, 514, 2, UiSkin.Ink);
             if (_roomCode != null) _skin.HudText("Room code:  " + _roomCode, 560, 558, 2, UiSkin.Confirm);
             _skin.HudText(_lan?.Status ?? "Connecting...", 560, 602, 1, UiSkin.WoodDark);
-            _skin.DangerButton(new UiRect(560, 660, 180, 40), "Cancel", false);
+            _skin.DangerButton(TitleLayout.LobbyCancel, "Cancel", false, MenuIcon.Close);
             return;
         }
 
@@ -592,39 +583,33 @@ public sealed partial class SchoolRushGame : Game
             return;
         }
 
-        var card = new UiRect(496, 540, 588, 344);
-        _skin.Window(card);
+        _skin.Window(TitleLayout.Card);
         _skin.Wrapped("Go undercover as a transfer student, balance classes and suspicion, make allies, and recover Chief Vance's stolen badge - solo with Danny or in 2P LAN co-op!", 520, 560, 1, UiSkin.Ink, 68);
 
         _skin.HudText("Detective Alias", 520, 610, 1, UiSkin.WoodDark);
-        var nameBox = new UiRect(520, 630, 300, 36);
-        _skin.ParchmentPanel(nameBox);
-        if (_focus == TitleField.Name) _skin.Stroke(nameBox, UiSkin.Confirm);
+        _skin.ParchmentPanel(TitleLayout.NameBox);
+        if (_focus == TitleField.Name) _skin.Stroke(TitleLayout.NameBox, UiSkin.Confirm);
         _skin.HudText(_playerName + (_focus == TitleField.Name ? "_" : ""), 532, 639, 2, UiSkin.Ink);
 
         var mouse = ReadMouse();
-        var soloBtn = new UiRect(520, 680, 260, 44);
-        var contBtn = new UiRect(796, 680, 260, 44);
-        var hostBtn = new UiRect(520, 732, 260, 32);
-        var joinBox = new UiRect(520, 770, 170, 36);
-        var joinBtn = new UiRect(706, 770, 160, 36);
+        bool Hover(UiRect button) => button.Contains(mouse.X, mouse.Y);
 
-        var photo = new UiRect(836, 598, 44, 68);
+        var photo = TitleLayout.Photo;
         _skin.ParchmentPanel(photo);
         _players.Wear(PlayerSprites.DraftSlot, _playerLook ?? PlayerAppearance.Sam);
         _skin.Player(_players.Sheet(PlayerSprites.DraftSlot), Direction.S, 0, photo.X + 6, photo.Y + 2, 32, 64);
-        _skin.Button(TitleCustomizeButton, "Customize", false, TitleCustomizeButton.Contains(mouse.X, mouse.Y), false);
+        _skin.Button(TitleLayout.Customize, "Customize", false, Hover(TitleLayout.Customize), false, MenuIcon.Customize);
 
-        _skin.Button(soloBtn, "New Solo", true, soloBtn.Contains(mouse.X, mouse.Y), false);
+        _skin.Button(TitleLayout.NewSolo, "New Solo", true, Hover(TitleLayout.NewSolo), false, MenuIcon.NewGame);
         var hasSave = SaveSystem.HasSave(_options.SavePath);
-        _skin.Button(contBtn, hasSave ? "Continue" : "No Save", hasSave, contBtn.Contains(mouse.X, mouse.Y), false);
-        _skin.Button(hostBtn, "Host 2P Co-op", false, hostBtn.Contains(mouse.X, mouse.Y), false);
-        _skin.Button(TitleFullscreenButton, _settings.Fullscreen ? "Windowed" : "Full Screen", false, TitleFullscreenButton.Contains(mouse.X, mouse.Y), false);
+        _skin.Button(TitleLayout.Continue, hasSave ? "Continue" : "No Save", hasSave, Hover(TitleLayout.Continue), false, MenuIcon.Load, hasSave);
+        _skin.Button(TitleLayout.Host, "Host 2P Co-op", false, Hover(TitleLayout.Host), false, MenuIcon.HostRoom);
+        _skin.Button(TitleLayout.FullScreen, _settings.Fullscreen ? "Windowed" : "Full Screen", false, Hover(TitleLayout.FullScreen), false, _settings.Fullscreen ? MenuIcon.WindowSize : MenuIcon.FullScreen);
 
-        _skin.ParchmentPanel(joinBox);
-        if (_focus == TitleField.Join) _skin.Stroke(joinBox, UiSkin.Confirm);
-        _skin.HudText(string.IsNullOrEmpty(_joinCode) ? "4-LETTER CODE" : _joinCode, 530, 780, 1, UiSkin.Ink);
-        _skin.Button(joinBtn, "Join 2P", Protocol.IsValidRoomCode(_joinCode), joinBtn.Contains(mouse.X, mouse.Y), false);
+        _skin.ParchmentPanel(TitleLayout.JoinCode);
+        if (_focus == TitleField.Join) _skin.Stroke(TitleLayout.JoinCode, UiSkin.Confirm);
+        _skin.HudText(string.IsNullOrEmpty(_joinCode) ? "4-LETTER CODE" : _joinCode, 530, 783, 1, UiSkin.Ink);
+        _skin.Button(TitleLayout.Join, "Join 2P", Protocol.IsValidRoomCode(_joinCode), Hover(TitleLayout.Join), false, MenuIcon.JoinRoom);
 
         _skin.HudText("WASD move | Shift sprint | Space talk/use | E Case Board | F5 save", 520, 836, 1, UiSkin.WoodDark);
     }
@@ -867,10 +852,15 @@ public sealed partial class SchoolRushGame : Game
 
     private void ApplySettingsStep(int dir)
     {
-        if (_menu.FocusIndex == 0) _settings.NudgeVolume(dir * 0.1f);
-        else if (_menu.FocusIndex == 1) _settings.Muted = !_settings.Muted;
-        else if (_menu.FocusIndex == 2) _display.StepSize(dir);
-        else if (_menu.FocusIndex == 3) _display.ToggleFullscreen();
+        switch (SettingsPage.Rows[_menu.FocusIndex].Kind)
+        {
+            case SettingKind.Volume: _settings.NudgeVolume(dir * 0.1f); break;
+            case SettingKind.Mute: _settings.Muted = !_settings.Muted; break;
+            case SettingKind.WindowSize: _display.StepSize(dir); break;
+            case SettingKind.FullScreen: _display.ToggleFullscreen(); break;
+            case SettingKind.Key: return;
+            default: throw new ArgumentOutOfRangeException(nameof(_menu.FocusIndex), _menu.FocusIndex, null);
+        }
         _settings.Save();
         _audio.SetVolume(_settings.Volume);
         _audio.SetMuted(_settings.Muted || _options.Mute);
@@ -879,10 +869,8 @@ public sealed partial class SchoolRushGame : Game
 
     private void ActivateSettingsRow()
     {
-        if (_menu.FocusIndex <= 3) { ApplySettingsStep(1); return; }
-        var idx = _menu.FocusIndex - 4;
-        if (idx >= 0 && idx < GameSettings.BindableActions.Length)
-            _menu.BeginRebind(GameSettings.BindableActions[idx]);
+        if (SettingsPage.Rows[_menu.FocusIndex].Action is { } action) _menu.BeginRebind(action);
+        else ApplySettingsStep(1);
     }
 
     private void ToggleFullscreen()
@@ -1194,7 +1182,6 @@ public sealed partial class SchoolRushGame : Game
 
     private bool Pressed(KeyboardState keys, Keys key) => keys.IsKeyDown(key) && _prevKeys.IsKeyUp(key);
     private bool Clicked(MouseState mouse) => mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released;
-    private static bool Hit(Point p, int x, int y, int w, int h) => p.X >= x && p.Y >= y && p.X < x + w && p.Y < y + h;
 
     private string EditText(string current, KeyboardState keys, Func<string, char, string> append)
     {
