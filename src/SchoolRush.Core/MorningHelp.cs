@@ -48,6 +48,10 @@ public static class MorningHelp
             : null;
     }
 
+    /// <summary>Whether there is anything to choose, and this is one of those it could be.</summary>
+    public static bool CanChoose(GameState state, int playerId, NpcId id) =>
+        state.Romance.Players[playerId].PartnerOrder is { Count: > 1 } partners && partners.Contains(id);
+
     /// <summary>Asks one partner to be the one who calls, or everyone to take turns again. Returns whether they are the one now.</summary>
     public static bool TogglePin(GameState state, int playerId, NpcId id)
     {

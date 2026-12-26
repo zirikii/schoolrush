@@ -38,6 +38,8 @@ internal sealed class PageWriter(List<PlannerMark> marks, UiRect page)
 
     public void Icon(MenuIcon icon, int x, int y, int size, bool faded = false) => Add(new IconMark(new(x, y, size, size), icon, faded));
 
+    public void Face(CastLook look, int x, int y, int scale) => Add(new FaceMark(new(x, y, WorldGeometry.ActorWidth * scale, HudLayout.FaceRows * scale), look));
+
     public void Tick(int x, int y, bool isDone, int size = 16) => Add(new TickMark(new(x, y, size, size), isDone));
 
     /// <summary>The name of the page along the top, with something short about it at the far end. Returns where the page goes on.</summary>

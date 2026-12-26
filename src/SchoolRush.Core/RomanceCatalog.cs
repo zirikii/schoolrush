@@ -253,6 +253,15 @@ public static class RomanceCatalog
 
     public static IReadOnlyList<string> LovedBy(NpcId id) => Hearts[id].Loved;
 
+    public static IReadOnlyList<string> WithTaste(NpcId id, GiftTaste taste) => taste switch
+    {
+        GiftTaste.Loved => Hearts[id].Loved,
+        GiftTaste.Liked => Hearts[id].Liked,
+        GiftTaste.Disliked => Hearts[id].Disliked,
+        GiftTaste.Neutral => [.. Gifts.Where(g => TasteOf(id, g) == GiftTaste.Neutral)],
+        _ => throw new ArgumentOutOfRangeException(nameof(taste), taste, null)
+    };
+
     public static GiftTaste TasteOf(NpcId id, string itemId) =>
         Hearts[id] is var heart && heart.Loved.Contains(itemId) ? GiftTaste.Loved
         : heart.Liked.Contains(itemId) ? GiftTaste.Liked

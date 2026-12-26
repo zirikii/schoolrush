@@ -50,7 +50,10 @@ public enum MenuIcon
     Notebook,
     Gift,
     Animals,
-    Upgrades
+    Upgrades,
+    Hearts,
+    PoliceBadge,
+    BlossomPin
 }
 
 public static class MenuIcons
@@ -90,6 +93,7 @@ public static class MenuIcons
         PlannerTab.Garden => MenuIcon.Garden,
         PlannerTab.Music => MenuIcon.MusicRoom,
         PlannerTab.Notebook => MenuIcon.Notebook,
+        PlannerTab.Hearts => MenuIcon.Hearts,
         _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
     };
 

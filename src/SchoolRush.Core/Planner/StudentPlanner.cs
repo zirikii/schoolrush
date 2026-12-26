@@ -7,17 +7,18 @@ public enum PlannerTab
     Grades,
     Garden,
     Music,
-    Notebook
+    Notebook,
+    Hearts
 }
 
 /// <summary>Whether the planner is open on this computer, and where. Nobody else sees it, so none of it is saved or sent.</summary>
 public sealed class PlannerState
 {
-    public static readonly PlannerTab[] Tabs = [PlannerTab.Today, PlannerTab.Grades, PlannerTab.Garden, PlannerTab.Music, PlannerTab.Notebook];
+    public static readonly PlannerTab[] Tabs = [PlannerTab.Today, PlannerTab.Grades, PlannerTab.Garden, PlannerTab.Music, PlannerTab.Notebook, PlannerTab.Hearts];
 
     public bool Open { get; private set; }
     public PlannerTab Tab { get; private set; } = PlannerTab.Today;
-    /// <summary>The line of today's list that the arrow keys are on.</summary>
+    /// <summary>What the arrow keys are on: a line of today's list, or one of the four on the Hearts page.</summary>
     public int Row { get; private set; }
 
     /// <summary>Opens on today's list. That is what anybody opens a planner for.</summary>
@@ -35,13 +36,14 @@ public sealed class PlannerState
 
     public void Close() => Open = false;
 
-    public void SelectTab(PlannerTab tab) => (Tab, Row) = (tab, 0);
+    public void SelectTab(PlannerTab tab, int row = 0) => (Tab, Row) = (tab, row);
 
     public void StepTab(int by) => SelectTab(Tabs[(Array.IndexOf(Tabs, Tab) + by % Tabs.Length + Tabs.Length) % Tabs.Length]);
 
-    public void MoveRow(int by) => Row = Math.Clamp(Row + by, 0, StudentPlanner.DailyTasks - 1);
+    /// <param name="rows">How many the page has right now, from <see cref="StudentPlanner.RowsOn"/>.</param>
+    public void MoveRow(int by, int rows) => SelectRow(Row + by, rows);
 
-    public void SelectRow(int row) => Row = Math.Clamp(row, 0, StudentPlanner.DailyTasks - 1);
+    public void SelectRow(int row, int rows) => Row = Math.Clamp(row, 0, Math.Max(0, rows - 1));
 
     public static string Label(PlannerTab tab) => tab switch
     {
@@ -50,6 +52,7 @@ public sealed class PlannerState
         PlannerTab.Garden => "Garden",
         PlannerTab.Music => "Music",
         PlannerTab.Notebook => "Notebook",
+        PlannerTab.Hearts => "Hearts",
         _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
     };
 }
@@ -58,6 +61,10 @@ public sealed class PlannerState
 /// <param name="Count">How far along it is, in a word or two.</param>
 /// <param name="Hint">What to do next and where, or a kind word once it is done.</param>
 public sealed record PlannerTask(MenuIcon Icon, string Label, string Count, string Hint, bool IsDone);
+
+/// <summary>Something between the player and one of the four that is only there today.</summary>
+/// <param name="When">The hours it is on, or how much more there is.</param>
+public sealed record PlannerReminder(MenuIcon Icon, NpcId With, string Label, string When, string Hint);
 
 public enum PlannerTone
 {
@@ -94,6 +101,43 @@ public static class StudentPlanner
     public static IReadOnlyList<PlannerTask> Today(GameState state, int playerId) =>
         [Class(state), Garden(state), Animals(state), Practice(state), Friends(state, playerId), Gift(state, playerId)];
 
+    /// <summary>How many things on a page the arrow keys can be on.</summary>
+    public static int RowsOn(GameState state, int playerId, PlannerTab tab) => tab switch
+    {
+        PlannerTab.Today => DailyTasks + (Reminder(state, playerId) == null ? 0 : 1),
+        PlannerTab.Hearts => RomanceSystem.Candidates.Count,
+        _ => 0
+    };
+
+    /// <summary>
+    /// The one line about the four that goes under today's list, or null on a day without news. It isn't a chore, so it has
+    /// no box to tick and the badge doesn't count it.
+    /// </summary>
+    public static PlannerReminder? Reminder(GameState state, int playerId)
+    {
+        var news = Reminders(state, playerId).ToList();
+        return news.Count == 0 ? null : news[0].When.Length > 0 || news.Count == 1 ? news[0] : news[0] with { When = $"+{news.Count - 1} more" };
+    }
+
+    private static IEnumerable<PlannerReminder> Reminders(GameState state, int playerId)
+    {
+        if (RomanceDates.PlanOf(state, playerId) is { } plan && RomanceDates.Spec(plan.Spot) is var spec)
+            yield return new(MenuIcon.Today, plan.With, $"{spec.Name} with {Name(plan.With)}", spec.Hours, $"They'll be waiting {spec.Place}.");
+        foreach (var id in RomanceSystem.Candidates.Where(id => RomanceEvents.IsWaiting(state, playerId, id)))
+        {
+            var heart = RomanceEvents.Next(state, playerId, id)!;
+            yield return heart.Hearts == RomanceSystem.BadgeHearts
+                ? new(MenuIcon.PoliceBadge, id, $"{Name(id)} wonders who you are", "", heart.Before < CurfewWalk.From ? $"Before {heart.Before}:00. Bring the badge." : "Go and talk. Bring the badge.")
+                : new(MenuIcon.Hearts, id, $"{Name(id)} has something to show you", "", heart.Before < CurfewWalk.From ? $"Go and talk, before {heart.Before}:00." : "Go and talk, whenever you like.");
+        }
+        foreach (var id in RomanceSystem.Candidates.Where(id => RomanceSystem.IsReadyToConfess(state, playerId, id)))
+            yield return new(MenuIcon.BlossomPin, id, $"Something to ask {Name(id)}", "", BlossomPins.InTheBag(state) > 0 ? "The pin is in the bag. So is your courage, somewhere." : "It takes a blossom pin. Tessa sells them.");
+        if (state.Clock.IsBetween(CurfewWalk.From - 2, CurfewWalk.Until) && RomanceSystem.IsPartner(state, playerId, NpcId.MrPembrook) && !state.CurfewPatrol.WalkedPlayerIdsTonight.Contains(playerId))
+            yield return new(MenuIcon.Walk, NpcId.MrPembrook, "Mr. Pembrook's round tonight", $"{CurfewWalk.From}:00-{CurfewWalk.Until}:00", "He'd like some company, and you won't be in trouble.");
+
+        string Name(NpcId id) => SceneCast.ShortName(state.Npcs.First(n => n.Id == id));
+    }
+
     /// <summary>Where a line of today's list leads: a page of the planner, or null for the friends in the journal.</summary>
     public static PlannerTab? PageFor(int row) => row switch
     {
@@ -101,6 +145,7 @@ public static class StudentPlanner
         1 or 2 => PlannerTab.Garden,
         3 => PlannerTab.Music,
         4 or 5 => null,
+        DailyTasks => PlannerTab.Hearts,
         _ => throw new ArgumentOutOfRangeException(nameof(row), row, null)
     };
 

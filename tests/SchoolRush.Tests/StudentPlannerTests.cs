@@ -247,14 +247,14 @@ public class StudentPlannerTests
         Assert.Equal(PlannerState.Tabs, seen);
         Assert.Equal(PlannerTab.Today, planner.Tab);
         planner.StepTab(-1);
-        Assert.Equal(PlannerTab.Notebook, planner.Tab);
+        Assert.Equal(PlannerTab.Hearts, planner.Tab);
         planner.Toggle();
         Assert.False(planner.Open);
         planner.Toggle();
         Assert.Equal((true, PlannerTab.Today, 0), (planner.Open, planner.Tab, planner.Row));
-        planner.MoveRow(-1);
+        planner.MoveRow(-1, StudentPlanner.DailyTasks);
         Assert.Equal(0, planner.Row);
-        planner.MoveRow(99);
+        planner.MoveRow(99, StudentPlanner.DailyTasks);
         Assert.Equal(StudentPlanner.DailyTasks - 1, planner.Row);
         planner.StepTab(1);
         Assert.Equal(0, planner.Row);
@@ -323,27 +323,30 @@ public class StudentPlannerTests
     [Fact]
     public void EveryPageOfEveryKindOfDayFitsAndNothingLiesOnAnythingElse()
     {
-        var pages = new[] { PlannerLayout.LeftPage, PlannerLayout.RightPage }.Select(p => p.Inset(PlannerLayout.Margin - 4)).ToArray();
-        var wrong = new List<string>();
-        foreach (var (what, state) in Days())
-            foreach (var tab in PlannerState.Tabs)
-            {
-                var marks = PlannerPages.Build(state, 0, tab);
-                var (panels, onTop) = (marks.Where(m => m.IsBackground).ToList(), marks.Where(m => !m.IsBackground).ToList());
-                wrong.AddRange(marks.Where(m => !pages.Any(p => Within(m.Area, p))).Select(m => $"{tab}, {what}: {m} leaves its page"));
-                wrong.AddRange(from mark in onTop from panel in panels where mark.Area.Overlaps(panel.Area) && !Within(mark.Area, panel.Area.Inset(2)) select $"{tab}, {what}: {mark} hangs over the edge of {panel}");
-                wrong.AddRange(marks.OfType<TextMark>().Where(t => t.Text.Any(c => c is < ' ' or > '~')).Select(t => $"{tab}, {what}: \"{t.Text}\" has a letter that no font here has"));
-                foreach (var layer in new[] { panels, onTop })
-                    for (var i = 0; i < layer.Count; i++)
-                        for (var j = i + 1; j < layer.Count; j++)
-                            if (layer[i].Area.Overlaps(layer[j].Area)) wrong.Add($"{tab}, {what}: {layer[i]} lies on {layer[j]}");
-            }
+        var wrong = (from day in Days() from tab in PlannerState.Tabs from trouble in WhatDoesNotFit($"{tab}, {day.What}", PlannerPages.Build(day.State, 0, tab)) select trouble).ToList();
         Assert.True(wrong.Count == 0, string.Join('\n', wrong.Take(20)));
     }
 
-    [Fact]
-    public void ThereIsRoomForASixthTabAndEveryLabelFits()
+    /// <summary>Everything on two pages that leaves its page, hangs over a panel, lies on something else or can't be written.</summary>
+    internal static List<string> WhatDoesNotFit(string what, IReadOnlyList<PlannerMark> marks)
     {
+        var pages = new[] { PlannerLayout.LeftPage, PlannerLayout.RightPage }.Select(p => p.Inset(PlannerLayout.Margin - 4)).ToArray();
+        var wrong = new List<string>();
+        var (panels, onTop) = (marks.Where(m => m.IsBackground).ToList(), marks.Where(m => !m.IsBackground).ToList());
+        wrong.AddRange(marks.Where(m => !pages.Any(p => Within(m.Area, p))).Select(m => $"{what}: {m} leaves its page"));
+        wrong.AddRange(from mark in onTop from panel in panels where mark.Area.Overlaps(panel.Area) && !Within(mark.Area, panel.Area.Inset(2)) select $"{what}: {mark} hangs over the edge of {panel}");
+        wrong.AddRange(marks.OfType<TextMark>().Where(t => t.Text.Any(c => c is < ' ' or > '~')).Select(t => $"{what}: \"{t.Text}\" has a letter that no font here has"));
+        foreach (var layer in new[] { panels, onTop })
+            for (var i = 0; i < layer.Count; i++)
+                for (var j = i + 1; j < layer.Count; j++)
+                    if (layer[i].Area.Overlaps(layer[j].Area)) wrong.Add($"{what}: {layer[i]} lies on {layer[j]}");
+        return wrong;
+    }
+
+    [Fact]
+    public void AllSixTabsAndTheirLabelsFit()
+    {
+        Assert.Equal(PlannerLayout.MostTabs, PlannerState.Tabs.Length);
         for (var i = 0; i < PlannerLayout.MostTabs; i++)
         {
             var tab = PlannerLayout.Tab(i);
@@ -351,7 +354,7 @@ public class StudentPlannerTests
             if (i > 0) Assert.False(tab.Overlaps(PlannerLayout.Tab(i - 1)));
             Assert.False(tab.Overlaps(PlannerLayout.LeftPage));
         }
-        foreach (var label in PlannerState.Tabs.Select(PlannerState.Label).Append("Hearts"))
+        foreach (var label in PlannerState.Tabs.Select(PlannerState.Label))
         {
             var (icon, textX) = HudLayout.ButtonFace(PlannerLayout.Tab(0), label);
             Assert.True(icon.X >= PlannerLayout.Tab(0).X + 4 && textX + label.Length * HudLayout.LabelAdvance <= PlannerLayout.Tab(0).Right - 4, $"{label} is too long for its tab");
@@ -359,7 +362,6 @@ public class StudentPlannerTests
         Assert.Equal(PlannerState.Tabs.Length, PlannerState.Tabs.Select(MenuIcons.For).Distinct().Count());
         Assert.False(PlannerLayout.LeftPage.Overlaps(PlannerLayout.RightPage));
         Assert.False(PlannerLayout.Keys.Overlaps(PlannerLayout.Close));
-        // The seventh line of today is there for whatever the sixth page brings.
         Assert.True(Within(PlannerLayout.Task(StudentPlanner.DailyTasks), PlannerLayout.Inside(PlannerLayout.LeftPage)));
     }
 

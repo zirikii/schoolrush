@@ -99,6 +99,9 @@ public static class SceneCast
         return (npc.Name, npc.Role, new(npc.Id is NpcId.Clara or NpcId.Julian ? CastSheet.Romance : CastSheet.Act1, npc.SpriteRow));
     }
 
+    /// <summary>What the player calls someone. The staff who are always Mr. and Ms. stay that way.</summary>
+    public static string ShortName(NpcState npc) => npc.Id is NpcId.MsMercer or NpcId.MrPembrook or NpcId.UncleLou ? npc.Name : npc.Name.Split(' ')[0];
+
     /// <summary>The key a friend, or not quite a friend, speaks under outside the scenes.</summary>
     public static string KeyOf(GameState state, NpcId id) => id switch
     {

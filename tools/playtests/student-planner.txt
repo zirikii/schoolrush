@@ -1,4 +1,4 @@
-# Four days with the student planner: the badge under the clock, all five tabs, and what everyone says about the hens,
+# Four days with the student planner: the badge under the clock, its tabs, and what everyone says about the hens,
 # the harvest, the recital and the Honor Roll. Record it with:
 #   tools/record-playtest.sh tools/playtests/student-planner.txt student-planner.mp4 --jump 8.3.3
 

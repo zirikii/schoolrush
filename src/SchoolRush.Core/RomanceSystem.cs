@@ -87,6 +87,12 @@ public static class RomanceSystem
     {
         if (state.Scene != null || !IsCandidate(request.With) || state.Players.FirstOrDefault(p => p.PlayerId == playerId) is not { } player) return false;
         if (CombatSystem.IsInActiveCombat(state, playerId) || SchoolLifeSystems.HasActiveSession(state, playerId)) return false;
+        if (request.Action == RomanceAction.PlanMornings)
+        {
+            if (!MorningHelp.CanChoose(state, playerId, request.With)) return false;
+            MorningHelp.TogglePin(state, playerId, request.With);
+            return true;
+        }
         var npc = state.Npcs.First(n => n.Id == request.With);
         if (npc.Zone != player.Zone || CombatSystem.Hypot(npc.WorldX - player.WorldX, npc.WorldY - player.WorldY) > NpcWalks.TalkingDistance) return false;
         switch (request.Action)
