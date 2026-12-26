@@ -59,8 +59,9 @@ internal sealed class WalkthroughProbe : Game
         _skin = new UiSkin(_batch, _art, _players) { View = ScreenView.Fit(HudLayout.DesignWidth, HudLayout.DesignHeight) };
         _zones = new ZoneRenderer(_batch, _art, _players);
         _combat = new CombatRenderer(_batch, _art, _skin);
-        _overlay = new MinigameOverlay(_batch, _art, _skin, new CustomizerScreen(GraphicsDevice, _art, _skin, _players));
-        _hud = new RpgHud(_skin, _players);
+        var garden = new GardenScreen(_skin, _art);
+        _overlay = new MinigameOverlay(_batch, _art, _skin, new CustomizerScreen(GraphicsDevice, _art, _skin, _players), garden);
+        _hud = new RpgHud(_skin, _players, garden);
         _world = new RenderTarget2D(GraphicsDevice, Constants.LogicalWidth, Constants.LogicalHeight);
         _film = new RenderTarget2D(GraphicsDevice, HudLayout.DesignWidth, FilmHeight);
     }

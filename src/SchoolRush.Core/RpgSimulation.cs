@@ -134,7 +134,11 @@ public static class RpgSimulation
         }
 
         if (state.Clock.Hour != prevHour) NpcWalks.SetOff(state, prevHour);
-        if (state.Combat is not { Active: true }) NpcWalks.Step(state, dt);
+        if (state.Combat is not { Active: true })
+        {
+            NpcWalks.Step(state, dt);
+            AnimalSystem.Step(state, dt);
+        }
 
         if (inCombat)
         {
@@ -146,7 +150,7 @@ public static class RpgSimulation
             if (!player.IsConnected) continue;
             if (state.Combat is { Active: true } activeCombat && player.Zone == activeCombat.Zone) continue;
             if (player.PortalCooldown > 0f) player.PortalCooldown = Math.Max(0f, player.PortalCooldown - dt);
-            var input = inputs.TryGetValue(player.PlayerId, out var found) ? found : default;
+            var input = inputs.TryGetValue(player.PlayerId, out var found) ? found : new(HotbarSelect: -1);
             StepPlayer(state, player, input, dt, events);
         }
 
@@ -345,7 +349,7 @@ public static class RpgSimulation
         foreach (var prop in PropLayout.For(zone, state))
         {
             if (!prop.Interactive) continue;
-            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) is { } score && score < bestScore &&
+            if (PromptScore(player, prop.CenterX, prop.CenterY, isPerson: false) - GardenSystem.Urgency(state, prop) is { } score && score < bestScore &&
                 PropLayout.IsWithinReach(zone, prop, player.WorldX, player.WorldY))
             {
                 bestScore = score;
@@ -357,6 +361,19 @@ public static class RpgSimulation
                     PropId = prop.Id
                 };
             }
+        }
+
+        if (GardenSystem.PlotAhead(state, player) is { } plot && plot.Score < bestScore)
+        {
+            var (tileX, tileY) = GardenSystem.TileOf(plot.Plot);
+            bestScore = plot.Score;
+            best = new InteractablePrompt { Label = GardenSystem.PromptFor(state, player, plot.Plot), WorldX = tileX + 0.5f, WorldY = tileY + 0.5f, Plot = plot.Plot };
+        }
+
+        if (AnimalSystem.AnimalAhead(state, player) is { } met && met.Score < bestScore)
+        {
+            bestScore = met.Score;
+            best = new InteractablePrompt { Label = AnimalSystem.PromptFor(met.Animal), WorldX = met.Animal.WorldX, WorldY = met.Animal.WorldY, AnimalId = met.Animal.Id };
         }
 
         if (state.Mode == MultiplayerMode.Solo && state.Sidekick.Recruited && state.Sidekick.Following && state.Sidekick.Zone == player.Zone)
@@ -402,6 +419,10 @@ public static class RpgSimulation
             {
                 active.PageIndex++;
             }
+            else if (active.Menu != null)
+            {
+                RomanceTalk.Pick(state, playerId, active, events);
+            }
             else
             {
                 state.ActiveDialogueByPlayer[playerId] = null;
@@ -416,6 +437,18 @@ public static class RpgSimulation
         if (prompt.IsNpc && prompt.NpcId != null)
         {
             InteractWithNpc(state, player, prompt.NpcId.Value, events);
+            return;
+        }
+
+        if (prompt.Plot is { } plot)
+        {
+            GardenSystem.Tend(state, player, plot, events);
+            return;
+        }
+
+        if (prompt.AnimalId != null)
+        {
+            AnimalSystem.Meet(state, player, prompt.AnimalId, events);
             return;
         }
 
@@ -447,10 +480,15 @@ public static class RpgSimulation
     private static void StepPlayer(GameState state, PlayerState player, RpgInputState input, float dt, List<SimSoundEvent> events)
     {
         var busy = SchoolLifeSystems.HasActiveSession(state, player.PlayerId);
+        // In a talk the number keys pick an answer.
+        if (!busy && !HasActiveDialogue(state, player.PlayerId) && player.Zone == ZoneId.SchoolGarden && input.HotbarSelect >= 0 && input.HotbarSelect < GardenSystem.Crops.Count)
+            GardenSystem.Apply(state, player.PlayerId, new GardenRequest { Action = GardenAction.ChooseSeed, Crop = GardenSystem.Crops[input.HotbarSelect].Kind }, events);
         if (busy || input.InteractPressed || HasActiveDialogue(state, player.PlayerId))
         {
             player.WalkPhase = 0f;
-            if (!busy && input.InteractPressed) Interact(state, player.PlayerId, events);
+            if (busy) return;
+            if (GetDialogue(state, player.PlayerId) is { Menu: not null } talk) RomanceTalk.StepMenu(state, player.PlayerId, talk, input, events);
+            else if (input.InteractPressed) Interact(state, player.PlayerId, events);
             return;
         }
 
@@ -557,9 +595,12 @@ public static class RpgSimulation
         if (!npc.TalkedToday)
         {
             npc.TalkedToday = true;
-            SchoolLifeSystems.AddFriendship(state, id, 10, events);
+            if (!RomanceSystem.IsCandidate(id)) SchoolLifeSystems.AddFriendship(state, id, 10, events);
             SkillSystem.AwardXp(state, SkillId.Charm, 8, events);
         }
+
+        // Co-op players share their friends, but each of them has to say good morning to a sweetheart.
+        if (RomanceSystem.IsCandidate(id)) RomanceSystem.Chat(state, player.PlayerId, id, events);
 
         var alibiFirst = id == NpcId.UncleLou && !state.JanitorAlibiUsedToday && state.Suspicion > 5f;
         if (!alibiFirst && StoryPlan.TrainingWith(state, id) is { } training)
@@ -633,10 +674,10 @@ public static class RpgSimulation
                 {
                     SkillSystem.AwardXp(state, SkillId.Academics, 10, events);
                     AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+10 Academics", "#7EC8E3");
-                    if (state.Grades.Honor == HonorTier.DeansList) pages.AddRange(AcademicRecordSystem.ProudOfYou(state));
-                    else pages.Add("Keep studying at your desk and your cover will stay spotless. Honest work beats clumsy shortcuts.");
+                    RomanceTalk.Open(state, player.PlayerId, npc);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
-                break;
 
             case NpcId.Danny:
                 if (CaseBoard.CanComplete(state, MilestoneId.CoverForSidekick))
@@ -728,9 +769,17 @@ public static class RpgSimulation
                 }
                 else
                 {
-                    pages.Add("Lights out at 22:00 sharp. And keep your dorm desk tidy - I conduct surprise inspections whenever my tea runs cold.");
+                    RomanceTalk.Open(state, player.PlayerId, npc);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
                 break;
+
+            case NpcId.Clara:
+            case NpcId.Julian:
+                RomanceTalk.Open(state, player.PlayerId, npc);
+                events.Add(SimSoundEvent.Interact);
+                return;
 
             case NpcId.Tessa when StoryPlan.TessaIsCross(state):
                 pages.Add("We're shut. For detectives, we're VERY shut. Come back tomorrow, and bring an apology. I accept cash.");
@@ -1064,6 +1113,7 @@ public static class RpgSimulation
             case PropKind.HomeroomChair:
             case PropKind.MopBucket:
             case PropKind.SideDoor:
+            case PropKind.GardenBed:
                 return;
 
             default:

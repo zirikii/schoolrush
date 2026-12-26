@@ -173,6 +173,36 @@ public class GradesAndUpgradesTests
     }
 
     [Fact]
+    public void MsMercerBringsUpTheDeansListOnceAndThenChatsAsUsual()
+    {
+        string ChatWithHer(GameState state)
+        {
+            RomancePresets.Visit(state, NpcId.MsMercer);
+            Assert.True(RomanceSystem.Apply(state, 0, new RomanceRequest { Action = RomanceAction.Chat, With = NpcId.MsMercer }));
+            var line = RpgSimulation.GetDialogue(state, 0)!.CurrentText;
+            state.ActiveDialogueByPlayer[0] = null;
+            return line;
+        }
+
+        foreach (var knows in new[] { false, true })
+        {
+            var state = New();
+            (state.Clock.DayNumber, state.Clock.DayOfWeek, state.Clock.MinuteOfDay) = (8, DayOfWeekId.Mon, 9 * 60);
+            RpgSimulation.RefreshNpcSchedules(state);
+            if (knows) RomanceSystem.SetBadge(state, 0, NpcId.MsMercer, true);
+            foreach (var subject in Subjects) state.Grades.Scores[subject] = 95f;
+            AcademicRecordSystem.IssueReportCard(state);
+
+            Assert.Equal(knows, ChatWithHer(state).Contains("detective"));
+            Assert.Contains(ChatWithHer(state), RomanceCatalog.Chats(NpcId.MsMercer, RomanceSystem.BondWith(state, 0, NpcId.MsMercer)));
+        }
+        var ordinary = Holding(HonorTier.HonorRoll);
+        ordinary.Clock.MinuteOfDay = 9 * 60;
+        RpgSimulation.RefreshNpcSchedules(ordinary);
+        Assert.Contains(ChatWithHer(ordinary), RomanceCatalog.Chats(NpcId.MsMercer, Bond.Stranger));
+    }
+
+    [Fact]
     public void ThePlaqueTellsWhoLivesHereAndHowTheyAreDoing()
     {
         var plain = New();

@@ -1,0 +1,134 @@
+# Shows Clara Osei in the School Garden, Julian Brooks in the Music Room, presents they love and like, and the
+# "Romance" page of the F9 menu.
+# Record it with: tools/record-playtest.sh tools/playtests/romance.txt romance.mp4
+
+wait 1
+press F9
+click chapter:1
+wait 0.5
+click jump:1.2.1
+wait 1
+say The Romance page of the F9 menu has hearts, the badge, partners and presents for the four grown-ups.
+press F9
+click tab:Romance
+wait 2
+click romance:presents
+wait 0.8
+say Clara Osei looks after the School Garden.
+click visit:Clara
+wait 1.5
+press Space
+wait 3.5
+say Answers are picked with W and S, with the number keys, or with the mouse.
+press S
+wait 0.8
+press Space
+wait 2
+say Moonlight Lavender is one of her favourites.
+press D4
+wait 5
+press Space
+wait 1
+press Space
+wait 2.5
+say One present a day, and two a week. She always has time to talk.
+press D1
+wait 6
+press Space
+wait 0.5
+say At noon she goes to look in on the animals.
+press F9
+click tab:Stats
+click more:Time
+click more:Time
+click more:Time
+click more:Time
+wait 1
+press F9
+press F7
+press F7
+wait 6.2
+press F6
+press F6
+wait 9
+press F9
+click tab:Romance
+click romance:caps
+wait 0.6
+click visit:Clara
+say A Golden Marigold is something she likes.
+wait 1
+press Space
+wait 3
+click 1100 603
+wait 2
+press D2
+wait 5
+press Space
+wait 0.5
+say Julian Brooks runs the Music Room.
+press F9
+click visit:Julian
+wait 1.5
+press Space
+wait 3.5
+press D2
+wait 2
+say Willow Chamomile is one of his favourites.
+press D3
+wait 5
+press Space
+wait 0.5
+say In the morning he plays by the rug, and at noon he goes to tune on the stage.
+press F9
+click tab:Stats
+click less:Time
+click less:Time
+wait 0.6
+press F9
+hold D 1.1
+hold A 0.05
+press F7
+press F7
+wait 10.8
+press F6
+press F6
+wait 11
+press F9
+click tab:Romance
+click romance:caps
+wait 0.5
+click visit:Julian
+say He likes a Golden Marigold too.
+wait 1
+press Space
+wait 3
+press D2
+wait 1.5
+press D2
+wait 5
+press Space
+wait 0.5
+say Hearts past 5 wait for the badge. The menu can skip ahead, and nobody minds sharing.
+press F9
+click more:Hearts: Clara
+wait 0.6
+click more:Hearts: Clara
+wait 0.6
+click more:Badge: Julian
+wait 0.8
+click more:With: Julian
+wait 1.2
+click romance:ready-to-ask
+wait 1.5
+click romance:all-partners
+wait 2
+press F9
+wait 0.5
+press E
+wait 0.5
+press Right
+press Right
+say The People page shows how things stand with everyone.
+wait 4
+say

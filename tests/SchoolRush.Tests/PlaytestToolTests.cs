@@ -107,7 +107,7 @@ public sealed class PlaytestToolTests
     [Fact]
     public void EveryDialTurnsBothWaysAndTheGameStillRunsAndSaves()
     {
-        foreach (var (_, dials) in StateDials.Groups.Concat(StateDials.CozyGroups))
+        foreach (var (_, dials) in StateDials.Groups.Concat(StateDials.CozyGroups).Concat(StateDials.RomanceGroups))
         {
             foreach (var dial in dials)
             {
@@ -117,6 +117,7 @@ public sealed class PlaytestToolTests
                 state.Suspicion = 40f;
                 state.Garden.Plots[0].Crop = CropKind.SunBerry;
                 foreach (var npc in state.Npcs) npc.FriendshipHearts = 2;
+                foreach (var id in RomanceSystem.Candidates) RomanceSystem.SetHearts(state, 0, id, 2);
                 dial.Turn(state, -1);
                 var low = dial.Value(state);
                 dial.Turn(state, 1);
@@ -256,7 +257,8 @@ public sealed class PlaytestToolTests
         Assert.Equal(new ScriptStep.AutoPlay(20f), steps[6]);
         Assert.Equal(new ScriptStep.Say("Rocco, at last"), steps[7]);
         Assert.Equal(new ScriptStep.ClickOn("more:Combat / Fitness"), InputScript.Parse("click more:Combat / Fitness")[0]);
-        foreach (var bad in new[] { "jump", "wait", "wait soon", "click 4000 20", "hold D" })
+        Assert.Equal(new ScriptStep.WalkTo(18f, 11.5f), InputScript.Parse("walk 18 11.5")[0]);
+        foreach (var bad in new[] { "jump", "walk 4", "walk -2 5", "wait", "wait soon", "click 4000 20", "hold D" })
         {
             var message = "";
             try { InputScript.Parse("wait 1\n" + bad); }

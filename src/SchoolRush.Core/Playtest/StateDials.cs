@@ -29,7 +29,7 @@ public static class StateDials
         ]),
         ("Friends (a perk at 2 hearts)",
         [
-            .. Enum.GetValues<NpcId>().Select(id => new StateDial(Name(id), s => $"{Hearts(s, id)} hearts{(SchoolLifeSystems.HasFriendshipPerk(s, id) ? " + perk" : "")}", (s, by) => TurnFriendship(s, id, by)))
+            .. Enum.GetValues<NpcId>().Where(id => !RomanceSystem.IsCandidate(id)).Select(id => new StateDial(Name(id), s => $"{Hearts(s, id)} hearts{(SchoolLifeSystems.HasFriendshipPerk(s, id) ? " + perk" : "")}", (s, by) => TurnFriendship(s, id, by)))
         ])
     ];
 
@@ -38,10 +38,11 @@ public static class StateDials
     [
         ("Garden and animals",
         [
-            new("Planted squares", s => $"{s.Garden.Plots.Count(p => p.Crop != null)} of {s.Garden.Plots.Count}", TurnPlanted),
-            new("Days grown", s => string.Join(' ', s.Garden.Plots.Where(p => p.Crop != null).Select(p => p.DaysGrown).DefaultIfEmpty()), TurnGrowth),
+            new("Planted squares", s => $"{s.Garden.Plots.Count(p => p.Crop != null)} of {OpenPlots(s).Count()}", TurnPlanted),
+            new("Days grown", s => s.Garden.Plots.Where(p => p.Crop != null).Select(p => p.DaysGrown).DefaultIfEmpty().ToList() is var days && days.Min() == days.Max() ? $"{days.Min()}" : $"{days.Min()} to {days.Max()}", TurnGrowth),
             new("Watering can", s => $"{s.Garden.WateringCan} / {GardenSystem.FullCan}", (s, by) => s.Garden.WateringCan = Math.Clamp(s.Garden.WateringCan + by, 0, GardenSystem.FullCan)),
             new("Animal hearts", s => $"{AnimalSystem.Hearts(s.Animals.Animals[0])} each", TurnHearts),
+            new("Hay bales", s => $"{s.Animals.HayBales} / {GardenShop.MostHay}", (s, by) => s.Animals.HayBales = Math.Clamp(s.Animals.HayBales + by, 0, GardenShop.MostHay)),
             new("Hay trough", s => s.Animals.TroughFilled ? "Full" : "Empty", (s, by) => s.Animals.TroughFilled = by > 0),
             new("Eggs waiting", s => $"{s.Animals.EggsWaiting}", (s, by) => s.Animals.EggsWaiting = Math.Max(0, s.Animals.EggsWaiting + by)),
             new("Clover waiting", s => $"{s.Animals.CloverWaiting}", (s, by) => s.Animals.CloverWaiting = Math.Max(0, s.Animals.CloverWaiting + by))
@@ -67,6 +68,23 @@ public static class StateDials
         ])
     ];
 
+    /// <summary>The four who can be courted, as the player at this machine knows them.</summary>
+    public static readonly IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> RomanceGroups =
+    [
+        ("Hearts and the badge",
+        [
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"Hearts: {Name(id)}",
+                s => $"{RomanceSystem.Hearts(s, s.LocalPlayerId, id)} of 10, {RomanceSystem.BondWith(s, s.LocalPlayerId, id)}",
+                (s, by) => RomanceSystem.SetHearts(s, s.LocalPlayerId, id, RomanceSystem.Hearts(s, s.LocalPlayerId, id) + by))),
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"Badge: {Name(id)}", s => RomanceSystem.KnowsTheBadge(s, s.LocalPlayerId, id) ? "Has seen it" : "Not yet", (s, by) => TurnBadge(s, id, by)))
+        ]),
+        ("Partners and gifts",
+        [
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"With: {Name(id)}", s => RomanceSystem.IsPartner(s, s.LocalPlayerId, id) ? "Together" : "No", (s, by) => RomanceSystem.SetPartner(s, s.LocalPlayerId, id, by > 0))),
+            .. RomanceSystem.Candidates.Select(id => new StateDial($"Gifts: {Name(id)}", s => $"{RomanceSystem.GiftsThisWeek(s, s.LocalPlayerId, id)} of {RomanceSystem.GiftsPerWeek} this week", (s, by) => TurnGifts(s, id, by)))
+        ])
+    ];
+
     public static void SetTime(GameState state, float minute)
     {
         state.Clock.MinuteOfDay = Math.Clamp(minute, EarliestMinute, LatestMinute);
@@ -83,6 +101,8 @@ public static class StateDials
         NpcId.Tessa => "Tessa",
         NpcId.Nadia => "Nadia",
         NpcId.ViperCrane => "Victor",
+        NpcId.Clara => "Clara",
+        NpcId.Julian => "Julian",
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 
@@ -123,19 +143,41 @@ public static class StateDials
     private static void TurnPlanted(GameState state, int by)
     {
         var plots = state.Garden.Plots;
-        if (by > 0 && plots.FindIndex(p => p.Crop == null) is >= 0 and var bare) (plots[bare].Crop, plots[bare].DaysGrown) = (GardenSystem.Crops[bare % GardenSystem.Crops.Count].Kind, 0);
+        if (by > 0 && OpenPlots(state).Where(i => plots[i].Crop == null).Select(i => (int?)i).FirstOrDefault() is { } bare)
+            plots[bare] = new GardenPlot { Crop = GardenSystem.Crops[bare % GardenSystem.Crops.Count].Kind, Watered = plots[bare].Watered };
         else if (by < 0 && plots.FindLastIndex(p => p.Crop != null) is >= 0 and var last) plots[last] = new GardenPlot();
     }
 
     private static void TurnGrowth(GameState state, int by)
     {
-        foreach (var plot in state.Garden.Plots)
-            if (plot.Crop is { } crop) plot.DaysGrown = Math.Clamp(plot.DaysGrown + by, 0, GardenSystem.Spec(crop).Days);
+        for (var i = 0; i < state.Garden.Plots.Count; i++)
+        {
+            if (state.Garden.Plots[i] is not { Crop: { } crop } plot) continue;
+            plot.DaysGrown = Math.Clamp(plot.DaysGrown + by, 0, GardenSystem.DaysNeeded(state, i, crop));
+            plot.Regrowing &= plot.DaysGrown > 0;
+        }
     }
+
+    private static IEnumerable<int> OpenPlots(GameState state) => Enumerable.Range(0, state.Garden.Plots.Count).Where(i => GardenSystem.IsOpen(state, i));
 
     private static void TurnHearts(GameState state, int by)
     {
         foreach (var animal in state.Animals.Animals) animal.Happiness = Math.Clamp(animal.Happiness + by * AnimalSystem.HappinessPerHeart, 0, AnimalSystem.MaxHappiness);
+    }
+
+    private static void TurnBadge(GameState state, NpcId id, int by)
+    {
+        // What Ms. Mercer was told in the story counts too.
+        if (by < 0 && id == NpcId.MsMercer) state.WorldFlags.Remove(SceneLibrary.MercerTruthFlag);
+        RomanceSystem.SetBadge(state, state.LocalPlayerId, id, by > 0);
+    }
+
+    private static void TurnGifts(GameState state, NpcId id, int by)
+    {
+        var progress = RomanceSystem.Of(state, state.LocalPlayerId, id);
+        progress.GiftsThatWeek = Math.Clamp(RomanceSystem.GiftsThisWeek(state, state.LocalPlayerId, id) + by, 0, RomanceSystem.GiftsPerWeek);
+        // Yesterday's, so the next one can still be given today.
+        (progress.GiftWeek, progress.LastGiftDay) = (state.Clock.Week, 0);
     }
 
     private static void TurnEverySubject(GameState state, int by)

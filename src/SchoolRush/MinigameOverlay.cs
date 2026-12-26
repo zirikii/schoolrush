@@ -13,6 +13,7 @@ namespace SchoolRush;
 /// - After-School Clubs & Odd Jobs hub + live timing drill
 /// - Tessa's School Black Market shop
 /// - The wardrobe's character customizer
+/// - The garden's seed crate and basket
 /// </summary>
 public sealed class MinigameOverlay
 {
@@ -22,14 +23,16 @@ public sealed class MinigameOverlay
     private readonly ContentBank _art;
     private readonly UiSkin _skin;
     private readonly CustomizerScreen _customizer;
+    private readonly GardenScreen _garden;
     private readonly ReportCardScreen _reportCard;
 
-    public MinigameOverlay(SpriteBatch batch, ContentBank art, UiSkin skin, CustomizerScreen customizer)
+    public MinigameOverlay(SpriteBatch batch, ContentBank art, UiSkin skin, CustomizerScreen customizer, GardenScreen garden)
     {
         _batch = batch;
         _art = art;
         _skin = skin;
         _customizer = customizer;
+        _garden = garden;
         _reportCard = new ReportCardScreen(skin);
     }
 
@@ -173,7 +176,7 @@ public sealed class MinigameOverlay
         {
             ActivityKind.DormEditor => keys.IsKeyDown(Keys.Escape) || DormKeys.Any(k => keys.IsKeyDown(k.Key)),
             ActivityKind.ClubHub or ActivityKind.BlackMarket or ActivityKind.ReportCard => keys.IsKeyDown(Keys.Escape),
-            ActivityKind.Customizer => true,
+            ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket => true,
             ActivityKind.None or ActivityKind.Exam or ActivityKind.ClubDrill => false,
             _ => throw new ArgumentOutOfRangeException(nameof(state), kind, null)
         };
@@ -194,7 +197,7 @@ public sealed class MinigameOverlay
         var clicked = mouse.LeftButton == ButtonState.Pressed && prevMouse.LeftButton == ButtonState.Released;
         var mp = mouse.Position;
 
-        if (session.Kind is not (ActivityKind.Customizer or ActivityKind.ReportCard) && Pressed(keys, prevKeys, Keys.Escape))
+        if (session.Kind is not (ActivityKind.Customizer or ActivityKind.SeedCrate or ActivityKind.Basket or ActivityKind.ReportCard) && Pressed(keys, prevKeys, Keys.Escape))
         {
             if (session.Kind == ActivityKind.DormEditor) CancelDormEditor(state, pid, session, events);
             else SchoolLifeSystems.CloseSession(state, pid);
@@ -228,6 +231,10 @@ public sealed class MinigameOverlay
                     Request(state, pid, new NetMessage { Type = NetMessage.GradesType, Grades = new GradesRequest { Open = false } }, events);
                     events.Add(SimSoundEvent.DialogueAdvance);
                 }
+                return true;
+            case ActivityKind.SeedCrate:
+            case ActivityKind.Basket:
+                _garden.Update(state, session, keys, prevKeys, clicked, mp, message => Request(state, pid, message, events));
                 return true;
             case ActivityKind.None:
                 return false;
@@ -263,6 +270,10 @@ public sealed class MinigameOverlay
                 break;
             case ActivityKind.ReportCard:
                 _reportCard.Draw(state, session.Report, mouseX, mouseY, time);
+                break;
+            case ActivityKind.SeedCrate:
+            case ActivityKind.Basket:
+                _garden.Draw(state, session, mouseX, mouseY);
                 break;
             case ActivityKind.None:
                 break;

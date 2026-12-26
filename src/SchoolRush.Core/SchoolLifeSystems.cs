@@ -89,6 +89,10 @@ public enum ActivityKind
     BlackMarket,
     DormEditor,
     Customizer,
+    /// <summary>Buying, selling and building at the Seed &amp; Produce Crate.</summary>
+    SeedCrate,
+    /// <summary>What came out of the garden, to eat, brew or give away.</summary>
+    Basket,
     ReportCard
 }
 
@@ -105,6 +109,7 @@ public sealed class PlayerActivitySession
     /// <summary>The placed item being carried in the dorm editor, or null when choosing a new one.</summary>
     public string? DormHeldId { get; set; }
     public CustomizerState? Customizer { get; set; }
+    public CrateTab CrateTab { get; set; }
     public ReportView Report { get; set; }
 }
 
@@ -678,6 +683,7 @@ public static class SchoolLifeSystems
     {
         var npc = state.Npcs.FirstOrDefault(n => n.Id == id);
         if (npc == null || points <= 0) return 0;
+        if (RomanceSystem.IsCandidate(id)) return RomanceSystem.AddPointsForEveryone(state, id, points, events);
 
         var oldHearts = npc.FriendshipHearts;
         npc.FriendshipPoints = Math.Min(MaxFriendshipHearts * PointsPerHeart, npc.FriendshipPoints + points);
@@ -692,8 +698,13 @@ public static class SchoolLifeSystems
         return gained;
     }
 
+    /// <summary>Whether someone would take a present from a player now.</summary>
+    public static bool CanGiveGift(GameState state, int playerId, NpcId id) =>
+        RomanceSystem.IsCandidate(id) ? RomanceSystem.CanGiveGift(state, playerId, id) : !state.SchoolLife.GiftedToday.Contains(id);
+
     public static bool GiveGift(GameState state, int playerId, NpcId id, string itemId, List<SimSoundEvent>? events = null)
     {
+        if (RomanceSystem.IsCandidate(id)) return RomanceSystem.GiveGift(state, playerId, id, itemId, events) != null;
         if (state.SchoolLife.GiftedToday.Contains(id))
         {
             state.ToastMessage = "Already gave them a gift today!";
@@ -713,7 +724,7 @@ public static class SchoolLifeSystems
         if (stack.Quantity <= 0) state.Inventory.Remove(stack);
         state.SchoolLife.GiftedToday.Add(id);
 
-        var pts = itemId is "mint_gift_box" or "cafeteria_bento" ? 25 : 15;
+        var pts = GardenShop.GiftPoints(id, itemId);
         AddFriendship(state, id, pts, events);
         var npc = state.Npcs.FirstOrDefault(n => n.Id == id);
         if (npc != null)
@@ -741,6 +752,8 @@ public static class SchoolLifeSystems
         NpcId.Tessa => "2+ Hearts: Extra 10% Black Market discount",
         NpcId.Nadia => "2+ Hearts: +20% Charm XP & Fair backstage perk",
         NpcId.ViperCrane => SceneCast.IsViperUnmasked(state) ? "Act 1 Syndicate Boss" : "Carries everyone's bags",
+        NpcId.Clara => "Likes what the garden grows",
+        NpcId.Julian => "Likes mint, tea and Fizzy Study Cola",
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 

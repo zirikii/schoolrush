@@ -132,8 +132,12 @@ public static partial class AcademicRecordSystem
         };
     }
 
+    /// <summary>Whether a player who last chatted with Ms. Mercer on some day hasn't heard yet what she thinks of the Dean's List.</summary>
+    internal static bool HasNewsFromMercer(GameState state, int lastChatDay) =>
+        state.Grades is { Honor: HonorTier.DeansList, ReportCards: [.., var card] } && lastChatDay <= card.DayNumber;
+
     /// <summary>What Ms. Mercer says to somebody on the Dean's List. She says something else once she knows who she is saying it to.</summary>
-    public static IReadOnlyList<string> ProudOfYou(GameState state) => state.WorldFlags.Contains(SceneLibrary.MercerTruthFlag)
+    public static IReadOnlyList<string> ProudOfYou(GameState state, int playerId) => RomanceSystem.KnowsTheBadge(state, playerId, NpcId.MsMercer)
         ? ["A detective on my Dean's List. I've told nobody. I did tell the hens, but they were very discreet.",
            "You could have coasted, you know. Nobody was ever going to check. You did the work anyway. I noticed."]
         : ["The Dean's List. Look at you. I had you down as trouble, and I am almost never wrong.",

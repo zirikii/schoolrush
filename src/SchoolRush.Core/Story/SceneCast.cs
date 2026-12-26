@@ -33,6 +33,8 @@ public static class SceneCast
     public const string Ledger = "ledger";
     public const string LookOut = "look_out";
     public const string Runner = "runner";
+    public const string Clara = "clara";
+    public const string Julian = "julian";
 
     public static readonly CastLook Mascot = new(CastSheet.Story, 0);
     public static readonly CastLook VictorLook = new(CastSheet.Story, 6);
@@ -62,6 +64,8 @@ public static class SceneCast
         Flash => new("Flash", "Viper's crew", FlashLook),
         Ledger => new("Ledger", "Viper's crew. Keeps the book.", LedgerLook),
         LookOut => new("Look-Out", "Started on Tuesday", FlashLook),
+        Clara => new("Clara Osei", "School Garden Keeper", new(CastSheet.Romance, 0), NpcId.Clara),
+        Julian => new("Julian Brooks", "Music Director", new(CastSheet.Romance, 1), NpcId.Julian),
         Runner => new("Runner", "Started this morning", BoulderLook),
         Vance => new("Chief Vance", "Chief of Police", new(CastSheet.Story, 5)),
         Kid => new("Small Visitor", "Age seven", new(CastSheet.Story, 7)),
@@ -87,9 +91,12 @@ public static class SceneCast
     /// </summary>
     public static (string Name, string Role, CastLook Look) KnownAs(GameState state, NpcState npc)
     {
-        if (npc.Id != NpcId.ViperCrane || IsViperUnmasked(state)) return (npc.Name, npc.Role, new(CastSheet.Act1, npc.SpriteRow));
-        var victor = Get(Victor);
-        return (victor.Name, victor.Role, victor.Look);
+        if (npc.Id == NpcId.ViperCrane && !IsViperUnmasked(state))
+        {
+            var victor = Get(Victor);
+            return (victor.Name, victor.Role, victor.Look);
+        }
+        return (npc.Name, npc.Role, new(npc.Id is NpcId.Clara or NpcId.Julian ? CastSheet.Romance : CastSheet.Act1, npc.SpriteRow));
     }
 
     /// <summary>The key a friend, or not quite a friend, speaks under outside the scenes.</summary>
@@ -103,6 +110,8 @@ public static class SceneCast
         NpcId.Tessa => Tessa,
         NpcId.Nadia => Nadia,
         NpcId.ViperCrane => IsViperUnmasked(state) ? Viper : Victor,
+        NpcId.Clara => Clara,
+        NpcId.Julian => Julian,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 

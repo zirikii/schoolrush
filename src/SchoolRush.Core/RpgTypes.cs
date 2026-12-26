@@ -70,7 +70,11 @@ public enum NpcId
     MrPembrook,
     Tessa,
     Nadia,
-    ViperCrane
+    ViperCrane,
+    /// <summary>The ecology fellow who keeps the School Garden.</summary>
+    Clara,
+    /// <summary>The visiting music director.</summary>
+    Julian
 }
 
 public enum PropKind
@@ -137,6 +141,19 @@ public enum PropKind
     StageLamp,
     RibbonShelf,
     InstrumentCases,
+
+    // What the garden and the pen are built up to.
+    BrassPump,
+    DripManifold,
+    GreenhouseSide,
+    GreenhouseFront,
+    EggBasket,
+    CloverBasket,
+    CloverPatch,
+    PaintedCoop,
+    PaintedHutch,
+    PavilionCoop,
+    AutoFeeder,
 
     // What grades and school life put up in the hallway and the dorm.
     HonorPlaque,
@@ -213,7 +230,13 @@ public enum SimSoundEvent
     EnemyDash,
     FurniturePlaced,
     QuizCorrect,
-    QuizWrong
+    QuizWrong,
+    WaterPour,
+    SeedPlanted,
+    HarvestPop,
+    HenCluck,
+    BunnySqueak,
+    StrawRustle
 }
 
 public readonly record struct RpgInputState(
@@ -254,6 +277,8 @@ public sealed class PlayerState
     public float PortalCooldown { get; set; }
     public bool IsSneaking { get; set; }
     public bool IsHidden { get; set; }
+    /// <summary>The packet they last chose to plant from.</summary>
+    public CropKind? SeedInHand { get; set; }
 }
 
 public sealed class SidekickState
@@ -303,6 +328,12 @@ public sealed class DialogueState
     /// <summary>Answers to pick from, or empty for a plain line.</summary>
     public List<string> Choices { get; set; } = [];
     public int ChoiceIndex { get; set; }
+    /// <summary>What the answers do outside a story scene. Only the host needs to know.</summary>
+    [JsonIgnore]
+    public TalkMenu? Menu { get; set; }
+    /// <summary>The way the player was holding when the answers were last looked at, or null before that.</summary>
+    [JsonIgnore]
+    public int? HeldVertical { get; set; }
     public List<string> Pages { get; set; } = [];
     public int PageIndex { get; set; }
     public string CurrentText => PageIndex >= 0 && PageIndex < Pages.Count ? Pages[PageIndex] : "";
@@ -349,6 +380,9 @@ public sealed class InteractablePrompt
     public string? PropId { get; set; }
     public string? PortalId { get; set; }
     public string? SceneKey { get; set; }
+    /// <summary>The garden plot it is about, by number.</summary>
+    public int? Plot { get; set; }
+    public string? AnimalId { get; set; }
 }
 
 public sealed class GameState
@@ -384,6 +418,7 @@ public sealed class GameState
     public MusicState Music { get; set; } = new();
     public AcademicRecordState Grades { get; set; } = new();
     public CampusState Campus { get; set; } = new();
+    public RomanceState Romance { get; set; } = new();
     public HashSet<string> ClubsJoined { get; set; } = [];
     public int ExamsPassed { get; set; }
     public string? ActiveEncounterId { get; set; }

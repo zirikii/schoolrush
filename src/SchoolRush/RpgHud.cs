@@ -15,11 +15,13 @@ public sealed class RpgHud
     private readonly PlayerSprites _players;
     private readonly DialoguePanel _talk;
     private readonly SceneHud _scenes;
+    private readonly GardenScreen _garden;
 
-    public RpgHud(UiSkin skin, PlayerSprites players)
+    public RpgHud(UiSkin skin, PlayerSprites players, GardenScreen garden)
     {
         _skin = skin;
         _players = players;
+        _garden = garden;
         _talk = new DialoguePanel(skin);
         _scenes = new SceneHud(skin, players, _talk);
     }
@@ -80,7 +82,7 @@ public sealed class RpgHud
                     var tx = pill.CenterX - UiSkin.TextWidth(prompt.Label, 1) / 2;
                     _skin.HudText(prompt.Label, tx, pill.Y + 9, 1, UiSkin.Ink);
                 }
-                DrawHotbar(state, settings, mouseX, mouseY);
+                if (!_garden.DrawControls(state, prompt, mouseX, mouseY)) DrawHotbar(state, settings, mouseX, mouseY);
             }
         }
     }
@@ -313,21 +315,29 @@ public sealed class RpgHud
             var npc = state.Npcs[i];
             var col = i % 2;
             var rowIdx = i / 2;
-            var card = new UiRect(body.X + col * 462, body.Y + 38 + rowIdx * 108, 446, 96);
+            var card = new UiRect(body.X + col * 462, body.Y + 34 + rowIdx * 93, 446, 88);
             _skin.ParchmentPanel(card);
             var (name, role, look) = SceneCast.KnownAs(state, npc);
-            _skin.Portrait(look, card.X + 10, card.Y + 14, 34, 68);
-            _skin.HudText(name, card.X + 54, card.Y + 10, 2, UiSkin.Ink);
-            _skin.HudText($"{role} | {SceneCast.WhereIs(state, npc)}", card.X + 54, card.Y + 36, 1, UiSkin.WoodDark);
-            for (var h = 0; h < SchoolLifeSystems.MaxFriendshipHearts; h++)
+            _skin.Portrait(look, card.X + 10, card.Y + 10, 34, 68);
+            _skin.HudText(name, card.X + 54, card.Y + 8, 2, UiSkin.Ink);
+            _skin.HudText($"{role} | {SceneCast.WhereIs(state, npc)}", card.X + 54, card.Y + 32, 1, UiSkin.WoodDark);
+            var courted = RomanceSystem.IsCandidate(npc.Id);
+            var (hearts, most) = courted ? (RomanceSystem.Hearts(state, state.LocalPlayerId, npc.Id), RomanceSystem.MaxHearts) : (npc.FriendshipHearts, SchoolLifeSystems.MaxFriendshipHearts);
+            for (var h = 0; h < most; h++)
             {
-                _skin.Heart(card.X + 54 + h * 16, card.Y + 56, h < npc.FriendshipHearts);
+                _skin.Heart(card.X + 54 + h * 16, card.Y + 50, h < hearts);
             }
             var perkUnlocked = SchoolLifeSystems.HasFriendshipPerk(state, npc.Id);
-            _skin.HudText(UiSkin.Trim(SchoolLifeSystems.GetPerkLabel(state, npc.Id), 42), card.X + 54, card.Y + 76, 1, perkUnlocked ? UiSkin.Confirm : UiSkin.WoodDark);
+            var standing = courted ? RomanceSystem.Standing(state, state.LocalPlayerId, npc.Id) : null;
+            _skin.HudText(standing ?? UiSkin.Trim(SchoolLifeSystems.GetPerkLabel(state, npc.Id), 42), card.X + 54, card.Y + 68, 1, standing != null || perkUnlocked ? UiSkin.Confirm : UiSkin.WoodDark);
+            if (courted)
+            {
+                var gifts = $"Gifts {RomanceSystem.GiftsThisWeek(state, state.LocalPlayerId, npc.Id)}/{RomanceSystem.GiftsPerWeek} this week";
+                _skin.HudText(gifts, card.Right - 14 - UiSkin.TextWidth(gifts, 1), card.Y + 50, 1, UiSkin.WoodDark);
+            }
             if (npc.Id == NpcId.Danny && state.Sidekick.Recruited && !StoryPlan.DannyIsAway(state))
             {
-                _skin.HudText(state.Sidekick.Following ? "Following" : "Recruited", card.Right - 88, card.Y + 56, 1, UiSkin.Confirm);
+                _skin.HudText(state.Sidekick.Following ? "Following" : "Recruited", card.Right - 88, card.Y + 50, 1, UiSkin.Confirm);
             }
         }
     }
@@ -387,12 +397,16 @@ public sealed class RpgHud
 
         _skin.ParchmentPanel(left);
         _skin.HudText("Inventory & Gear", left.X + 12, left.Y + 10, 1, UiSkin.WoodDark);
-        var y = left.Y + 36;
-        foreach (var item in state.Inventory)
+        // The basket and the seed packets are pictures along the bottom, so a good harvest can't push the gear off the page.
+        const int fullRow = 56, packedRow = 20;
+        var gear = state.Inventory.Where(i => !GardenScreen.IsFromGarden(i.ItemId)).ToList();
+        var top = left.Y + 36;
+        var room = _garden.DrawBag(state, left) - top;
+        var row = Math.Clamp(room / Math.Max(1, gear.Count), packedRow, fullRow);
+        for (var i = 0; i < gear.Count; i++)
         {
-            _skin.HudText($"- {item.Label}  x{item.Quantity}", left.X + 14, y, 1, UiSkin.Ink);
-            _skin.Wrapped(item.Description, left.X + 26, y + 16, 1, UiSkin.WoodDark, 46);
-            y += 56;
+            _skin.HudText($"- {gear[i].Label}  x{gear[i].Quantity}", left.X + 14, top + i * row, 1, UiSkin.Ink);
+            if (row == fullRow) _skin.Wrapped(gear[i].Description, left.X + 26, top + i * row + 16, 1, UiSkin.WoodDark, 46);
         }
 
         _skin.ParchmentPanel(right);

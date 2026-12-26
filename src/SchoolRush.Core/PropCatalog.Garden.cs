@@ -5,23 +5,42 @@ public static class GardenArt
 {
     public static readonly IReadOnlyDictionary<string, PropSprite> Cells = new Dictionary<string, PropSprite>
     {
-        ["bed"] = new(PropSheet.Garden, 267, 0, 94, 67),
-        ["fence_corner"] = new(PropSheet.Garden, 402, 132, 20, 28),
-        ["fence_e"] = new(PropSheet.Garden, 122, 132, 8, 54),
-        ["fence_s"] = new(PropSheet.Garden, 424, 132, 32, 28),
-        ["gate_far_e"] = new(PropSheet.Garden, 186, 0, 31, 76),
-        ["gate_near_e"] = new(PropSheet.Garden, 0, 0, 18, 130),
-        ["gate_s"] = new(PropSheet.Garden, 116, 0, 68, 88),
-        ["hay_trough"] = new(PropSheet.Garden, 340, 132, 60, 32),
-        ["hen_coop"] = new(PropSheet.Garden, 20, 0, 94, 96),
-        ["pen_gate"] = new(PropSheet.Garden, 222, 132, 116, 34),
-        ["rabbit_hutch"] = new(PropSheet.Garden, 0, 132, 60, 58),
-        ["scarecrow"] = new(PropSheet.Garden, 219, 0, 46, 68),
-        ["seed_crate"] = new(PropSheet.Garden, 62, 132, 58, 56),
-        ["staked_ground"] = new(PropSheet.Garden, 363, 0, 94, 62),
-        ["straw"] = new(PropSheet.Garden, 0, 192, 94, 28),
-        ["tool_rack"] = new(PropSheet.Garden, 132, 132, 58, 50),
-        ["water_barrel"] = new(PropSheet.Garden, 192, 132, 28, 44)
+        ["auto_feeder"] = new(PropSheet.Garden, 343, 235, 60, 64),
+        ["bed"] = new(PropSheet.Garden, 151, 235, 94, 67),
+        ["brass_pump"] = new(PropSheet.Garden, 252, 325, 30, 56),
+        ["clover_basket_full"] = new(PropSheet.Garden, 394, 387, 26, 24),
+        ["clover_patch"] = new(PropSheet.Garden, 32, 325, 94, 58),
+        ["drip_hoses"] = new(PropSheet.Garden, 247, 235, 94, 67),
+        ["drip_manifold"] = new(PropSheet.Garden, 0, 325, 30, 60),
+        ["egg_basket"] = new(PropSheet.Garden, 422, 387, 26, 24),
+        ["egg_basket_full"] = new(PropSheet.Garden, 450, 387, 26, 24),
+        ["fence_corner"] = new(PropSheet.Garden, 242, 387, 20, 28),
+        ["fence_e"] = new(PropSheet.Garden, 344, 325, 8, 54),
+        ["fence_s"] = new(PropSheet.Garden, 264, 387, 32, 28),
+        ["gate_far_e"] = new(PropSheet.Garden, 70, 235, 31, 76),
+        ["gate_near_e"] = new(PropSheet.Garden, 201, 0, 18, 130),
+        ["gate_s"] = new(PropSheet.Garden, 0, 235, 68, 88),
+        ["greenhouse_front"] = new(PropSheet.Garden, 0, 0, 187, 233),
+        ["greenhouse_side"] = new(PropSheet.Garden, 189, 0, 10, 164),
+        ["hay_trough"] = new(PropSheet.Garden, 118, 387, 60, 32),
+        ["hay_trough_empty"] = new(PropSheet.Garden, 180, 387, 60, 32),
+        ["hen_coop"] = new(PropSheet.Garden, 317, 0, 94, 96),
+        ["mist_pipe"] = new(PropSheet.Garden, 78, 423, 94, 14),
+        ["painted_coop"] = new(PropSheet.Garden, 413, 0, 94, 96),
+        ["painted_hutch"] = new(PropSheet.Garden, 128, 325, 60, 58),
+        ["pavilion"] = new(PropSheet.Garden, 221, 0, 94, 124),
+        ["pen_gate"] = new(PropSheet.Garden, 0, 387, 116, 34),
+        ["rabbit_hutch"] = new(PropSheet.Garden, 190, 325, 60, 58),
+        ["scarecrow"] = new(PropSheet.Garden, 103, 235, 46, 68),
+        ["seed_crate"] = new(PropSheet.Garden, 284, 325, 58, 56),
+        ["staked_ground"] = new(PropSheet.Garden, 405, 235, 94, 62),
+        ["straw"] = new(PropSheet.Garden, 298, 387, 94, 28),
+        ["tool_rack"] = new(PropSheet.Garden, 354, 325, 58, 50),
+        ["vane_0"] = new(PropSheet.Garden, 478, 387, 24, 20),
+        ["vane_1"] = new(PropSheet.Garden, 0, 423, 24, 20),
+        ["vane_2"] = new(PropSheet.Garden, 26, 423, 24, 20),
+        ["vane_3"] = new(PropSheet.Garden, 52, 423, 24, 20),
+        ["water_barrel"] = new(PropSheet.Garden, 414, 325, 28, 44)
     };
 }
 
@@ -59,13 +78,31 @@ public static partial class PropCatalog
             PropKind.HenCoop => Floor(kind, true, S(Deep(3, 2, 90, Art("hen_coop"), Direction.S))),
             PropKind.RabbitHutch => Floor(kind, true, S(Block(2, 1, 56, 8, Art("rabbit_hutch"), Direction.S))),
 
-            // Backs right up to a fence, with no gap behind it to get a foot caught in.
+            // This, the feeder and the egg basket back right up to a fence, with no gap behind them to get a foot caught in.
             PropKind.HayTrough => Floor(kind, false, S(Block(2, 1, 56, 0, Art("hay_trough"), Direction.S))),
             PropKind.StrawBedding => Flat(kind, S(Laid(3, 1, Art("straw"), -2))),
+            PropKind.BrassPump => Floor(kind, false, S(Block(1, 1, 28, 12, Art("brass_pump")))),
+            PropKind.DripManifold => Floor(kind, false, S(Block(1, 1, 28, 12, Art("drip_manifold")))),
+            PropKind.PaintedCoop => Floor(kind, true, S(Deep(3, 2, 90, Art("painted_coop"), Direction.S))),
+            PropKind.PavilionCoop => Floor(kind, true, S(Deep(3, 2, 90, Art("pavilion"), Direction.S))),
+            PropKind.PaintedHutch => Floor(kind, true, S(Block(2, 1, 56, 8, Art("painted_hutch"), Direction.S))),
+            PropKind.AutoFeeder => Floor(kind, false, S(Block(2, 1, 56, 0, Art("auto_feeder"), Direction.S))),
+            PropKind.EggBasket => Floor(kind, false, S(Block(1, 1, 20, 0, Art("egg_basket"), Direction.S))),
+            PropKind.CloverBasket => Floor(kind, false, S(Block(1, 1, 20, 14, Art("egg_basket")))),
+            PropKind.CloverPatch => Flat(kind, S(Laid(3, 2, Art("clover_patch"), -3))),
+
+            // The front and the roof are one picture, which clears for whoever is inside. Its walls reach the middle of
+            // their tiles, so anyone planning a way tile by tile goes round to the door.
+            PropKind.GreenhouseFront => Floor(kind, true,
+                S(new PropView(7, 1, [new WorldRect(0.7f, 0.2f, 2.2f, 0.4f), new WorldRect(4.1f, 0.2f, 2.2f, 0.4f)], [new(Art("greenhouse_front"), 0.6f, 0, -13)], null))),
+            PropKind.GreenhouseSide => Floor(kind, false, S(GlassWall()), Sides(GlassWall())),
+
             PropKind.Scarecrow => Floor(kind, true, S(Block(1, 1, 10, 14, Art("scarecrow")))),
             _ => null
         };
 
         static PropSprite Art(string cell) => GardenArt.Cells[cell];
+
+        static PropView GlassWall() => new(1, 5, [new WorldRect(0.7f, 0, 0.3f, 5)], [new(Art("greenhouse_side"), 5, 11)], null);
     }
 }

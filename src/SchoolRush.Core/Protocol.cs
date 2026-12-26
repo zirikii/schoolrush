@@ -61,6 +61,7 @@ public sealed class NetMessage
     public const string GardenType = "garden_request";
     public const string MusicType = "music_request";
     public const string CampusType = "campus_request";
+    public const string RomanceType = "romance_request";
     public const string GradesType = "grades_request";
 
     public string Type { get; set; } = "";
@@ -88,6 +89,7 @@ public sealed class NetMessage
     public GardenRequest? Garden { get; set; }
     public MusicRequest? Music { get; set; }
     public CampusRequest? Campus { get; set; }
+    public RomanceRequest? Romance { get; set; }
     public GradesRequest? Grades { get; set; }
 
     public RpgInputState ToInput() => new(
@@ -157,6 +159,7 @@ public sealed class RpgSnapshot
     public MusicState Music { get; set; } = new();
     public AcademicRecordState Grades { get; set; } = new();
     public CampusState Campus { get; set; } = new();
+    public RomanceState Romance { get; set; } = new();
     public string? ToastMessage { get; set; }
     public float ToastTimer { get; set; }
     public int ZoneTransitionCounter { get; set; }
@@ -164,6 +167,8 @@ public sealed class RpgSnapshot
     public DialogueState? GuestDialogue { get; set; }
     public bool GuestEditingDorm { get; set; }
     public bool GuestCustomizing { get; set; }
+    /// <summary>The seed crate or the basket, while the guest has one of them open.</summary>
+    public ActivityKind? GuestGardenWindow { get; set; }
     /// <summary>The report card the guest has open, or null when they aren't reading one.</summary>
     public ReportView? GuestReport { get; set; }
     public string? ActiveEncounterId { get; set; }
@@ -197,6 +202,7 @@ public sealed class RpgSnapshot
         Music = state.Music,
         Grades = state.Grades,
         Campus = state.Campus,
+        Romance = state.Romance,
         ToastMessage = state.ToastMessage,
         ToastTimer = state.ToastTimer,
         ZoneTransitionCounter = state.ZoneTransitionCounter,
@@ -204,6 +210,7 @@ public sealed class RpgSnapshot
         GuestDialogue = RpgSimulation.GetDialogue(state, 1),
         GuestEditingDorm = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.DormEditor },
         GuestCustomizing = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.Customizer },
+        GuestGardenWindow = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.SeedCrate or ActivityKind.Basket } window ? window.Kind : null,
         GuestReport = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.ReportCard } reading ? reading.Report : null,
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
@@ -231,7 +238,7 @@ public sealed class RpgSnapshot
         state.CurfewPatrol = CurfewPatrol;
         var open = SchoolLifeSystems.GetSession(state, 1);
         state.SchoolLife = SchoolLife;
-        (state.Garden, state.Animals, state.Music, state.Grades, state.Campus) = (Garden, Animals, Music, Grades, Campus);
+        (state.Garden, state.Animals, state.Music, state.Grades, state.Campus, state.Romance) = (Garden, Animals, Music, Grades, Campus, Romance);
         // The host decides whether these windows are open. The cursor, carried item and draft look stay on the guest's side.
         if (GuestEditingDorm)
         {
@@ -242,6 +249,10 @@ public sealed class RpgSnapshot
         {
             if (open is { Kind: ActivityKind.Customizer }) state.SchoolLife.ActiveByPlayer[1] = open;
             else CharacterCustomization.Open(state, 1);
+        }
+        else if (GuestGardenWindow is { } window)
+        {
+            state.SchoolLife.ActiveByPlayer[1] = open?.Kind == window ? open : new PlayerActivitySession { Kind = window };
         }
         else if (GuestReport is { } report) SchoolLifeSystems.OpenReportCard(state, 1, report);
         state.ToastMessage = ToastMessage;

@@ -68,6 +68,9 @@ public static class CampusUpgrades
     public static void SetTier(GameState state, CampusUpgradeKind kind, int tier)
     {
         state.Campus.Tiers[kind] = Math.Clamp(tier, 1, TopTier(kind));
+        // Something that works by itself is switched on the day it is fitted.
+        if (kind == CampusUpgradeKind.GardenBeds) GardenSystem.RunDripHoses(state);
+        if (kind == CampusUpgradeKind.AnimalPen) AnimalSystem.RunAutoFeeder(state);
         RpgSimulation.FreeBlockedPlayers(state);
     }
 
@@ -112,6 +115,7 @@ public static class CozyLife
         AnimalSystem.Repair(state);
         MusicSystem.Repair(state);
         AcademicRecordSystem.Repair(state);
+        RomanceSystem.Repair(state);
     }
 
     /// <summary>Hands over what has been earned since the last look: new things for the dorm, and a report card to read.</summary>
@@ -126,7 +130,7 @@ public static class CozyLife
     internal static bool Interact(GameState state, PlayerState player, ZoneProp prop, List<SimSoundEvent> events) =>
         GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events) || HallwayFittings.Interact(state, player, prop, events);
 
-    /// <summary>Runs a player's garden, music, grades or campus request on the game that decides, which in co-op is the host's.</summary>
+    /// <summary>Runs a player's garden, music, grades, campus or romance request on the game that decides, which in co-op is the host's.</summary>
     /// <returns>Whether the message was one of these.</returns>
     public static bool Apply(GameState state, int playerId, NetMessage message, List<SimSoundEvent>? events = null)
     {
@@ -143,6 +147,9 @@ public static class CozyLife
                 return true;
             case { Type: NetMessage.GradesType, Grades: { } grades }:
                 AcademicRecordSystem.Apply(state, playerId, grades, events);
+                return true;
+            case { Type: NetMessage.RomanceType, Romance: { } romance }:
+                RomanceSystem.Apply(state, playerId, romance, events);
                 return true;
             default:
                 return false;
