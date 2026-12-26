@@ -201,7 +201,7 @@ public sealed class PlaytestMenu
             page.Control($"romance:{name}", new(presets.X + 16, presets.Y + 52 + i * 52, presets.W - 32, 42), label, false, state == null ? null : () => run(state));
         }
 
-        var visits = Body with { Y = Body.Y + 540, H = 112 };
+        var visits = Body with { Y = Body.Y + 440, H = 112 };
         page.Card(visits);
         page.Text(visits.X + 16, visits.Y + 16, "Go and see", MenuTextTone.Heading);
         for (var i = 0; i < RomanceSystem.Candidates.Count; i++)
@@ -213,7 +213,20 @@ public sealed class PlaytestMenu
                 Open = false;
             });
         }
-        page.Text(Body.X, visits.Bottom + 14, "Hearts past 5 show the badge, and hearts past 8 make a partner, so a setup is always one that play could reach.", MenuTextTone.Faint);
+        var outings = visits with { Y = visits.Bottom + 14 };
+        page.Card(outings);
+        page.Text(outings.X + 16, outings.Y + 16, "Dates, mornings and recitals", MenuTextTone.Heading);
+        var shortcuts = RomancePresets.Outings(state);
+        for (var i = 0; i < shortcuts.Count; i++)
+        {
+            var (name, label, run) = shortcuts[i];
+            page.Control($"outing:{name}", new(outings.X + 16 + i * 206, outings.Y + 54, 198, 42), label, false, run == null ? null : () =>
+            {
+                run();
+                Open = false;
+            });
+        }
+        page.Text(Body.X, outings.Bottom + 14, "Hearts past 5 show the badge, and hearts past 8 make a partner, so a setup is always one that play could reach.", MenuTextTone.Faint);
     }
 
     private static void BuildDials(PageBuilder page, GameState? state, IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> groups)

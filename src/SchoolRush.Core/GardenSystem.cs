@@ -200,8 +200,8 @@ public static class GardenSystem
         var plot = state.Garden.Plots[number];
         if (plot.Crop is not { } crop || StageOf(plot) != CropStage.Ready) return false;
         var spec = Spec(crop);
-        SchoolLifeSystems.AddInventoryItem(state, spec.ItemId, spec.Label, "Grown in the School Garden.", 1, isContraband: false);
         state.Garden.Harvested[crop] = state.Garden.Harvested.GetValueOrDefault(crop) + 1;
+        SchoolLifeSystems.AddInventoryItem(state, spec.ItemId, spec.Label, "Grown in the School Garden.", DormKeepsakes.Yield(state, state.Garden.Harvested.Values.Sum()), isContraband: false);
         if (spec.RegrowDays is { } again) plot.DaysGrown = spec.Days - again;
         else (plot.Crop, plot.DaysGrown) = (null, 0);
         return true;

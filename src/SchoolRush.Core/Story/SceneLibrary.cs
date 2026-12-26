@@ -55,7 +55,11 @@ public static partial class SceneLibrary
         [SceneId.LanternNight] = LanternNight(),
         [SceneId.FairOpens] = FairOpens(),
         [SceneId.VipersShow] = VipersShow(),
-        [SceneId.Goodbyes] = Goodbyes()
+        [SceneId.Goodbyes] = Goodbyes(),
+        [SceneId.GardenStroll] = GardenStroll(),
+        [SceneId.RooftopTea] = RooftopTea(),
+        [SceneId.MusicDuet] = MusicDuet(),
+        [SceneId.WillowPicnic] = WillowPicnic()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];

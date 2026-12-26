@@ -22,6 +22,7 @@ public class PropCatalogTests
         PropSheet.Act1Fixtures => "act1-fixtures.png",
         PropSheet.Garden => "act1-garden.png",
         PropSheet.Music => "act1-music.png",
+        PropSheet.Keepsakes => "act1-keepsakes.png",
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 

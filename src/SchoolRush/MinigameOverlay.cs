@@ -710,7 +710,7 @@ public sealed class MinigameOverlay
         switch (chosen)
         {
             case DormButton.Next:
-                if (held == null) session.SelectedIndex = (session.SelectedIndex + 1) % DormCustomization.PlaceableSpecs.Count;
+                if (held == null) session.SelectedIndex = DormCustomization.NextItem(state, session.SelectedIndex);
                 break;
             case DormButton.Place:
                 PutDown(state, pid, session, held, events);
@@ -778,7 +778,10 @@ public sealed class MinigameOverlay
             TileY = session.DormCursorY,
             Facing = session.DormFacing
         }, events);
-        if (fits) session.DormHeldId = null;
+        if (!fits) return;
+        session.DormHeldId = null;
+        // There is only one of each keepsake, so the hand that put it down is empty now.
+        if (held == null && DormKeepsakes.Of(kind) != null) session.SelectedIndex = DormCustomization.NextItem(state, session.SelectedIndex);
     }
 
     private void DrawDormEditorHud(GameState state, PlayerActivitySession session, int mx, int my)

@@ -44,7 +44,8 @@ public static partial class DormCustomization
         new("dorm_rug", "Plaid Reading Rug", PropKind.DormRug, 2, "+2 Cozy, +10 Morning Stamina"),
         new("dorm_lamp", "Brass Study Lamp", PropKind.DormLamp, 2, "+2 Cozy, +10 Morning Stamina"),
         new("study_desk_extra", "Compact Study Desk", PropKind.StudyDesk, 1, "Extra Study Desk (+Academics)"),
-        new("punching_bag_extra", "Spare Training Bag", PropKind.PunchingBag, 1, "Extra Training Bag (+Combat)")
+        new("punching_bag_extra", "Spare Training Bag", PropKind.PunchingBag, 1, "Extra Training Bag (+Combat)"),
+        .. DormKeepsakes.All.Select(k => new DormCatalogSpec(k.ItemId, k.Label, k.Kind, DormKeepsakes.CozyPoints, k.BonusText))
     ];
 
     public static DormCatalogSpec? GetSpec(PropKind kind) =>
@@ -52,6 +53,14 @@ public static partial class DormCustomization
 
     public static DormCatalogSpec? GetSpecById(string itemId) =>
         PlaceableSpecs.FirstOrDefault(s => s.ItemId == itemId);
+
+    /// <summary>The next thing in the editor's catalogue that this room could have. Keepsakes nobody has given yet are left out, and so are those already standing here.</summary>
+    public static int NextItem(GameState state, int index)
+    {
+        do index = (index + 1) % PlaceableSpecs.Count;
+        while (DormKeepsakes.WhyNot(state, PlaceableSpecs[index].Kind) != null);
+        return index;
+    }
 
     public static int ComputeCozyRating(GameState state)
     {
@@ -69,7 +78,7 @@ public static partial class DormCustomization
                 PropKind.StudyDesk => state.Dorm.StudyDeskTier,
                 PropKind.PunchingBag => state.Dorm.PunchingBagTier,
                 PropKind.ClueCorkboard or PropKind.SecretStash or PropKind.Wardrobe => 0,
-                _ => 0
+                _ => DormKeepsakes.Of(placement.Kind) == null ? 0 : DormKeepsakes.CozyPoints
             };
         }
         return score;
@@ -85,7 +94,7 @@ public static partial class DormCustomization
         1f + (Math.Clamp(state.Dorm.PunchingBagTier, 1, 3) - 1) * 0.30f;
 
     public static float MorningStaminaBonus(GameState state) =>
-        Math.Min(35f, ComputeCozyRating(state) * 5f);
+        Math.Min(35f, ComputeCozyRating(state) * 5f) + DormKeepsakes.MorningStamina(state);
 
     public static float CharmXpMultiplier(GameState state) =>
         1f + Math.Min(0.30f, ComputeCozyRating(state) * 0.04f);

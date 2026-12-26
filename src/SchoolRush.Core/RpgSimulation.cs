@@ -150,6 +150,8 @@ public static class RpgSimulation
             StepPlayer(state, player, input, dt, events);
         }
 
+        RecitalCheering.Step(state, dt);
+        MorningHelp.Step(state, events);
         StepSidekick(state, dt);
         CurfewStealth.Step(state, dt, events);
         SchoolLifeSystems.StepActiveSessions(state, dt);
@@ -1076,7 +1078,7 @@ public static class RpgSimulation
                 return;
 
             default:
-                if (GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events)) return;
+                if (GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events) || DormKeepsakes.Interact(state, player, prop, events)) return;
                 throw new ArgumentOutOfRangeException(nameof(prop.Kind), prop.Kind, null);
         }
     }

@@ -336,8 +336,8 @@ public class RomanceSystemTests
         host.ActiveDialogueByPlayer.Clear();
         Step(host, Interact, playerId: 1);
         Send(new RomanceRequest { Action = RomanceAction.Chat, With = NpcId.UncleLou });
-        Assert.Equal(3, RpgSimulation.GetDialogue(guest, 1)!.Choices.Count);
-        Step(host, Nothing with { HotbarSelect = 2 }, playerId: 1);
+        Assert.Equal(4, RpgSimulation.GetDialogue(guest, 1)!.Choices.Count);
+        Step(host, Nothing with { HotbarSelect = 3 }, playerId: 1);
         Assert.False(RpgSimulation.HasActiveDialogue(host, 1));
     }
 

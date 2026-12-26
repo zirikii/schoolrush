@@ -152,7 +152,7 @@ public static class MusicSystem
         var done = request.Action switch
         {
             MusicAction.FinishPractice => CanPlay(state, request.Song, request.Instrument) && FinishPractice(state, request.Song, accuracy),
-            MusicAction.FinishRecital => CanPlay(state, request.Song, request.Instrument) && FinishRecital(state, request.Song, accuracy),
+            MusicAction.FinishRecital => CanPlay(state, request.Song, request.Instrument) && FinishRecital(state, request.Song, accuracy, events),
             MusicAction.ToggleEasyMode => ToggleEasyMode(state),
             _ => false
         };
@@ -198,20 +198,21 @@ public static class MusicSystem
         state.Music.PracticedToday = true;
         // Turning up is worth something even when it goes badly.
         var worth = 0.4f + 0.6f * accuracy;
-        progress.Mastery = Math.Min(100f, progress.Mastery + FullPracticeMastery * worth);
+        progress.Mastery = Math.Min(100f, progress.Mastery + FullPracticeMastery * worth * (MorningHelp.IsTuned(state) ? MorningHelp.TunedMastery : 1f));
         state.Music.Readiness = Math.Min(100f, state.Music.Readiness + FullPracticeReadiness * worth);
-        state.Music.RankPoints += (int)MathF.Round(FullPracticePoints * worth);
+        state.Music.RankPoints += (int)MathF.Round(FullPracticePoints * worth * DormKeepsakes.MusicPoints(state));
         return true;
     }
 
-    private static bool FinishRecital(GameState state, SongId song, float accuracy)
+    private static bool FinishRecital(GameState state, SongId song, float accuracy, List<SimSoundEvent>? events)
     {
         if (state.Music.Readiness < ReadyForRecital) return false;
-        var medal = MedalFor(accuracy);
+        var medal = MedalFor(RecitalCheering.Forgive(state, accuracy));
         var progress = SongIn(state, song);
         if (medal > progress.BestMedal) progress.BestMedal = medal;
         state.Music.Readiness = 0f;
         if (medal != RecitalMedal.None) state.Music.Ribbons.Add(new RecitalRibbon { DayNumber = state.Clock.DayNumber, Song = song, Medal = medal });
+        RecitalCheering.Applaud(state, events);
         return true;
     }
 

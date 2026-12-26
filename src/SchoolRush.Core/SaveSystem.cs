@@ -45,7 +45,7 @@ public static class SaveSystem
             if (loaded.SaveVersion < 4) UpgradeToCozyLife(loaded);
             WelcomeNewStaff(loaded);
             // Half a scene cannot be picked up again, because its people and lines are not all in the save.
-            if (loaded.Scene is { } scene) SceneDirector.Start(loaded, scene.Id, leaderId: 0);
+            if (loaded.Scene is { } scene && !RomanceDates.Resume(loaded, scene)) SceneDirector.Start(loaded, scene.Id, leaderId: 0);
             loaded.SaveVersion = Math.Max(loaded.SaveVersion, Constants.SaveSchemaVersion);
             return loaded;
         }

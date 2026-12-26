@@ -202,7 +202,7 @@ public static partial class PropCatalog
             N(Block(2, 1, 36, 10, Art("confetti_cannon_n"))),
             Sides(Block(2, 1, 50, 10, Art("confetti_cannon_e")))),
 
-        _ => BuildGardenProp(kind) ?? BuildMusicProp(kind) ?? throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+        _ => BuildGardenProp(kind) ?? BuildMusicProp(kind) ?? BuildKeepsake(kind) ?? throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
     private static PropSprite Art(string view) => PropSprites.Facings[view];

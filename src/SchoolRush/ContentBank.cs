@@ -85,6 +85,7 @@ public sealed class ContentBank : IDisposable
     public Texture2D Act1Crew { get; }
     /// <summary>Clara Osei and Julian Brooks in the cast layout.</summary>
     public Texture2D Act1Romance { get; }
+    public Texture2D Keepsakes { get; }
 
     public ContentBank(GraphicsDevice device)
     {
@@ -114,6 +115,7 @@ public sealed class ContentBank : IDisposable
         Act1Story = Load(device, "act1-story.png");
         Act1Crew = Load(device, "act1-crew.png");
         Act1Romance = Load(device, "act1-romance-cast.png");
+        Keepsakes = Load(device, "act1-keepsakes.png");
     }
 
     public static string ContentRoot
@@ -186,5 +188,6 @@ public sealed class ContentBank : IDisposable
         Act1Story.Dispose();
         Act1Crew.Dispose();
         Act1Romance.Dispose();
+        Keepsakes.Dispose();
     }
 }

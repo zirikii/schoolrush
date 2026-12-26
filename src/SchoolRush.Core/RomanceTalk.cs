@@ -6,10 +6,15 @@ public enum TalkAnswer
     /// <summary>Opens the bag at a page of presents.</summary>
     LookForGift,
     Give,
+    /// <summary>Asks where the two of them should go.</summary>
+    PickPlace,
+    GoOut,
+    /// <summary>Settles who calls in the morning.</summary>
+    Mornings,
     Leave
 }
 
-public sealed record TalkOption(string Label, TalkAnswer Answer, string? ItemId = null, int Page = 0);
+public sealed record TalkOption(string Label, TalkAnswer Answer, string? ItemId = null, int Page = 0, DateSpot? Spot = null);
 
 /// <summary>What the answers of a talk outside the story scenes do, and to whom.</summary>
 public sealed record TalkMenu(NpcId With, IReadOnlyList<TalkOption> Options);
@@ -20,13 +25,30 @@ public static class RomanceTalk
     /// <summary>Few enough that the answers stay clear of the people talking.</summary>
     public const int GiftsPerPage = 4;
 
-    public static void Open(GameState state, int playerId, NpcState npc) =>
+    public static void Open(GameState state, int playerId, NpcState npc)
+    {
+        if (RomanceDates.StartIfHere(state, playerId, npc)) return;
         Ask(state, playerId, npc, RomanceCatalog.Greeting(npc.Id, RomanceSystem.BondWith(state, playerId, npc.Id)),
         [
             new("Chat for a while", TalkAnswer.Chat),
             new($"Give a present ({PresentsLeft(state, playerId, npc.Id)})", TalkAnswer.LookForGift),
+            .. AboutUs(state, playerId, npc.Id),
             new("Goodbye", TalkAnswer.Leave)
         ]);
+    }
+
+    private static IEnumerable<TalkOption> AboutUs(GameState state, int playerId, NpcId id)
+    {
+        if (RomanceDates.CanEverAsk(state, playerId, id))
+        {
+            var ask = RomanceSystem.BondWith(state, playerId, id) is Bond.Partner or Bond.Sweetheart ? "Go on a date" : "Spend some time together";
+            yield return new(RomanceDates.WhyNotNow(state, playerId, id) is { } not ? $"{ask} ({not})" : ask, TalkAnswer.PickPlace);
+        }
+        // With only one partner there are no turns to take.
+        var romance = state.Romance.Players[playerId];
+        if (RomanceSystem.IsPartner(state, playerId, id) && romance.PartnerOrder.Count > 1)
+            yield return new(romance.PinnedMorningHelper == id ? "Mornings: take turns again" : "Mornings: always you, please", TalkAnswer.Mornings);
+    }
 
     /// <summary>Moves between the answers and picks one, the way a story scene does.</summary>
     public static void StepMenu(GameState state, int playerId, DialogueState talk, RpgInputState input, List<SimSoundEvent> events)
@@ -63,6 +85,17 @@ public static class RomanceTalk
                 if (!RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.GiveGift, With = npc.Id, ItemId = picked.ItemId }, events))
                     OpenBag(state, playerId, npc, page: 0);
                 break;
+            case TalkAnswer.PickPlace:
+                OpenPlaces(state, playerId, npc);
+                break;
+            case TalkAnswer.GoOut:
+                // The hour may have gone by while they were deciding, and in co-op the other player may have been quicker.
+                if (!RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.AskOut, With = npc.Id, Spot = picked.Spot }, events) && picked.Spot is { } spot)
+                    Refuse(state, playerId, npc, RomanceDates.WhyNotThere(state, playerId, RomanceDates.Spec(spot)) ?? "Not today, then.");
+                break;
+            case TalkAnswer.Mornings:
+                RomanceSystem.Apply(state, playerId, new RomanceRequest { Action = RomanceAction.PinHelper, With = npc.Id }, events);
+                break;
             case TalkAnswer.Leave:
                 break;
             default:
@@ -91,6 +124,28 @@ public static class RomanceTalk
         RpgSimulation.AddCallout(state, npc.Zone, npc.WorldX, npc.WorldY - 0.6f, text, color);
         Say(state, playerId, npc, RomanceCatalog.ThanksFor(npc.Id, itemId));
     }
+
+    private static void OpenPlaces(GameState state, int playerId, NpcState npc)
+    {
+        if (RomanceDates.WhyNotNow(state, playerId, npc.Id) is { } not)
+        {
+            Refuse(state, playerId, npc, not switch
+            {
+                "again tomorrow" => "One outing a day. Somebody has to solve this case, and people have started to say you look well rested.",
+                "again on Monday" => "Once a week is plenty between friends, or the staff room starts to hum. Monday is a new week.",
+                _ => "They have somewhere to be today. Tomorrow, maybe."
+            });
+            return;
+        }
+        Ask(state, playerId, npc, DateTalk.AskWhere(npc.Id),
+        [
+            .. RomanceDates.Spots.Select(s => new TalkOption($"{s.Name} ({(RomanceDates.WhyNotThere(state, playerId, s) == null ? s.Hours : "not today")})", TalkAnswer.GoOut, Spot: s.Spot)),
+            new("Never mind", TalkAnswer.Leave)
+        ]);
+    }
+
+    private static void Refuse(GameState state, int playerId, NpcState npc, string why) =>
+        RpgSimulation.Describe(state, playerId, "Going Out", SceneCast.KnownAs(state, npc).Name, [why]);
 
     private static void OpenBag(GameState state, int playerId, NpcState npc, int page)
     {
@@ -131,7 +186,7 @@ public static class RomanceTalk
         : RomanceSystem.GaveGiftToday(state, playerId, id) ? "again tomorrow"
         : $"{RomanceSystem.GiftsPerWeek - RomanceSystem.GiftsThisWeek(state, playerId, id)} left this week";
 
-    private static void Say(GameState state, int playerId, NpcState npc, string line)
+    internal static void Say(GameState state, int playerId, NpcState npc, string line)
     {
         var (name, role, look) = SceneCast.KnownAs(state, npc);
         RpgSimulation.OpenDialogue(state, playerId, SceneCast.KeyOf(state, npc.Id), new(name, role, look), [line]);

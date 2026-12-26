@@ -153,6 +153,11 @@ public sealed class ZoneRenderer
                 }));
                 continue;
             }
+            if (scene is { LeaderSits: true } && p.PlayerId == scene.LeaderId)
+            {
+                draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawPlayerSittingWithUs(state, captured, ox, oy, time)));
+                continue;
+            }
             if (scene is { PlayersSeated: true })
             {
                 draws.Add((WorldGeometry.ActorSortY(p.WorldY), draws.Count, () => DrawSeatedPlayer(captured, ox, oy, time)));
@@ -751,6 +756,7 @@ public sealed class ZoneRenderer
         PropSheet.Act1Fixtures => _art.Fixtures,
         PropSheet.Garden => _art.Garden,
         PropSheet.Music => _art.Music,
+        PropSheet.Keepsakes => _art.Keepsakes,
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 
@@ -800,7 +806,7 @@ public sealed class ZoneRenderer
         var cast = _art.Act1Characters ?? _art.Characters;
         var hasAct1Chars = _art.Act1Characters != null;
         var safeRow = Math.Clamp(row, 0, hasAct1Chars ? 9 : Math.Max(0, cast.Height / WorldGeometry.ActorHeight - 1));
-        var (texture, walkRow, combatRow) = sheet ?? new PlayerSheet(cast, safeRow, 20 + safeRow);
+        var (texture, walkRow, combatRow, seatedRow) = sheet ?? new PlayerSheet(cast, safeRow, 20 + safeRow, 10 + safeRow);
 
         Rectangle src;
         if (hasAct1Chars && combatPoseCol.HasValue)
@@ -811,11 +817,11 @@ public sealed class ZoneRenderer
                 WorldGeometry.ActorWidth,
                 WorldGeometry.ActorHeight);
         }
-        else if (hasAct1Chars && seated)
+        else if (hasAct1Chars && seated && seatedRow is { } sitting)
         {
             src = new Rectangle(
                 (SeatedColumn(facing) + (int)(time * 1.2f + safeRow) % 2) * WorldGeometry.ActorWidth,
-                (10 + safeRow) * WorldGeometry.ActorHeight,
+                sitting * WorldGeometry.ActorHeight,
                 WorldGeometry.ActorWidth,
                 WorldGeometry.ActorHeight);
         }
@@ -874,6 +880,29 @@ public sealed class ZoneRenderer
         var frame = sheet.WalkFrame(Direction.N, (int)(time * 1.2f + player.PlayerId) % 2);
         _batch.Draw(sheet.Texture, new Rectangle(ox + rect.X, oy + rect.Y + drop, rect.W, shown), new Rectangle(frame.X, frame.Y, frame.Width, shown), Color.White);
         _nameplates.Add((player.Name, ox + rect.CenterX, oy + rect.Bottom + 1, new Color(255, 244, 196)));
+    }
+
+    /// <summary>
+    /// A player on a bench or a cushion, from the front. Painted players have no seated frames, so theirs is the standing
+    /// one with the thighs, which point at the camera now, taken out of the middle.
+    /// </summary>
+    private void DrawPlayerSittingWithUs(GameState state, PlayerState player, int ox, int oy, float time)
+    {
+        var sheet = _players.Sheet(player.PlayerId);
+        if (sheet.SeatedRow != null)
+        {
+            DrawActor(player.SpriteRow, Direction.S, 0f, player.WorldX, player.WorldY, ox, oy, SceneCast.NameOf(state, player), hasQuest: false, isPlayer: true, combatPoseCol: null, time, seated: true, sheet);
+            return;
+        }
+        const int drop = WorldGeometry.StandingBodyHeight - WorldGeometry.SeatedBodyHeight;
+        const int waist = 44;
+        var rect = WorldGeometry.ActorRect(player.WorldX, player.WorldY);
+        var frame = sheet.WalkFrame(Direction.S, (int)(time * 1.2f + player.PlayerId) % 2);
+        const int shins = waist + drop;
+        Act1Fixtures.DrawActorShadow(_batch, _art, new Rectangle(ox + rect.X, oy + rect.Y, rect.W, rect.H));
+        _batch.Draw(sheet.Texture, new Rectangle(ox + rect.X, oy + rect.Y + shins, rect.W, rect.H - shins), new Rectangle(frame.X, frame.Y + shins, frame.Width, frame.Height - shins), Color.White);
+        _batch.Draw(sheet.Texture, new Rectangle(ox + rect.X, oy + rect.Y + drop, rect.W, waist), new Rectangle(frame.X, frame.Y, frame.Width, waist), Color.White);
+        _nameplates.Add((SceneCast.NameOf(state, player), ox + rect.CenterX, oy + rect.Bottom + 1, new Color(255, 244, 196)));
     }
 
     /// <summary>A player flat on their back, which is their front view turned on its side.</summary>
@@ -1028,6 +1057,11 @@ public sealed class ZoneRenderer
                 DrawNote(effect, life, ox, oy);
                 continue;
             }
+            if (effect.Kind == SceneEffectKind.Leaf)
+            {
+                DrawLeaf(effect, life, ox, oy);
+                continue;
+            }
             if (effect.Kind == SceneEffectKind.Splash)
             {
                 DrawSplash(effect, life, ox, oy);
@@ -1074,6 +1108,18 @@ public sealed class ZoneRenderer
         Fill((int)x - 4, top + 2, 3, 3, new Color(206, 158, 52));
         Fill((int)x + 2, top + 6, 3, 3, new Color(206, 158, 52));
         Fill((int)x - 1, top - 6, 2, 4, new Color(126, 200, 227));
+    }
+
+    /// <summary>A willow leaf on its way down, in no hurry.</summary>
+    private void DrawLeaf(SceneEffect effect, float life, int ox, int oy)
+    {
+        var sway = MathF.Sin(effect.Age * 2.6f + effect.X * 2f);
+        var (x, y) = (ox + (int)MathF.Round(effect.X * T + sway * 9f), oy + (int)MathF.Round(effect.Y * T + life * 46f));
+        var fade = Math.Min(1f, (1f - life) * 4f);
+        var lean = sway > 0f ? 1 : -1;
+        Fill(x - 3, y - 1, 7, 3, new Color(52, 78, 40) * fade);
+        Fill(x - 2, y - 1 + lean, 5, 2, new Color(150, 184, 84) * fade);
+        Fill(x + 2 * lean, y, 2, 1, new Color(206, 220, 128) * fade);
     }
 
     private void DrawNote(SceneEffect effect, float life, int ox, int oy)

@@ -32,6 +32,52 @@ public static class RomancePresets
         })
     ];
 
+    /// <summary>What the partners do for a player, each in one click. An action is null while it can't be done.</summary>
+    public static IReadOnlyList<(string Name, string Label, Action? Run)> Outings(GameState? state)
+    {
+        var free = state != null && CampusPlaces.CanGo(state);
+        var together = free && state!.Romance.Players[state.LocalPlayerId].PartnerOrder.Count > 0;
+        return
+        [
+            .. RomanceDates.Spots.Select(s => ($"date-{s.Spot}", s.Name, free ? () => GoOut(state!, s) : (Action?)null)),
+            ("morning-help", "Morning help now", together ? () => WakeUpToHelp(state!) : null),
+            ("front-row", "Fill the front row", together ? () => FillTheFrontRow(state!) : null),
+            ("recital", "Finish a recital", together && state!.LocalPlayer.Zone == ZoneId.MusicRoom && state.Music.Readiness >= MusicSystem.ReadyForRecital ? () => FinishARecital(state!) : null)
+        ];
+    }
+
+    /// <summary>
+    /// Starts a date right away, at an hour when it is on. Every click brings whoever has been there least, beginning with
+    /// the person whose favourite place it is, so four clicks show all four.
+    /// </summary>
+    private static void GoOut(GameState state, DateSpec spec)
+    {
+        var player = state.LocalPlayerId;
+        var with = RomanceSystem.Candidates.OrderBy(id => RomanceSystem.Of(state, player, id).Dates.GetValueOrDefault(spec.Spot)).ThenBy(id => id != spec.Host).First();
+        if (!RomanceDates.CanEverAsk(state, player, with)) RomanceSystem.SetHearts(state, player, with, RomanceDates.HeartsNeeded + 1);
+        state.Romance.Players[player].LastDateDay = 0;
+        if (state.Clock.Hour < spec.From || state.Clock.Hour >= spec.Until) state.Clock.MinuteOfDay = Math.Max(spec.From, 16) * 60;
+        CampusPlaces.Go(state, spec.Meet.Zone);
+        RomanceDates.Start(state, player, with, spec.Spot);
+    }
+
+    private static void WakeUpToHelp(GameState state)
+    {
+        CampusPlaces.Go(state, ZoneId.DormRoom);
+        MorningHelp.Send(state, state.LocalPlayerId);
+    }
+
+    /// <summary>The band is ready after the player has come in, so everybody else can be seen arriving.</summary>
+    private static void FillTheFrontRow(GameState state)
+    {
+        state.Music.Readiness = 0f;
+        CampusPlaces.Go(state, ZoneId.MusicRoom);
+        state.Music.Readiness = 100f;
+    }
+
+    private static void FinishARecital(GameState state) =>
+        MusicSystem.Apply(state, state.LocalPlayerId, new MusicRequest { Action = MusicAction.FinishRecital, Accuracy = 0.82f }, []);
+
     /// <summary>Puts the player right beside someone, wherever their day has them.</summary>
     public static void Visit(GameState state, NpcId id)
     {

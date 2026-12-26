@@ -140,7 +140,22 @@ public enum PropKind
     MicStand,
     StageLamp,
     RibbonShelf,
-    InstrumentCases
+    InstrumentCases,
+
+    // What a date brings along, and the pot on the roof that is officially a drainage experiment.
+    TeaCrate,
+    CampStool,
+    PicnicBlanket,
+    PicnicBasket,
+    GoldCushion,
+    SageCushion,
+    ChamomilePot,
+
+    // What the partners give at 10 hearts, for the dorm.
+    InkwellTable,
+    TeasetTable,
+    HerbariumEasel,
+    SignedSongStand
 }
 
 public enum ZoneTileKind

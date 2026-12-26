@@ -84,7 +84,7 @@ public static partial class DormCustomization
         TileX = placement.TileX,
         TileY = placement.TileY,
         Facing = placement.Facing,
-        Interactive = placement.Kind is PropKind.StudyDesk or PropKind.PunchingBag
+        Interactive = placement.Kind is PropKind.StudyDesk or PropKind.PunchingBag || DormKeepsakes.Of(placement.Kind) != null
     };
 
     public static ZoneProp PropFor(DormPlacement placement) =>
@@ -250,6 +250,11 @@ public static partial class DormCustomization
         if (GetSpec(kind) == null)
         {
             message = $"{LabelFor(kind)} is not a placeable item.";
+            return Report(state, message, false, events);
+        }
+        if (DormKeepsakes.WhyNot(state, kind) is { } notNow)
+        {
+            message = notNow;
             return Report(state, message, false, events);
         }
         if (!CanPlaceAt(state, kind, tileX, tileY, facing, null, out message)) return Report(state, message, false, events);

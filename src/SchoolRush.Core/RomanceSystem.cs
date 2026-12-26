@@ -101,6 +101,11 @@ public static class RomanceSystem
                 return Confess(state, playerId, request.With, events);
             case RomanceAction.StepBackToFriends:
                 return StepBackToFriends(state, playerId, request.With);
+            case RomanceAction.AskOut when request.Spot is { } spot && Enum.IsDefined(spot):
+                return RomanceDates.AskOut(state, playerId, npc, spot);
+            case RomanceAction.PinHelper when IsPartner(state, playerId, request.With):
+                RomanceTalk.Say(state, playerId, npc, RomanceCatalog.AboutMornings(npc.Id, MorningHelp.TogglePin(state, playerId, npc.Id)));
+                return true;
             default:
                 return false;
         }
@@ -109,6 +114,7 @@ public static class RomanceSystem
     /// <summary>The first talk of a day brings two people a little closer. Returns whether this was it.</summary>
     public static bool Chat(GameState state, int playerId, NpcId id, List<SimSoundEvent>? events = null)
     {
+        if (id is NpcId.MsMercer or NpcId.Julian && IsPartner(state, playerId, id)) MorningHelp.VouchFor(state, playerId);
         var progress = Of(state, playerId, id);
         if (progress.LastChatDay == state.Clock.DayNumber) return false;
         progress.LastChatDay = state.Clock.DayNumber;
@@ -144,6 +150,7 @@ public static class RomanceSystem
     public static bool StepBackToFriends(GameState state, int playerId, NpcId id)
     {
         if (!state.Romance.Players[playerId].PartnerOrder.Remove(id)) return false;
+        if (state.Romance.Players[playerId].PinnedMorningHelper == id) state.Romance.Players[playerId].PinnedMorningHelper = null;
         Of(state, playerId, id).Points = ConfessionPoints;
         MirrorFriendship(state, id);
         return true;
@@ -154,7 +161,7 @@ public static class RomanceSystem
         state.Players.Select(p => AddPoints(state, p.PlayerId, id, points, events)).DefaultIfEmpty().Max();
 
     /// <summary>Adds points up to the next gate, and returns the hearts gained.</summary>
-    private static int AddPoints(GameState state, int playerId, NpcId id, int points, List<SimSoundEvent>? events)
+    internal static int AddPoints(GameState state, int playerId, NpcId id, int points, List<SimSoundEvent>? events)
     {
         var progress = Of(state, playerId, id);
         var before = HeartsFor(progress.Points);
@@ -164,7 +171,8 @@ public static class RomanceSystem
         if (gained <= 0) return 0;
         var name = state.Npcs.First(n => n.Id == id).Name;
         var who = state.Players.Count > 1 ? $"{state.GetPlayer(playerId).Name} and {name}" : name;
-        (state.ToastMessage, state.ToastTimer) = ($"{who}: {before + gained} of {MaxHearts} hearts!", 4f);
+        var present = DormKeepsakes.HandOver(state, playerId, id) ? " +Keepsake" : "";
+        (state.ToastMessage, state.ToastTimer) = ($"{who}: {before + gained} of {MaxHearts} hearts!{present}", 4f);
         events?.Add(SimSoundEvent.SkillUp);
         return gained;
     }
@@ -185,6 +193,7 @@ public static class RomanceSystem
         if (hearts > ConfessionHearts) SetPartner(state, playerId, id, true);
         else if (hearts < ConfessionHearts) state.Romance.Players[playerId].PartnerOrder.Remove(id);
         Of(state, playerId, id).Points = PointsFor(hearts);
+        DormKeepsakes.HandOver(state, playerId, id);
         MirrorFriendship(state, id);
     }
 
@@ -225,12 +234,18 @@ public static class RomanceSystem
             foreach (var id in Candidates)
             {
                 if (!player.Candidates.TryGetValue(id, out var progress) || progress == null) player.Candidates[id] = progress = FromFriendship(state, id);
+                progress.Dates = (progress.Dates ?? []).Where(d => Enum.IsDefined(d.Key) && d.Value > 0).ToDictionary();
                 progress.TriedGifts = [.. (progress.TriedGifts ?? []).Where(RomanceCatalog.IsGift)];
                 progress.GiftsThatWeek = Math.Clamp(progress.GiftsThatWeek, 0, GiftsPerWeek);
                 if (player.PartnerOrder.Contains(id)) progress.BadgeRevealed = true;
                 var least = player.PartnerOrder.Contains(id) ? ConfessionPoints : 0;
                 progress.Points = Math.Clamp(progress.Points, least, PointCap(state, playerId, id));
+                DormKeepsakes.HandOver(state, playerId, id);
             }
+            if (player.Plan is { } plan && !(IsCandidate(plan.With) && Enum.IsDefined(plan.Spot))) player.Plan = null;
+            if (player.PinnedMorningHelper is { } pinned && !player.PartnerOrder.Contains(pinned)) player.PinnedMorningHelper = null;
+            if (player.Visit is { } visit && !player.PartnerOrder.Contains(visit.Helper)) player.Visit = null;
+            player.NextHelper = Math.Max(0, player.NextHelper);
         }
         foreach (var id in Candidates) MirrorFriendship(state, id);
     }

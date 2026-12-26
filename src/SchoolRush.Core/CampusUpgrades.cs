@@ -101,6 +101,7 @@ public static class CozyLife
         GardenSystem.StartNewDay(state);
         AnimalSystem.StartNewDay(state);
         MusicSystem.StartNewDay(state);
+        MorningHelp.StartNewDay(state);
     }
 
     /// <summary>Makes what came out of a save whole again, whatever was missing from it.</summary>
