@@ -136,7 +136,11 @@ public enum PropKind
     MicStand,
     StageLamp,
     RibbonShelf,
-    InstrumentCases
+    InstrumentCases,
+    UprightPiano,
+    DrumKit,
+    GlockenspielRig,
+    TrophyStand
 }
 
 public enum ZoneTileKind
@@ -243,6 +247,8 @@ public sealed class PlayerState
     public float PortalCooldown { get; set; }
     public bool IsSneaking { get; set; }
     public bool IsHidden { get; set; }
+    /// <summary>What they are playing in the Music Room, or null with empty hands.</summary>
+    public Performance? Performance { get; set; }
 }
 
 public sealed class SidekickState
@@ -294,6 +300,8 @@ public sealed class DialogueState
     public int ChoiceIndex { get; set; }
     public List<string> Pages { get; set; } = [];
     public int PageIndex { get; set; }
+    /// <summary>The window that opens once this has been said.</summary>
+    public ActivityKind Then { get; set; }
     public string CurrentText => PageIndex >= 0 && PageIndex < Pages.Count ? Pages[PageIndex] : "";
     public bool HasMore => PageIndex + 1 < Pages.Count;
 }

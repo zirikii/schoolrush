@@ -10,6 +10,8 @@ public static class AudioMix
     public const float SfxLevel = 0.60f;
     /// <summary>The talking notes. They repeat all through a scene, so they sit under everything that happens only once.</summary>
     public const float TalkLevel = 0.62f;
+    /// <summary>One note of an instrument. Tune and chords come on top of each other, so each stays well under the top.</summary>
+    public const float NoteLevel = 0.62f;
     /// <summary>How much of the music is left while someone is talking without a recording.</summary>
     public const float MusicUnderTalk = 0.7f;
 

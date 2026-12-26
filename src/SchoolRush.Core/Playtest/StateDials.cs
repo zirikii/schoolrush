@@ -49,6 +49,7 @@ public static class StateDials
             new("Music rank", s => $"{MusicSystem.Label(MusicSystem.RankOf(s))}, {s.Music.RankPoints}", (s, by) => s.Music.RankPoints = Math.Max(0, s.Music.RankPoints + by * 20)),
             new("Recital readiness", s => $"{s.Music.Readiness:0} / 100", (s, by) => s.Music.Readiness = Math.Clamp(s.Music.Readiness + by * 10f, 0f, 100f)),
             new("Practiced today", s => s.Music.PracticedToday ? "Yes" : "No", (s, by) => s.Music.PracticedToday = by > 0),
+            .. MusicSystem.Songs.Select(song => new StateDial(song.Title, s => $"{MusicSystem.ProgressOf(s, song.Id).Stars} of 3 stars", (s, by) => MusicPlaytest.TurnStars(s, song.Id, by))),
             .. Enum.GetValues<SubjectId>().Select(subject => new StateDial(subject.ToString(),
                 s => $"{AcademicRecordSystem.ScoreOf(s, subject):0} {AcademicRecordSystem.LetterFor(AcademicRecordSystem.ScoreOf(s, subject))}, GPA {AcademicRecordSystem.Gpa(s):0.0}",
                 (s, by) => AcademicRecordSystem.AddCredit(s, subject, by * 5f)))

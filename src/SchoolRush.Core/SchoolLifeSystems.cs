@@ -88,7 +88,11 @@ public enum ActivityKind
     ClubDrill,
     BlackMarket,
     DormEditor,
-    Customizer
+    Customizer,
+    /// <summary>The song book of the Music Room.</summary>
+    SongPicker,
+    /// <summary>Playing a song. The world goes on around it.</summary>
+    Rhythm
 }
 
 public sealed class PlayerActivitySession
@@ -104,6 +108,17 @@ public sealed class PlayerActivitySession
     /// <summary>The placed item being carried in the dorm editor, or null when choosing a new one.</summary>
     public string? DormHeldId { get; set; }
     public CustomizerState? Customizer { get; set; }
+    public SongPickerState? Songs { get; set; }
+}
+
+/// <summary>Where a player is in the song book.</summary>
+public sealed class SongPickerState
+{
+    public SongId Song { get; set; }
+    public InstrumentKind Instrument { get; set; }
+    public bool Medley { get; set; }
+    /// <summary>What there is to say about the thing that was used to open it.</summary>
+    public string Note { get; set; } = "";
 }
 
 public sealed record BlackMarketItem(
@@ -758,6 +773,16 @@ public static class SchoolLifeSystems
             DormCursorY = 5
         };
     }
+
+    public static void OpenSongPicker(GameState state, int playerId, SongId song = SongId.WillowMorning, InstrumentKind instrument = InstrumentKind.Guitar, string note = "") =>
+        state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession
+        {
+            Kind = ActivityKind.SongPicker,
+            Songs = new SongPickerState { Song = song, Instrument = MusicSystem.InstrumentFor(state, song, instrument), Note = note }
+        };
+
+    public static void OpenRhythm(GameState state, int playerId) =>
+        state.SchoolLife.ActiveByPlayer[playerId] = new PlayerActivitySession { Kind = ActivityKind.Rhythm };
 
     public static int GetTotalDiscountPercent(GameState state)
     {

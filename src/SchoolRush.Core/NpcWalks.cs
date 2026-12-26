@@ -120,7 +120,7 @@ public static class NpcWalks
     private static bool IsAwayFromTheirDay(GameState state, NpcState npc) =>
         ActorBodies.IsFollowing(state, npc.Id) || npc.Id == NpcId.MrPembrook && state.Clock.IsCurfew;
 
-    private static void Settle(NpcState npc, NpcPlacement slot)
+    internal static void Settle(NpcState npc, NpcPlacement slot)
     {
         (npc.Zone, npc.WorldX, npc.WorldY, npc.Facing, npc.Seated) = (slot.Zone, slot.X, slot.Y, slot.Facing, slot.Seated);
         (npc.WalkPhase, npc.WalkSeconds) = (0f, 0f);
@@ -129,6 +129,13 @@ public static class NpcWalks
     /// <summary>Moves someone on, and returns whether they are done: there, or stuck.</summary>
     private static bool StepTowards(GameState state, IWalker walker, NpcPlacement slot, float dt)
     {
+        if (walker.WalkSeconds < 0f)
+        {
+            // Zero means they have arrived, so a wait never ends on it.
+            walker.WalkSeconds = walker.WalkSeconds + dt is var left && left < 0f ? left : float.Epsilon;
+            return false;
+        }
+
         while (!IsWatched(state, walker.Zone))
         {
             if (walker.Zone == slot.Zone || ExitTowards(walker.Zone, slot.Zone) is not { } unseen) return true;
@@ -142,9 +149,7 @@ public static class NpcWalks
             return false;
         }
 
-        var waiting = walker.WalkSeconds < 0f;
         walker.WalkSeconds += dt;
-        if (waiting) return false;
         if (walker.WalkSeconds > LongestWalk) return true;
 
         var (goalX, goalY) = (slot.X, slot.Y);

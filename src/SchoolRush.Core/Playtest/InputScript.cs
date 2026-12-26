@@ -19,6 +19,9 @@ public abstract record ScriptStep
     /// <summary>Lets the auto-player have the controls.</summary>
     public sealed record AutoPlay(float Seconds) : ScriptStep;
 
+    /// <summary>Plays the song that comes up next, with the keys a player would press. A skill of 1 never misses.</summary>
+    public sealed record Perform(float Skill) : ScriptStep;
+
     /// <summary>Shows a note to whoever watches the recording. An empty one takes the last note away.</summary>
     public sealed record Say(string Text) : ScriptStep;
 }
@@ -40,6 +43,7 @@ public static class InputScript
         point 800 400       glide the mouse there
         click jump:2.3.2    click a control of the playtest menu by its name
         play 20             let the auto-player take over for 20 seconds
+        perform 0.9         play the next song of a practice or a recital; 1 never misses a note
         say Some words      show a note on the recording
         # a comment
         """;
@@ -71,6 +75,7 @@ public static class InputScript
             ["click", _] => new ScriptStep.ClickOn(words[1]),
             ["click", var name, ..] when name.Contains(':') => new ScriptStep.ClickOn(line["click".Length..].Trim()),
             ["play", var time] when Seconds(time) is { } seconds => new ScriptStep.AutoPlay(seconds),
+            ["perform", var skill] when Seconds(skill) is <= 1f and var hits => new ScriptStep.Perform(hits),
             ["say", ..] => new ScriptStep.Say(line["say".Length..].Trim()),
             _ => null
         };

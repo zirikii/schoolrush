@@ -173,7 +173,7 @@ public sealed class PlaytestMenu
     private void BuildCozy(PageBuilder page, GameState? state)
     {
         BuildDials(page, state, StateDials.CozyGroups);
-        var card = Body with { Y = Body.Y + 540, H = 112 };
+        var card = Body with { Y = Body.Y + 576, H = 160 };
         page.Card(card);
         page.Text(card.X + 16, card.Y + 16, "Go straight to", MenuTextTone.Heading);
         for (var i = 0; i < CampusPlaces.Zones.Count; i++)
@@ -184,6 +184,26 @@ public sealed class PlaytestMenu
                 CampusPlaces.Go(state, zone);
                 Open = false;
             });
+        }
+
+        var x = card.X + 16;
+        foreach (var song in MusicSystem.Songs) Music($"song:{song.Id}", $"Play {song.Title}", 214, s => MusicPlaytest.Practise(s, song.Id));
+        Music("recital:song", "Recital", 112, s => MusicPlaytest.Perform(s, medley: false));
+        Music("recital:medley", "Medley recital", 146, s => MusicPlaytest.Perform(s, medley: true));
+        for (var tier = 1; tier <= CampusUpgrades.TopTier(CampusUpgradeKind.MusicRoom); tier++)
+        {
+            var to = tier;
+            Music($"room:{tier}", $"Room T{tier}", 90, s => MusicPlaytest.Visit(s, to));
+        }
+
+        void Music(string name, string label, int width, Action<GameState> go)
+        {
+            page.Control(name, new(x, card.Y + 104, width, 42), label, false, state == null || !CampusPlaces.CanGo(state) ? null : () =>
+            {
+                go(state);
+                Open = false;
+            });
+            x += width + 8;
         }
     }
 

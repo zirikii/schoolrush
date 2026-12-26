@@ -162,6 +162,8 @@ public sealed class RpgSnapshot
     public DialogueState? GuestDialogue { get; set; }
     public bool GuestEditingDorm { get; set; }
     public bool GuestCustomizing { get; set; }
+    /// <summary>The song book, or a song being played, when the guest has one of those open.</summary>
+    public ActivityKind GuestMusic { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
     public SceneState? Scene { get; set; }
@@ -200,6 +202,7 @@ public sealed class RpgSnapshot
         GuestDialogue = RpgSimulation.GetDialogue(state, 1),
         GuestEditingDorm = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.DormEditor },
         GuestCustomizing = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.Customizer },
+        GuestMusic = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.SongPicker or ActivityKind.Rhythm } music ? music.Kind : ActivityKind.None,
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
         Scene = state.Scene,
@@ -237,6 +240,12 @@ public sealed class RpgSnapshot
         {
             if (open is { Kind: ActivityKind.Customizer }) state.SchoolLife.ActiveByPlayer[1] = open;
             else CharacterCustomization.Open(state, 1);
+        }
+        else if (GuestMusic != ActivityKind.None)
+        {
+            if (open?.Kind == GuestMusic) state.SchoolLife.ActiveByPlayer[1] = open;
+            else if (GuestMusic == ActivityKind.Rhythm) SchoolLifeSystems.OpenRhythm(state, 1);
+            else SchoolLifeSystems.OpenSongPicker(state, 1);
         }
         state.ToastMessage = ToastMessage;
         state.ToastTimer = ToastTimer;

@@ -29,7 +29,10 @@ public sealed class MinigameOverlay
         _art = art;
         _skin = skin;
         _customizer = customizer;
+        Music = new MusicOverlay(skin, art);
     }
+
+    public MusicOverlay Music { get; }
 
     // =========================================================================
     // World-space overlays (800x480 logical world target)
@@ -171,6 +174,9 @@ public sealed class MinigameOverlay
         {
             ActivityKind.DormEditor => keys.IsKeyDown(Keys.Escape) || DormKeys.Any(k => keys.IsKeyDown(k.Key)),
             ActivityKind.ClubHub or ActivityKind.BlackMarket => keys.IsKeyDown(Keys.Escape),
+            // The song book uses letters that open other things elsewhere.
+            ActivityKind.SongPicker => true,
+            ActivityKind.Rhythm => MusicOverlay.Claims(state, keys),
             ActivityKind.Customizer => true,
             ActivityKind.None or ActivityKind.Exam or ActivityKind.ClubDrill => false,
             _ => throw new ArgumentOutOfRangeException(nameof(state), kind, null)
@@ -192,7 +198,7 @@ public sealed class MinigameOverlay
         var clicked = mouse.LeftButton == ButtonState.Pressed && prevMouse.LeftButton == ButtonState.Released;
         var mp = mouse.Position;
 
-        if (session.Kind != ActivityKind.Customizer && Pressed(keys, prevKeys, Keys.Escape))
+        if (session.Kind is not (ActivityKind.Customizer or ActivityKind.SongPicker or ActivityKind.Rhythm) && Pressed(keys, prevKeys, Keys.Escape))
         {
             if (session.Kind == ActivityKind.DormEditor) CancelDormEditor(state, pid, session, events);
             else SchoolLifeSystems.CloseSession(state, pid);
@@ -220,6 +226,13 @@ public sealed class MinigameOverlay
             case ActivityKind.Customizer:
                 UpdateCustomizer(state, pid, session, keys, prevKeys, clicked, mp, events);
                 return true;
+            case ActivityKind.SongPicker:
+                if (Music.UpdateBook(state, session.Songs!, keys, prevKeys, clicked, mp,
+                        music => Request(state, pid, new NetMessage { Type = NetMessage.MusicType, PlayerId = pid, Music = music }, events),
+                        campus => Request(state, pid, new NetMessage { Type = NetMessage.CampusType, PlayerId = pid, Campus = campus }, events)))
+                    events.Add(SimSoundEvent.DialogueAdvance);
+                return true;
+            case ActivityKind.Rhythm:
             case ActivityKind.None:
                 return false;
             default:
@@ -251,6 +264,12 @@ public sealed class MinigameOverlay
                 break;
             case ActivityKind.Customizer:
                 if (session.Customizer is { } draft) _customizer.Draw(draft, mouseX, mouseY, time, asForm: state.Scene != null);
+                break;
+            case ActivityKind.SongPicker:
+                Music.DrawBook(state, session.Songs!, mouseX, mouseY, time);
+                break;
+            case ActivityKind.Rhythm:
+                Music.DrawRhythm(state, mouseX, mouseY, time);
                 break;
             case ActivityKind.None:
                 break;
