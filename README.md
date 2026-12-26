@@ -39,7 +39,7 @@ Saves and settings are kept apart from the game, so a new download carries on wh
 - M toggles audio
 - Customize on the title screen, the Dorm Room wardrobe, or the pause menu opens the character customizer: arrows or WASD choose, Tab changes page, Q and E turn the preview, Space walks, N edits the alias, R randomizes, X resets, Z undoes, Enter keeps the look, Esc goes back
 - Talking: words appear as the character says them. Space or a click shows the rest of the line, then turns the page
-- Story scenes: W/S and Space or 1 to 3 or a click answers, Backspace skips a scene you have already seen once. The scene still stops for its questions. Some goals ask you to hold a key, such as S to read a crib sheet. In co-op both players watch, and whoever started the talk answers
+- Story scenes: W/S and Space or 1 to 3 or a click answers, here and when a talk gives you a choice. Backspace skips a scene you have already seen once. The scene still stops for its questions. Some goals ask you to hold a key, such as S to read a crib sheet. In co-op both players watch, and whoever started the talk answers
 - Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs
 
 ## Run from source
@@ -87,11 +87,17 @@ A new campaign opens on Civic Day with a short film of the fair (`Narrate`, `Pan
 
 ## School life
 
-The School Garden is through the wooden gate in the west hedge of the courtyard, and the Music Room is through the door at the east end of the hallway. Each part has its state on `GameState` and its rules in one class: `GardenSystem` and `AnimalSystem`, `MusicSystem`, `AcademicRecordSystem` for grades, and `CampusUpgrades`. `CozyLife` is the only place they join the rest of the game: a new morning, repairing a loaded save, and requests from a co-op guest. Anything that earns school credit calls `AcademicRecordSystem.AddCredit`. A prop with `Tiers` stands on its map only at those tiers of an upgrade, so an upgrade changes what people see and what they bump into together. In co-op a guest sends a `GardenRequest`, `MusicRequest` or `CampusRequest`, and the host checks it. In the garden one button plants, waters and picks the square the player faces, 1 to 6 choose the seed, and F opens the basket to eat, brew or give away what grew. `GardenShop` holds the prices, what each thing is good for and who likes it. Crops grow and animals lay overnight, in `CozyLife.StartNewDay`. Upgrades at the seed crate add a third bed and a pump, then glass over that bed and hoses that water at dawn, and for the pen two more animals, then a trough that fills itself. Saves are version 4. Older ones start all of this fresh, except that the last paper Ms. Mercer marked becomes the homeroom score.
+The School Garden is through the wooden gate in the west hedge of the courtyard, and the Music Room is through the door at the east end of the hallway. Each part has its state on `GameState` and its rules in one class: `GardenSystem` and `AnimalSystem`, `MusicSystem`, `AcademicRecordSystem` for grades, and `CampusUpgrades`. `CozyLife` is the only place they join the rest of the game: a new morning, repairing a loaded save, and requests from a co-op guest. Anything that earns school credit calls `AcademicRecordSystem.AddCredit`. A prop with `Tiers` stands on its map only at those tiers of an upgrade, so an upgrade changes what people see and what they bump into together. In co-op a guest sends a `GardenRequest`, `MusicRequest`, `CampusRequest` or `RomanceRequest`, and the host checks it. In the garden one button plants, waters and picks the square the player faces, 1 to 6 choose the seed, and F opens the basket to eat, brew or give away what grew. `GardenShop` holds the prices, what each thing is good for and which friend likes it. Crops grow and animals lay overnight, in `CozyLife.StartNewDay`. Upgrades at the seed crate add a third bed and a pump, then glass over that bed and hoses that water at dawn, and for the pen two more animals, then a trough that fills itself. Saves are version 5. Those from before version 4 start all of this fresh, except that the last paper Ms. Mercer marked becomes the homeroom score.
+
+## Friends and romance
+
+The students are friends, with up to 5 hearts. The four grown-ups on the staff can be courted, with up to 10: Ms. Evelyn Mercer, Mr. Arthur Pembrook, Clara Osei, who keeps the School Garden, and Julian Brooks, who runs the Music Room. `RomanceSystem` has the rules. The first talk of a day is worth 10 points. Each of them takes one present a day and two a week, and the week starts on Monday; a loved present is worth 30, a liked one 18 and a neutral one 8. To them the player is a student until they have seen the badge, so nobody goes past 5 hearts before that, and nobody goes past 8 before they have been asked with a Willow Blossom Pin. A player can be with all four at once. The scenes for the badge and the question are not written yet, so for now those hearts are only reachable with the playtest menu, except with Ms. Mercer, who can learn the truth in the story.
+
+`RomanceCatalog` holds what each of them likes and says, and `RomanceTalk` the answers in a talk. Co-op players each have their own hearts. A save from before version 5 starts Ms. Mercer and Mr. Pembrook from the friendship it had.
 
 ## Art
 
-World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. The School Garden and the Music Room are in `act1-garden.png` and `act1-music.png`, made by `python3 tools/build_garden_art.py` and `python3 tools/build_music_art.py`, which also print the sprite tables for `PropCatalog.Garden.cs` and `PropCatalog.Music.cs`. `python3 tools/build_crop_art.py` and `python3 tools/build_animal_art.py` draw the crops and the animals, and `python3 tools/build_garden_sounds.py` makes their sounds. Provenance is in `ASSET-PROVENANCE.md`.
+World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. The School Garden and the Music Room are in `act1-garden.png` and `act1-music.png`, made by `python3 tools/build_garden_art.py` and `python3 tools/build_music_art.py`, which also print the sprite tables for `PropCatalog.Garden.cs` and `PropCatalog.Music.cs`. Clara and Julian are in `act1-romance-cast.png`, made by `python3 tools/build_romance_cast_art.py`. `python3 tools/build_crop_art.py` and `python3 tools/build_animal_art.py` draw the crops and the animals, and `python3 tools/build_garden_sounds.py` makes their sounds. Provenance is in `ASSET-PROVENANCE.md`.
 
 ## Audio
 
@@ -113,7 +119,7 @@ With a downloaded build, start the game itself with the same flag, such as `Scho
 
 | Key | What it does |
 | --- | --- |
-| F9, or the key left of 1 | Menu: jump to any part of Act 1, change story flags, friends, skills, day, time and health, set up the garden, band, grades and campus upgrades, go straight to any map, and every tool below as a button |
+| F9, or the key left of 1 | Menu: jump to any part of Act 1, change story flags, friends, skills, day, time and health, set up the garden, band, grades, campus upgrades and romances, go straight to any map, and every tool below as a button |
 | F2 / F3 / F4 | God mode / heal / skip to the next beat, round or fight |
 | F5 | Save to `saves/playtest.json`, beside your own save, which playtests never touch |
 | F6 / F7 | Slower / faster, from a quarter of the usual speed to four times it |
@@ -129,7 +135,7 @@ More flags:
 
 - `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
 - `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
-- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has four, and `--help` lists the words they use
+- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has five, and `--help` lists the words they use
 - `--record <file.mp4>` films the game, without sound, until the script ends or you close it. It needs `ffmpeg`
 - `--screenshots <folder>` changes where F12 saves
 

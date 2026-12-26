@@ -45,6 +45,8 @@ TONES = {
     "muffled": Tone(overtones=(-32,), swell=0.012, fade=0.0190),
     # A page turning: the same bar, an octave down.
     "page": Tone(overtones=(-15, -30), fade=0.0250, note=NOTE / 2, seconds=0.090),
+    # Clara's and Julian's: between soft and mellow, with a little more of the wood in it.
+    "warm": Tone(overtones=(-15, -26), swell=0.009, fade=0.0185),
 }
 
 

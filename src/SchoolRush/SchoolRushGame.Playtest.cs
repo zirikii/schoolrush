@@ -92,7 +92,17 @@ public sealed partial class SchoolRushGame
         var player = state.LocalPlayer;
         if (Math.Abs(x - player.WorldX) <= close && Math.Abs(y - player.WorldY) <= close) return null;
         var zone = WillowCreekWorld.GetZone(player.Zone);
-        var colliders = ZoneCollision.GetColliders(zone, state);
+        // Someone standing right on the line would hold a straight walk up for good, so the route goes round people too.
+        var feet = WorldGeometry.FootBox(player.WorldX, player.WorldY);
+        List<WorldRect> colliders =
+        [
+            .. ZoneCollision.GetColliders(zone, state),
+            .. from npc in state.Npcs
+               where npc.Zone == player.Zone && !ActorBodies.IsFollowing(state, npc.Id)
+               let body = new WorldRect(npc.WorldX - 0.35f, WorldGeometry.FootY(npc.WorldY) - 0.5f, 0.7f, 1f)
+               where !body.Intersects(feet)
+               select body
+        ];
         var (toX, toY) = ZoneSweeps.CanWalkStraight(zone, player.WorldX, player.WorldY, x, y, colliders)
             ? (x, y)
             : ZoneCollision.NextWaypoint(zone, ZoneCollision.NavGrid(zone, colliders), player.WorldX, player.WorldY, x, y);

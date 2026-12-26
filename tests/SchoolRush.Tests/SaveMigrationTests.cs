@@ -8,9 +8,13 @@ namespace SchoolRush.Tests;
 public class SaveMigrationTests
 {
     private static readonly string[] CozyFields = ["garden", "animals", "music", "grades", "campus"];
+    private static readonly string[] NewerFields = [.. CozyFields, "romance"];
 
     /// <summary>Written by the last build with version 3 saves, with both players standing where the new doors are.</summary>
     private static string Version3 => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "save-v3.json"));
+
+    /// <summary>Written by the last build with version 4 saves, with a garden going.</summary>
+    private static string Version4 => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "save-v4.json"));
 
     private static GameState Load(string json) => SaveSystem.Deserialize(json) ?? throw new InvalidDataException("The save did not load.");
 
@@ -22,7 +26,7 @@ public class SaveMigrationTests
         foreach (var field in CozyFields) Assert.True(old[field] == null, $"{field} was already in version 3");
 
         var loaded = Load(Version3);
-        Assert.Equal(4, loaded.SaveVersion);
+        Assert.Equal(5, loaded.SaveVersion);
         Assert.Equal(("Ace", "Bee"), (loaded.GetPlayer(0).Name, loaded.GetPlayer(1).Name));
         Assert.Equal((275, 31.5f, 9, 15), (loaded.Money, loaded.Suspicion, loaded.Clock.DayNumber, loaded.Clock.Hour));
         Assert.Equal(6, Enum.GetValues<MilestoneId>().Count(m => CaseBoard.IsCompleted(loaded.CaseBoard, m)));
@@ -37,6 +41,57 @@ public class SaveMigrationTests
         Assert.Equal(1, loaded.Grades.Term);
         Assert.Equal("A", AcademicRecordSystem.LetterFor(AcademicRecordSystem.ScoreOf(loaded, SubjectId.Homeroom)));
         Assert.Equal(AcademicRecordSystem.StartingScore, AcademicRecordSystem.ScoreOf(loaded, SubjectId.Music));
+    }
+
+    [Fact]
+    public void ARealVersion4SaveKeepsItsGardenBandAndFriends()
+    {
+        var old = JsonNode.Parse(Version4)!;
+        Assert.Equal((4, true), ((int)old["saveVersion"]!, old["romance"] == null));
+
+        var loaded = Load(Version4);
+        Assert.Equal(5, loaded.SaveVersion);
+        Assert.Equal(("Ace", "Bee", 412), (loaded.GetPlayer(0).Name, loaded.GetPlayer(1).Name, loaded.Money));
+        Assert.Equal((13, DayOfWeekId.Sat, 2, 10), (loaded.Clock.DayNumber, loaded.Clock.DayOfWeek, loaded.Clock.Week, loaded.Clock.Hour));
+        Assert.Equal((CropKind.GoldenMarigold, 2, 6), (loaded.Garden.Plots[0].Crop, loaded.Garden.Plots[0].DaysGrown, loaded.Garden.Harvested[CropKind.SunBerry]));
+        Assert.Equal((70, 2, 170, 1), (loaded.Animals.Animals[0].Happiness, loaded.Animals.EggsWaiting, loaded.Music.RankPoints, loaded.Music.Ribbons.Count));
+        Assert.Equal((2, 3), (CampusUpgrades.TierOf(loaded, CampusUpgradeKind.GardenBeds), loaded.Inventory.Single(i => i.ItemId == "golden_marigold").Quantity));
+        foreach (var (id, hearts, points) in new[] { (NpcId.UncleLou, 3, 70), (NpcId.Danny, 3, 60), (NpcId.Rocco, 3, 60), (NpcId.Tessa, 2, 50), (NpcId.Nadia, 4, 80), (NpcId.MsMercer, 2, 50), (NpcId.MrPembrook, 2, 45) })
+            Assert.Equal((hearts, points), loaded.Npcs.Single(n => n.Id == id) is var npc ? (npc.FriendshipHearts, npc.FriendshipPoints) : default);
+
+        foreach (var player in RomanceSystem.PlayerIds)
+        {
+            Assert.Equal((50, 45), (RomanceSystem.Of(loaded, player, NpcId.MsMercer).Points, RomanceSystem.Of(loaded, player, NpcId.MrPembrook).Points));
+            Assert.Equal((0, 0, 0), (RomanceSystem.Of(loaded, player, NpcId.Clara).Points, RomanceSystem.Of(loaded, player, NpcId.Julian).Points, loaded.Romance.Players[player].PartnerOrder.Count));
+            Assert.Equal((true, false), (RomanceSystem.KnowsTheBadge(loaded, player, NpcId.MsMercer), RomanceSystem.KnowsTheBadge(loaded, player, NpcId.MrPembrook)));
+        }
+        var json = SaveSystem.Serialize(loaded);
+        Assert.Equal(json, SaveSystem.Serialize(Load(json)));
+    }
+
+    [Fact]
+    public void TheNewStaffTurnUpAtWorkInEveryOldSaveWithoutStandingOnAnyone()
+    {
+        var inTheirWay = JsonNode.Parse(Version4)!;
+        foreach (var (player, spot) in new[] { (0, SchoolGarden.BesideTheBeds), (1, MusicRoom.PracticeCorner) })
+            (inTheirWay["players"]![player]!["worldX"], inTheirWay["players"]![player]!["worldY"]) = (spot.X, spot.Y);
+        foreach (var save in new[] { Version3, Version4, inTheirWay.ToJsonString() })
+        {
+            var loaded = Load(save);
+            foreach (var id in new[] { NpcId.Clara, NpcId.Julian })
+            {
+                var npc = loaded.Npcs.Single(n => n.Id == id);
+                var slot = WillowCreekWorld.ScheduledPlacement(id, loaded);
+                Assert.Equal((slot.Zone, slot.X, slot.Y), (npc.Zone, npc.WorldX, npc.WorldY));
+                foreach (var player in loaded.Players.Where(p => p.Zone == npc.Zone))
+                    Assert.True(CombatSystem.Hypot(player.WorldX - npc.WorldX, player.WorldY - npc.WorldY) > 0.6f, $"{player.Name} is standing in {id}");
+            }
+            foreach (var player in loaded.Players)
+            {
+                var zone = WillowCreekWorld.GetZone(player.Zone);
+                Assert.False(ZoneCollision.FeetBlocked(zone, player.WorldX, player.WorldY, ZoneCollision.GetColliders(zone, loaded)), $"{player.Name} is stuck");
+            }
+        }
     }
 
     [Fact]
@@ -56,9 +111,9 @@ public class SaveMigrationTests
     }
 
     [Fact]
-    public void EveryEarlierVersionLoadsAndSavesAgainAsThisOne()
+    public void EveryVersionBeforeTheGardenLoadsAndSavesAgainAsThisOne()
     {
-        for (var version = 1; version < Constants.SaveSchemaVersion; version++)
+        for (var version = 1; version <= 3; version++)
         {
             var json = JsonNode.Parse(Version3)!.AsObject();
             json["saveVersion"] = version;
@@ -100,6 +155,9 @@ public class SaveMigrationTests
         state.Grades.ReportCards.Add(AcademicRecordSystem.Preview(state));
         (state.Grades.Term, state.Grades.Honor) = (2, HonorTier.HonorRoll);
         CampusUpgrades.SetTier(state, CampusUpgradeKind.GardenBeds, 2);
+        foreach (var id in RomanceSystem.Candidates) RomanceSystem.SetHearts(state, 0, id, 10);
+        RomanceSystem.SetHearts(state, 1, NpcId.Julian, 4);
+        RomanceSystem.Of(state, 1, NpcId.Julian).TriedGifts.Add("espresso_soda");
         state.Campus.HarvestsDonated = 2;
 
         var json = SaveSystem.Serialize(state);
@@ -109,7 +167,7 @@ public class SaveMigrationTests
     [Fact]
     public void MissingAndEmptyPartsAreMadeWholeAgain()
     {
-        foreach (var field in CozyFields)
+        foreach (var field in NewerFields)
         {
             foreach (var damage in new Action<JsonObject>[] { j => j.Remove(field), j => j[field] = null, j => j[field] = new JsonObject() })
             {
@@ -157,6 +215,7 @@ public class SaveMigrationTests
         Assert.Equal(GardenSystem.PlotCount, state.Garden.Plots.Count);
         Assert.Equal(AnimalSystem.Roster.Select(a => a.Id), state.Animals.Animals.Select(a => a.Id));
         Assert.Equal(Enum.GetValues<SubjectId>(), state.Grades.Scores.Keys.Order());
+        foreach (var player in RomanceSystem.PlayerIds) Assert.Equal(RomanceSystem.Candidates.Order(), state.Romance.Players[player].Candidates.Keys.Order());
         Assert.True(state.Garden.WateringCan >= 0 && state.Animals.EggsWaiting >= 0 && state.Grades.Term >= 1 && state.Music.RankPoints >= 0 && state.Music.Readiness is >= 0f and <= 100f);
         CozyLife.StartNewDay(state);
         RpgSimulation.Step(state, new Dictionary<int, RpgInputState> { [0] = new(HotbarSelect: -1) }, 1f / 30f, []);

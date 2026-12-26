@@ -132,7 +132,7 @@ public static class StoryRunner
         return true;
     }
 
-    private static void StandBeside(GameState state, StoryErrand errand)
+    internal static void StandBeside(GameState state, StoryErrand errand)
     {
         var player = state.LocalPlayer;
         var zone = WillowCreekWorld.GetZone(player.Zone);

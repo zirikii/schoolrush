@@ -235,6 +235,55 @@ wait 1.4
 press Space
 wait 1.4
 
+say Clara Osei keeps the garden. A clover bundle from the pen is one of her favourites.
+walk 10.9 9
+press D
+wait 0.6
+press F
+wait 1
+press Right
+wait 0.15
+press Right
+wait 0.15
+press Right
+wait 0.15
+press Right
+wait 0.15
+press Right
+wait 0.15
+press Right
+wait 0.15
+press Right
+wait 0.15
+press Right
+wait 0.15
+wait 1
+press E
+wait 5
+press Space
+wait 0.6
+press Space
+wait 3
+press D1
+wait 5
+press Space
+wait 0.6
+say The basket knows she has had her present for today.
+press F
+wait 2.5
+press Escape
+wait 0.4
+say At noon she walks over to look in on the animals.
+press F9
+click tab:Stats
+click more:Time
+click more:Time
+click more:Time
+click more:Time
+click more:Time
+press F9
+wait 7
+
 say At night they settle down in the straw.
 press F9
 click tab:Stats

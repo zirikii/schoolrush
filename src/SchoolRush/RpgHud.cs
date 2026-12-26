@@ -312,21 +312,29 @@ public sealed class RpgHud
             var npc = state.Npcs[i];
             var col = i % 2;
             var rowIdx = i / 2;
-            var card = new UiRect(body.X + col * 462, body.Y + 38 + rowIdx * 108, 446, 96);
+            var card = new UiRect(body.X + col * 462, body.Y + 34 + rowIdx * 93, 446, 88);
             _skin.ParchmentPanel(card);
             var (name, role, look) = SceneCast.KnownAs(state, npc);
-            _skin.Portrait(look, card.X + 10, card.Y + 14, 34, 68);
-            _skin.HudText(name, card.X + 54, card.Y + 10, 2, UiSkin.Ink);
-            _skin.HudText($"{role} | {SceneCast.WhereIs(state, npc)}", card.X + 54, card.Y + 36, 1, UiSkin.WoodDark);
-            for (var h = 0; h < SchoolLifeSystems.MaxFriendshipHearts; h++)
+            _skin.Portrait(look, card.X + 10, card.Y + 10, 34, 68);
+            _skin.HudText(name, card.X + 54, card.Y + 8, 2, UiSkin.Ink);
+            _skin.HudText($"{role} | {SceneCast.WhereIs(state, npc)}", card.X + 54, card.Y + 32, 1, UiSkin.WoodDark);
+            var courted = RomanceSystem.IsCandidate(npc.Id);
+            var (hearts, most) = courted ? (RomanceSystem.Hearts(state, state.LocalPlayerId, npc.Id), RomanceSystem.MaxHearts) : (npc.FriendshipHearts, SchoolLifeSystems.MaxFriendshipHearts);
+            for (var h = 0; h < most; h++)
             {
-                _skin.Heart(card.X + 54 + h * 16, card.Y + 56, h < npc.FriendshipHearts);
+                _skin.Heart(card.X + 54 + h * 16, card.Y + 50, h < hearts);
             }
             var perkUnlocked = SchoolLifeSystems.HasFriendshipPerk(state, npc.Id);
-            _skin.HudText(UiSkin.Trim(SchoolLifeSystems.GetPerkLabel(state, npc.Id), 42), card.X + 54, card.Y + 76, 1, perkUnlocked ? UiSkin.Confirm : UiSkin.WoodDark);
+            var standing = courted ? RomanceSystem.Standing(state, state.LocalPlayerId, npc.Id) : null;
+            _skin.HudText(standing ?? UiSkin.Trim(SchoolLifeSystems.GetPerkLabel(state, npc.Id), 42), card.X + 54, card.Y + 68, 1, standing != null || perkUnlocked ? UiSkin.Confirm : UiSkin.WoodDark);
+            if (courted)
+            {
+                var gifts = $"Gifts {RomanceSystem.GiftsThisWeek(state, state.LocalPlayerId, npc.Id)}/{RomanceSystem.GiftsPerWeek} this week";
+                _skin.HudText(gifts, card.Right - 14 - UiSkin.TextWidth(gifts, 1), card.Y + 50, 1, UiSkin.WoodDark);
+            }
             if (npc.Id == NpcId.Danny && state.Sidekick.Recruited && !StoryPlan.DannyIsAway(state))
             {
-                _skin.HudText(state.Sidekick.Following ? "Following" : "Recruited", card.Right - 88, card.Y + 56, 1, UiSkin.Confirm);
+                _skin.HudText(state.Sidekick.Following ? "Following" : "Recruited", card.Right - 88, card.Y + 50, 1, UiSkin.Confirm);
             }
         }
     }

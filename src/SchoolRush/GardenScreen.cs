@@ -67,9 +67,9 @@ public sealed class GardenScreen(UiSkin skin, ContentBank art)
             .. from good in GardenShop.Goods
             let count = GardenShop.CountOf(state, good.ItemId)
             where count > 0
-            select new Offer(CropArt.Good(good.ItemId), $"{good.Label} x{count}", good.About, good.Use?.Effects ?? "A gift, or something to sell.",
+            select new Offer(CropArt.Good(good.ItemId), good.Label, good.About, $"Have {count}. {good.Use?.Effects ?? "Give it away or sell it."}",
                 good.Use == null ? null : new(good.Use.Verb, true, new() { Action = GardenAction.Eat, ItemId = good.ItemId }),
-                near == null ? null : new("Give", !state.SchoolLife.GiftedToday.Contains(near.Id), new() { Action = GardenAction.Give, ItemId = good.ItemId, To = near.Id }))
+                near == null ? null : new("Give", SchoolLifeSystems.CanGiveGift(state, state.LocalPlayerId, near.Id), new() { Action = GardenAction.Give, ItemId = good.ItemId, To = near.Id }))
         ];
     }
 
@@ -192,7 +192,12 @@ public sealed class GardenScreen(UiSkin skin, ContentBank art)
     {
         if (GardenShop.Nearby(state, state.LocalPlayer) is not { } npc) return "Eat something, brew something, or carry it to somebody who would like it.";
         var name = SceneCast.KnownAs(state, npc).Name;
-        return state.SchoolLife.GiftedToday.Contains(npc.Id) ? $"{name} is right here, and has already had a gift today." : $"{name} is right here. One gift a day, so choose well.";
+        var courted = RomanceSystem.IsCandidate(npc.Id);
+        return SchoolLifeSystems.CanGiveGift(state, state.LocalPlayerId, npc.Id)
+            ? $"{name} is right here. {(courted ? $"One gift a day and {RomanceSystem.GiftsPerWeek} a week" : "One gift a day")}, so choose well."
+            : courted && !RomanceSystem.GaveGiftToday(state, state.LocalPlayerId, npc.Id)
+                ? $"{name} is right here, and has had {RomanceSystem.GiftsPerWeek} gifts this week. Monday is a new week."
+                : $"{name} is right here, and has already had a gift today.";
     }
 
     private void DrawOffer(Offer offer, UiRect card, bool isChosen, int mouseX, int mouseY)

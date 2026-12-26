@@ -11,7 +11,9 @@ public enum TalkTone
     Radio,
     Whisper,
     /// <summary>From inside a police dog costume.</summary>
-    Muffled
+    Muffled,
+    /// <summary>A wooden kalimba by an open window, for the two newest members of staff.</summary>
+    Warm
 }
 
 /// <summary>One short sound of the panel itself, to start now. Pitch is in octaves, the way a sound effect takes it.</summary>
@@ -80,6 +82,8 @@ public readonly record struct TalkVoice(TalkTone Tone, int Pitch, float Pace = T
         SceneCast.TubaPlayer => new(TalkTone.Soft, -7),
         SceneCast.Drummer => new(TalkTone.Mellow, 5),
         SceneCast.Trumpeter => new(TalkTone.Soft, 7),
+        SceneCast.Clara => new(TalkTone.Warm, 2, 49f),
+        SceneCast.Julian => new(TalkTone.Warm, -3, 44f),
         SceneCast.Thief => new(TalkTone.Whisper, -5, 42f),
         _ => throw new ArgumentOutOfRangeException(nameof(line), line.Who, null)
     };

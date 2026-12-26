@@ -1,6 +1,6 @@
 namespace SchoolRush.Core;
 
-public enum PlaytestTab { Jump, Story, Stats, Cozy, Assists }
+public enum PlaytestTab { Jump, Story, Stats, Cozy, Romance, Assists }
 
 /// <summary>Something to click. One without a <paramref name="Click"/> is shown greyed out.</summary>
 public sealed record MenuControl(string Name, UiRect Area, string Label, bool On, Action? Click)
@@ -72,7 +72,7 @@ public sealed class PlaytestMenu
     {
         var page = new PageBuilder();
         foreach (var tab in Enum.GetValues<PlaytestTab>())
-            page.Control($"tab:{tab}", new(Body.X + (int)tab * 248, 46, 236, 38), TabName(tab), tab == Tab, () => Tab = tab);
+            page.Control($"tab:{tab}", new(Body.X + (int)tab * 216, 46, 206, 38), TabName(tab), tab == Tab, () => Tab = tab);
         page.Control("close", new(Body.Right - 160, 46, 160, 38), "Close  [F9]", false, () => Open = false);
 
         switch (Tab)
@@ -81,6 +81,7 @@ public sealed class PlaytestMenu
             case PlaytestTab.Story: BuildStory(page, state); break;
             case PlaytestTab.Stats: BuildStats(page, state); break;
             case PlaytestTab.Cozy: BuildCozy(page, state); break;
+            case PlaytestTab.Romance: BuildRomance(page, state); break;
             case PlaytestTab.Assists: BuildAssists(page, state); break;
             default: throw new ArgumentOutOfRangeException(nameof(Tab), Tab, null);
         }
@@ -95,6 +96,7 @@ public sealed class PlaytestMenu
         PlaytestTab.Story => "Story flags",
         PlaytestTab.Stats => "Day and stats",
         PlaytestTab.Cozy => "School life",
+        PlaytestTab.Romance => "Romance",
         PlaytestTab.Assists => "Assists",
         _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
     };
@@ -199,6 +201,33 @@ public sealed class PlaytestMenu
                 Open = false;
             });
         }
+    }
+
+    private void BuildRomance(PageBuilder page, GameState? state)
+    {
+        BuildDials(page, state, StateDials.RomanceGroups);
+        var presets = new UiRect(Body.X + 2 * 496, Body.Y, 480, 48 + RomancePresets.All.Count * 52 + 14);
+        page.Card(presets);
+        page.Text(presets.X + 16, presets.Y + 16, "Set the scene", MenuTextTone.Heading);
+        for (var i = 0; i < RomancePresets.All.Count; i++)
+        {
+            var (name, label, run) = RomancePresets.All[i];
+            page.Control($"romance:{name}", new(presets.X + 16, presets.Y + 52 + i * 52, presets.W - 32, 42), label, false, state == null ? null : () => run(state));
+        }
+
+        var visits = Body with { Y = Body.Y + 540, H = 112 };
+        page.Card(visits);
+        page.Text(visits.X + 16, visits.Y + 16, "Go and see", MenuTextTone.Heading);
+        for (var i = 0; i < RomanceSystem.Candidates.Count; i++)
+        {
+            var id = RomanceSystem.Candidates[i];
+            page.Control($"visit:{id}", new(visits.X + 16 + i * 242, visits.Y + 54, 232, 42), StateDials.Name(id), false, state == null || !RomancePresets.CanVisit(state, id) ? null : () =>
+            {
+                RomancePresets.Visit(state, id);
+                Open = false;
+            });
+        }
+        page.Text(Body.X, visits.Bottom + 14, "Hearts past 5 show the badge, and hearts past 8 make a partner, so a setup is always one that play could reach.", MenuTextTone.Faint);
     }
 
     private static void BuildDials(PageBuilder page, GameState? state, IReadOnlyList<(string Title, IReadOnlyList<StateDial> Dials)> groups)

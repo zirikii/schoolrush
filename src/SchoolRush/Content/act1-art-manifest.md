@@ -16,6 +16,7 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | `act1-animals.png` | `416 x 192` | Three hens and three lop bunnies: standing, walking, nibbling and asleep; made by `tools/build_animal_art.py` |
 | `act1-music.png` | `512 x 128` | Music Room instruments, stands, lamps, cases and ribbon shelf; regions in `PropCatalog.Music.cs` |
 | `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |
+| `act1-romance-cast.png` | `896 x 128` | `28 x 2` grid of `32 x 64` cells: the walk cycles of Clara Osei (row `0`) and Julian Brooks (row `1`), laid out like rows `0..9` below |
 | `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |
 | `act1-ui.png` | `256 x 128` | Case Board pushpins, polaroid, clue card, 5 skill icons, suspicion eye, dorm grid icons |
 | `title-act1.png` | `800 x 480` | Willow Creek Boarding High golden-hour exterior |

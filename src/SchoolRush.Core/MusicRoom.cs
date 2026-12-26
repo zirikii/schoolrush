@@ -14,6 +14,12 @@ public static class MusicRoom
     /// <summary>By the practice rug, listening to whoever is on the stool.</summary>
     public static readonly NpcPlacement ByTheRug = new(ZoneId.MusicRoom, 7.2f, 8.4f, Direction.W);
 
+    /// <summary>Julian's morning, over the sheet music at the top of the practice rug.</summary>
+    public static readonly NpcPlacement PracticeCorner = new(ZoneId.MusicRoom, 5.6f, 8.2f, Direction.S);
+
+    /// <summary>Julian's afternoon, tuning beside the microphone.</summary>
+    public static readonly NpcPlacement TuningOnStage = new(ZoneId.MusicRoom, 12.2f, 3.8f, Direction.S);
+
     /// <summary>Three rows, with a clear aisle up the middle and room to walk along every row.</summary>
     private static readonly int[] SeatRows = [7, 9, 11];
     private static readonly int[] SeatColumns = [9, 10, 11, 14, 15, 16];

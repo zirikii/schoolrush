@@ -64,13 +64,14 @@ public static class GardenShop
         new(CloverId, "Soft Clover Bundle", 35, "Tied up with shed bunny fluff. Lucky, probably.", new("Nibble", Stamina: 10))
     ];
 
-    /// <summary>The one thing from the garden each person would pick for themselves.</summary>
+    /// <summary>
+    /// The one thing from the garden each friend would pick for themselves. What the four who can be courted like is in
+    /// <see cref="RomanceCatalog"/>.
+    /// </summary>
     private static readonly IReadOnlyDictionary<NpcId, string> Favourites = new Dictionary<NpcId, string>
     {
-        [NpcId.MrPembrook] = "willow_chamomile",
         [NpcId.Nadia] = "sun_berry",
         [NpcId.Danny] = "sun_berry",
-        [NpcId.MsMercer] = "golden_marigold",
         [NpcId.Rocco] = EggId,
         [NpcId.UncleLou] = "peppermint_leaf",
         [NpcId.Tessa] = "moonlight_lavender"
@@ -82,12 +83,11 @@ public static class GardenShop
 
     public static int CountOf(GameState state, string itemId) => state.Inventory.Where(i => i.ItemId == itemId).Sum(i => i.Quantity);
 
-    /// <summary>The friendship a gift is worth to someone. Chamomile is worth more to Mr. Pembrook than he would ever say.</summary>
+    /// <summary>The friendship a gift is worth to a friend.</summary>
     public static int GiftPoints(NpcId to, string itemId) =>
         itemId is "mint_gift_box" or "cafeteria_bento" ? LovedGift
-        : Favourites.GetValueOrDefault(to) != itemId ? NiceGift
-        : to == NpcId.MrPembrook ? 35
-        : LovedGift;
+        : Favourites.GetValueOrDefault(to) == itemId ? LovedGift
+        : NiceGift;
 
     public static bool BuySeeds(GameState state, CropKind? kind, int quantity)
     {
@@ -134,9 +134,21 @@ public static class GardenShop
     public static bool Give(GameState state, PlayerState player, NpcId? to, string? itemId, List<SimSoundEvent>? events)
     {
         if (Good(itemId) is not { } good || Nearby(state, player) is not { } npc || npc.Id != to) return false;
-        if (!SchoolLifeSystems.GiveGift(state, player.PlayerId, npc.Id, good.ItemId, events)) return false;
+        GiftTaste? taste = null;
+        if (RomanceSystem.IsCandidate(npc.Id))
+        {
+            taste = RomanceSystem.GiveGift(state, player.PlayerId, npc.Id, good.ItemId, events);
+            if (taste == null) return false;
+        }
+        else if (!SchoolLifeSystems.GiveGift(state, player.PlayerId, npc.Id, good.ItemId, events)) return false;
+
         if (good.ItemId == "moonlight_lavender") SuspicionSystem.Reduce(state, LavenderCalm);
         SchoolLifeSystems.CloseSession(state, player.PlayerId);
+        if (taste is { } opinion)
+        {
+            RomanceTalk.SayThanks(state, player.PlayerId, npc, good.ItemId, opinion);
+            return true;
+        }
         var (name, role, look) = SceneCast.KnownAs(state, npc);
         RpgSimulation.OpenDialogue(state, player.PlayerId, SceneCast.KeyOf(state, npc.Id), new(name, role, look, npc.Id), [Thanks(npc.Id, good)]);
         return true;
@@ -164,14 +176,10 @@ public static class GardenShop
 
     private static string Thanks(NpcId who, FarmGood good) => (who, Favourites.GetValueOrDefault(who) == good.ItemId) switch
     {
-        (NpcId.MrPembrook, true) => "Is that... from the school garden? Hm. Good colour. Picked at the right hour. You did not get this advice from me, and I did not tear up just now.",
-        (NpcId.MrPembrook, false) => "A gift. For the warden. In thirty years nobody has tried that one. Thank you. Lights out is still at ten.",
         (NpcId.Nadia, true) => "Sun Berries! My grandmother grew these. Okay. You're officially on the good-snacks list, and that list is two people long.",
         (NpcId.Nadia, false) => "You grew this? With dirt and everything? I'm putting it on my music stand. Next to the metronome, where the important things go.",
         (NpcId.Danny, true) => "Are these the ones from the garden? I've been walking past that bush for three days being SO strong about it.",
         (NpcId.Danny, false) => "For me? Hang on, I'm taking a picture of it. Every good investigation needs a nice page.",
-        (NpcId.MsMercer, true) => "Marigolds. The exact yellow of a perfect score. They're going on my desk, and no, it doesn't change your grade. It does change my morning.",
-        (NpcId.MsMercer, false) => "Homegrown? Show your work. No, really, show me. I'd like to see how those rows are coming along.",
         (NpcId.Rocco, true) => "A fresh egg. That's six grams of protein, and somebody warm made it. Tell the hen Rocco says thanks. By name.",
         (NpcId.Rocco, false) => "You're giving me a plant. ...Nobody's ever given me a plant. I'm going to name it. Don't tell the guys.",
         (NpcId.UncleLou, true) => "Peppermint! My old partner used to put this in my thermos on long nights. Kid, that's the nicest thing in this whole mop closet.",

@@ -232,9 +232,7 @@ public class GardenAndAnimalTests
     [Fact]
     public void EverybodyHasAFavouriteAndMrPembrooksIsChamomile()
     {
-        var best = Enum.GetValues<NpcId>().ToDictionary(id => id, id => GardenShop.Goods.Max(g => GardenShop.GiftPoints(id, g.ItemId)));
-        Assert.Equal(NpcId.MrPembrook, best.MaxBy(b => b.Value).Key);
-        Assert.Equal(best[NpcId.MrPembrook], GardenShop.GiftPoints(NpcId.MrPembrook, "willow_chamomile"));
+        Assert.Equal(GiftTaste.Loved, RomanceCatalog.TasteOf(NpcId.MrPembrook, "willow_chamomile"));
 
         foreach (var id in Enum.GetValues<NpcId>())
         {
@@ -242,17 +240,34 @@ public class GardenAndAnimalTests
             {
                 var state = InTheGarden();
                 var npc = state.Npcs.Single(n => n.Id == id);
-                (npc.Zone, npc.WorldX, npc.WorldY) = (ZoneId.SchoolGarden, 12f, 7.5f);
-                Stand(state, 12f, 8.5f, Direction.N);
+                (npc.Zone, npc.WorldX, npc.WorldY) = (ZoneId.SchoolGarden, 18f, 7.5f);
+                Stand(state, 18f, 8.5f, Direction.N);
                 Put(state, good.ItemId, 2);
                 var give = new GardenRequest { Action = GardenAction.Give, ItemId = good.ItemId, To = id };
                 var before = npc.FriendshipPoints + npc.FriendshipHearts * 1000;
                 Assert.True(Ask(state, give), $"{id} didn't take {good.Label}");
-                Assert.True(npc.FriendshipPoints + npc.FriendshipHearts * 1000 > before && RpgSimulation.GetDialogue(state, 0) is { Pages.Count: > 0 });
+                var isWelcome = !RomanceSystem.IsCandidate(id) || RomanceCatalog.TasteOf(id, good.ItemId) != GiftTaste.Disliked;
+                Assert.Equal(isWelcome, npc.FriendshipPoints + npc.FriendshipHearts * 1000 > before);
+                var thanks = RpgSimulation.GetDialogue(state, 0)!.CurrentText;
+                Assert.True(RomanceSystem.IsCandidate(id) ? thanks == RomanceCatalog.ThanksFor(id, good.ItemId) : thanks.Length > 0);
+                Assert.False(SchoolLifeSystems.CanGiveGift(state, 0, id));
                 Assert.False(Ask(state, give), "one gift a day");
                 Assert.Equal(1, GardenShop.CountOf(state, good.ItemId));
             }
         }
+    }
+
+    [Fact]
+    public void AnsweringClaraDoesNotChangeTheSeedInHand()
+    {
+        var state = InTheGarden();
+        RomancePresets.Visit(state, NpcId.Clara);
+        state.LocalPlayer.SeedInHand = CropKind.WillowChamomile;
+        Press(state);
+        Assert.Equal(3, RpgSimulation.GetDialogue(state, 0)!.Choices.Count);
+        Hold(state, new RpgInputState(HotbarSelect: 0));
+        Assert.Equal(CropKind.WillowChamomile, state.LocalPlayer.SeedInHand);
+        Assert.Contains(RpgSimulation.GetDialogue(state, 0)!.CurrentText, RomanceCatalog.Chats(NpcId.Clara, Bond.Stranger));
     }
 
     [Fact]
