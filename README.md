@@ -31,7 +31,7 @@ Saves and settings are kept apart from the game, so a new download carries on wh
 - Exam Day: wait for the score reveal in the centered window, click an upgrade card, R or Reroll spends 40 gold, G or Gadget spends 80 gold, then Start Term
 - Year: four terms, then a Year Finale. Enter starts the next year
 - First term shows a dismissible parchment hint near the object it talks about
-- Esc, E, or Tab opens the pause menu (Students, Forecast, Layout, Upgrades, Map, Rival, Settings, Help)
+- Esc, E, or Tab opens the pause menu (Case Board, Skills, People, Campus Map, Dorm & Bag, Settings)
 - F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too. On a Mac, where F11 shows the desktop, use Ctrl+Cmd+F or Option+Enter
 - Ctrl sneaks. On a Mac, Option does too, because Ctrl with an arrow key switches spaces
 - The window can be resized or maximized, and its size and mode are remembered
@@ -110,7 +110,7 @@ The students are friends, with up to 5 hearts. The four grown-ups on the staff c
 
 ## Art
 
-World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. The School Garden and the Music Room are in `act1-garden.png` and `act1-music.png`, made by `python3 tools/build_garden_art.py` and `python3 tools/build_music_art.py`, which also print the sprite tables for `PropCatalog.Garden.cs` and `PropCatalog.Music.cs`. Clara and Julian are in `act1-romance-cast.png`, made by `python3 tools/build_romance_cast_art.py`. `python3 tools/build_crop_art.py` and `python3 tools/build_animal_art.py` draw the crops and the animals, and `python3 tools/build_garden_sounds.py` makes their sounds. The dorm desk and bag tiers, the earned decor, the planters and the plaque are in `act1-cozy-props.png`, made by `python3 tools/build_cozy_art.py` for `PropCatalog.Cozy.cs`. Provenance is in `ASSET-PROVENANCE.md`.
+World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `src/SchoolRush/Content/ui-kit.png` using the regions in `ui-kit.README.md`. The player is painted at run time from the part maps in `act1-player-body.png` and `act1-player-heads.png`; rebuild them with `python3 tools/build_player_layers.py`. Wall tops, wide doors, stairs, shadows and other building parts are in `act1-fixtures.png`, made by `python3 tools/build_world_fixtures.py`. The School Garden and the Music Room are in `act1-garden.png` and `act1-music.png`, made by `python3 tools/build_garden_art.py` and `python3 tools/build_music_art.py`, which also print the sprite tables for `PropCatalog.Garden.cs` and `PropCatalog.Music.cs`. Clara and Julian are in `act1-romance-cast.png`, made by `python3 tools/build_romance_cast_art.py`. `python3 tools/build_crop_art.py` and `python3 tools/build_animal_art.py` draw the crops and the animals, and `python3 tools/build_garden_sounds.py` makes their sounds. The dorm desk and bag tiers, the earned decor, the planters and the plaque are in `act1-cozy-props.png`, made by `python3 tools/build_cozy_art.py` for `PropCatalog.Cozy.cs`. The icons on menu tabs, settings and buttons are in `menu-icons.png`, made by `python3 tools/build_menu_icons.py` (needs Pillow). It draws each icon at five sizes, so one is always sharp at the size of the window; to add one, draw it there and add its name to `MenuIcon`. Provenance is in `ASSET-PROVENANCE.md`.
 
 ## Audio
 
@@ -150,7 +150,7 @@ More flags:
 
 - `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
 - `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
-- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has seven, and `--help` lists the words they use
+- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has eight, and `--help` lists the words they use
 - `--record <file.mp4>` films the game, with its sound, until the script ends or you close it. It needs `ffmpeg`
 - `--screenshots <folder>` changes where F12 saves
 

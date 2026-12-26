@@ -330,14 +330,14 @@ public sealed class GardenScreen(UiSkin skin, ContentBank art)
             .Where(p => p.Count > 0).ToList();
         if (pictures.Count == 0) return page.Bottom - 8;
         var top = page.Bottom - 8 - (pictures.Count + across - 1) / across * stepY;
-        skin.HudText("From the garden", page.X + 12, top - 18, 1, UiSkin.WoodDark);
+        skin.Heading(MenuIcon.Garden, "From the garden", page.X, top - 20);
         for (var i = 0; i < pictures.Count; i++)
         {
             var (x, y) = (page.X + 12 + i % across * stepX, top + i / across * stepY);
             skin.Image(art.Crops, pictures[i].Icon, x, y, 1);
             skin.HudText($"{pictures[i].Count}", x + 34, y + 18, 1, UiSkin.Ink);
         }
-        return top - 24;
+        return top - 28;
     }
 
     private static bool ShowsSeeds(GameState state, InteractablePrompt? prompt) => prompt?.Plot is { } plot && state.Garden.Plots[plot].Crop == null;

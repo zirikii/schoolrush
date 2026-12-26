@@ -7,20 +7,7 @@ namespace SchoolRush;
 public enum UiGlyph
 {
     Clock,
-    Coin,
-    Star,
-    Energy,
-    Stress,
-    Walk,
-    Dash,
-    Help,
-    CaseBoard,
-    Skills,
-    People,
-    Map,
-    Dorm,
-    Settings,
-    Sidekick
+    Coin
 }
 
 public enum UiBar
@@ -53,14 +40,7 @@ public sealed class UiSkin
     private static readonly Rectangle BarStress = new(192, 12, 64, 12);
     private static readonly Rectangle BarGold = new(192, 24, 64, 12);
     private static readonly Rectangle BarPrestige = new(192, 36, 64, 12);
-    private static readonly Rectangle IconEnergy = new(0, 64, 16, 16);
-    private static readonly Rectangle IconStress = new(16, 64, 16, 16);
     private static readonly Rectangle IconGold = new(32, 64, 16, 16);
-    private static readonly Rectangle IconPrestige = new(48, 64, 16, 16);
-    private static readonly Rectangle TabMap = new(64, 64, 16, 16);
-    private static readonly Rectangle TabBag = new(80, 64, 16, 16);
-    private static readonly Rectangle TabPeople = new(96, 64, 16, 16);
-    private static readonly Rectangle TabGear = new(112, 64, 16, 16);
     private static readonly Rectangle TabIdle = new(0, 80, 32, 16);
     private static readonly Rectangle TabSelected = new(32, 80, 32, 16);
     private static readonly Rectangle SlotIdle = new(64, 80, 24, 24);
@@ -127,28 +107,70 @@ public sealed class UiSkin
         if (selected) Stroke(r.Inset(2), Confirm);
     }
 
-    public void Button(UiRect r, string label, bool primary, bool hover, bool focused)
+    public void Button(UiRect r, string label, bool primary, bool hover, bool focused, MenuIcon? icon = null, bool usable = true)
     {
         var src = primary ? ButtonGreen : ButtonGold;
         ThreeSliceH(src, 8, new Rectangle(r.X, r.Y, r.W, r.H), hover || focused ? Color.White : new Color(236, 220, 196));
         if (focused) Stroke(r.Inset(2), WoodLite);
-        var text = Cream;
-        var tx = r.X + Math.Max(8, (r.W - TextWidth(label, 2)) / 2);
-        Text(label, tx, r.Y + r.H / 2 - 10, 2, text);
+        ButtonFace(r, label, icon, usable);
     }
 
-    public void DangerButton(UiRect r, string label, bool hover)
+    public void DangerButton(UiRect r, string label, bool hover, MenuIcon? icon = null)
     {
         ThreeSliceH(ButtonRed, 8, new Rectangle(r.X, r.Y, r.W, r.H), hover ? Color.White : new Color(236, 220, 196));
+        ButtonFace(r, label, icon, usable: true);
+    }
+
+    private void ButtonFace(UiRect r, string label, MenuIcon? icon, bool usable)
+    {
         var tx = r.X + Math.Max(8, (r.W - TextWidth(label, 2)) / 2);
+        if (icon is { } picture)
+        {
+            var (slot, textX) = HudLayout.ButtonFace(r, label);
+            Icon(picture, slot, usable ? Color.White : Color.White * 0.45f);
+            tx = textX;
+        }
         Text(label, tx, r.Y + r.H / 2 - 10, 2, Cream);
     }
 
-    public void IconTab(UiRect r, UiGlyph glyph, bool selected, bool hover)
+    /// <summary>Draws a menu icon in the middle of its slot, on whole window pixels so it is never blurred or uneven.</summary>
+    public void Icon(MenuIcon icon, UiRect slot, Color? tint = null)
+    {
+        var place = _art.MenuIconSheet.Place(slot, View.Scale);
+        var source = _art.MenuIconSheet.Source(icon, place.Px);
+        var pixel = 1f / View.Scale;
+        _batch.Draw(_art.MenuIcons, new Vector2(place.Left * pixel, place.Top * pixel), new Rectangle(source.X, source.Y, source.W, source.H), tint ?? Color.White, 0f, Vector2.Zero, pixel * place.Zoom, SpriteEffects.None, 0f);
+    }
+
+    /// <summary>A small wooden tile with a paper middle, for an icon to sit on.</summary>
+    public void IconPlaque(UiRect r, bool lit)
+    {
+        Fill(r, WoodDark);
+        Fill(r.Inset(1), lit ? WoodLite : WoodMid);
+        Fill(r.Inset(3), lit ? Cream : Paper);
+    }
+
+    /// <summary>A heading inside a panel, with its icon in front.</summary>
+    public void Heading(MenuIcon icon, string text, int panelX, int y)
+    {
+        Icon(icon, HudLayout.HeadingIcon(panelX, y));
+        HudText(text, panelX + HudLayout.HeadingIndent, y, 1, WoodDark);
+    }
+
+    /// <summary>The name of a key, on a key cap round the place of the text.</summary>
+    public void KeyCap(UiRect text, string name, bool lit)
+    {
+        var cap = HudLayout.KeyCap(text);
+        Fill(cap, WoodDark);
+        Fill(cap.X + 2, cap.Y + 2, cap.W - 4, cap.H - 6, lit ? WoodLite : Cream);
+        Text(name, text.X, text.Y, 1, Ink);
+    }
+
+    public void IconTab(UiRect r, MenuIcon icon, bool selected, bool hover)
     {
         var src = selected ? TabSelected : TabIdle;
         _batch.Draw(_art.UiKit, new Rectangle(r.X, r.Y, r.W, r.H), src, hover || selected ? Color.White : new Color(230, 210, 180));
-        Glyph(glyph, r.X + 12, r.Y + 12, 24, selected ? Ink : Cream);
+        Icon(icon, HudLayout.MenuTabIcon(r));
         if (selected) Fill(r.X + 10, r.Bottom - 6, r.W - 20, 3, Confirm);
     }
 
@@ -270,10 +292,13 @@ public sealed class UiSkin
 
     public void SkillIcon(SkillId skill, int x, int y, int size = 24)
     {
-        if (_art.Act1Ui != null)
-        {
-            _batch.Draw(_art.Act1Ui, new Rectangle(x, y, size, size), Act1Atlas.SkillIcon(skill), Color.White);
-        }
+        if (_art.Act1Ui == null) return;
+        // The same whole-pixel fit as the menu icons, or the small pictures come out uneven.
+        var source = Act1Atlas.SkillIcon(skill);
+        var pixel = 1f / View.Scale;
+        var zoom = Math.Max(1, (int)(size * View.Scale / source.Width + 0.001f));
+        var (left, top) = (MathF.Round((x + size / 2f) * View.Scale - source.Width * zoom / 2f), MathF.Round((y + size / 2f) * View.Scale - source.Height * zoom / 2f));
+        _batch.Draw(_art.Act1Ui, new Vector2(left * pixel, top * pixel), source, Color.White, 0f, Vector2.Zero, pixel * zoom, SpriteEffects.None, 0f);
     }
 
     public void Act1VfxIcon(int col, int row, int x, int y, int w, int h, Color? tint = null)
@@ -314,69 +339,10 @@ public sealed class UiSkin
             case UiGlyph.Coin:
                 KitIcon(IconGold, x, y, size);
                 return;
-            case UiGlyph.Star:
-                KitIcon(IconPrestige, x, y, size);
-                return;
-            case UiGlyph.Energy:
-                KitIcon(IconEnergy, x, y, size);
-                return;
-            case UiGlyph.Stress:
-                KitIcon(IconStress, x, y, size);
-                return;
-            case UiGlyph.Walk:
-                Fill(x + size / 2 - 3, y + 2, 6, 6, mark);
-                Fill(x + size / 2 - 4, y + 9, 8, 7, mark);
-                Fill(x + 4, y + size - 7, 4, 6, mark);
-                Fill(x + size - 8, y + size - 7, 4, 6, mark);
-                return;
-            case UiGlyph.Dash:
-                Fill(x + 3, y + size / 2 - 1, size - 10, 3, mark);
-                Fill(x + size - 9, y + 5, 6, size - 10, mark);
-                return;
-            case UiGlyph.Help:
-                Fill(x + 3, y + 3, size - 6, size - 8, mark);
-                Text("?", x + size / 2 - 3, y + 4, 1, Ink);
-                return;
-            case UiGlyph.CaseBoard:
-                Fill(x + 3, y + 3, size - 6, size - 6, Parchment);
-                Stroke(x + 3, y + 3, size - 6, size - 6, Ink);
-                Fill(x + 6, y + 6, 4, 4, AlertRed);
-                Fill(x + size - 10, y + size - 10, 4, 4, AlertRed);
-                Fill(x + 9, y + 9, size - 18, 2, AlertRed);
-                return;
-            case UiGlyph.Skills:
-                KitIcon(IconPrestige, x, y, size);
-                return;
-            case UiGlyph.People:
-                KitIcon(TabPeople, x, y, size);
-                return;
-            case UiGlyph.Map:
-                KitIcon(TabMap, x, y, size);
-                return;
-            case UiGlyph.Dorm:
-                KitIcon(TabBag, x, y, size);
-                return;
-            case UiGlyph.Settings:
-                KitIcon(TabGear, x, y, size);
-                return;
-            case UiGlyph.Sidekick:
-                KitIcon(TabPeople, x, y, size);
-                return;
             default:
                 throw new ArgumentOutOfRangeException(nameof(glyph), glyph, null);
         }
     }
-
-    public static UiGlyph TabGlyph(MenuTab tab) => tab switch
-    {
-        MenuTab.CaseBoard => UiGlyph.CaseBoard,
-        MenuTab.Skills => UiGlyph.Skills,
-        MenuTab.Relationships => UiGlyph.People,
-        MenuTab.Map => UiGlyph.Map,
-        MenuTab.Dorm => UiGlyph.Dorm,
-        MenuTab.Settings => UiGlyph.Settings,
-        _ => throw new ArgumentOutOfRangeException(nameof(tab), tab, null)
-    };
 
     public void Text(string text, int x, int y, int scale, Color color, bool outline = false)
     {
