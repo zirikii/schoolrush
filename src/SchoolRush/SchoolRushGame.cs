@@ -70,7 +70,7 @@ public sealed partial class SchoolRushGame : Game
     {
         _options = options;
         _settings = options.SelfCheckDir == null ? GameSettings.Load() : new GameSettings();
-        var capturing = options.CaptureDir != null || options.CaptureSlice2Dir != null || options.CaptureCombatDir != null || options.CaptureFinalDir != null;
+        var capturing = options.CaptureDir != null || options.CaptureSlice2Dir != null || options.CaptureCombatDir != null || options.CaptureFinalDir != null || options.CaptureRenderDir != null;
         _graphics = new GraphicsDeviceManager(this) { SynchronizeWithVerticalRetrace = true };
         _display = new DisplayWindow(Window, _graphics, _settings, capturing || options.RecordPath != null
             ? ((int)MathF.Round(WindowW * options.CaptureViewScale), (int)MathF.Round(WindowH * options.CaptureViewScale))
@@ -78,7 +78,12 @@ public sealed partial class SchoolRushGame : Game
         IsMouseVisible = true;
         Window.Title = "School Rush - Act 1: Willow Creek Boarding High";
         PreparePlaytest();
-        if (!string.IsNullOrWhiteSpace(options.CaptureFinalDir))
+        if (!string.IsNullOrWhiteSpace(options.CaptureRenderDir))
+        {
+            Directory.CreateDirectory(options.CaptureRenderDir);
+            _capture = new CaptureDirector(options.CaptureRenderDir, CaptureMode.RenderShowcase);
+        }
+        else if (!string.IsNullOrWhiteSpace(options.CaptureFinalDir))
         {
             Directory.CreateDirectory(options.CaptureFinalDir);
             _capture = new CaptureDirector(options.CaptureFinalDir, CaptureMode.FinalShowcase);
@@ -151,6 +156,9 @@ public sealed partial class SchoolRushGame : Game
                     break;
                 case CaptureMode.CoreTour:
                     RunCapture(dt);
+                    break;
+                case CaptureMode.RenderShowcase:
+                    RunCaptureRender();
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(_capture.Mode), _capture.Mode, "Unhandled capture mode.");
@@ -1288,7 +1296,7 @@ public sealed partial class SchoolRushGame : Game
         if (t > 7.4f) Exit();
     }
 
-    private enum CaptureMode { CoreTour, Slice2, CombatShowcase, FinalShowcase }
+    private enum CaptureMode { CoreTour, Slice2, CombatShowcase, FinalShowcase, RenderShowcase }
 
     /// <summary>Full Act 1 unified showcase tour capturing all 9 key moments + video reel.</summary>
     private void RunCaptureFinal(float dt)
@@ -1510,11 +1518,18 @@ public sealed partial class SchoolRushGame : Game
         public CaptureMode Mode { get; } = mode;
         public bool CombatShowcase => Mode == CaptureMode.CombatShowcase;
         public float Time { get; set; }
+        /// <summary>The name of the render showcase picture this frame is for.</summary>
+        public string? ShotDue { get; set; }
         public bool HasSaved(string file) => _saved.Contains(file);
         public bool StageTriggered(int stage) => !_stages.Add(stage);
 
         public void MaybeSave(GraphicsDevice device, Screen screen, GameState? state, GameMenuState menu)
         {
+            if (Mode == CaptureMode.RenderShowcase)
+            {
+                if (ShotDue is { } shot) SaveOnce(device, $"{shot}.png");
+                return;
+            }
             if (Mode == CaptureMode.FinalShowcase)
             {
                 if (screen == Screen.Title && Time > 0.8f)
