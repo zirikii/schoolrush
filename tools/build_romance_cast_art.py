@@ -3,6 +3,8 @@
 Clara Osei, who keeps the School Garden, is on row 0 and Julian Brooks, who runs the Music Room, on row 1. Their
 walks come from this project's own cast sheet, recoloured, with their faces, hair, clothes and the things they carry
 drawn here. Each row uses the cast sheet's 28 walk frames.
+Rows 2 and 3 are the two of them sitting down, in the columns the cast sheet uses for that: two breaths from behind and
+two from the front.
 
 Run from the repository root: python3 tools/build_romance_cast_art.py
 """
@@ -14,6 +16,7 @@ CONTENT = Path("src/SchoolRush/Content")
 W, H, WALK = 32, 64, 7
 INK = (42, 24, 16, 255)
 MERCER, VIPER = 3, 9
+SEATED = dict(N=0, S=10)
 
 cast = Image.open(CONTENT / "act1-characters.png").convert("RGBA")
 
@@ -108,10 +111,20 @@ def behind(im, draw):
     return back
 
 
-def clara(side, step):
-    im = cast.crop(((dict(N=0, E=7, S=14)[side] + step) * W, MERCER * H, (dict(N=0, E=7, S=14)[side] + step + 1) * W, (MERCER + 1) * H))
+def frame_of(row, side, step, seated=False):
+    """One frame of somebody on the cast sheet. Their seated frames are ten rows further down."""
+    column = SEATED[side] + step if seated else dict(N=0, E=WALK, S=2 * WALK)[side] + step
+    row += 10 if seated else 0
+    return cast.crop((column * W, row * H, (column + 1) * W, (row + 1) * H))
+
+
+def clara(side, step, seated=False):
+    im = frame_of(MERCER, side, step, seated)
     top, cx = head_of(im)
-    neck, waist, boots = top + 19, top + 34, top + 52
+    if seated and side == "S":
+        # Ms. Mercer sits half turned away, with her bun on the other side, so the middle of her face is further along.
+        cx += 2
+    neck, waist, boots = top + 19, top + 34, top + (40 if seated else 52)
     skin = {(x, y) for y in range(waist - 3, H) for x in range(W) if solid(im, x, y) and is_skin(im.getpixel((x, y)))}
     legs = {(x, y) for x, y in skin if y > waist + 9}
     while grown := {(x, y) for x, y in skin - legs if {(x, y + 1), (x - 1, y), (x + 1, y)} & legs}:
@@ -183,8 +196,8 @@ def clara(side, step):
     return out
 
 
-def julian(side, step):
-    im = cast.crop(((dict(N=0, E=7, S=14)[side] + step) * W, VIPER * H, (dict(N=0, E=7, S=14)[side] + step + 1) * W, (VIPER + 1) * H))
+def julian(side, step, seated=False):
+    im = frame_of(VIPER, side, step, seated)
     top, cx = head_of(im)
     neck, belt, coat, shoes = top + 18, top + 33, top + (44 if step == 0 else 41), top + 51
 
@@ -197,12 +210,14 @@ def julian(side, step):
 
     def dressed(x, y, p):
         lum = luminance(p)
+        if seated and side == "S" and y > belt - 2 and abs(x - cx) > 8 and p[0] > p[2] + 14:
+            return None  # The chair he sits on
         if y < neck and not is_red(p):
             return ramp(TAN_SKIN, lum, 60, 205) if is_skin(p) and lum > 80 else ramp(CHESTNUT, lum, 6, 70)
         if is_red(p) and side == "N":
             return ramp(CHESTNUT if y < neck else CORDUROY, lum, 0, 70)
         if is_red(p):
-            return ramp(KNIT, lum, 10, 62)
+            return ramp(KNIT if y <= belt else OLIVE, lum, 10, 62)
         if is_skin(p):
             return ramp(TAN_SKIN, lum, 60, 205)
         if y >= shoes:
@@ -253,11 +268,14 @@ def julian(side, step):
     return out
 
 
-sheet = Image.new("RGBA", (4 * WALK * W, 2 * H))
+sheet = Image.new("RGBA", (4 * WALK * W, 4 * H))
 for row, person in enumerate((clara, julian)):
     for step in range(WALK):
         north, east, south = (person(side, step) for side in "NES")
         for column, frame in enumerate((north, east, south, ImageOps.mirror(east))):
             sheet.paste(frame, ((column * WALK + step) * W, row * H))
+    for side, column in SEATED.items():
+        for breath in range(2):
+            sheet.paste(person(side, breath, seated=True), ((column + breath) * W, (row + 2) * H))
 sheet.save(CONTENT / "act1-romance-cast.png", optimize=True)
 print("act1-romance-cast.png", sheet.size)
