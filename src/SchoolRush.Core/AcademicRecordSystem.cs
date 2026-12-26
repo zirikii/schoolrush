@@ -36,17 +36,36 @@ public sealed class AcademicRecordState
     public List<ReportCard> ReportCards { get; set; } = [];
     /// <summary>The last report card issued, which decides the perks until the next one.</summary>
     public HonorTier Honor { get; set; }
+    /// <summary>What everyday work has already earned today in each subject.</summary>
+    public Dictionary<SubjectId, float> EarnedToday { get; set; } = [];
+    /// <summary>The players who haven't opened the newest report card yet.</summary>
+    public HashSet<int> Unread { get; set; } = [];
+}
+
+public enum ReportView
+{
+    /// <summary>How the term is going so far, in pencil.</summary>
+    Preview,
+    /// <summary>The newest card Ms. Mercer has stamped.</summary>
+    Issued
+}
+
+/// <summary>Opens the report card, or puts it away. A co-op guest sends it to the host.</summary>
+public sealed class GradesRequest
+{
+    public bool Open { get; set; }
 }
 
 /// <summary>
 /// The four subjects, their letters and the grade point average. Anything that earns credit calls
-/// <see cref="AddCredit"/>, so the garden, the band and the gym never touch the scores themselves.
+/// <see cref="Earn"/>, so the garden, the band and the gym never touch the scores themselves.
 /// </summary>
-public static class AcademicRecordSystem
+public static partial class AcademicRecordSystem
 {
     /// <summary>A plain C. A transfer student gets the benefit of the doubt, and has everything to play for.</summary>
     public const float StartingScore = 73f;
     public const float MaxScore = 100f;
+    public const float MostCreditPerDay = 8f;
 
     private static readonly (float From, string Letter, float Points)[] Letters =
     [
@@ -97,6 +116,38 @@ public static class AcademicRecordSystem
     public static void AddCredit(GameState state, SubjectId subject, float amount) =>
         state.Grades.Scores[subject] = Math.Clamp(ScoreOf(state, subject) + amount, 0f, MaxScore);
 
+    /// <summary>
+    /// Credit for everyday work. A subject only takes so much of it in a day, so a term is earned by turning up all week
+    /// and not by hitting the bag forty times on Sunday. Losing marks has no such limit.
+    /// </summary>
+    public static void Earn(GameState state, SubjectId subject, float amount)
+    {
+        if (amount > 0f)
+        {
+            var today = state.Grades.EarnedToday.GetValueOrDefault(subject);
+            amount = Math.Min(amount, Math.Max(0f, MostCreditPerDay - today));
+            state.Grades.EarnedToday[subject] = today + amount;
+        }
+        AddCredit(state, subject, amount);
+    }
+
+    /// <summary>
+    /// Puts a marked paper on the record. Only the first one of a day counts, so this has to come before
+    /// <see cref="SchoolLifeState.ClassAttendedToday"/> is set.
+    /// </summary>
+    public static void RecordPaper(GameState state, ExamKind kind, string grade)
+    {
+        if (state.SchoolLife.ClassAttendedToday) return;
+        var weight = kind switch
+        {
+            ExamKind.MorningClass => 1f,
+            ExamKind.WeeklyQuiz => 1.5f,
+            ExamKind.TermExam => 2.5f,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+        };
+        AddCredit(state, SubjectId.Homeroom, weight * grade switch { "A" => 6f, "B" => 4f, "D" => -3f, _ => -6f });
+    }
+
     /// <summary>How the report card would read if the term ended now. Nothing is stamped or paid.</summary>
     public static ReportCard Preview(GameState state)
     {
@@ -121,6 +172,8 @@ public static class AcademicRecordSystem
         grades.ReportCards.RemoveAll(r => r == null);
         foreach (var card in grades.ReportCards) card.Scores ??= [];
         grades.Term = Math.Max(1, grades.Term);
+        (grades.EarnedToday, grades.Unread) = (grades.EarnedToday ?? [], grades.Unread ?? []);
+        if (grades.ReportCards.Count == 0) grades.Unread.Clear();
     }
 
     /// <summary>

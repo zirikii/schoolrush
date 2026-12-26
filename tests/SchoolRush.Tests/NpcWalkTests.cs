@@ -73,6 +73,42 @@ public class NpcWalkTests
         Assert.True(walks > 1000, "the test should see people walking");
     }
 
+    /// <summary>The beds, the pen and the planters are built up one at a time, so any mix of them can be standing.</summary>
+    [Fact]
+    public void EverybodyGetsThroughTheirDayWithAnyMixOfUpgradesBuilt()
+    {
+        var mixes = from beds in Enumerable.Range(1, 3) from pen in Enumerable.Range(1, 3) select (ZoneId.SchoolGarden, new[] { (CampusUpgradeKind.GardenBeds, beds), (CampusUpgradeKind.AnimalPen, pen) });
+        mixes = mixes.Concat(Enumerable.Range(1, CampusUpgrades.TopTier(CampusUpgradeKind.MusicRoom)).Select(tier => (ZoneId.MusicRoom, new[] { (CampusUpgradeKind.MusicRoom, tier) })))
+            .Append((ZoneId.ClassroomsHallway, new[] { (CampusUpgradeKind.HallwayPlanters, 2) }));
+        foreach (var (watched, built) in mixes)
+        {
+            var state = JustBefore(8, watched, stepsDone: 7);
+            var zone = WillowCreekWorld.GetZone(watched);
+            var plain = ZoneCollision.GetColliders(zone, state);
+            foreach (var (kind, tier) in built) CampusUpgrades.SetTier(state, kind, tier);
+            var colliders = ZoneCollision.GetColliders(zone, state);
+            var walks = 0;
+            for (var hour = 9; hour < 22; hour++)
+            {
+                state.Clock.MinuteOfDay = hour * 60 - 1;
+                while (state.Clock.Hour < hour || state.Npcs.Any(n => n.WalkSeconds != 0f))
+                {
+                    RpgSimulation.Step(state, NoKeys, Dt, []);
+                    foreach (var npc in state.Npcs.Where(n => n.Zone == watched))
+                    {
+                        var where = $"{watched} with {string.Join(" and ", built)} at {hour}:00: {npc.Id} at ({npc.WorldX:0.0}, {npc.WorldY:0.0})";
+                        // Somebody in a chair is inside it, but that is so without the upgrades too.
+                        var sits = npc.WalkSeconds == 0f && ZoneCollision.FeetBlocked(zone, npc.WorldX, npc.WorldY, plain);
+                        Assert.True(sits || !ZoneCollision.FeetBlocked(zone, npc.WorldX, npc.WorldY, colliders), $"{where} is inside something");
+                        Assert.True(npc.WalkSeconds < NpcWalks.LongestWalk - 5f, $"{where} is stuck");
+                        if (npc.WalkSeconds != 0f) walks++;
+                    }
+                }
+            }
+            Assert.True(walks > 30, $"nobody walked in the {watched}");
+        }
+    }
+
     [Fact]
     public void ClassGetsUpAndLeavesByTheDoor()
     {

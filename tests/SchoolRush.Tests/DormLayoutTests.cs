@@ -115,6 +115,7 @@ public class DormLayoutTests
     {
         var random = new Random(1204);
         var state = NewRoom();
+        state.Dorm.OwnedDecorIds = [.. DormCustomization.PlaceableSpecs.Select(s => s.ItemId)];
         var done = 0;
         for (var i = 0; i < 1500; i++)
         {

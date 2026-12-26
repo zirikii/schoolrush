@@ -353,6 +353,75 @@ public class GardenAndAnimalTests
         }
     }
 
+    /// <summary>The button and a co-op guest's request take different ways to the same job, so each job is done both ways.</summary>
+    [Fact]
+    public void EveryJobInTheGardenCountsOnceTowardsAgricultureHoweverItIsDone()
+    {
+        void Tend(GameState state, bool watered, int daysGrown) =>
+            (state.Garden.WateringCan, state.Garden.Plots[4].Crop, state.Garden.Plots[4].Watered, state.Garden.Plots[4].DaysGrown) = (3, CropKind.SweetRadish, watered, daysGrown);
+        void Leave(GameState state, float x, float y, int eggs, int clover)
+        {
+            Stand(state, x, y, Direction.N);
+            (state.Animals.EggsWaiting, state.Animals.CloverWaiting) = (eggs, clover);
+            foreach (var animal in state.Animals.Animals) (animal.PettedToday, animal.WorldX, animal.WorldY) = (true, 18f, 17f);
+        }
+
+        var ripe = GardenSystem.Spec(CropKind.SweetRadish).Days;
+        (string Job, float Credit, GardenRequest Request, Action<GameState> Prepare)[] jobs =
+        [
+            ("planting", 0.75f, new() { Action = GardenAction.Plant, Plot = 4, Crop = CropKind.SweetRadish }, _ => { }),
+            ("watering", 0.75f, new() { Action = GardenAction.Water, Plot = 4 }, s => Tend(s, false, 0)),
+            ("a first harvest", 3f, new() { Action = GardenAction.Harvest, Plot = 4 }, s => Tend(s, true, ripe)),
+            ("a harvest", 2f, new() { Action = GardenAction.Harvest, Plot = 4 }, s =>
+            {
+                Tend(s, true, ripe);
+                s.Garden.Harvested[CropKind.SweetRadish] = 1;
+            }),
+            ("filling the trough", 0.75f, new() { Action = GardenAction.FillTrough }, s => Leave(s, 18f, 11.2f, 0, 0)),
+            ("three eggs", 1.5f, new() { Action = GardenAction.CollectEggs }, s => Leave(s, 19.5f, 11.3f, 3, 0)),
+            ("two bundles of clover", 1f, new() { Action = GardenAction.CollectClover }, s => Leave(s, 20.4f, 14f, 0, 2)),
+            ("petting", 0.75f, new() { Action = GardenAction.PetAnimal, AnimalId = "bunny_mochi" }, s =>
+            {
+                var bunny = s.Animals.Animals.Single(a => a.Id == "bunny_mochi");
+                Stand(s, bunny.WorldX + 1f, bunny.WorldY, Direction.W);
+            })
+        ];
+        foreach (var (job, credit, request, prepare) in jobs)
+        foreach (var byButton in new[] { true, false })
+        {
+            var state = InTheGarden();
+            prepare(state);
+            if (byButton) Press(state);
+            else Assert.True(Ask(state, request), $"{job} can't be asked for");
+            var earned = AcademicRecordSystem.ScoreOf(state, SubjectId.Agriculture) - AcademicRecordSystem.StartingScore;
+            Assert.True(MathF.Abs(earned - credit) < 0.001f, $"{job} {(byButton ? "with the button" : "by request")} earned {earned}, not {credit}");
+            Assert.Equal(earned, state.Grades.EarnedToday[SubjectId.Agriculture]);
+        }
+    }
+
+    [Fact]
+    public void ABusyGardenStopsCountingAtTheDailyLimitAndMachinesEarnNothing()
+    {
+        var state = InTheGarden(preset: "ripe");
+        CampusUpgrades.SetTier(state, CampusUpgradeKind.GardenBeds, 3);
+        CampusUpgrades.SetTier(state, CampusUpgradeKind.AnimalPen, 3);
+        CozyLife.StartNewDay(state);
+        Assert.True(state.Animals.TroughFilled && state.Garden.Plots[0].Watered);
+        Assert.Equal(AcademicRecordSystem.StartingScore, AcademicRecordSystem.ScoreOf(state, SubjectId.Agriculture));
+
+        var inReach = Enumerable.Range(0, GardenSystem.PlotCount).Where(i => GardenSystem.CanReach(state, state.LocalPlayer, i)).ToList();
+        for (var round = 0; round < 3; round++)
+        {
+            foreach (var i in inReach)
+            {
+                (state.Garden.Plots[i].Crop, state.Garden.Plots[i].DaysGrown) = (CropKind.SweetRadish, GardenSystem.DaysNeeded(state, i, CropKind.SweetRadish));
+                Assert.True(Ask(state, new() { Action = GardenAction.Harvest, Plot = i }));
+            }
+        }
+        Assert.True(state.Garden.Harvested[CropKind.SweetRadish] * 2f > AcademicRecordSystem.MostCreditPerDay, "that was more than a day's worth");
+        Assert.Equal(AcademicRecordSystem.StartingScore + AcademicRecordSystem.MostCreditPerDay, AcademicRecordSystem.ScoreOf(state, SubjectId.Agriculture));
+    }
+
     [Fact]
     public void AnAnimalWaitsToBePettedAndMovesForSomeoneWalkingIntoIt()
     {

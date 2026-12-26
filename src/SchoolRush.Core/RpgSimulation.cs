@@ -164,6 +164,7 @@ public static class RpgSimulation
         SuspicionSystem.Tick(state, dt, allSafe, anyOutCurfew, events);
 
         StartTheEveningAtHome(state);
+        CozyLife.Step(state, events);
     }
 
     /// <summary>Someone who is home by the evening gets their tea, or their night walk, without having to find the bed first.</summary>
@@ -861,6 +862,7 @@ public static class RpgSimulation
                 var xp = (int)MathF.Round((24 + roccoBoost) * bagMult);
                 SkillSystem.AwardXp(state, SkillId.Combat, xp, events);
                 AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, $"+{xp} Combat", "#F28C52");
+                AcademicRecordSystem.Earn(state, SubjectId.Conduct, 2f);
                 state.ToastMessage = $"Worked the heavy bag (+{xp} Combat XP).";
                 state.ToastTimer = 3f;
                 events.Add(SimSoundEvent.Interact);
@@ -904,6 +906,11 @@ public static class RpgSimulation
             case PropKind.DormPoster:
             case PropKind.DormRug:
             case PropKind.DormLamp:
+            case PropKind.ChamomilePot:
+            case PropKind.RecitalPoster:
+            case PropKind.HonorRibbonShelf:
+            case PropKind.BunnyCushion:
+            case PropKind.FairyLights:
                 SchoolLifeSystems.OpenDormEditor(state, player.PlayerId);
                 events.Add(SimSoundEvent.Interact);
                 return;
@@ -1033,6 +1040,7 @@ public static class RpgSimulation
                     var gain = 24 + roccoBonus;
                     SkillSystem.AwardXp(state, SkillId.Combat, gain, events);
                     AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.5f, $"+{gain} Combat", "#F28C52");
+                    AcademicRecordSystem.Earn(state, SubjectId.Conduct, 2f);
                     state.ToastMessage = $"Shadow-boxed in the rooftop chalk ring (+{gain} Combat XP).";
                     state.ToastTimer = 3f;
                     events.Add(SimSoundEvent.Interact);
@@ -1109,7 +1117,7 @@ public static class RpgSimulation
                 return;
 
             default:
-                if (GardenSystem.Interact(state, player, prop, events) || MusicSystem.Interact(state, player, prop, events)) return;
+                if (CozyLife.Interact(state, player, prop, events)) return;
                 throw new ArgumentOutOfRangeException(nameof(prop.Kind), prop.Kind, null);
         }
     }

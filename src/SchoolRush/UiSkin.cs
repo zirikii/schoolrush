@@ -294,6 +294,13 @@ public sealed class UiSkin
         void Part(int px, int py, int w, int h) => Fill(x + px * scale, y + py * scale, w * scale, h * scale, c);
     }
 
+    /// <summary>The star that goes beside a name on the Dean's List.</summary>
+    public void GoldStar(int x, int y, int scale)
+    {
+        var star = CozyArt.Cells["gold_star"];
+        Image(_art.Cozy, new Rectangle(star.X, star.Y, star.W, star.H), x, y, scale);
+    }
+
     public void Glyph(UiGlyph glyph, int x, int y, int size = 16, Color? tint = null)
     {
         var mark = tint ?? Cream;

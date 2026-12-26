@@ -75,6 +75,7 @@ public sealed class ContentBank : IDisposable
     public Texture2D Garden { get; }
     public Texture2D Crops { get; }
     public Texture2D Animals { get; }
+    public Texture2D Cozy { get; }
     public Texture2D Music { get; }
     public Texture2D? Act1Characters { get; }
     public PlayerLayers PlayerLayers { get; }
@@ -110,6 +111,7 @@ public sealed class ContentBank : IDisposable
         Crops = Load(device, "act1-crops.png");
         Animals = Load(device, "act1-animals.png");
         Music = Load(device, "act1-music.png");
+        Cozy = Load(device, "act1-cozy-props.png");
         Act1Characters = TryLoad(device, "act1-characters.png");
         PlayerLayers = new PlayerLayers(LoadPixels(device, PlayerLayers.BodyFile), LoadPixels(device, PlayerLayers.HeadsFile));
         Act1Vfx = TryLoad(device, "act1-vfx.png");
@@ -185,6 +187,7 @@ public sealed class ContentBank : IDisposable
         Crops.Dispose();
         Animals.Dispose();
         Music.Dispose();
+        Cozy.Dispose();
         Act1Characters?.Dispose();
         Act1Vfx?.Dispose();
         Act1Ui?.Dispose();
