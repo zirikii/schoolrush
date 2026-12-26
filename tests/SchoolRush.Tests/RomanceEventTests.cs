@@ -494,6 +494,107 @@ public class RomanceEventTests
         }
     }
 
+    /// <summary>A scene stops the music, so one player's evening with somebody never ends the other one's recital.</summary>
+    [Fact]
+    public void NobodysHeartEventOrQuestionInterruptsALiveRecital()
+    {
+        foreach (var (id, hearts) in new[] { (NpcId.Julian, 2), (NpcId.Julian, 5), (NpcId.Julian, 8), (NpcId.Julian, 10), (NpcId.Clara, 5), (NpcId.MrPembrook, 8) })
+        {
+            var what = $"{id} at {hearts} hearts";
+            var state = Quiet(hour: 18, mode: MultiplayerMode.Host);
+            RomanceSystem.SetHearts(state, 1, id, hearts);
+            SchoolLifeSystems.AddInventoryItem(state, RomanceSystem.ConfessionItemId, "pin", "", 1, false);
+            foreach (var player in state.Players) (player.Zone, player.WorldX, player.WorldY, player.IsConnected) = (ZoneId.MusicRoom, 6.5f, 7.5f, true);
+            var npc = state.Npcs.First(n => n.Id == id);
+
+            // These answers came up before the first note.
+            RomanceTalk.Open(state, 1, npc);
+            var early = RpgSimulation.GetDialogue(state, 1)!;
+            early.ChoiceIndex = early.Menu!.Options.ToList().FindIndex(o => o.Answer is TalkAnswer.HeartEvent or TalkAnswer.Confess);
+            Assert.True(early.ChoiceIndex >= 0, what);
+
+            state.Music.Readiness = 80f;
+            Assert.True(MusicSystem.Apply(state, 0, new MusicRequest { Action = MusicAction.BeginRecital, Song = SongId.WillowMorning, Instrument = InstrumentKind.Guitar }), what);
+            var recital = state.Music.Recital;
+            RomanceTalk.Pick(state, 1, early, []);
+            StillOn("an answer from before it began");
+            Assert.Equal("After the Recital", RpgSimulation.GetDialogue(state, 1)!.Speaker);
+
+            RomanceTalk.Open(state, 1, npc);
+            var menu = RpgSimulation.GetDialogue(state, 1)!;
+            Assert.DoesNotContain(menu.Menu!.Options, o => o.Answer is TalkAnswer.HeartEvent or TalkAnswer.Confess or TalkAnswer.AnotherDay);
+            Assert.Equal(TalkAnswer.AfterTheShow, menu.Menu.Options[0].Answer);
+            Assert.True(menu.Choices.Count <= 5 && menu.Choices.All(c => c.Length <= DialogueLayout.ChoiceChars), string.Join(" | ", menu.Choices));
+            RomanceTalk.Pick(state, 1, menu, []);
+            StillOn("the first answer");
+
+            var guest = state.GetPlayer(1);
+            (guest.Zone, guest.WorldX, guest.WorldY) = (npc.Zone, npc.WorldX - 1f, npc.WorldY);
+            Assert.False(RomanceSystem.Apply(state, 1, new RomanceRequest { Action = RomanceAction.Confess, With = id }), what);
+            Assert.False(RomanceEvents.Begin(state, 1, id), what);
+            Assert.False(RomanceEvents.IsWaiting(state, 1, id), what);
+            StillOn("a request from the guest");
+
+            Recitals.End(state);
+            if (hearts == 8) Assert.True(RomanceSystem.Apply(state, 1, new RomanceRequest { Action = RomanceAction.Confess, With = id }), what);
+            else Assert.True(RomanceEvents.Begin(state, 1, id), $"{what}: it was only put off");
+            Assert.Equal(RomanceEvents.For(id, hearts).Scene, state.Scene!.Id);
+
+            void StillOn(string after)
+            {
+                Assert.True(state.Scene == null && recital != null && ReferenceEquals(recital, state.Music.Recital), $"{what}: {after} ended the recital");
+                Assert.Equal(1, BlossomPins.InTheBag(state));
+            }
+        }
+    }
+
+    /// <summary>The room fills up with a piano, drums and a glockenspiel, and he still has somewhere to stand and a way out.</summary>
+    [Fact]
+    public void JuliansScenesFitTheMusicRoomAtEveryTier()
+    {
+        foreach (var mode in new[] { MultiplayerMode.Solo, MultiplayerMode.Host })
+        foreach (var tier in new[] { 1, 2, 3 })
+        foreach (var heart in RomanceEvents.All.Where(e => e.With == NpcId.Julian))
+        {
+            var where = $"{heart.Scene}, tier {tier}, {mode}";
+            var state = Quiet(hour: 14, mode);
+            CampusUpgrades.SetTier(state, CampusUpgradeKind.MusicRoom, tier);
+            RomancePresets.PlayEvent(state, heart);
+            var frames = 0;
+            Assert.True(new ScenePlayer(state).PlayUntil(s =>
+            {
+                if (s.Scene is not { Actors.Count: > 0 } scene) return s.Scene == null;
+                frames++;
+                var zone = WillowCreekWorld.GetZone(s.LocalPlayer.Zone);
+                var solids = ZoneCollision.GetColliders(zone, s);
+                foreach (var player in s.Players) Assert.False(ZoneCollision.FeetBlocked(zone, player.WorldX, player.WorldY, solids), $"{where}: player {player.PlayerId} stands in something");
+                foreach (var actor in scene.Actors) Assert.False(ZoneCollision.FeetBlocked(zone, actor.X, actor.Y, solids), $"{where}: {actor.Key} stands in something");
+                return false;
+            }), $"{where} got stuck");
+            Assert.True(frames > 0, where);
+
+            var julian = state.Npcs.First(n => n.Id == NpcId.Julian);
+            for (var t = 0f; t < NpcWalks.LongestWalk && julian.WalkSeconds != 0f; t += Dt) Step(state, Nothing);
+            var home = WillowCreekWorld.ScheduledPlacement(NpcId.Julian, state);
+            Assert.Equal((home.Zone, home.X, home.Y), (julian.Zone, julian.WorldX, julian.WorldY));
+            Assert.True(MusicSystem.IsFree(state), where);
+        }
+    }
+
+    /// <summary>The regulars have the front row, so the chair he has been saving has to be one nobody else sits in.</summary>
+    [Fact]
+    public void TheChairJulianSavesIsNobodyElses()
+    {
+        var line = SceneLibrary.Get(SceneId.JulianConfession).Beats.OfType<Say>().Single(s => s.Text.Contains("See that chair", StringComparison.Ordinal)).Text;
+        Assert.Contains("Second row", line);
+        var state = Quiet(hour: 18);
+        state.Music.Readiness = 80f;
+        (state.LocalPlayer.Zone, state.LocalPlayer.WorldX, state.LocalPlayer.WorldY) = (ZoneId.MusicRoom, 6.5f, 7.5f);
+        Assert.True(MusicSystem.Apply(state, 0, new MusicRequest { Action = MusicAction.BeginRecital, Song = SongId.WillowMorning, Instrument = InstrumentKind.Guitar }));
+        var secondRow = MusicRoom.Seats.Skip(6).Take(6).ToList();
+        foreach (var friend in state.Music.Recital!.Audience) Assert.DoesNotContain(Recitals.SeatFor(state, friend)!.Value, secondRow);
+    }
+
     [Fact]
     public void ClarasLanternsStayUp()
     {

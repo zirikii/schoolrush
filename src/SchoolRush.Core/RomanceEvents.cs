@@ -32,7 +32,7 @@ public static class RomanceEvents
 
         new(NpcId.Julian, 2, SceneId.JulianTempo, "Wrong Tempo, Good Instincts", "\"Sorry, was I humming?\""),
         new(NpcId.Julian, 5, SceneId.JulianBadge, "The Detective's Chord", "\"One more run-through?\""),
-        new(NpcId.Julian, 8, SceneId.JulianConfession, "Front Row", "Give him the pin"),
+        new(NpcId.Julian, 8, SceneId.JulianConfession, "A Saved Seat", "Give him the pin"),
         new(NpcId.Julian, 10, SceneId.JulianFinale, "Golden Hour", "\"Is the song finished?\" (this evening)", Before: 20)
     ];
 
@@ -50,11 +50,14 @@ public static class RomanceEvents
 
     public static bool IsTooLate(GameState state, HeartEvent heart) => state.Clock.Hour >= heart.Before;
 
+    /// <summary>A scene stops the music and takes everybody along, so nothing starts while a co-op partner has an audience.</summary>
+    public static bool WaitsForTheShow(GameState state) => state.Music.Recital != null;
+
     /// <summary>Whether someone gets the heart over their head. Anything the story wants from them comes first.</summary>
     public static bool IsWaiting(GameState state, int playerId, NpcId id) => CanBegin(state, playerId, id) && !StoryPlan.IsWaitingToTalk(state, id);
 
     private static bool CanBegin(GameState state, int playerId, NpcId id) =>
-        state is { Scene: null, Combat: not { Active: true } } && Next(state, playerId, id) is { } next && !IsTooLate(state, next);
+        state is { Scene: null, Combat: not { Active: true } } && !WaitsForTheShow(state) && Next(state, playerId, id) is { } next && !IsTooLate(state, next);
 
     /// <summary>
     /// Starts the event someone is waiting with. Returns whether it did. The talk menu only opens once the story has had its
@@ -81,6 +84,6 @@ public static class RomanceEvents
         if (OwnerOf(scene.Id) is not { } heart || scene.Find(SceneCast.KeyOf(state, heart.With)) is not { } actor) return;
         var npc = state.Npcs.First(n => n.Id == heart.With);
         (npc.Zone, npc.WorldX, npc.WorldY, npc.Facing, npc.Seated) = (state.GetPlayer(scene.LeaderId).Zone, actor.X, actor.Y, actor.Facing, false);
-        NpcWalks.Leave(state, npc);
+        NpcWalks.Leave(npc);
     }
 }

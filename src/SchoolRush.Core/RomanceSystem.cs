@@ -102,7 +102,7 @@ public static class RomanceSystem
                 return true;
             case RomanceAction.Confess:
                 // The answer is settled before the scene that shows it, so nothing can take the pin and not the promise.
-                if (!Confess(state, playerId, request.With, events)) return false;
+                if (RomanceEvents.WaitsForTheShow(state) || !Confess(state, playerId, request.With, events)) return false;
                 RomanceEvents.Play(state, playerId, RomanceEvents.For(request.With, ConfessionHearts));
                 return true;
             case RomanceAction.StepBackToFriends:

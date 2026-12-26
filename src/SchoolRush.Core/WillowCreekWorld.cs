@@ -220,6 +220,7 @@ public static class WillowCreekWorld
     public static NpcPlacement ScheduledPlacement(NpcId id, GameState state)
     {
         if (RooftopRounds.CrowdSpot(state, id) is { } watching) return watching;
+        if (Recitals.PlaceFor(state, id) is { } listening) return listening;
         var hour = state.Clock.Hour;
         var finaleReady = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead) &&
                           !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale) &&

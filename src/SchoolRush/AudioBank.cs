@@ -18,6 +18,8 @@ public sealed class AudioBank : IDisposable
     private readonly Dictionary<string, short[]> _talkNotes = [];
     private readonly Dictionary<string, SoundEffectInstance> _playingMusic = [];
     private readonly List<TalkSound> _talkSounds = [];
+    private readonly Dictionary<string, SoundEffect> _instruments = [];
+    private readonly List<NoteSound> _notes = [];
     private TalkPhrase? _phrase;
     private TalkPhrase? _waitingPhrase;
     private TalkPlayer? _talk;
@@ -30,14 +32,18 @@ public sealed class AudioBank : IDisposable
     private bool _muted;
     private float _volume = 0.8f;
 
-    public AudioBank(bool muted)
+    private readonly SoundMixer? _film;
+
+    /// <param name="film">Gets everything there is to hear for a recording, muted or not.</param>
+    public AudioBank(bool muted, SoundMixer? film = null)
     {
+        _film = film;
         _muted = muted;
         _hasDevice = TryOpenDevice();
         if (_hasDevice) LoadClips(Path.Combine(ContentBank.ContentRoot, "audio"));
         _director = new AudioDirector(
-            track => _music.GetValueOrDefault(track),
-            line => _voices.TryGetValue(line, out var clip) ? (float)clip.Duration.TotalSeconds : 0f);
+            track => _music.GetValueOrDefault(track) ?? film?.FileFor(track),
+            line => _voices.TryGetValue(line, out var clip) ? (float)clip.Duration.TotalSeconds : film?.SecondsOf(line) ?? 0f);
         ApplyMasterVolume();
     }
 
@@ -46,9 +52,9 @@ public sealed class AudioBank : IDisposable
     /// <summary>Why the game is silent on this machine, or null while sound works.</summary>
     public string? DeviceError { get; private set; }
 
-    /// <summary>Clips that could be loaded, out of all the music, effects and voices there are.</summary>
-    public (int Loaded, int Expected) ClipCount => (_music.Count + _sfx.Count + _voices.Count,
-        Enum.GetValues<MusicTrack>().Length + Enum.GetValues<SfxClip>().Length + Enum.GetValues<VoiceLine>().Length);
+    /// <summary>Clips that could be loaded, out of all the music, effects, voices and instruments there are.</summary>
+    public (int Loaded, int Expected) ClipCount => (_music.Count + _sfx.Count + _voices.Count + _instruments.Count,
+        Enum.GetValues<MusicTrack>().Length + Enum.GetValues<SfxClip>().Length + Enum.GetValues<VoiceLine>().Length + InstrumentSounds.AllFiles.Count());
 
     public void SetMuted(bool muted)
     {
@@ -77,6 +83,9 @@ public sealed class AudioBank : IDisposable
         _talkSounds.AddRange(conversation.Sounds);
     }
 
+    /// <summary>Notes from the Music Room. They are part of the game and not of the music, so they keep their level under a voice.</summary>
+    public void PlayNotes(IEnumerable<NoteSound> notes) => _notes.AddRange(notes);
+
     /// <summary>Call once a frame, after the frame's sounds are in. Pass null while no campaign is on screen.</summary>
     public void Update(float dt, GameState? state)
     {
@@ -84,7 +93,10 @@ public sealed class AudioBank : IDisposable
         var talkSounds = _talkSounds.ToList();
         var (phrase, isTalking) = (_phrase, _isTalking);
         _talkSounds.Clear();
+        var notes = _notes.ToList();
+        _notes.Clear();
         (_phrase, _isTalking) = (null, false);
+        _film?.Tick(_director, cues, talkSounds, notes, phrase, isTalking, dt);
         if (!_hasDevice) return;
         try
         {
@@ -95,6 +107,11 @@ public sealed class AudioBank : IDisposable
             foreach (var sound in talkSounds)
             {
                 if (_talkEffects.TryGetValue(sound.File, out var effect)) effect.Play(sound.Volume * _director.TalkGain, sound.Pitch, 0f);
+            }
+            foreach (var note in notes)
+            {
+                var (file, pitch) = InstrumentSounds.Locate(note);
+                if (_instruments.TryGetValue(file, out var effect)) effect.Play(note.Volume * AudioMix.NoteLevel, pitch, 0f);
             }
         }
         catch (Exception ex) when (ex is ExternalException or InvalidOperationException)
@@ -210,6 +227,10 @@ public sealed class AudioBank : IDisposable
             if (Load(Path.Combine(root, TalkVoice.Folder, file)) is not { } path) continue;
             _talkEffects[file] = _effects[path];
             if (WavHeader.TryReadSamples(path) is { } samples) _talkNotes[file] = samples;
+        }
+        foreach (var file in InstrumentSounds.AllFiles)
+        {
+            if (Load(Path.Combine(root, InstrumentSounds.Folder, file)) is { } path) _instruments[file] = _effects[path];
         }
         foreach (var line in Enum.GetValues<VoiceLine>())
         {

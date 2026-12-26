@@ -62,6 +62,14 @@ public sealed class DialoguePanel(UiSkin skin)
         if (talk.Line is { } line) DrawSpeech(state, line, talk, DialogueLayout.RemarkPanel, DialogueLayout.RemarkPortraitScale);
     }
 
+    /// <summary>The full panel for something said out loud in a recital. It goes by itself, because the player's hands are full.</summary>
+    public void DrawAside(GameState state, Conversation talk)
+    {
+        if (talk.Line is not { } line) return;
+        Shade();
+        DrawSpeech(state, line, talk, DialogueLayout.Panel, DialogueLayout.PortraitScale);
+    }
+
     private void DrawSpeech(GameState state, DialogueState line, Conversation talk, UiRect panel, int scale)
     {
         skin.TalkFrame(panel);

@@ -35,6 +35,8 @@ public static class RomancePresets
     /// <summary>Puts the player at someone's side, wherever their day has them, so neither stands in front of the other.</summary>
     public static void Visit(GameState state, NpcId id)
     {
+        // A recital would send its audience off just as the player arrives.
+        MusicSystem.StopEverything(state);
         // Someone on their way across campus would otherwise be gone by the time the player gets there.
         RpgSimulation.RefreshNpcSchedules(state);
         CampusPlaces.Go(state, state.Npcs.First(n => n.Id == id).Zone);

@@ -52,6 +52,7 @@ public static class SceneDirector
 
     public static void Start(GameState state, SceneId id, int leaderId)
     {
+        MusicSystem.StopEverything(state);
         state.ActiveDialogueByPlayer.Clear();
         state.SchoolLife.ActiveByPlayer.Clear();
         (state.ToastMessage, state.ToastTimer) = (null, 0f);
@@ -131,6 +132,7 @@ public static class SceneDirector
     /// <summary>Lets the host carry on alone when the co-op partner's connection drops mid-scene.</summary>
     public static void PartnerLeft(GameState state)
     {
+        if (state.GetPlayer(1) is { PlayerId: 1, Performance: not null } partner) partner.Performance = null;
         if (state.Scene is not { } scene) return;
         scene.LeaderId = 0;
         if (state.SchoolLife.ActiveByPlayer.ContainsKey(1)) SchoolLifeSystems.CloseSession(state, 1);

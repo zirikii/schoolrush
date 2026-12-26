@@ -9,7 +9,7 @@ public static class TestHost
     {
         var failed = 0;
         var passed = 0;
-        foreach (var type in Assembly.GetExecutingAssembly().GetTypes().Where(t => t.IsClass && !t.IsAbstract))
+        foreach (var type in Assembly.GetExecutingAssembly().GetTypes().Where(t => t.IsClass && !t.IsAbstract && System.Text.RegularExpressions.Regex.IsMatch(t.Name, Environment.GetEnvironmentVariable("ONLY") ?? "")))
         {
             foreach (var method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
             {

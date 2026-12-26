@@ -63,7 +63,7 @@ public class RomanceWorldTests
     [Fact]
     public void TheyWalkTheirWholeDayThroughRealDoors()
     {
-        foreach (var tier in new[] { 1, 3 })
+        foreach (var tier in new[] { 1, 2, 3 })
         foreach (var watched in new[] { ZoneId.SchoolGarden, ZoneId.MusicRoom, ZoneId.Courtyard, ZoneId.ClassroomsHallway, ZoneId.Rooftop })
         {
             var state = On(DayOfWeekId.Tue, 7);

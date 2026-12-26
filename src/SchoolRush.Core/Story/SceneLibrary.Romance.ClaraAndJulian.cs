@@ -193,7 +193,7 @@ public static partial class SceneLibrary
         [
             new Act(s =>
             {
-                ForTwo(s, ZoneId.MusicRoom, new(7.6f, 7.9f), new(8.0f, 11.8f), Direction.W, Direction.S);
+                ForTwo(s, ZoneId.MusicRoom, new(7.6f, 7.9f), new(8.0f, 11.2f), Direction.W, Direction.S);
                 s.Place(Julian, 5.4f, 7.9f, Direction.S);
                 s.Caption("Wrong Tempo, Good Instincts", "The Music Room. You were humming, and you didn't notice.");
             }),
@@ -283,7 +283,7 @@ public static partial class SceneLibrary
             {
                 ForTwo(s, ZoneId.MusicRoom, new(12.9f, 5.4f), new(7.8f, 6.4f), Direction.W, Direction.W);
                 s.Place(Julian, 11.2f, 5.4f, Direction.E);
-                s.Caption("Front Row", "Five minutes later. He has locked the Music Room door.");
+                s.Caption("A Saved Seat", "Five minutes later. He has locked the Music Room door.");
             }),
             new Pause(0.9f),
             ShowThePin(),
@@ -304,7 +304,7 @@ public static partial class SceneLibrary
             new Pause(0.5f),
             TheySayYes(Julian),
             new Say(Julian, "Hear that? That's a yes. That's the only chord there is for it. Yes!"),
-            new Say(Julian, "See that chair? Front row, on the end. I've kept a coat on it at every recital since you turned up. It's yours."),
+            new Say(Julian, "See that chair? Second row, on the end. I've kept a coat on it since the week you turned up. It's yours."),
             new Say(You, "I thought that was just where you kept your coat."),
             new Say(Julian, "Some detective."),
             new Say(Julian, "And tell the others there's room in that row. I like a duet. But I LOVE a band.") { When = HasOthers },

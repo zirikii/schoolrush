@@ -73,7 +73,7 @@ public sealed partial class SchoolRushGame
         _noticeLeft = Math.Max(0f, _noticeLeft - dt);
         _recorder?.Advance(dt);
         if (_script == null) return;
-        _script.Step(dt, FindControl, KeysToward);
+        _script.Step(dt, FindControl, KeysToward, _overlay.Music.Play.Session);
         if (!_script.Done) return;
         _script = null;
         IsMouseVisible = true;

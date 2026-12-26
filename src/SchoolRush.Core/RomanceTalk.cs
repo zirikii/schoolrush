@@ -10,6 +10,8 @@ public enum TalkAnswer
     HeartEvent,
     /// <summary>The same, but the light has gone for today.</summary>
     AnotherDay,
+    /// <summary>The same, or the question, but somebody is on stage right now.</summary>
+    AfterTheShow,
     /// <summary>Hands over the pin.</summary>
     Confess,
     /// <summary>Would like to, but has no pin.</summary>
@@ -42,10 +44,13 @@ public static class RomanceTalk
     {
         var options = new List<TalkOption>();
         var next = RomanceEvents.Next(state, playerId, npc.Id);
-        if (next != null) options.Add(RomanceEvents.IsTooLate(state, next) ? new($"\"Another day, then?\" (before {next.Before}:00)", TalkAnswer.AnotherDay) : new(next.Invitation, TalkAnswer.HeartEvent));
+        var isReadyToConfess = next == null && RomanceSystem.IsReadyToConfess(state, playerId, npc.Id);
+        var waitsForTheShow = RomanceEvents.WaitsForTheShow(state) && (next != null || isReadyToConfess);
+        if (waitsForTheShow) options.Add(new("\"After the recital, then?\"", TalkAnswer.AfterTheShow));
+        else if (next != null) options.Add(RomanceEvents.IsTooLate(state, next) ? new($"\"Another day, then?\" (before {next.Before}:00)", TalkAnswer.AnotherDay) : new(next.Invitation, TalkAnswer.HeartEvent));
         options.Add(new("Chat for a while", TalkAnswer.Chat));
         options.Add(new($"Give a present ({PresentsLeft(state, playerId, npc.Id)})", TalkAnswer.LookForGift));
-        if (next == null && RomanceSystem.IsReadyToConfess(state, playerId, npc.Id))
+        if (isReadyToConfess && !waitsForTheShow)
             options.Add(BlossomPins.InTheBag(state) > 0 ? new($"Give the {RomanceSystem.ConfessionItemLabel}", TalkAnswer.Confess) : new("Tell them how you feel (takes a blossom pin)", TalkAnswer.AskAboutPins));
         if (RomanceSystem.IsPartner(state, playerId, npc.Id)) options.Add(new("Talk about the two of you", TalkAnswer.AboutUs));
         options.Add(new("Goodbye", TalkAnswer.Leave));
@@ -94,6 +99,11 @@ public static class RomanceTalk
         var npc = state.Npcs.First(n => n.Id == with);
         switch (picked.Answer)
         {
+            // In co-op the other player may have gone on stage since the answers came up.
+            case TalkAnswer.AfterTheShow:
+            case TalkAnswer.HeartEvent or TalkAnswer.Confess when RomanceEvents.WaitsForTheShow(state):
+                RpgSimulation.Describe(state, playerId, "After the Recital", npc.Name, [$"Somebody is on stage, and this deserves the quiet. {npc.Name} will be here when the last song is over."]);
+                break;
             case TalkAnswer.HeartEvent:
                 RomanceEvents.Begin(state, playerId, npc.Id);
                 break;

@@ -40,6 +40,7 @@ Saves and settings are kept apart from the game, so a new download carries on wh
 - Customize on the title screen, the Dorm Room wardrobe, or the pause menu opens the character customizer: arrows or WASD choose, Tab changes page, Q and E turn the preview, Space walks, N edits the alias, R randomizes, X resets, Z undoes, Enter keeps the look, Esc goes back
 - Talking: words appear as the character says them. Space or a click shows the rest of the line, then turns the page
 - Story scenes: W/S and Space or 1 to 3 or a click answers, here and when a talk gives you a choice. Backspace skips a scene you have already seen once. The scene still stops for its questions. Some goals ask you to hold a key, such as S to read a crib sheet. In co-op both players watch, and whoever started the talk answers
+- Songs: A, S and D, or the arrow keys, play the low, middle and high notes when they reach their rings. Cozy Easy needs only Space. A click on a lane works too. In the song book, W/S picks a song, Left/Right an instrument, E turns Cozy Easy on or off, M makes the recital a medley, Space practises, R starts the recital and U upgrades the room
 - Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs
 
 ## Run from source
@@ -103,9 +104,11 @@ Each subject then starts the new term halfway back to 73. `TermReports.cs` holds
 
 The students are friends, with up to 5 hearts. The four grown-ups on the staff can be courted, with up to 10: Ms. Evelyn Mercer, Mr. Arthur Pembrook, Clara Osei, who keeps the School Garden, and Julian Brooks, who runs the Music Room. `RomanceSystem` has the rules. The first talk of a day is worth 10 points. Each of them takes one present a day and two a week, and the week starts on Monday; a loved present is worth 30, a liked one 18 and a neutral one 8. To them the player is a student until they have seen the badge, so nobody goes past 5 hearts before that, and nobody goes past 8 before they have been asked with a Willow Pressed-Blossom Pin. A player can be with all four at once, and nobody is jealous. None of it waits for the story: it can all start on the first day.
 
-Each of the four has a heart event at 2, 5, 8 and 10 hearts. A heart over someone's head means one is ready, and it comes first in the answers when you talk to them. At 5 hearts the player shows the badge, at 8 they ask with a pin, and 10 brings the last scene. `RomanceEvents` says when each one is ready and what it leaves behind, the scripts are in `SceneLibrary.Romance.*.cs`, and in co-op each player has their own events, with the other one keeping a lookout. `BlossomPins` has the pin: Tessa sells it for $180 for as long as somebody is left to ask, or the flower press at the seed crate makes one from a chamomile, a lavender and $80. The Romance tab of the F9 menu plays any of the sixteen events.
+Each of the four has a heart event at 2, 5, 8 and 10 hearts. A heart over someone's head means one is ready, and it comes first in the answers when you talk to them. At 5 hearts the player shows the badge, at 8 they ask with a pin, and 10 brings the last scene. `RomanceEvents` says when each one is ready and what it leaves behind, the scripts are in `SceneLibrary.Romance.*.cs`, and in co-op each player has their own events, with the other one keeping a lookout. `BlossomPins` has the pin: Tessa sells it for $180 for as long as somebody is left to ask, or the flower press at the seed crate makes one from a chamomile, a lavender and $80. The Romance tab of the F9 menu plays any of the sixteen events. None of them starts while a co-op partner is giving a recital; the answer offers to wait until it is over.
 
 `RomanceCatalog` holds what each of them likes and says, and `RomanceTalk` the answers in a talk. Co-op players each have their own hearts. A save from before version 5 starts Ms. Mercer and Mr. Pembrook from the friendship it had.
+
+**Songs and recitals.** Any instrument in the Music Room opens the song book, with four songs that open as the band's rank goes up. `SongCharts` holds the notes and chords of each, `RhythmSession` judges presses, and both know nothing about the screen. `RhythmPlay` runs a song on the player's own machine, because a round trip to the host would spoil the timing, and sends the host only how it went. Practice counts once a day and raises that song's mastery and the band's readiness. At 60 readiness, from 15:00 to 21:00, the player can hold an End-of-Term Recital, as often as they like. `Recitals` runs it in the ordinary world: friends walk in through the door to the front row of the 3 rows of 6 chairs, Julian watches from the side of the stage, the lights go down, they talk in the panel along the bottom while the song plays, and a medal pays money, friendship and a ribbon that stays on the wall. A recital with no medal costs nothing. Room tiers add the piano, cedar panels, banner and fairy lights, then the drums, glockenspiel, curtains, spotlights and trophy.
 
 ## Art
 
@@ -116,6 +119,8 @@ World art is the Sun Haven-style atlas set on `main`. The overlay HUD slices `sr
 `src/SchoolRush/Content/audio/elevenlabs/` holds the Act 1 music, effects and voices, listed in `audio-manifest.json`. `AudioCatalog` in `SchoolRush.Core` maps each clip to its file and each `SimSoundEvent` to its clip, and `AudioMix` holds the levels. `AudioDirector` picks the music, voice lines and effects for each frame, and `AudioBank` plays them.
 
 While someone's words appear, a small round note repeats softly on an even beat, like a felt mallet on a wooden bar. The notes are in `Content/audio/talk/`, made by `python3 tools/build_talk_voices.py` (needs numpy). The two romance chimes use the same bar and come from `python3 tools/build_romance_sfx.py`. `TalkVoice` gives each character a tone and a pitch from one shared scale, and `TalkPhrase` renders each run of words, from a breath to the next, as a single clip so the beat never stutters. The notes stay quiet while a recorded voice line plays, and the music dips a little under them. `AudioMix.TalkLevel` sets how loud they are.
+
+The songs are played note by note from short recordings in `Content/audio/instruments/`, which `python3 tools/build_music_notes.py` (needs numpy) works out from plain arithmetic: plucked strings, struck strings, metal bars, a drum kit and applause. `InstrumentSounds` picks the nearest one and says how far to bend it. The background music stops while someone plays.
 
 To check the output on a machine with no speakers, point OpenAL Soft at a config with `drivers=wave` through the `ALSOFT_CONF` environment variable. It records what the game plays to a WAV file.
 
@@ -131,7 +136,7 @@ With a downloaded build, start the game itself with the same flag, such as `Scho
 
 | Key | What it does |
 | --- | --- |
-| F9, or the key left of 1 | Menu: jump to any part of Act 1, change story flags, friends, skills, day, time and health, set up the garden, band, grades, campus and dorm upgrades and romances, read or stamp the report card, go straight to any map, and every tool below as a button |
+| F9, or the key left of 1 | Menu: jump to any part of Act 1, change story flags, friends, skills, day, time and health, set up the garden, band, grades, campus and dorm upgrades and romances, read or stamp the report card, play any song, start a recital, see the Music Room at each tier, go straight to any map, and every tool below as a button |
 | F2 / F3 / F4 | God mode / heal / skip to the next beat, round or fight |
 | F5 | Save to `saves/playtest.json`, beside your own save, which playtests never touch |
 | F6 / F7 | Slower / faster, from a quarter of the usual speed to four times it |
@@ -147,8 +152,8 @@ More flags:
 
 - `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
 - `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
-- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has six, and `--help` lists the words they use
-- `--record <file.mp4>` films the game, without sound, until the script ends or you close it. It needs `ffmpeg`
+- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has seven, and `--help` lists the words they use
+- `--record <file.mp4>` films the game, with its sound, until the script ends or you close it. It needs `ffmpeg`
 - `--screenshots <folder>` changes where F12 saves
 
 **Checkpoint saves.** This writes a save for every part of Act 1, with files to double-click on Windows, Ubuntu and Mac:
