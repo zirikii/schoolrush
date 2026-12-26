@@ -66,14 +66,14 @@ public static class DormKeepsakes
     }
 
     /// <summary>Experience with the help of whatever is standing in the dorm.</summary>
-    internal static int Boosted(GameState state, SkillId skill, int xp) => skill switch
+    public static int Boosted(GameState state, SkillId skill, int xp) => skill switch
     {
         SkillId.Academics when IsPlaced(state, PropKind.InkwellTable) => (int)MathF.Round(xp * Boost),
         SkillId.Charm when IsPlaced(state, PropKind.SignedSongStand) => (int)MathF.Round(xp * Boost),
         _ => xp
     };
 
-    internal static float MusicPoints(GameState state) => IsPlaced(state, PropKind.SignedSongStand) ? Boost : 1f;
+    public static float MusicPoints(GameState state) => IsPlaced(state, PropKind.SignedSongStand) ? Boost : 1f;
 
     internal static float MorningStamina(GameState state) => IsPlaced(state, PropKind.TeasetTable) ? TeasetStamina : 0f;
 
@@ -81,5 +81,5 @@ public static class DormKeepsakes
     public static float HarvestValue(GameState state) => IsPlaced(state, PropKind.HerbariumEasel) ? Boost : 1f;
 
     /// <summary>How many of a crop come off the plant, given how many have been picked in all with this one.</summary>
-    internal static int Yield(GameState state, int pickedInAll) => IsPlaced(state, PropKind.HerbariumEasel) && pickedInAll % ExtraEvery == 0 ? 2 : 1;
+    public static int Yield(GameState state, int pickedInAll) => IsPlaced(state, PropKind.HerbariumEasel) && pickedInAll % ExtraEvery == 0 ? 2 : 1;
 }

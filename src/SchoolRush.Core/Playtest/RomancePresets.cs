@@ -16,13 +16,14 @@ public static class RomancePresets
             foreach (var item in RomanceCatalog.Gifts) Pack(state, item, 2);
         }),
         ("pins", "Pack four blossom pins", state => Pack(state, RomanceSystem.ConfessionItemId, RomanceSystem.Candidates.Count)),
-        ("caps", "Talk and give again today", state =>
+        ("caps", "Talk, give and go out again today", state =>
         {
             foreach (var id in RomanceSystem.Candidates)
             {
                 var progress = RomanceSystem.Of(state, state.LocalPlayerId, id);
-                (progress.LastChatDay, progress.LastGiftDay, progress.GiftsThatWeek) = (0, 0, 0);
+                (progress.LastChatDay, progress.LastGiftDay, progress.GiftsThatWeek, progress.DateWeek) = (0, 0, 0, 0);
             }
+            state.Romance.Players[state.LocalPlayerId].LastDateDay = 0;
             foreach (var npc in state.Npcs) npc.TalkedToday = false;
         }),
         ("start-over", "Start all four over", state =>
@@ -53,7 +54,12 @@ public static class RomancePresets
     private static void GoOut(GameState state, DateSpec spec)
     {
         var player = state.LocalPlayerId;
-        var with = RomanceSystem.Candidates.OrderBy(id => RomanceSystem.Of(state, player, id).Dates.GetValueOrDefault(spec.Spot)).ThenBy(id => id != spec.Host).First();
+        GoOnADate(state, RomanceSystem.Candidates.OrderBy(id => RomanceSystem.Of(state, player, id).Dates.GetValueOrDefault(spec.Spot)).ThenBy(id => id != spec.Host).First(), spec.Spot);
+    }
+
+    public static void GoOnADate(GameState state, NpcId with, DateSpot spot)
+    {
+        var (player, spec) = (state.LocalPlayerId, RomanceDates.Spec(spot));
         if (!RomanceDates.CanEverAsk(state, player, with)) RomanceSystem.SetHearts(state, player, with, RomanceDates.HeartsNeeded + 1);
         state.Romance.Players[player].LastDateDay = 0;
         if (state.Clock.Hour < spec.From || state.Clock.Hour >= spec.Until) state.Clock.MinuteOfDay = Math.Max(spec.From, 16) * 60;

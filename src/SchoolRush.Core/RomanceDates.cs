@@ -105,7 +105,7 @@ public static class RomanceDates
         return true;
     }
 
-    internal static void Start(GameState state, int playerId, NpcId id, DateSpot spot)
+    public static void Start(GameState state, int playerId, NpcId id, DateSpot spot)
     {
         state.Romance.Players[playerId].Plan = null;
         SceneDirector.Start(state, Spec(spot).Scene, playerId);

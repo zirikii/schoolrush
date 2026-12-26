@@ -34,7 +34,7 @@ public static class MorningHelp
     }
 
     /// <summary>Has whoever's turn it is call this morning.</summary>
-    internal static void Send(GameState state, int playerId)
+    public static void Send(GameState state, int playerId)
     {
         if (NextHelper(state, playerId) is { } helper) state.Romance.Players[playerId].Visit = new MorningVisit { Helper = helper, Day = state.Clock.DayNumber };
     }
@@ -127,7 +127,7 @@ public static class MorningHelp
     /// Ms. Mercer or Julian tells the office where the player was. The office believes it once a day, whichever of them it
     /// comes from and however many players they say it about.
     /// </summary>
-    internal static bool VouchFor(GameState state, int playerId)
+    public static bool VouchFor(GameState state, int playerId)
     {
         if (state.Suspicion <= 0f || state.Romance.AlibiDay == state.Clock.DayNumber) return false;
         state.Romance.AlibiDay = state.Clock.DayNumber;
@@ -140,7 +140,7 @@ public static class MorningHelp
     public static bool IsTuned(GameState state) => state.Romance.TunedDay == state.Clock.DayNumber;
 
     /// <summary>From 0 to 99, always the same for the same player on the same day.</summary>
-    internal static int Roll(int day, int playerId)
+    public static int Roll(int day, int playerId)
     {
         unchecked
         {

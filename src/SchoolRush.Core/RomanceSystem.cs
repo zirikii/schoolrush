@@ -161,7 +161,7 @@ public static class RomanceSystem
         state.Players.Select(p => AddPoints(state, p.PlayerId, id, points, events)).DefaultIfEmpty().Max();
 
     /// <summary>Adds points up to the next gate, and returns the hearts gained.</summary>
-    internal static int AddPoints(GameState state, int playerId, NpcId id, int points, List<SimSoundEvent>? events)
+    public static int AddPoints(GameState state, int playerId, NpcId id, int points, List<SimSoundEvent>? events)
     {
         var progress = Of(state, playerId, id);
         var before = HeartsFor(progress.Points);

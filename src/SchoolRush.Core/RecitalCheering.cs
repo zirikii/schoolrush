@@ -44,20 +44,31 @@ public static class RecitalCheering
         (state.Music.Readiness >= MusicSystem.ReadyForRecital || state.Romance.Applause > 0f)
         && state.Clock.IsBetween(From, Until) && state.Players.Any(p => p.IsConnected && p.Zone == ZoneId.MusicRoom);
 
-    /// <summary>Sends people to their seats one at a time, so they come through the door like an audience and not in a heap, and home again after.</summary>
+    /// <summary>
+    /// Sends people to their seats one after another, like an audience and not like a queue that has fallen over, and home
+    /// again with a moment between them.
+    /// </summary>
     public static void Step(GameState state, float dt)
     {
-        const float doorway = 1.5f;
+        const float between = 0.9f;
         state.Romance.Applause = Math.Max(0f, state.Romance.Applause - dt);
-        var door = WillowCreekWorld.GetZone(ZoneId.ClassroomsHallway).Portals.First(p => p.TargetZone == ZoneId.MusicRoom);
-        foreach (var id in RomanceSystem.Candidates)
+        var people = RomanceSystem.Candidates.Select(id => state.Npcs.First(n => n.Id == id)).ToList();
+        var someoneIsComing = people.Any(n => n.WalkSeconds != 0f && SeatFor(state, n.Id) != null);
+        var leaving = 0;
+        foreach (var npc in people.Where(n => n.WalkSeconds == 0f))
         {
-            var npc = state.Npcs.First(n => n.Id == id);
-            if (npc.WalkSeconds != 0f) continue;
-            var seat = SeatFor(state, id);
-            if (seat == null ? !(npc.Zone == ZoneId.MusicRoom && MusicRoom.Seats.Any(s => (s.X, s.Y) == (npc.WorldX, npc.WorldY))) : npc.Seated && npc.Zone == ZoneId.MusicRoom) continue;
-            if (seat != null && npc.Zone != ZoneId.MusicRoom && state.Npcs.Any(n => n.Zone == ZoneId.MusicRoom && CombatSystem.Hypot(n.WorldX - door.TargetX, n.WorldY - door.TargetY) < doorway)) continue;
-            NpcWalks.Leave(state, npc);
+            var isInTheRow = npc.Zone == ZoneId.MusicRoom && MusicRoom.Seats.Any(s => (s.X, s.Y) == (npc.WorldX, npc.WorldY));
+            if (SeatFor(state, npc.Id) != null)
+            {
+                if (isInTheRow || someoneIsComing) continue;
+                NpcWalks.Leave(state, npc);
+                someoneIsComing = true;
+            }
+            else if (isInTheRow)
+            {
+                NpcWalks.Leave(state, npc);
+                npc.WalkSeconds = -between * leaving++ - 0.01f;
+            }
         }
     }
 
