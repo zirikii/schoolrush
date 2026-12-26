@@ -227,7 +227,7 @@ public static class RomanceTalk
     internal static void SayChat(GameState state, int playerId, NpcState npc)
     {
         var lines = RomanceCatalog.Chats(npc.Id, RomanceSystem.BondWith(state, playerId, npc.Id));
-        Say(state, playerId, npc, [lines[state.Clock.DayNumber % lines.Count]]);
+        Say(state, playerId, npc, [CampusChatter.LineFor(state, playerId, npc.Id) ?? lines[state.Clock.DayNumber % lines.Count]]);
     }
 
     internal static void SayThanks(GameState state, int playerId, NpcState npc, string itemId, GiftTaste taste)

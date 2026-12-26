@@ -159,6 +159,31 @@ public class PartnerPerkTests
         Assert.All(RomanceSystem.Candidates, id => Assert.Equal(WillowCreekWorld.ScheduledPlacement(id, state).Zone, Find(state, id).Zone));
     }
 
+    /// <summary>Without a partner's seat Mr. Pembrook hears it through his window, and Clara from the shed.</summary>
+    [Fact]
+    public void TheNextDayTheyTalkAboutTheRecitalFromWhereTheySat()
+    {
+        foreach (var id in new[] { NpcId.MrPembrook, NpcId.Clara })
+        {
+            string? AfterARecital(GameState state)
+            {
+                Assert.True(Ask(state, MusicAction.Hurry));
+                var recital = state.Music.Recital!;
+                StepUntil(state, () => recital.Phase == RecitalPhase.Playing, 10f, "the song never began");
+                Assert.True(Ask(state, MusicAction.FinishRecital, accuracy: 0.9f));
+                StepUntil(state, () => recital.Phase == RecitalPhase.Medal, 10f, "no medal");
+                state.Clock.DayNumber++;
+                RomanceSystem.SetHearts(state, 0, id, 9);
+                return CampusChatter.LineFor(SaveSystem.Deserialize(SaveSystem.Serialize(state))!, 0, id);
+            }
+            var line = AfterARecital(OnStage(id))!;
+            Assert.Contains("front row", line, StringComparison.OrdinalIgnoreCase);
+            Assert.True(DialogueLayout.Wrap(line, DialogueLayout.TextChars).Count <= DialogueLayout.TextLines, line);
+            // Getting together the day after does not put them in a chair they never had.
+            Assert.DoesNotContain("front row", AfterARecital(OnStage())!, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     [Fact]
     public void TheyCheerJustTheSameWithoutAMedal()
     {

@@ -523,6 +523,79 @@ def walk(pen):
         pen.oval(x, y + 5.5, 5, 7, STRAW)
         pen.round_box(x - 3.6, y + 14, x + 3.6, y + 20, 2.4, STRAW)
 
+# The student planner
+
+@icon
+def planner(pen):
+    pen.round_box(3, 4, 29, 29, 2.4, LEAF_DARK)
+    pen.box(5, 6, 15.4, 26, WHITE)
+    pen.box(16.6, 6, 27, 26, PAPER)
+    pen.box(15.4, 5, 16.6, 27, shade(LEAF_DARK, 0.7))
+    pen.line([(7, 11.6), (9, 13.8), (12.8, 9)], 2, LEAF)
+    pen.box(7, 17.4, 13.4, 19, IRON_LIGHT)
+    pen.box(7, 21.4, 12, 23, IRON_LIGHT)
+    pen.box(18.4, 10, 24.8, 11.6, IRON_LIGHT)
+    pen.box(18.4, 14, 23.6, 15.6, IRON_LIGHT)
+    pen.box(20, 18, 24, 31, RED, lit=True)
+
+
+@icon
+def today(pen):
+    pen.box(4, 5, 28, 30, WHITE, lit=True)
+    pen.box(4, 5, 28, 12, RED, lit=True)
+    pen.line([(9.6, 20.4), (14.4, 25.6), (23, 15.6)], 3.4, LEAF)
+    pen.ink()
+    for x in (8, 21):
+        pen.box(x, 1.6, x + 3, 8, IRON_LIGHT, lit=True)
+
+
+@icon
+def notebook(pen):
+    pen.box(5, 5, 24, 30, STRAW_LIGHT, lit=True)
+    for y in (12, 16.4, 20.8, 25.2):
+        pen.box(8, y, 21, y + 1.4, BLUE)
+    pen.box(5, 5, 24, 8.6, WOOD_DARK)
+    for x in (7, 12, 17, 21.4):
+        pen.box(x, 2, x + 1.8, 8, IRON_LIGHT)
+    pen.ink()
+    pen.line([(29, 11), (20.4, 26)], 4.4, BRASS)
+    pen.shape([(18.4, 24.8), (22.4, 27.2), (17.6, 30.6)], INK, lit=False)
+
+
+@icon
+def gift(pen):
+    pen.box(4, 15, 28, 30, RED, lit=True)
+    pen.box(2.4, 10.4, 29.6, 16, shade(RED, 1.12), lit=True)
+    pen.box(13.4, 10.4, 18.6, 30, BRASS_LIGHT)
+    pen.ink()
+    pen.oval(10.6, 6.8, 5, 3.6, BRASS)
+    pen.oval(21.4, 6.8, 5, 3.6, BRASS)
+    pen.box(14, 5, 18, 10, BRASS_LIGHT)
+
+
+@icon
+def animals(pen):
+    pen.line([(13, 26), (13, 30.4)], 2, BRASS)
+    pen.line([(19, 26), (19, 30.4)], 2, BRASS)
+    for x, y in ((18.6, 4.4), (22, 3.2), (25.2, 5)):
+        pen.oval(x, y, 2.4, 2.8, RED)
+    pen.shape([(27, 9), (31, 11.4), (27, 13.4)], BRASS)
+    pen.shape([(2, 8), (9, 12), (12, 22), (5, 20)], shade(WHITE, 0.84))
+    pen.oval(15, 20, 10.4, 7.6, WHITE)
+    pen.oval(22.4, 10.6, 5.6, 5.8, WHITE)
+    pen.shape([(18, 9), (26.6, 13), (24.6, 22), (14, 20)], WHITE, lit=False)
+    pen.oval(13.6, 20, 5, 3.4, STRAW_LIGHT)
+    pen.box(23, 8.4, 25.2, 10.8, INK)
+    pen.box(25, 14, 27.4, 18, RED)
+
+
+@icon
+def upgrades(pen):
+    pen.line([(8, 27), (20, 12)], 4.6, WOOD_LIGHT)
+    pen.ink()
+    pen.shape([(9.6, 6), (15, 2), (29, 13.4), (24.6, 19), (18.4, 14), (15.4, 14)], IRON_LIGHT)
+    pen.shape([(24, 9.4), (29, 13.4), (24.6, 19), (20, 15.2)], IRON, lit=False)
+
 
 def main(preview=None):
     drawn = {}

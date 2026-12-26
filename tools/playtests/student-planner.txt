@@ -1,0 +1,196 @@
+# Four days with the student planner: the badge under the clock, all five tabs, and what everyone says about the hens,
+# the harvest, the recital and the Honor Roll. Record it with:
+#   tools/record-playtest.sh tools/playtests/student-planner.txt student-planner.mp4 --jump 8.3.3
+
+wait 0.3
+press F9
+click tab:Stats
+click time:07
+click tab:Cozy
+click garden:fresh
+say Under the clock: today's letter, the garden, the band, and how much of the day is done.
+point 1474 166
+wait 3.5
+say J opens the Student Planner, and so does a click on the badge.
+click 1474 166
+wait 4.5
+press S
+wait 0.5
+press S
+wait 0.5
+press W
+wait 1
+say A and D turn the page. The marks so far, in pencil.
+press D
+wait 4.5
+say Every bed, every hen, and the almanac.
+press D
+wait 4.5
+say The songs, the ribbons and the room.
+press D
+wait 4.5
+say The case, and everything being built.
+press D
+wait 4.5
+press J
+wait 0.6
+
+say A morning's work. The badge blinks each time something on the list gets done.
+walk 12.5 3.4
+press W
+press Space
+wait 1.2
+walk 4.5 9.1
+press S
+wait 0.4
+press D1
+press Space
+wait 0.7
+press Space
+wait 1.4
+walk 18 11.6
+press W
+wait 0.4
+press Space
+wait 3
+press Space
+wait 1.2
+press Space
+wait 1.2
+press Space
+wait 1.2
+press Space
+wait 1.2
+say The same list, with that ticked off. Space on a line turns to its page.
+press J
+wait 3
+press S
+wait 0.6
+press Space
+wait 3
+press J
+wait 0.5
+
+say People notice. Clara has seen who did the breakfast round.
+press F9
+click tab:Romance
+click visit:Clara
+wait 0.8
+press Space
+wait 1.2
+press Space
+wait 0.5
+press Space
+wait 6
+press Space
+wait 0.6
+
+say Days later the beds are ripe, and the badge says so.
+press F9
+click tab:Cozy
+click garden:ripe
+wait 3
+walk 4.5 9.1
+press S
+wait 0.4
+press Space
+wait 1.4
+press J
+wait 0.6
+press D
+press D
+wait 4
+press J
+wait 0.4
+
+say Friday night. A recital, for a ribbon.
+press F9
+click tab:Music
+click recital:song
+perform 0.97
+wait 9
+press Space
+wait 6
+press J
+wait 0.6
+press D
+press D
+press D
+wait 4.5
+press J
+wait 0.5
+
+say The next morning. Uncle Lou was only there to look at the floor wax.
+press F9
+click tab:Cozy
+click go:DormRoom
+hold W 0.55
+wait 0.6
+press Space
+wait 3.5
+press F9
+click tab:Cozy
+click go:ClassroomsHallway
+walk 15 5.2
+press W
+wait 0.4
+press Space
+wait 6.5
+press Space
+wait 0.6
+
+say A good term later it is Sunday night, and Ms. Mercer stamps the card.
+press F9
+click tab:Stats
+click more:Day
+click tab:Cozy
+click more:Every subject
+click more:Every subject
+click more:Every subject
+click more:Every subject
+click go:DormRoom
+hold W 0.55
+wait 0.6
+press Space
+wait 5
+press Space
+wait 1
+say Danny and Mr. Pembrook have both been to look at the plaque.
+press F9
+click tab:Cozy
+click go:ClassroomsHallway
+wait 1
+press Space
+wait 6
+press Space
+wait 0.5
+press F9
+click tab:Romance
+click visit:MrPembrook
+wait 0.6
+press Space
+wait 1.2
+press Space
+wait 0.5
+press Space
+wait 6.5
+press Space
+wait 0.6
+
+say The journal has a Planner button too. The plaque hangs on the Grades page.
+press E
+wait 1.2
+click 1055 754
+wait 1
+press D
+wait 5
+press D
+wait 1.2
+press D
+wait 3
+press D
+wait 3
+press Escape
+wait 1.5
+say
+wait 0.5

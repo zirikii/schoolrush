@@ -16,6 +16,26 @@ public static class HallwayFittings
         return ways.FirstOrDefault(w => w.Length <= room) ?? words[0][..room];
     }
 
+    /// <summary>Where a gold star goes across the plaque, in its own pixels.</summary>
+    public const int StarX = 49;
+
+    /// <summary>
+    /// What the two strips of the plaque say and where they are on it: a name on each, or one name and what it is there
+    /// for. The Dean's List has a gold star beside it.
+    /// </summary>
+    public static IEnumerable<(string Text, int X, int Y, bool HasStar)> StripsOf(GameState state)
+    {
+        const int roomWithStar = 10, room = 12;
+        var names = NamesInBrass(state);
+        if (names.Count == 0) yield break;
+        var second = names.Count > 1 ? names[1] : AcademicRecordSystem.Label(state.Grades.Honor);
+        for (var i = 0; i < 2; i++)
+        {
+            var hasStar = state.Grades.Honor == HonorTier.DeansList && i < names.Count;
+            yield return (Engraved(i == 0 ? names[0] : second, hasStar ? roomWithStar : room), 8, 20 + i * 12, hasStar);
+        }
+    }
+
     /// <summary>Uses the plaque or a planter, and returns whether it was one.</summary>
     internal static bool Interact(GameState state, PlayerState player, ZoneProp prop, List<SimSoundEvent> events)
     {

@@ -32,6 +32,7 @@ Saves and settings are kept apart from the game, so a new download carries on wh
 - Year: four terms, then a Year Finale. Enter starts the next year
 - First term shows a dismissible parchment hint near the object it talks about
 - Esc, E, or Tab opens the pause menu (Case Board, Skills, People, Campus Map, Dorm & Bag, Settings)
+- J, or a click on the badge under the clock, opens the Student Planner: A/D or 1 to 5 turn the page, W/S pick a line of today's list and Space opens the page about it. J or Esc puts it away. The key can be changed in Settings
 - F11 or Alt+Enter switches full screen on and off anywhere; the title screen and Settings have it too. On a Mac, where F11 shows the desktop, use Ctrl+Cmd+F or Option+Enter
 - Ctrl sneaks. On a Mac, Option does too, because Ctrl with an arrow key switches spaces
 - The window can be resized or maximized, and its size and mode are remembered
@@ -41,7 +42,7 @@ Saves and settings are kept apart from the game, so a new download carries on wh
 - Talking: words appear as the character says them. Space or a click shows the rest of the line, then turns the page
 - Story scenes: W/S and Space or 1 to 3 or a click answers, here and when a talk gives you a choice. Backspace skips a scene you have already seen once. The scene still stops for its questions. Some goals ask you to hold a key, such as S to read a crib sheet. In co-op both players watch, and whoever started the talk answers
 - Songs: A, S and D, or the arrow keys, play the low, middle and high notes when they reach their rings. Cozy Easy needs only Space. A click on a lane works too. In the song book, W/S picks a song, Left/Right an instrument, E turns Cozy Easy on or off, M makes the recital a medley, Space practises, R starts the recital and U upgrades the room
-- Controller: left stick move, A help, X quiz, B dash, Start or Back opens the menu, LB/RB change tabs
+- Controller: left stick move, A help, X quiz, B dash, Y opens the Student Planner (outside a fight), Start or Back opens the menu, LB/RB change tabs
 
 ## Run from source
 
@@ -99,6 +100,10 @@ A term is one school week. The menu's Report Card button shows the four subjects
 | 3.8 | Dean's List | $100 | The Honor Roll perks, a gold star on the plaque, and Mr. Pembrook passes the room every time |
 
 Each subject then starts the new term halfway back to 73. `TermReports.cs` holds the card, and `HallwayFittings` the plaque and the planters, which take three harvests to fill. The dorm desk and punching bag have a sprite for each of their three tiers, all standing on the same floor space, so an upgrade never blocks a room. Some of the dorm decor has to be earned (`Earned` in `DormCustomization.PlaceableSpecs`).
+
+**The Student Planner.** Five pages about the day: Today, Grades, Garden, Music and Notebook. `StudentPlanner` reads everything out of `GameState` and changes nothing, so the planner adds nothing to the save or to the LAN messages, and a guest's says the same as the host's. `PlannerPages` writes a page as a list of `PlannerMark`s, each with the place it takes up, and `PlannerOverlay` only draws them, so the tests can check every page of every kind of day for overlaps without a screen. To add a page, add a `PlannerTab`; the row has room for a sixth. The badge under the clock shows how much of the day is done, the average letter, what the beds want and how the band is doing. It blinks when a line gets ticked, and goes away during fights and scenes.
+
+People bring up the rest of a player's day when they chat. `CampusChatter` holds what each of them makes of a recital, the Honor Roll, ripe beds, happy hens, a class and band practice. A new ribbon or a new place on the Honor Roll comes first, and otherwise the news takes turns with their usual line from day to day. The four who can be courted talk to a student until that player has shown them the badge.
 
 ## Friends and romance
 
@@ -161,7 +166,7 @@ More flags:
 
 - `--jump 2.3` or `--jump 2.3.2` starts at that part, and `--answers 2` picks the answers given on the way
 - `--save <file>` opens that save instead of yours. Dropping a `.json` save on the game does the same
-- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has eight, and `--help` lists the words they use
+- `--input <script>` plays a script of key presses, walks and clicks. `tools/playtests` has ten, and `--help` lists the words they use
 - `--record <file.mp4>` films the game, with its sound, until the script ends or you close it. It needs `ffmpeg`
 - `--screenshots <folder>` changes where F12 saves
 

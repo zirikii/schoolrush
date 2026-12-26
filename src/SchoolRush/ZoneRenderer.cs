@@ -760,37 +760,25 @@ public sealed partial class ZoneRenderer
             _batch.Draw(_art.Act1Vfx, new Rectangle(dest.Center.X - 10, dest.Y - 16, 20, 20), Act1Atlas.VfxRect((int)(time * 5f) % 4, 3), Color.White);
     }
 
-    /// <summary>
-    /// Letters the two strips of the plaque: a name on each, or one name and what it is there for. The Dean's List has a
-    /// gold star beside it.
-    /// </summary>
     private void DrawNamesInBrass(GameState state, Rectangle plaque)
     {
-        const int roomWithStar = 10, room = 12;
-        var names = HallwayFittings.NamesInBrass(state);
-        if (names.Count == 0) return;
-        var starred = state.Grades.Honor == HonorTier.DeansList;
-        var second = names.Count > 1 ? names[1] : AcademicRecordSystem.Label(state.Grades.Honor);
-        for (var i = 0; i < 2; i++)
+        foreach (var strip in HallwayFittings.StripsOf(state))
         {
-            var (x, y) = (plaque.X + 8, plaque.Y + 20 + i * 12);
-            var withStar = starred && i < names.Count;
-            DrawEngraving(HallwayFittings.Engraved(i == 0 ? names[0] : second, withStar ? roomWithStar : room), x, y + 3, new Color(255, 220, 138));
-            if (!withStar) continue;
+            Engrave(strip.Text, (letter, x) => _batch.Draw(_art.Cozy, new Rectangle(plaque.X + strip.X + x, plaque.Y + strip.Y + 3, letter.Width, letter.Height), letter, Brass));
+            if (!strip.HasStar) continue;
             var star = CozyArt.Cells["gold_star"];
-            _batch.Draw(_art.Cozy, new Rectangle(plaque.X + 49, y, star.W, star.H), new Rectangle(star.X, star.Y, star.W, star.H), Color.White);
+            _batch.Draw(_art.Cozy, new Rectangle(plaque.X + HallwayFittings.StarX, plaque.Y + strip.Y, star.W, star.H), new Rectangle(star.X, star.Y, star.W, star.H), Color.White);
         }
     }
 
-    private void DrawEngraving(string text, int x, int y, Color color)
+    internal static readonly Color Brass = new(255, 220, 138);
+
+    /// <summary>Goes through the small capitals of an engraving, each with how far along the strip it is.</summary>
+    internal static void Engrave(string text, Action<Rectangle, int> draw)
     {
         var letters = CozyArt.Cells["letters"];
-        foreach (var letter in text)
-        {
-            var at = CozyArt.Letters.IndexOf(letter);
-            if (at >= 0) _batch.Draw(_art.Cozy, new Rectangle(x, y, 3, letters.H), new Rectangle(letters.X + at * 4, letters.Y, 3, letters.H), color);
-            x += 4;
-        }
+        for (var i = 0; i < text.Length; i++)
+            if (CozyArt.Letters.IndexOf(text[i]) is >= 0 and var at) draw(new Rectangle(letters.X + at * 4, letters.Y, 3, letters.H), i * 4);
     }
 
     private Texture2D? SheetFor(PropSheet sheet) => sheet switch
