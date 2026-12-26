@@ -115,8 +115,10 @@ public static class GardenSystem
             GardenAction.FillTrough => AnimalSystem.FillTrough(state, player),
             _ => false
         };
-        if (done) events?.Add(SimSoundEvent.Interact);
-        return done;
+        if (!done) return false;
+        AcademicRecordSystem.Earn(state, SubjectId.Agriculture, request.Action == GardenAction.Harvest ? 2f : 0.75f);
+        events?.Add(SimSoundEvent.Interact);
+        return true;
     }
 
     /// <summary>Watered plants are a day older, and yesterday's water has dried.</summary>
@@ -139,6 +141,7 @@ public static class GardenSystem
                 RpgSimulation.AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.8f, "Can filled", "#7EC8E3");
                 break;
             case PropKind.HayTrough when AnimalSystem.FillTrough(state, player):
+                AcademicRecordSystem.Earn(state, SubjectId.Agriculture, 0.75f);
                 RpgSimulation.AddCallout(state, player.Zone, prop.CenterX, prop.CenterY - 0.8f, "Trough filled", "#F2C46D");
                 break;
             case PropKind.HayTrough:

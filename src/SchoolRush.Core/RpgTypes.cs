@@ -136,7 +136,18 @@ public enum PropKind
     MicStand,
     StageLamp,
     RibbonShelf,
-    InstrumentCases
+    InstrumentCases,
+
+    // What grades and school life put up in the hallway and the dorm.
+    HonorPlaque,
+    BarePlanter,
+    MarigoldPlanter,
+    LavenderPlanter,
+    ChamomilePot,
+    RecitalPoster,
+    HonorRibbonShelf,
+    BunnyCushion,
+    FairyLights
 }
 
 public enum ZoneTileKind

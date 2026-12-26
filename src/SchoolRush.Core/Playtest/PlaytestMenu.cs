@@ -176,6 +176,17 @@ public sealed class PlaytestMenu
         var card = Body with { Y = Body.Y + 540, H = 112 };
         page.Card(card);
         page.Text(card.X + 16, card.Y + 16, "Go straight to", MenuTextTone.Heading);
+        var canRead = state != null && AcademicRecordSystem.CanPreview(state, state.LocalPlayerId);
+        page.Control("grades:preview", new(card.X + 742, card.Y + 6, 353, 40), "Read the report card so far", false, !canRead ? null : () =>
+        {
+            AcademicRecordSystem.Apply(state!, state!.LocalPlayerId, new GradesRequest { Open = true });
+            Open = false;
+        });
+        page.Control("grades:stamp", new(card.X + 1105, card.Y + 6, 353, 40), "End the term: stamp and pay", false, !canRead ? null : () =>
+        {
+            AcademicRecordSystem.IssueReportCard(state!);
+            Open = false;
+        });
         for (var i = 0; i < CampusPlaces.Zones.Count; i++)
         {
             var zone = CampusPlaces.Zones[i];

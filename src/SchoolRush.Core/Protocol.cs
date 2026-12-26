@@ -61,6 +61,7 @@ public sealed class NetMessage
     public const string GardenType = "garden_request";
     public const string MusicType = "music_request";
     public const string CampusType = "campus_request";
+    public const string GradesType = "grades_request";
 
     public string Type { get; set; } = "";
     public string? Name { get; set; }
@@ -87,6 +88,7 @@ public sealed class NetMessage
     public GardenRequest? Garden { get; set; }
     public MusicRequest? Music { get; set; }
     public CampusRequest? Campus { get; set; }
+    public GradesRequest? Grades { get; set; }
 
     public RpgInputState ToInput() => new(
         Up == true,
@@ -162,6 +164,8 @@ public sealed class RpgSnapshot
     public DialogueState? GuestDialogue { get; set; }
     public bool GuestEditingDorm { get; set; }
     public bool GuestCustomizing { get; set; }
+    /// <summary>The report card the guest has open, or null when they aren't reading one.</summary>
+    public ReportView? GuestReport { get; set; }
     public string? ActiveEncounterId { get; set; }
     public CombatState? Combat { get; set; }
     public SceneState? Scene { get; set; }
@@ -200,6 +204,7 @@ public sealed class RpgSnapshot
         GuestDialogue = RpgSimulation.GetDialogue(state, 1),
         GuestEditingDorm = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.DormEditor },
         GuestCustomizing = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.Customizer },
+        GuestReport = SchoolLifeSystems.GetSession(state, 1) is { Kind: ActivityKind.ReportCard } reading ? reading.Report : null,
         ActiveEncounterId = state.ActiveEncounterId,
         Combat = state.Combat,
         Scene = state.Scene,
@@ -238,6 +243,7 @@ public sealed class RpgSnapshot
             if (open is { Kind: ActivityKind.Customizer }) state.SchoolLife.ActiveByPlayer[1] = open;
             else CharacterCustomization.Open(state, 1);
         }
+        else if (GuestReport is { } report) SchoolLifeSystems.OpenReportCard(state, 1, report);
         state.ToastMessage = ToastMessage;
         state.ToastTimer = ToastTimer;
         state.ZoneTransitionCounter = ZoneTransitionCounter;

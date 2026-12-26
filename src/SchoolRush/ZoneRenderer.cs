@@ -201,6 +201,7 @@ public sealed class ZoneRenderer
         DrawCallouts(state, zone.Id, ox, oy);
         DrawTimeOfDayTint(state, zone, ox, oy);
         DrawLanterns(state, zone.Id, ox, oy, time, people);
+        DrawFairyLight(state, zone, ox, oy, time);
         overlay?.DrawCurfewWorldExtras(state, zone, ox, oy, time);
     }
 
@@ -720,18 +721,7 @@ public sealed class ZoneRenderer
             _batch.Draw(sheet, dest, new Rectangle(sprite.X, sprite.Y, sprite.W, sprite.H), Color.White * alpha, 0f, Vector2.Zero, effects, 0f);
         }
 
-        var tier = prop.Id switch
-        {
-            "dorm_desk" => state.Dorm.StudyDeskTier,
-            "dorm_bag" => state.Dorm.PunchingBagTier,
-            _ => 1
-        };
-        if (tier > 1)
-        {
-            Fill(dest.Right - 17, dest.Bottom - 15, 17, 12, new Color(42, 24, 16));
-            Fill(dest.Right - 16, dest.Bottom - 14, 15, 10, new Color(246, 212, 118));
-            DrawPixelText($"T{tier}", dest.Right - 16, dest.Bottom - 14, new Color(42, 24, 16));
-        }
+        if (prop.Kind == PropKind.HonorPlaque) DrawNamesInBrass(state, dest);
 
         if (_art.Act1Vfx == null) return;
         var sparkle = ((int)(time * 4f) & 1) == 0 ? 4 : 5;
@@ -743,6 +733,39 @@ public sealed class ZoneRenderer
             _batch.Draw(_art.Act1Vfx, new Rectangle(dest.Center.X - 10, dest.Y - 16, 20, 20), Act1Atlas.VfxRect((int)(time * 5f) % 4, 3), Color.White);
     }
 
+    /// <summary>
+    /// Letters the two strips of the plaque: a name on each, or one name and what it is there for. The Dean's List has a
+    /// gold star beside it.
+    /// </summary>
+    private void DrawNamesInBrass(GameState state, Rectangle plaque)
+    {
+        const int roomWithStar = 10, room = 12;
+        var names = HallwayFittings.NamesInBrass(state);
+        if (names.Count == 0) return;
+        var starred = state.Grades.Honor == HonorTier.DeansList;
+        var second = names.Count > 1 ? names[1] : AcademicRecordSystem.Label(state.Grades.Honor);
+        for (var i = 0; i < 2; i++)
+        {
+            var (x, y) = (plaque.X + 8, plaque.Y + 20 + i * 12);
+            var withStar = starred && i < names.Count;
+            DrawEngraving(HallwayFittings.Engraved(i == 0 ? names[0] : second, withStar ? roomWithStar : room), x, y + 3, new Color(255, 220, 138));
+            if (!withStar) continue;
+            var star = CozyArt.Cells["gold_star"];
+            _batch.Draw(_art.Cozy, new Rectangle(plaque.X + 49, y, star.W, star.H), new Rectangle(star.X, star.Y, star.W, star.H), Color.White);
+        }
+    }
+
+    private void DrawEngraving(string text, int x, int y, Color color)
+    {
+        var letters = CozyArt.Cells["letters"];
+        foreach (var letter in text)
+        {
+            var at = CozyArt.Letters.IndexOf(letter);
+            if (at >= 0) _batch.Draw(_art.Cozy, new Rectangle(x, y, 3, letters.H), new Rectangle(letters.X + at * 4, letters.Y, 3, letters.H), color);
+            x += 4;
+        }
+    }
+
     private Texture2D? SheetFor(PropSheet sheet) => sheet switch
     {
         PropSheet.Furniture => _art.Furniture,
@@ -751,6 +774,7 @@ public sealed class ZoneRenderer
         PropSheet.Act1Fixtures => _art.Fixtures,
         PropSheet.Garden => _art.Garden,
         PropSheet.Music => _art.Music,
+        PropSheet.Cozy => _art.Cozy,
         _ => throw new ArgumentOutOfRangeException(nameof(sheet), sheet, null)
     };
 
@@ -974,6 +998,26 @@ public sealed class ZoneRenderer
     {
         var steps = Math.Max(1, Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)));
         for (var i = 0; i < steps; i++) Fill(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, 1, 1, new Color(46, 28, 24));
+    }
+
+    /// <summary>The fairy lights in the dorm are always on, and after dark they are what lights the wall.</summary>
+    private void DrawFairyLight(GameState state, ZoneDefinition zone, int ox, int oy, float time)
+    {
+        if (zone.Id != ZoneId.DormRoom) return;
+        var strength = state.Clock.Hour >= NightHour ? 1f : state.Clock.Hour >= 17 ? 0.6f : 0.25f;
+        foreach (var prop in PropLayout.For(zone, state).Where(p => p.Kind == PropKind.FairyLights))
+        {
+            var art = prop.PartRect(prop.View.Parts[0]);
+            var along = prop.Facing == Direction.S;
+            const int bulbs = 4;
+            for (var i = 0; i < bulbs; i++)
+            {
+                var twinkle = 0.85f + 0.15f * MathF.Sin(time * 2.3f + i * 1.9f);
+                var (x, y) = along ? (art.X + (2 * i + 1) * art.W / (2 * bulbs), art.Y + 12) : (art.CenterX, art.Y + (2 * i + 1) * art.H / (2 * bulbs));
+                Glow(ox + x, oy + y, 44, 44, new Color(255, 170, 74, 0) * (0.42f * strength * twinkle));
+            }
+            Glow(ox + art.CenterX, oy + art.Y + art.H / 2 + 14, along ? 150 : 96, along ? 96 : 150, new Color(255, 150, 60, 0) * (0.26f * strength));
+        }
     }
 
     private void Glow(int cx, int cy, int w, int h, Color light) =>

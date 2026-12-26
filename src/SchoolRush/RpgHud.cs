@@ -123,7 +123,10 @@ public sealed class RpgHud
         var lookBtn = HudLayout.MenuCustomize();
         var canChange = CharacterCustomization.CanOpen(state, state.LocalPlayerId);
         _skin.Button(lookBtn, canChange ? "Customize" : "(Busy)", canChange, canChange && lookBtn.Contains(mouseX, mouseY), false);
-        _skin.HudText("Esc close  Arrows tabs  F5 save", window.X + 534, window.Bottom - 42, 1, UiSkin.Ink);
+        var reportBtn = HudLayout.MenuReport();
+        var canRead = AcademicRecordSystem.CanPreview(state, state.LocalPlayerId);
+        _skin.Button(reportBtn, "Report Card", canRead, canRead && reportBtn.Contains(mouseX, mouseY), false);
+        _skin.HudText("Esc close", window.X + 730, window.Bottom - 42, 1, UiSkin.Ink);
 
         if (hovered != null)
         {
@@ -399,11 +402,11 @@ public sealed class RpgHud
         var stashText = DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED CONTRABAND" : "Hidden / Clean";
         _skin.HudText($"Corkboard: {corkText} | Stash: {stashText}", right.X + 14, ry, 1, UiSkin.Ink);
         ry += 20;
-        _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | Last Grade: {state.SchoolLife.LastGrade} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
+        _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | GPA {AcademicRecordSystem.Gpa(state):0.0} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
         ry += 24;
         foreach (var d in state.DormDecor.Take(6))
         {
-            _skin.HudText($"- {d.Kind} at tile ({d.TileX}, {d.TileY})", right.X + 14, ry, 1, UiSkin.Ink);
+            _skin.HudText($"- {DormCustomization.LabelFor(d.Kind)}", right.X + 14, ry, 1, UiSkin.Ink);
             ry += 20;
         }
         ry += 10;
