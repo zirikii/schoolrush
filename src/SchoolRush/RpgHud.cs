@@ -98,7 +98,7 @@ public sealed class RpgHud
             var rect = HudLayout.MenuTab(i);
             var isHover = rect.Contains(mouseX, mouseY);
             if (isHover) hovered = tab;
-            _skin.IconTab(rect, UiSkin.TabGlyph(tab), menu.Tab == tab, isHover);
+            _skin.IconTab(rect, MenuIcons.For(tab), menu.Tab == tab, isHover);
         }
 
         var body = HudLayout.MenuBody();
@@ -109,7 +109,7 @@ public sealed class RpgHud
             case MenuTab.Relationships: DrawRelationshipsTab(state, body); break;
             case MenuTab.Map: DrawMapTab(state, body); break;
             case MenuTab.Dorm: DrawDormTab(state, body); break;
-            case MenuTab.Settings: DrawSettingsTab(menu, settings, body, mouseX, mouseY, muted); break;
+            case MenuTab.Settings: DrawSettingsTab(menu, settings, mouseX, mouseY, muted); break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(menu.Tab), menu.Tab, null);
         }
@@ -117,13 +117,13 @@ public sealed class RpgHud
         var saveBtn = HudLayout.MenuSave();
         var titleBtn = HudLayout.MenuTitle();
         var closeBtn = HudLayout.MenuClose();
-        _skin.Button(saveBtn, "Save", true, saveBtn.Contains(mouseX, mouseY), false);
-        _skin.DangerButton(titleBtn, "Title", titleBtn.Contains(mouseX, mouseY));
-        _skin.Button(closeBtn, "Close", false, closeBtn.Contains(mouseX, mouseY), false);
+        _skin.Button(saveBtn, "Save", true, saveBtn.Contains(mouseX, mouseY), false, MenuIcon.Save);
+        _skin.DangerButton(titleBtn, "Title", titleBtn.Contains(mouseX, mouseY), MenuIcon.Leave);
+        _skin.Button(closeBtn, "Close", false, closeBtn.Contains(mouseX, mouseY), false, MenuIcon.Close);
         var lookBtn = HudLayout.MenuCustomize();
         var canChange = CharacterCustomization.CanOpen(state, state.LocalPlayerId);
-        _skin.Button(lookBtn, canChange ? "Customize" : "(Busy)", canChange, canChange && lookBtn.Contains(mouseX, mouseY), false);
-        _skin.HudText("Esc close  Arrows tabs  F5 save", window.X + 534, window.Bottom - 42, 1, UiSkin.Ink);
+        _skin.Button(lookBtn, canChange ? "Customize" : "(Busy)", canChange, canChange && lookBtn.Contains(mouseX, mouseY), false, MenuIcon.Customize, canChange);
+        _skin.HudText("Esc close  Arrows tabs  F5 save", lookBtn.Right + 16, window.Bottom - 42, 1, UiSkin.Ink);
 
         if (hovered != null)
         {
@@ -209,13 +209,13 @@ public sealed class RpgHud
     {
         var bar = HudLayout.Hotbar(5);
         _skin.Window(bar);
-        var slots = new (UiGlyph Glyph, string Key, string Tip)[]
+        var slots = new (MenuIcon Icon, string Key)[]
         {
-            (UiGlyph.Walk, "WASD", "Walk around Willow Creek"),
-            (UiGlyph.Dash, ShortKey(settings.KeyName(GameAction.Dash)), "Hold to Sprint"),
-            (UiGlyph.Help, ShortKey(settings.KeyName(GameAction.Interact)), "Talk / Inspect"),
-            (UiGlyph.Sidekick, ShortKey(settings.KeyName(GameAction.Rotate)), state.Sidekick.Recruited ? "Toggle Danny Follow" : "Sidekick (Unlocks in Story)"),
-            (UiGlyph.CaseBoard, ShortKey(settings.KeyName(GameAction.Menu)), "Open Case Board & Journal")
+            (MenuIcon.Walk, "WASD"),
+            (MenuIcons.For(GameAction.Dash), ShortKey(settings.KeyName(GameAction.Dash))),
+            (MenuIcons.For(GameAction.Interact), ShortKey(settings.KeyName(GameAction.Interact))),
+            (MenuIcons.For(GameAction.Rotate), ShortKey(settings.KeyName(GameAction.Rotate))),
+            (MenuIcons.For(GameAction.Menu), ShortKey(settings.KeyName(GameAction.Menu)))
         };
 
         for (var i = 0; i < slots.Length; i++)
@@ -223,21 +223,21 @@ public sealed class RpgHud
             var r = HudLayout.HotbarSlotAt(bar, i);
             var hover = r.Contains(mouseX, mouseY);
             _skin.HotbarSlot(r, slots[i].Key, i == state.LocalPlayer.HotbarIndex, hover);
-            _skin.Glyph(slots[i].Glyph, r.X + 16, r.Y + 10, 24, UiSkin.Cream);
+            _skin.Icon(slots[i].Icon, HudLayout.HotbarIcon(r));
         }
     }
 
     private void DrawCaseBoardTab(GameState state, UiRect body)
     {
-        _skin.HudText("Act 1 Case Board - Willow Creek Boarding High", body.X, body.Y, 2, UiSkin.Ink);
+        DrawPageTitle(MenuTab.CaseBoard, "Act 1 Case Board - Willow Creek Boarding High");
         var left = new UiRect(body.X, body.Y + 34, 480, body.H - 40);
         var right = new UiRect(left.Right + 16, body.Y + 34, body.W - left.W - 16, body.H - 40);
 
         _skin.ParchmentPanel(left);
-        _skin.HudText($"Story Milestones ({CaseBoard.CompletedCount(state.CaseBoard)}/9)", left.X + 12, left.Y + 10, 1, UiSkin.WoodDark);
+        DrawHeading(MenuIcon.Milestones, $"Story Milestones ({CaseBoard.CompletedCount(state.CaseBoard)}/9)", left.X, left.Y + 10);
         var active = CaseBoard.ActiveMilestone(state.CaseBoard);
         var goal = StoryPlan.Next(state);
-        var y = left.Y + 32;
+        var y = left.Y + 36;
         foreach (var node in state.CaseBoard.Milestones)
         {
             var isCurrent = node.Id == active.Id && !node.Completed;
@@ -251,19 +251,19 @@ public sealed class RpgHud
         }
 
         _skin.ParchmentPanel(right);
-        _skin.HudText($"Pinned Clues ({state.CaseBoard.Clues.Count})", right.X + 12, right.Y + 10, 1, UiSkin.WoodDark);
+        DrawHeading(MenuIcon.Clues, $"Pinned Clues ({state.CaseBoard.Clues.Count})", right.X, right.Y + 10);
         if (state.CaseBoard.Clues.Count == 0)
         {
-            _skin.Wrapped("No clues pinned yet! Meet Uncle Lou by the Hallway Janitor Closet or inspect the Trophy Case.", right.X + 12, right.Y + 36, 1, UiSkin.Ink, 46);
+            _skin.Wrapped("No clues pinned yet! Meet Uncle Lou by the Hallway Janitor Closet or inspect the Trophy Case.", right.X + 12, right.Y + 40, 1, UiSkin.Ink, 46);
         }
         else
         {
-            var cy = right.Y + 34;
+            var cy = right.Y + 40;
             foreach (var clue in state.CaseBoard.Clues.TakeLast(6))
             {
-                _skin.Act1Icon(Act1Atlas.UiPinRed, right.X + 10, cy, 16, 16);
-                _skin.HudText($"{clue.Title} ({WillowCreekWorld.GetZone(clue.FoundZone).DisplayName})", right.X + 30, cy, 1, UiSkin.WoodDark);
-                _skin.Wrapped(UiSkin.Trim(clue.Summary, 108), right.X + 30, cy + 16, 1, UiSkin.Ink, 44);
+                _skin.Act1Icon(Act1Atlas.UiPinRed, right.X + 6, cy, 16, 16);
+                _skin.HudText($"{clue.Title} ({WillowCreekWorld.GetZone(clue.FoundZone).DisplayName})", right.X + 26, cy, 1, UiSkin.WoodDark);
+                _skin.Wrapped(UiSkin.Trim(clue.Summary, 108), right.X + 26, cy + 16, 1, UiSkin.Ink, 44);
                 cy += 64;
             }
         }
@@ -271,7 +271,7 @@ public sealed class RpgHud
 
     private void DrawSkillsTab(GameState state, UiRect body)
     {
-        _skin.HudText("Undercover Skills & Stats", body.X, body.Y, 2, UiSkin.Ink);
+        DrawPageTitle(MenuTab.Skills, "Undercover Skills & Stats");
         var y = body.Y + 40;
         var colors = new Dictionary<SkillId, Color>
         {
@@ -286,11 +286,11 @@ public sealed class RpgHud
             var prog = state.Skills.TryGetValue(skill, out var found) ? found : new SkillProgress();
             var row = new UiRect(body.X, y, body.W, 70);
             _skin.ParchmentPanel(row);
-            _skin.SkillIcon(skill, row.X + 14, row.Y + 10, 24);
-            _skin.HudText($"{SkillSystem.Label(skill)}   Lv {prog.Level}", row.X + 46, row.Y + 10, 2, UiSkin.Ink);
+            _skin.SkillIcon(skill, row.X + 12, row.Y + 6, 32);
+            _skin.HudText($"{SkillSystem.Label(skill)}   Lv {prog.Level}", row.X + 54, row.Y + 10, 2, UiSkin.Ink);
             _skin.ColorBar(row.X + 420, row.Y + 14, 300, 16, prog.ProgressRatio, colors[skill]);
             _skin.HudText($"{prog.Xp}/{prog.XpToNext} XP", row.X + 734, row.Y + 14, 1, UiSkin.Ink);
-            _skin.HudText(SkillSystem.Description(skill), row.X + 46, row.Y + 42, 1, UiSkin.WoodDark);
+            _skin.HudText(SkillSystem.Description(skill), row.X + 54, row.Y + 42, 1, UiSkin.WoodDark);
             y += 78;
         }
 
@@ -304,7 +304,7 @@ public sealed class RpgHud
 
     private void DrawRelationshipsTab(GameState state, UiRect body)
     {
-        _skin.HudText("Willow Creek Cast & Friendships", body.X, body.Y, 2, UiSkin.Ink);
+        DrawPageTitle(MenuTab.Relationships, "Willow Creek Cast & Friendships");
         for (var i = 0; i < state.Npcs.Count; i++)
         {
             var npc = state.Npcs[i];
@@ -339,19 +339,10 @@ public sealed class RpgHud
 
     private void DrawMapTab(GameState state, UiRect body)
     {
-        _skin.HudText("Willow Creek Boarding High - Campus Map", body.X, body.Y, 2, UiSkin.Ink);
+        DrawPageTitle(MenuTab.Map, "Willow Creek Boarding High - Campus Map");
         var activeZone = StoryPlan.Next(state).Zone;
 
-        var rects = new Dictionary<ZoneId, UiRect>
-        {
-            [ZoneId.DormRoom] = new(body.X + 24, body.Y + 210, 190, 110),
-            [ZoneId.ClassroomsHallway] = new(body.X + 250, body.Y + 200, 240, 130),
-            [ZoneId.Rooftop] = new(body.X + 270, body.Y + 46, 200, 110),
-            [ZoneId.Courtyard] = new(body.X + 528, body.Y + 200, 200, 130),
-            [ZoneId.GangHangout] = new(body.X + 754, body.Y + 210, 150, 110),
-            [ZoneId.SchoolGarden] = new(body.X + 528, body.Y + 46, 200, 110),
-            [ZoneId.MusicRoom] = new(body.X + 270, body.Y + 356, 200, 96)
-        };
+        var rects = HudLayout.MapZones.ToDictionary(z => z, HudLayout.MapCard);
 
         // Connection bridges
         _skin.Fill(rects[ZoneId.DormRoom].Right, body.Y + 260, 36, 8, UiSkin.WoodDark);
@@ -368,6 +359,7 @@ public sealed class RpgHud
             _skin.TooltipCard(r, here);
             var def = WillowCreekWorld.GetZone(zid);
             _skin.HudText(def.DisplayName, r.X + 10, r.Y + 12, 1, UiSkin.Ink);
+            _skin.Icon(MenuIcons.For(zid), HudLayout.MapCardIcon(r));
             if (zid == ZoneId.GangHangout && !shedOpen)
                 _skin.HudText("(Locked Gate)", r.X + 10, r.Y + 32, 1, UiSkin.AlertRed);
             if (zid == activeZone && !state.WorldFlags.Contains("act1_complete"))
@@ -386,13 +378,13 @@ public sealed class RpgHud
 
     private void DrawDormTab(GameState state, UiRect body)
     {
-        _skin.HudText("Undercover Bag & Dorm Room 204", body.X, body.Y, 2, UiSkin.Ink);
+        DrawPageTitle(MenuTab.Dorm, "Undercover Bag & Dorm Room 204");
         var left = new UiRect(body.X, body.Y + 36, 440, body.H - 42);
         var right = new UiRect(left.Right + 16, body.Y + 36, body.W - left.W - 16, body.H - 42);
 
         _skin.ParchmentPanel(left);
-        _skin.HudText("Inventory & Gear", left.X + 12, left.Y + 10, 1, UiSkin.WoodDark);
-        var y = left.Y + 36;
+        DrawHeading(MenuIcon.Bag, "Inventory & Gear", left.X, left.Y + 10);
+        var y = left.Y + 40;
         foreach (var item in state.Inventory)
         {
             _skin.HudText($"- {item.Label}  x{item.Quantity}", left.X + 14, y, 1, UiSkin.Ink);
@@ -401,21 +393,25 @@ public sealed class RpgHud
         }
 
         _skin.ParchmentPanel(right);
-        _skin.HudText($"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | Desk T{state.Dorm.StudyDeskTier} | Bag T{state.Dorm.PunchingBagTier}", right.X + 12, right.Y + 10, 1, UiSkin.WoodDark);
-        var ry = right.Y + 34;
+        DrawHeading(MenuIcon.Dorm, $"Dorm 204 | Cozy {DormCustomization.ComputeCozyRating(state)} | Desk T{state.Dorm.StudyDeskTier} | Bag T{state.Dorm.PunchingBagTier}", right.X, right.Y + 10);
+        var ry = right.Y + 38;
         var corkText = state.Dorm.CorkboardDisguised ? "Disguised (Band Poster)" : "EXPOSED (Case Clues)";
         var stashText = DormCustomization.HasUnhiddenContraband(state) ? "EXPOSED CONTRABAND" : "Hidden / Clean";
-        _skin.HudText($"Corkboard: {corkText} | Stash: {stashText}", right.X + 14, ry, 1, UiSkin.Ink);
-        ry += 20;
-        _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | Last Grade: {state.SchoolLife.LastGrade} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
-        ry += 24;
+        _skin.HudText($"Corkboard: {corkText}", right.X + 14, ry, 1, UiSkin.Ink);
+        ry += 17;
+        _skin.HudText($"Stash: {stashText}", right.X + 14, ry, 1, UiSkin.Ink);
+        ry += 17;
         foreach (var d in state.DormDecor.Take(6))
         {
             _skin.HudText($"- {d.Kind} at tile ({d.TileX}, {d.TileY})", right.X + 14, ry, 1, UiSkin.Ink);
-            ry += 20;
+            ry += 17;
         }
-        ry += 10;
-        _skin.HudText($"Incident Log (Cover blows: {state.CoverBlownCount} | Pass-outs: {state.PassOutCount})", right.X + 12, ry, 1, UiSkin.WoodDark);
+        ry += 8;
+        DrawHeading(MenuIcon.ReportCard, "Report Card", right.X, ry);
+        ry += 24;
+        _skin.HudText($"Knowledge: {state.SchoolLife.Knowledge}/100 | Last Grade: {state.SchoolLife.LastGrade} | Exams Passed: {state.ExamsPassed}", right.X + 14, ry, 1, UiSkin.Confirm);
+        ry += 26;
+        DrawHeading(MenuIcon.Incidents, $"Incident Log (Cover blows: {state.CoverBlownCount} | Pass-outs: {state.PassOutCount})", right.X, ry);
         ry += 24;
         if (state.CaseBoard.IncidentLog.Count == 0)
         {
@@ -431,32 +427,65 @@ public sealed class RpgHud
         }
     }
 
-    private void DrawSettingsTab(GameMenuState menu, GameSettings settings, UiRect body, int mouseX, int mouseY, bool muted)
+    private void DrawSettingsTab(GameMenuState menu, GameSettings settings, int mouseX, int mouseY, bool muted)
     {
-        _skin.HudText("Settings & Controls", body.X, body.Y, 2, UiSkin.Ink);
-        DrawSettingRow(body, 0, menu, $"Volume  {(int)MathF.Round(settings.Volume * 100)}%", mouseX, mouseY);
-        DrawSettingRow(body, 1, menu, $"Mute    {(muted ? "On" : "Off")}", mouseX, mouseY);
-        DrawSettingRow(body, 2, menu, $"Window size   {settings.WindowWidth} x {settings.WindowHeight}{(settings.Maximized ? " (maximized)" : "")}", mouseX, mouseY);
-        DrawSettingRow(body, 3, menu, $"Full screen   {(settings.Fullscreen ? "On" : "Off")}   {KeyHints.FullScreen}", mouseX, mouseY);
-
-        for (var i = 0; i < GameSettings.BindableActions.Length; i++)
+        DrawPageTitle(MenuTab.Settings, "Settings & Controls");
+        foreach (var group in SettingsPage.Groups)
         {
-            var action = GameSettings.BindableActions[i];
-            var key = menu.ListeningFor == action ? "Press a key..." : settings.KeyName(action);
-            DrawSettingRow(body, 4 + i, menu, $"{GameSettings.ActionLabel(action)}   [{key}]", mouseX, mouseY);
+            var heading = HudLayout.SettingHeading(group);
+            _skin.HudText(group.Title, heading.X + 2, heading.Y + 2, 1, UiSkin.WoodDark);
+            var lineX = heading.X + 12 + UiSkin.TextWidth(group.Title, 1);
+            _skin.Fill(lineX, heading.Y + 9, heading.Right - lineX, 2, UiSkin.WoodMid * 0.6f);
+        }
+
+        for (var i = 0; i < SettingsPage.Rows.Count; i++)
+        {
+            var (row, area) = (SettingsPage.Rows[i], HudLayout.SettingRow(i));
+            var focused = menu.FocusIndex == i;
+            var lit = focused || area.Contains(mouseX, mouseY);
+            _skin.Fill(area, lit ? new Color(255, 240, 188) : UiSkin.Cream * 0.4f);
+            if (focused) _skin.Stroke(area, UiSkin.Confirm);
+            _skin.IconPlaque(HudLayout.SettingPlaque(area), lit);
+            _skin.Icon(row.Icon, HudLayout.SettingIcon(area));
+
+            var label = HudLayout.SettingLabel(area, row.Label);
+            _skin.HudText(row.Label, label.X, label.Y, 1, focused ? UiSkin.Confirm : UiSkin.Ink);
+            var value = SettingsPage.Value(row, settings, muted, menu.ListeningFor);
+            var place = HudLayout.SettingValue(area, value);
+            switch (row.Kind)
+            {
+                case SettingKind.Key:
+                    _skin.KeyCap(place, value, menu.ListeningFor == row.Action);
+                    break;
+                case SettingKind.Volume:
+                    var bar = HudLayout.VolumeBar(area);
+                    _skin.ColorBar(bar.X, bar.Y, bar.W, bar.H, settings.Volume, muted ? new Color(150, 132, 112) : new Color(232, 184, 68));
+                    _skin.HudText(value, place.X, place.Y, 1, UiSkin.Ink);
+                    break;
+                case SettingKind.FullScreen:
+                    _skin.HudText(KeyHints.FullScreen, HudLayout.SettingHint(area, KeyHints.FullScreen).X, place.Y, 1, UiSkin.WoodDark);
+                    _skin.HudText(value, place.X, place.Y, 1, UiSkin.Ink);
+                    break;
+                case SettingKind.Mute or SettingKind.WindowSize:
+                    _skin.HudText(value, place.X, place.Y, 1, UiSkin.Ink);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(menu), row.Kind, null);
+            }
         }
     }
 
-    private void DrawSettingRow(UiRect body, int row, GameMenuState menu, string label, int mouseX, int mouseY)
+    private void DrawPageTitle(MenuTab tab, string title)
     {
-        var col = row < 8 ? 0 : 1;
-        var idx = row < 8 ? row : row - 8;
-        var x = body.X + col * 440;
-        var y = body.Y + 42 + idx * 38;
-        var hit = new UiRect(x - 6, y - 4, 420, 32);
-        var focused = menu.FocusIndex == row || hit.Contains(mouseX, mouseY);
-        if (focused) _skin.Fill(hit, new Color(255, 240, 188));
-        _skin.HudText((focused ? "> " : "  ") + label, x, y + 4, 1, focused ? UiSkin.Confirm : UiSkin.Ink);
+        var body = HudLayout.MenuBody();
+        _skin.Icon(MenuIcons.For(tab), HudLayout.MenuPageIcon());
+        _skin.HudText(title, body.X + HudLayout.PageTitleIndent, body.Y, 2, UiSkin.Ink);
+    }
+
+    private void DrawHeading(MenuIcon icon, string text, int panelX, int y)
+    {
+        _skin.Icon(icon, HudLayout.HeadingIcon(panelX, y));
+        _skin.HudText(text, panelX + HudLayout.HeadingIndent, y, 1, UiSkin.WoodDark);
     }
 
     private static string ShortKey(string key) => key switch

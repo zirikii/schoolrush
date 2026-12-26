@@ -1,0 +1,141 @@
+# Shows the icon on every menu tab, every setting and every menu button, and on the title card.
+# Record it with: tools/record-playtest.sh tools/playtests/menu-icons.txt menu-icons.mp4
+
+wait 1
+say Every button on the title card has a picture of what it does.
+point 650 702
+wait 0.8
+point 926 702
+wait 0.6
+point 964 648
+wait 0.8
+point 926 748
+wait 0.8
+point 786 788
+wait 0.6
+point 650 748
+wait 0.8
+click 650 748
+wait 2
+click 650 680
+wait 0.8
+say
+press F9
+click chapter:3
+wait 0.3
+click jump:3.2.1
+wait 1.5
+say The six tabs of the journal.
+press E
+wait 1
+point 420 182
+wait 1
+point 476 182
+wait 1
+point 532 182
+wait 1
+point 588 182
+wait 1
+point 644 182
+wait 1
+say Case Board: story milestones and pinned clues.
+click 364 182
+point 1200 700
+wait 2.5
+say Skills & Stats.
+click 420 182
+point 1200 700
+wait 2.5
+say People and friendships.
+click 476 182
+point 1200 700
+wait 2.5
+say Campus Map: a picture for every place.
+click 532 182
+point 1200 700
+wait 3
+say Bag and dorm room, with the report card and the incident log.
+click 588 182
+point 1200 700
+wait 3
+say Settings: one row at a time.
+click 644 182
+point 1050 640
+wait 1.5
+press Left
+wait 0.5
+press Left
+wait 0.5
+press Left
+wait 1
+press Down
+wait 0.8
+press Right
+wait 1
+press Right
+wait 0.8
+press Down
+wait 1
+press Down
+wait 1
+press Down
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 0.8
+say Enter waits for a new key.
+press Enter
+wait 1.5
+press G
+wait 1.2
+press Enter
+wait 0.8
+press Q
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 0.8
+press Down
+wait 1
+press Down
+wait 0.3
+press Right
+wait 0.3
+press Right
+wait 0.3
+press Right
+wait 0.8
+say Save, Title, Customize and Close.
+point 410 754
+wait 1
+point 552 754
+wait 1
+point 723 754
+wait 1
+point 1190 754
+wait 1
+click 410 754
+wait 1.5
+click 723 754
+wait 2
+press Escape
+wait 0.8
+press E
+wait 0.8
+say
+click 552 754
+wait 1
+point 926 702
+wait 2.5

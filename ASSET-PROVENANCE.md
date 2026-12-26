@@ -16,6 +16,7 @@ All shipped sprites, tiles, furniture, props, UI frames, and the title exterior 
 | Clara Osei and Julian Brooks | `src/SchoolRush/Content/act1-romance-cast.png` | Redrawn over the walk frames of this project's own Act 1 cast sheet, with their hair, clothes and tools drawn by `tools/build_romance_cast_art.py`, 2026-12-26 | Original work for this project |
 | Act 1 title exterior | `src/SchoolRush/Content/title-act1.png` | AI-generated source sheet, `tools/process_act1_art.py`, 2026-12-24. A stray arrow on the path was painted over with the cobbles next to it, because the gate scene shows that part | Original work for this project |
 | UI kit | `src/SchoolRush/Content/ui-kit.png` | AI-generated source sheets, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
+| Menu icons | `src/SchoolRush/Content/menu-icons.png` | Drawn in the cozy palette by `tools/build_menu_icons.py`, 2026-12-26; no outside services | Original work for this project |
 | UI frames | `src/SchoolRush/Content/ui.png` | Original, `tools/style_art.py`, 2026-12-23 | Original work for this project |
 | Title exterior | `src/SchoolRush/Content/title.png` | AI-generated source sheet, `tools/process_ai_art.py`, 2026-12-24 | Original work for this project |
 | Heading font | `src/SchoolRush/Content/font.png` | Existing project bitmap font | Original work for this project |

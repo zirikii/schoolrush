@@ -1,0 +1,68 @@
+{
+  "columns": 14,
+  "gap": 2,
+  "sizes": [
+    {
+      "px": 32,
+      "y": 1
+    },
+    {
+      "px": 28,
+      "y": 103
+    },
+    {
+      "px": 24,
+      "y": 193
+    },
+    {
+      "px": 20,
+      "y": 271
+    },
+    {
+      "px": 16,
+      "y": 337
+    }
+  ],
+  "icons": [
+    "CaseBoard",
+    "Skills",
+    "People",
+    "CampusMap",
+    "Bag",
+    "Settings",
+    "Save",
+    "Load",
+    "Leave",
+    "Customize",
+    "Close",
+    "NewGame",
+    "HostRoom",
+    "JoinRoom",
+    "Volume",
+    "Mute",
+    "WindowSize",
+    "FullScreen",
+    "MoveUp",
+    "MoveDown",
+    "MoveLeft",
+    "MoveRight",
+    "Sprint",
+    "Talk",
+    "Gadget",
+    "Sidekick",
+    "QuickCaseBoard",
+    "Journal",
+    "Milestones",
+    "Clues",
+    "Dorm",
+    "ReportCard",
+    "Incidents",
+    "Classrooms",
+    "Rooftop",
+    "Courtyard",
+    "Hangout",
+    "Garden",
+    "MusicRoom",
+    "Walk"
+  ]
+}

@@ -35,5 +35,5 @@ The HUD draws frames 1:1 in screen pixels and snaps icons to whole multiples of 
 | `corner-br` | 48 | 112 | 16 | 16 |
 
 Suggested 9-slice insets: window-frame 12, tooltip-frame 10, dialogue-box 10.
-Menu-tab icons: tab-map, tab-bag, tab-people, tab-gear.
+Menu-tab icons (tab-map, tab-bag, tab-people, tab-gear) are no longer drawn: menus take their icons from `menu-icons.png`.
 Stat icons: icon-energy, icon-stress, icon-gold, icon-prestige.

@@ -21,6 +21,8 @@ The game is C# MonoGame, so use the ideas below and these owners in place of the
 - The HUD is laid out for 1600x960 in `HudLayout` and drawn by `RpgHud`, `SceneHud` and `UiSkin` from
   `ui-kit.png`. Use those numbers where this guide says 1920x1080. `HudLayoutTests` checks for
   overlaps, and `story <folder> <width> <height>` in `tools/PlaytestProbe` pictures scenes at any size.
+- Menu tabs, settings and buttons each have an icon from `menu-icons.png`. Give a new one its own `MenuIcon`,
+  drawn in `tools/build_menu_icons.py`. `MenuIconTests` checks that icons and text never touch.
 - **Speech has one home:** a clear panel at the bottom of the screen, for every speaker in every
   scene. It never jumps to the top.
 - **Made by the school.** Panels look like paper, wood, pins and ID cards that a student could own.
