@@ -71,6 +71,7 @@ public static class InputMap
         GameAction.PopQuiz => false,
         GameAction.Rotate => false,
         GameAction.Mute => false,
+        GameAction.Planner => false,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
     };
 
@@ -88,6 +89,7 @@ public static class InputMap
         GameAction.PopQuiz => false,
         GameAction.Rotate => false,
         GameAction.Mute => false,
+        GameAction.Planner => false,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
     };
 

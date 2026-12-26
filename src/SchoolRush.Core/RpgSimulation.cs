@@ -680,7 +680,7 @@ public static class RpgSimulation
                 }
                 else
                 {
-                    pages.Add("Acting natural? Good. Kids nowadays love... uh... doing homework and respecting floor wax, right?");
+                    pages.Add(CampusChatter.LineFor(state, player.PlayerId, id) ?? "Acting natural? Good. Kids nowadays love... uh... doing homework and respecting floor wax, right?");
                 }
                 break;
 
@@ -739,7 +739,7 @@ public static class RpgSimulation
                     var boost = state.Sidekick.Recruited ? 12 : 8;
                     SkillSystem.AwardXp(state, SkillId.Investigation, boost, events);
                     AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, $"+{boost} Investigation", "#E8B854");
-                    pages.Add("My camera lens spots red-chalk smudges from fifty paces. Check lockers, roof vents, and the lookout rail for extra clues!");
+                    pages.Add(CampusChatter.LineFor(state, player.PlayerId, id) ?? "My camera lens spots red-chalk smudges from fifty paces. Check lockers, roof vents, and the lookout rail for extra clues!");
                 }
                 break;
 
@@ -772,19 +772,19 @@ public static class RpgSimulation
                 {
                     SkillSystem.AwardXp(state, SkillId.Combat, 14, events);
                     AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+14 Combat", "#F28C52");
-                    pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
+                    pages.Add(CampusChatter.LineFor(state, player.PlayerId, id) ?? (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
                         ? "I held a gate. For the POLICE. My mum's told the whole street. I'm writing one about it. It's already twenty-three syllables."
-                        : "If there's a gate at this fair, I'm holding it. I've been practising on my wardrobe.");
+                        : "If there's a gate at this fair, I'm holding it. I've been practising on my wardrobe."));
                 }
                 else if (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown))
                 {
                     SkillSystem.AwardXp(state, SkillId.Combat, 14, events);
                     AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+14 Combat", "#F28C52");
-                    pages.Add("Autumn wind blows fierce / A rival becomes a friend / Go bust Viper's shed! ...I wrote that haiku for you.");
+                    pages.Add(CampusChatter.LineFor(state, player.PlayerId, id) ?? "Autumn wind blows fierce / A rival becomes a friend / Go bust Viper's shed! ...I wrote that haiku for you.");
                 }
                 else
                 {
-                    pages.Add("I heard you're training for a rematch. Good. I don't want it to be boring. Take your time. Stretch.");
+                    pages.Add(CampusChatter.LineFor(state, player.PlayerId, id) ?? "I heard you're training for a rematch. Good. I don't want it to be boring. Take your time. Stretch.");
                 }
                 break;
 
@@ -847,11 +847,11 @@ public static class RpgSimulation
                     events.Add(SimSoundEvent.Interact);
                     return;
                 }
-                pages.Add(CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
-                    ? "Nine booths, four hundred visitors and one arrest. I've started the list for next year. It's going to need more string."
-                    : StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale)
-                        ? "It's OPEN! It's open and there's a QUEUE! Go in, go in, through the arch! And keep an eye out for him!"
-                        : "The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand.");
+                pages.Add(StoryPlan.IsReady(state, MilestoneId.SchoolFairFinale)
+                    ? "It's OPEN! It's open and there's a QUEUE! Go in, go in, through the arch! And keep an eye out for him!"
+                    : CampusChatter.LineFor(state, player.PlayerId, id) ?? (CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale)
+                        ? "Nine booths, four hundred visitors and one arrest. I've started the list for next year. It's going to need more string."
+                        : "The Autumn School Fair booths are almost up by the Courtyard Arch! Music Club and Student Council could really use an extra hand."));
                 break;
 
             case NpcId.ViperCrane:

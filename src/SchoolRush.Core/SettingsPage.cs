@@ -32,7 +32,7 @@ public static class SettingsPage
         new("Sound", 0, 0, 2),
         new("Screen", 0, 2, 2),
         new("Walking keys", 0, 4, 4),
-        new("Action keys", 1, 8, 7)
+        new("Action keys", 1, 8, 8)
     ];
 
     public const string ListeningText = "Press a key...";

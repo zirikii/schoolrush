@@ -175,7 +175,7 @@ public sealed class ReportCardScreen
 
     private void Note(string text, int x, int y, Color color) => _skin.Body(text, x, y, NotePx, NoteAdvance, color);
 
-    private static SkillId IconOf(SubjectId subject) => subject switch
+    internal static SkillId IconOf(SubjectId subject) => subject switch
     {
         SubjectId.Homeroom => SkillId.Academics,
         SubjectId.Agriculture => SkillId.Investigation,
