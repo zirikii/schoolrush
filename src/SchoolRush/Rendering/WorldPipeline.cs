@@ -74,7 +74,7 @@ public sealed class WorldPipeline : IDisposable
         try
         {
             pipeline = new WorldPipeline(device, materials);
-            var took = pipeline.TryEveryPass(mustBeFast ? SpeedTries : 0);
+            var took = pipeline.TryEveryPass(mustBeFast ? SpeedTries : 1);
             if (!mustBeFast || took <= FastEnough) return pipeline;
             problem = $"the lighting takes {took:0} ms a frame here, which is too slow to play with; --graphics full turns it on anyway";
             pipeline.Dispose();
@@ -201,9 +201,11 @@ public sealed class WorldPipeline : IDisposable
     }
 
     /// <summary>
-    /// Draws one frame with something in every stream, which links every program and binds every target once. Then draws up
-    /// to <paramref name="tries"/> more and returns the milliseconds of the fastest, because the first few are slow anywhere.
+    /// Draws one frame with something in every stream, which links every program. Then draws up to <paramref name="tries"/>
+    /// more and returns the milliseconds of the fastest, because the first few are slow anywhere.
     /// </summary>
+    /// <param name="tries">At least one, because the light is kept in two sets of targets that take turns, and MonoGame
+    /// allocates when it first binds a set.</param>
     private double TryEveryPass(int tries)
     {
         using var sprites = new SpriteBatch(_device);
