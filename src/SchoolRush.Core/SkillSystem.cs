@@ -32,6 +32,7 @@ public static class SkillSystem
     public static int AwardXp(GameState state, SkillId skill, int amount, List<SimSoundEvent>? events = null)
     {
         if (amount <= 0) return 0;
+        amount = DormKeepsakes.Boosted(state, skill, amount);
         if (!state.Skills.TryGetValue(skill, out var progress))
         {
             progress = new SkillProgress();

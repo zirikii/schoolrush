@@ -4,8 +4,9 @@ using SchoolRush.Core;
 
 namespace SchoolRush;
 
-/// <summary>Where a player's frames are: a texture in the cast sheet layout, and which rows walk and fight.</summary>
-public readonly record struct PlayerSheet(Texture2D Texture, int WalkRow, int CombatRow)
+/// <summary>Where a player's frames are: a texture in the cast sheet layout, and which rows walk, fight and sit.</summary>
+/// <param name="SeatedRow">The row they sit in, or null for anyone who was only ever drawn on their feet.</param>
+public readonly record struct PlayerSheet(Texture2D Texture, int WalkRow, int CombatRow, int? SeatedRow = null)
 {
     public Rectangle WalkFrame(Direction facing, int frame)
     {
@@ -42,7 +43,7 @@ public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDis
     public PlayerSheet Sheet(int slot)
     {
         var look = _worn[slot];
-        if (look.CastRow is { } row) return new PlayerSheet(art.Act1Characters ?? art.Characters, row, 20 + row);
+        if (look.CastRow is { } row) return new PlayerSheet(art.Act1Characters ?? art.Characters, row, 20 + row, 10 + row);
 
         var texture = _textures[slot] ??= new Texture2D(device, PlayerSpriteCompositor.SheetWidth, PlayerSpriteCompositor.SheetHeight);
         if (_painted[slot] != look)
@@ -58,10 +59,10 @@ public sealed class PlayerSprites(GraphicsDevice device, ContentBank art) : IDis
     public PlayerSheet SheetOf(CastLook look) => look.Sheet switch
     {
         CastSheet.Act1 when look.Row is 0 or 1 => Sheet(look.Row),
-        CastSheet.Act1 => new PlayerSheet(art.Act1Characters ?? art.Characters, look.Row, 20 + look.Row),
+        CastSheet.Act1 => new PlayerSheet(art.Act1Characters ?? art.Characters, look.Row, 20 + look.Row, 10 + look.Row),
         CastSheet.School => new PlayerSheet(art.Characters, look.Row, look.Row),
         CastSheet.Crew => new PlayerSheet(art.Act1Crew, look.Row, CrewSize + look.Row),
-        CastSheet.Romance => new PlayerSheet(art.Act1Romance, look.Row, look.Row),
+        CastSheet.Romance => new PlayerSheet(art.Act1Romance, look.Row, look.Row, 2 + look.Row),
         CastSheet.Story => new PlayerSheet(art.Act1Story, look.Row, look.Row),
         _ => throw new ArgumentOutOfRangeException(nameof(look), look, null)
     };

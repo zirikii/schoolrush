@@ -134,6 +134,14 @@ public static class SceneDirector
     {
         if (state.GetPlayer(1) is { PlayerId: 1, Performance: not null } partner) partner.Performance = null;
         if (state.Scene is not { } scene) return;
+        if (scene.With != null && scene.LeaderId != 0)
+        {
+            // Nobody finishes somebody else's date for them.
+            state.ActiveDialogueByPlayer.Clear();
+            state.Scene = null;
+            RpgSimulation.RefreshNpcSchedules(state);
+            return;
+        }
         scene.LeaderId = 0;
         if (state.SchoolLife.ActiveByPlayer.ContainsKey(1)) SchoolLifeSystems.CloseSession(state, 1);
     }
@@ -181,7 +189,7 @@ public static class SceneDirector
     {
         const float spotAllowance = 0.35f;
         var player = state.GetPlayer(playerId);
-        if (state.Scene is not { } scene || Current(scene) is not TalkTo) return null;
+        if (state.Scene is not { } scene || Current(scene) is not TalkTo talk || talk.LeaderOnly && playerId != scene.LeaderId) return null;
         if (TalkTargets(state).MinBy(a => SceneStage.Distance(player, a.X, a.Y)) is not { } actor) return null;
         var reach = Constants.InteractRadius + (actor.Look.Sheet is CastSheet.Unseen or CastSheet.SetPiece ? spotAllowance : 0f);
         if (SceneStage.Distance(player, actor.X, actor.Y) > reach) return null;
@@ -355,7 +363,7 @@ public static class SceneDirector
         var script = SceneLibrary.Get(scene.Id);
         if (scene.Beat < script.Beats.Count) return;
 
-        foreach (var player in state.Players) player.Stamina = player.MaxStamina;
+        if (!script.KeepsStamina) foreach (var player in state.Players) player.Stamina = player.MaxStamina;
         state.SceneDays[scene.Id] = scene.Day;
         if (script.Next is { } next)
         {
@@ -394,6 +402,7 @@ public static class SceneDirector
     private static SceneCast.Member PlayerAsMember(GameState state, PlayerState player, SceneState scene) => scene switch
     {
         { Costume: SceneCostume.Mascot } => new(SceneCast.NameOf(state, player), "Willow Creek Police", SceneCast.Mascot),
+        { With: not null } => new(player.Name, "Off duty", new(CastSheet.Act1, player.PlayerId)),
         { Id: SceneId.Goodbyes } => new(player.Name, "Detective", new(CastSheet.Act1, player.PlayerId)),
         { Id: SceneId.StudentId } or { Backdrop: SceneBackdrop.VideoCall } => new(player.Name, "Junior officer", new(CastSheet.Act1, player.PlayerId)),
         _ when RomanceEvents.OwnerOf(scene.Id) is { } heart && RomanceSystem.KnowsTheBadge(state, player.PlayerId, heart.With) => new(player.Name, "Detective", new(CastSheet.Act1, player.PlayerId)),

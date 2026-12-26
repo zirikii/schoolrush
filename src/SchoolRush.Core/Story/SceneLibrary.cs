@@ -71,7 +71,11 @@ public static partial class SceneLibrary
         [SceneId.JulianTempo] = JulianTempo(),
         [SceneId.JulianBadge] = JulianBadge(),
         [SceneId.JulianConfession] = JulianConfession(),
-        [SceneId.JulianFinale] = JulianFinale()
+        [SceneId.JulianFinale] = JulianFinale(),
+        [SceneId.GardenStroll] = GardenStroll(),
+        [SceneId.RooftopTea] = RooftopTea(),
+        [SceneId.MusicDuet] = MusicDuet(),
+        [SceneId.WillowPicnic] = WillowPicnic()
     };
 
     public static SceneScript Get(SceneId id) => Scenes[id];

@@ -117,15 +117,18 @@ public static class RpgSimulation
         // A recital holds the evening still, so nobody has to leave in the middle.
         if (!soloTalking && !inCombat && state.Music.Recital == null)
         {
-            state.Clock.Advance(dt, minutesPerSecond);
+            state.Clock.Advance(dt, CurfewWalk.MinutesPerSecond(state, minutesPerSecond));
         }
 
         if (state.Clock.IsCurfew && !state.CurfewWarnedToday)
         {
             state.CurfewWarnedToday = true;
-            state.ToastMessage = "22:00 Curfew! Return to Dorm Room 204 or Mr. Pembrook's patrols raise Suspicion.";
+            var officers = state.Players.Where(p => p.IsConnected && CurfewWalk.HasPass(state, p.PlayerId)).ToList();
+            state.ToastMessage = officers.Count == 0
+                ? "22:00 Curfew! Return to Dorm Room 204 or Mr. Pembrook's patrols raise Suspicion."
+                : $"22:00 Curfew! {(officers.Count == state.Players.Count(p => p.IsConnected) ? "You are" : $"{officers[0].Name} is")} on Mr. Pembrook's round until {CurfewWalk.Until}:00.";
             state.ToastTimer = 5f;
-            events.Add(SimSoundEvent.SuspicionUp);
+            if (officers.Count < state.Players.Count(p => p.IsConnected)) events.Add(SimSoundEvent.SuspicionUp);
         }
 
         if (state.Clock.IsPassOut && !inCombat)
@@ -160,13 +163,14 @@ public static class RpgSimulation
         }
 
         Recitals.Step(state, dt, events);
+        MorningHelp.Step(state, events);
         StepSidekick(state, dt);
         CurfewStealth.Step(state, dt, events);
         SchoolLifeSystems.StepActiveSessions(state, dt);
 
         var activePlayers = state.Players.Where(p => p.IsConnected).ToList();
         var allSafe = activePlayers.All(p => WillowCreekWorld.GetZone(p.Zone).IsSafeZone);
-        var anyOutCurfew = state.Clock.IsCurfew && activePlayers.Any(p => !WillowCreekWorld.GetZone(p.Zone).IsSafeZone);
+        var anyOutCurfew = state.Clock.IsCurfew && activePlayers.Any(p => !WillowCreekWorld.GetZone(p.Zone).IsSafeZone && !CurfewWalk.HasPass(state, p.PlayerId));
         SuspicionSystem.Tick(state, dt, allSafe, anyOutCurfew, events);
 
         StartTheEveningAtHome(state);
@@ -789,7 +793,7 @@ public static class RpgSimulation
                 break;
 
             case NpcId.MrPembrook:
-                if (state.Clock.IsCurfew)
+                if (state.Clock.IsCurfew && !CurfewWalk.HasPass(state, player.PlayerId))
                 {
                     SuspicionSystem.Add(state, 12f, "Spotted by Dorm Warden Pembrook after curfew", events);
                     pages.Add("*Yawn* ...It is past 22:00, student! Back to Dorm Room 204 immediately, or I am logging a formal slip!");
@@ -946,7 +950,7 @@ public static class RpgSimulation
             case PropKind.DormPoster:
             case PropKind.DormRug:
             case PropKind.DormLamp:
-            case PropKind.ChamomilePot:
+            case PropKind.ChamomilePot when player.Zone == ZoneId.DormRoom:
             case PropKind.RecitalPoster:
             case PropKind.HonorRibbonShelf:
             case PropKind.BunnyCushion:

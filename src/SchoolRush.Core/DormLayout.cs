@@ -93,7 +93,7 @@ public static partial class DormCustomization
         TileX = placement.TileX,
         TileY = placement.TileY,
         Facing = placement.Facing,
-        Interactive = placement.Kind is PropKind.StudyDesk or PropKind.PunchingBag
+        Interactive = placement.Kind is PropKind.StudyDesk or PropKind.PunchingBag || DormKeepsakes.Of(placement.Kind) != null
     };
 
     public static ZoneProp PropFor(GameState state, DormPlacement placement) =>

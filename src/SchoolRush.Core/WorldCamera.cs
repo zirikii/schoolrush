@@ -46,7 +46,8 @@ public static class WorldCamera
     /// </summary>
     private static bool IsTalkingTime(GameState state) => state.Scene is { } scene
         ? scene is { Backdrop: SceneBackdrop.World, Goal: null }
-        : RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId);
+        // It stays up between his remarks too, or it would bob at every corner.
+        : RpgSimulation.HasActiveDialogue(state, state.LocalPlayerId) || CurfewWalk.IsWalking(state);
 
     /// <summary>The highest the picture can sit with everyone in the talk standing above the words.</summary>
     private static float LiftFor(GameState state, PlayerState player)

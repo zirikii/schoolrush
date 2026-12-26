@@ -79,6 +79,7 @@ public sealed class RpgHud
                 combatRenderer?.DrawCombatHud(state, mouseX, mouseY, time);
                 _talk.DrawRemark(state, conversation);
             }
+            else if (CurfewWalk.LineFor(state) != null) _talk.DrawAside(state, conversation);
             else
             {
                 if (prompt != null)

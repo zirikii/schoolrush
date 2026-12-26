@@ -45,7 +45,7 @@ public static class SaveSystem
             if (loaded.SaveVersion < 4) UpgradeToCozyLife(loaded);
             WelcomeNewStaff(loaded);
             // Half a scene cannot be picked up again, because its people and lines are not all in the save.
-            if (loaded.Scene is { } scene)
+            if (loaded.Scene is { } scene && !RomanceDates.Resume(loaded, scene))
             {
                 // A heart event is between two people. When it was the other player's it waits for them instead.
                 if (scene.LeaderId != 0 && RomanceEvents.OwnerOf(scene.Id) != null) loaded.Scene = null;

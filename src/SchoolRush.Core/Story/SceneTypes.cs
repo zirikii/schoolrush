@@ -54,7 +54,11 @@ public enum SceneId
     JulianTempo,
     JulianBadge,
     JulianConfession,
-    JulianFinale
+    JulianFinale,
+    GardenStroll,
+    RooftopTea,
+    MusicDuet,
+    WillowPicnic
 }
 
 /// <summary>What fills the screen behind a scene: the zone the players stand in, the Chief's video call, or the corkboard up close.</summary>
@@ -63,7 +67,7 @@ public enum SceneBackdrop { World, VideoCall, CaseBoard }
 /// <summary>What every player wears for a scene instead of their own clothes.</summary>
 public enum SceneCostume { None, Mascot }
 
-public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge, Splash, ChalkRing }
+public enum SceneEffectKind { RedChalk, Confetti, Alert, Heart, Stars, Note, Sponge, Splash, ChalkRing, Leaf }
 
 /// <summary>
 /// What someone is holding up for the players to see. Danny takes most of the photos, and the posters are Viper's. The
@@ -141,6 +145,12 @@ public sealed class SceneState
     public bool PlayersFallen { get; set; }
     /// <summary>Class is on: the players sit at homeroom desks, and so does everyone else.</summary>
     public bool PlayersSeated { get; set; }
+    /// <summary>The leader is sitting down, facing out. On a date, the two of them share a bench or a blanket.</summary>
+    public bool LeaderSits { get; set; }
+    /// <summary>Who a date is with, or null for every other scene.</summary>
+    public NpcId? With { get; set; }
+    /// <summary>What a date brings along is standing out: the tea crate and stools, or the blanket and basket.</summary>
+    public bool TableIsSet { get; set; }
     /// <summary>The scene has the place to itself, so nobody who happens to be there is seen or in the way.</summary>
     public bool JustTheCast { get; set; }
     public bool ShowsSuspicion { get; set; }
@@ -269,6 +279,8 @@ public sealed record Explore(string Goal, Func<SceneStage, bool> Done) : SceneBe
 public sealed record TalkTo(string Goal, params string[] Who) : SceneBeat
 {
     public float Pace { get; init; } = 1f;
+    /// <summary>Only the leader can do it, because it is their date.</summary>
+    public bool LeaderOnly { get; init; }
     public Action<SceneStage, float>? EachTick { get; init; }
 }
 
@@ -324,4 +336,7 @@ public sealed record SceneScript(MusicTrack Music, SceneId? Next, IReadOnlyList<
 {
     /// <summary>The music drops to almost nothing, for the talks nobody should tap a foot to.</summary>
     public bool Hushed { get; init; }
+
+    /// <summary>The scene says for itself what it does for anyone's stamina. Any other scene is as good as a rest.</summary>
+    public bool KeepsStamina { get; init; }
 }

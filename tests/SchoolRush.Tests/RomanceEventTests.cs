@@ -185,7 +185,7 @@ public class RomanceEventTests
         {
             var id = RomanceSystem.Candidates[i];
             RomancePresets.Visit(state, id);
-            Assert.Equal("Give the Willow Pressed-Blossom Pin", Talk(state)[2]);
+            Assert.Equal(["Give the Willow Pressed-Blossom Pin", "Goodbye"], Talk(state).TakeLast(2));
             Answer(state, "Give the");
             Assert.Equal(RomanceEvents.For(id, 8).Scene, state.Scene!.Id);
             Assert.Equal(3 - i, BlossomPins.InTheBag(state));
@@ -292,7 +292,7 @@ public class RomanceEventTests
         {
             var state = With(id, 10);
             RomanceSystem.Of(state, 0, id).SeenEvents.Add(10);
-            Assert.Equal(4, Talk(state).Count);
+            Assert.Equal(["Talk about the two of you", "Goodbye"], Talk(state).TakeLast(2));
             Answer(state, "Talk about");
             Step(state, Nothing);
             Answer(state, "\"I'm happy");

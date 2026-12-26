@@ -17,7 +17,8 @@ Generated fresh at native resolution with shared warm cozy palette and 1px `#2A1
 | `act1-music.png` | `512 x 128` | Music Room instruments, stands, lamps, cases, ribbon shelf and ribbons, cedar panels, banner, curtains and spotlights; regions in `PropCatalog.Music.cs` |
 | `act1-cozy-props.png` | `512 x 192` | Dorm desk and punching bag at three tiers, earned decor, hallway planters, Honor Roll plaque with its letters; regions in `PropCatalog.Cozy.cs` |
 | `act1-characters.png` | `896 x 1920` | `28 x 30` grid of `32 x 64` cells (10 walk rows, 10 seated rows, 10 expression+combat rows) |
-| `act1-romance-cast.png` | `896 x 128` | `28 x 2` grid of `32 x 64` cells: the walk cycles of Clara Osei (row `0`) and Julian Brooks (row `1`), laid out like rows `0..9` below |
+| `act1-romance-cast.png` | `896 x 256` | `28 x 4` grid of `32 x 64` cells: the walk cycles of Clara Osei (row `0`) and Julian Brooks (row `1`), laid out like rows `0..9` below, then the same two sitting down (rows `2` and `3`) |
+| `act1-keepsakes.png` | `256 x 192` | Tea crate, stools, picnic and cushions for the campus dates, and the four dorm keepsakes; regions in `PropCatalog.Keepsakes.cs`, made by `tools/build_keepsake_art.py` |
 | `act1-vfx.png` | `256 x 128` | `8 x 4` grid of `32 x 32` combat, stealth & fairground VFX |
 | `act1-ui.png` | `256 x 128` | Case Board pushpins, polaroid, clue card, 5 skill icons, suspicion eye, dorm grid icons |
 | `title-act1.png` | `800 x 480` | Willow Creek Boarding High golden-hour exterior |

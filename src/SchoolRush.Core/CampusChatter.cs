@@ -111,6 +111,13 @@ public static class CampusChatter
             "You always count the exits before you count the beat. It's fine! I do it too, but only at weddings.")
     };
 
+    /// <summary>These two hear a recital from outside the building, unless they were in the front row for it.</summary>
+    private static readonly IReadOnlyDictionary<NpcId, string> FrontRowRemarks = new Dictionary<NpcId, string>
+    {
+        [NpcId.MrPembrook] = "I sat in the front row. I do not, as a rule, sit. The log for that hour says \"Attended to a noise\". I attended to all of it.",
+        [NpcId.Clara] = "I was in the FRONT ROW! I clapped so much I scared a moth! I've told the hens everything, and I did all the voices."
+    };
+
     /// <summary>Until the fight on the roof Rocco is a rival, and is being very careful not to be nice.</summary>
     private static readonly IReadOnlyDictionary<CampusNews, string> RivalRemarks = new Dictionary<CampusNews, string>
     {
@@ -141,6 +148,7 @@ public static class CampusChatter
     public static string? RemarkOf(GameState state, int playerId, NpcId id, CampusNews news)
     {
         if (id == NpcId.Rocco && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown)) return RivalRemarks.GetValueOrDefault(news);
+        if (news == CampusNews.Recital && state.Music.Ribbons.LastOrDefault()?.Cheering.Contains(id) == true && FrontRowRemarks.TryGetValue(id, out var fromTheFront)) return fromTheFront;
         if (!Remarks.TryGetValue((id, news), out var remark)) return null;
         return Knows(state, playerId, id) ? remark.Knowing ?? remark.Line : remark.Line;
     }

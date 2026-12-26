@@ -127,7 +127,7 @@ public sealed class MinigameOverlay
             var beamColor = Color.Lerp(new Color(255, 232, 108), new Color(255, 92, 68), alertBlend);
             // Dim spill shows how far the torch reaches; the bright part is where this player is actually seen
             FillFlashlightWedge(pts, originX, originY, ox, oy, beamColor * 0.30f);
-            if (!patrol.IsExcused(state.LocalPlayerId))
+            if (CurfewStealth.IsLookingFor(state, state.LocalPlayerId))
             {
                 var seenRange = CurfewStealth.EffectiveDetectionRange(state, state.LocalPlayer);
                 var seen = CurfewStealth.ComputeFlashlightConePoints(patrol, zone, state, rays: 24, range: seenRange);

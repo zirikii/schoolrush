@@ -340,8 +340,8 @@ public class RomanceSystemTests
         (host.GetPlayer(1).Zone, host.GetPlayer(1).WorldX, host.GetPlayer(1).WorldY) = (host.LocalPlayer.Zone, host.LocalPlayer.WorldX, host.LocalPlayer.WorldY);
         Step(host, Interact, playerId: 1);
         Send(new RomanceRequest { Action = RomanceAction.Chat, With = NpcId.UncleLou });
-        Assert.Equal(["Chat for a while", "Talk about the two of you", "Goodbye"], RpgSimulation.GetDialogue(guest, 1)!.Choices.Where(c => !c.StartsWith("Give")));
-        Step(host, Nothing with { HotbarSelect = 3 }, playerId: 1);
+        Assert.Equal(["Chat for a while", "Go on a date", "Talk about the two of you", "Goodbye"], RpgSimulation.GetDialogue(guest, 1)!.Choices.Where(c => !c.StartsWith("Give")));
+        Step(host, Nothing with { HotbarSelect = 4 }, playerId: 1);
         Assert.False(RpgSimulation.HasActiveDialogue(host, 1));
     }
 

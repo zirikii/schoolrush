@@ -301,6 +301,20 @@ public static class RomanceCatalog
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 
+    /// <summary>What a partner says to being the one who always calls in the morning, or to everyone taking turns again.</summary>
+    public static string AboutMornings(NpcId id, bool always) => (id, always) switch
+    {
+        (NpcId.MsMercer, true) => "Every morning? Then I shall need a second red pen. And a third.",
+        (NpcId.MsMercer, false) => "We shall take it in turns. I will draw up a timetable. I had already drawn up a timetable.",
+        (NpcId.MrPembrook, true) => "I pass your door at six in any case, my dear. Now I shall have a reason, and a flask.",
+        (NpcId.MrPembrook, false) => "Turn and turn about. Very proper. I shall sleep until half past five like a lord.",
+        (NpcId.Clara, true) => "Every day? I'm up with the hens anyway! I'll try and leave most of the mud outside.",
+        (NpcId.Clara, false) => "Sharing's good! That's crop rotation, that is. It keeps the soil happy.",
+        (NpcId.Julian, true) => "Mornings. Right. I'm told there are two of them, one at each end. For you, I'll learn the early one.",
+        (NpcId.Julian, false) => "Everybody takes a verse. I like that. That's a better song anyway.",
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
+    };
+
     public static string ThanksFor(NpcId id, string itemId) =>
         Hearts[id].Remarks.TryGetValue(itemId, out var remark) ? remark : Hearts[id].Thanks[TasteOf(id, itemId)];
 

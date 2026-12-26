@@ -170,7 +170,21 @@ public enum PropKind
     UprightPiano,
     DrumKit,
     GlockenspielRig,
-    TrophyStand
+    TrophyStand,
+
+    // What a date brings along.
+    TeaCrate,
+    CampStool,
+    PicnicBlanket,
+    PicnicBasket,
+    GoldCushion,
+    SageCushion,
+
+    // What the partners give at 10 hearts, for the dorm.
+    InkwellTable,
+    TeasetTable,
+    HerbariumEasel,
+    SignedSongStand
 }
 
 public enum ZoneTileKind

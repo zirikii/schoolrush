@@ -62,7 +62,8 @@ public static partial class DormCustomization
         new("dorm_bunny_cushion", "Plush Lop Bunny Cushion", PropKind.BunnyCushion, 3, "+3 Cozy, very good listener",
             s => s.Animals.Animals.Any(a => AnimalSystem.Spec(a.Id).Kind == AnimalKind.Bunny && AnimalSystem.Hearts(a) >= 3), "3 hearts with a bunny"),
         new(FairyLightsId, "Warm Dorm Fairy Lights", PropKind.FairyLights, 3, "+3 Cozy, lit after dark",
-            s => ComputeCozyRating(s) >= CozyEnoughForLights, $"buy them from Tessa, or reach Cozy {CozyEnoughForLights}")
+            s => ComputeCozyRating(s) >= CozyEnoughForLights, $"buy them from Tessa, or reach Cozy {CozyEnoughForLights}"),
+        .. DormKeepsakes.All.Select(k => new DormCatalogSpec(k.ItemId, k.Label, k.Kind, DormKeepsakes.CozyPoints, k.BonusText, _ => false, k.HowToEarn))
     ];
 
     public static string DeskName(int tier) => tier switch { <= 1 => "Pine Study Desk", 2 => "Walnut Study Desk", _ => "Oak Scholar's Desk" };
@@ -120,7 +121,7 @@ public static partial class DormCustomization
         1f + (Math.Clamp(state.Dorm.PunchingBagTier, 1, 3) - 1) * 0.30f;
 
     public static float MorningStaminaBonus(GameState state) =>
-        Math.Min(35f, ComputeCozyRating(state) * 5f);
+        Math.Min(35f, ComputeCozyRating(state) * 5f) + DormKeepsakes.MorningStamina(state);
 
     public static float CharmXpMultiplier(GameState state) =>
         1f + Math.Min(0.30f, ComputeCozyRating(state) * 0.04f);
@@ -233,7 +234,8 @@ public static partial class DormCustomization
         var pembrook = state.Npcs.FirstOrDefault(n => n.Id == NpcId.MrPembrook);
         var friends = pembrook != null && pembrook.FriendshipHearts >= 2;
         var leniency = friends || AcademicRecordSystem.IsOnHonorRoll(state);
-        var wavedThrough = AcademicRecordSystem.PassesEveryInspection(state) && (corkExposed || contrabandExposed);
+        var byHeart = state.Players.Any(p => p.IsConnected && RomanceSystem.IsPartner(state, p.PlayerId, NpcId.MrPembrook));
+        var wavedThrough = byHeart || AcademicRecordSystem.PassesEveryInspection(state) && (corkExposed || contrabandExposed);
 
         float rawPenalty = 0f;
         if (corkExposed) rawPenalty += 24f;
@@ -254,16 +256,19 @@ public static partial class DormCustomization
                 CharmMitigated = false,
                 PembrookLeniencyApplied = leniency,
                 SuspicionAdded = 0f,
-                Summary = wavedThrough
+                Summary = byHeart ? "Mr. Pembrook knocked, looked only at you, and signed the form on the door frame. (+15 Charm, -8 Suspicion)"
+                    : wavedThrough
                     ? "Mr. Pembrook put his head round the door, saw a name from the Dean's List, and left whistling. (+15 Charm, -8 Suspicion)"
                     : "Mr. Pembrook checked Dorm 204 and found only tidy textbooks and a band poster! (+15 Charm, -8 Suspicion)"
             };
             state.Dorm.LastInspection = passed;
-            state.ToastMessage = wavedThrough
+            state.ToastMessage = byHeart ? "Inspection passed, without looking. (+15 Charm, -8 Suspicion)"
+                : wavedThrough
                 ? "\"Dean's List? Carry on.\" Mr. Pembrook didn't even look."
                 : "Passed Mr. Pembrook's surprise dorm inspection! (-8 Suspicion)";
             state.ToastTimer = 4f;
             events?.Add(SimSoundEvent.Interact);
+            if (byHeart) RomanceTalk.SayPassed(state, playerId, pembrook!);
             return passed;
         }
 

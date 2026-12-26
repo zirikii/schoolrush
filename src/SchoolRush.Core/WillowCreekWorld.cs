@@ -214,19 +214,29 @@ public static class WillowCreekWorld
         MakeNpc(NpcId.Julian, "Julian Brooks", "Music Director", 1, MusicRoom.PracticeCorner)
     ];
 
+    /// <summary>Mr. Pembrook's break, up on the roof with the drainage experiment, where the wind can't hear him talk to it.</summary>
+    public static readonly NpcPlacement ByTheChamomile = new(ZoneId.Rooftop, 17.2f, 6.9f, Direction.E);
+
     /// <summary>The front gate, which nobody can walk to. It is where people are while the story keeps them out of sight.</summary>
     public static readonly NpcPlacement OutOfSight = new(ZoneId.SchoolGate, 3.5f, 13.9f, Direction.S);
+
+    private static bool IsRoofWaitingForRocco(GameState state) =>
+        CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp) && !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown);
+
+    /// <summary>The roof is no place for a song or a teapot while it is waiting for a fight, or for Danny's photographs.</summary>
+    public static bool IsRoofTaken(GameState state) =>
+        IsRoofWaitingForRocco(state) || StoryPlan.LeadWith(state, NpcId.Danny) != null || state.Combat is { Active: true, Zone: ZoneId.Rooftop };
 
     public static NpcPlacement ScheduledPlacement(NpcId id, GameState state)
     {
         if (RooftopRounds.CrowdSpot(state, id) is { } watching) return watching;
         if (Recitals.PlaceFor(state, id) is { } listening) return listening;
+        if (RomanceDates.WaitsAt(state, id) is { } meeting) return meeting;
         var hour = state.Clock.Hour;
         var finaleReady = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.GangLeaderLead) &&
                           !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.SchoolFairFinale) &&
                           !StoryPlan.WaitsForTomorrow(state, MilestoneId.SchoolFairFinale);
-        var rooftopReady = CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.TrainAndLevelUp) &&
-                           !CaseBoard.IsCompleted(state.CaseBoard, MilestoneId.RooftopShowdown);
+        var rooftopReady = IsRoofWaitingForRocco(state);
 
         return id switch
         {
@@ -256,6 +266,7 @@ public static class WillowCreekWorld
                 : new(ZoneId.Courtyard, 12.0f, 9.2f, Direction.N),
             NpcId.MrPembrook => hour >= 20
                 ? new(ZoneId.ClassroomsHallway, CurfewStealth.PatrolWaypoints[0].X, CurfewStealth.PatrolWaypoints[0].Y, Direction.E)
+                : hour is >= 16 and < 19 && !IsRoofTaken(state) ? ByTheChamomile
                 : new(ZoneId.ClassroomsHallway, 7.2f, 12.2f, Direction.S),
             NpcId.Tessa => hour >= 21 && StoryPlan.LeadWith(state, id) == null
                 ? new(ZoneId.Rooftop, 16.0f, 9.0f, Direction.W)
@@ -280,8 +291,7 @@ public static class WillowCreekWorld
             {
                 >= 7 and < 12 => MusicRoom.PracticeCorner,
                 >= 12 and < 17 => MusicRoom.TuningOnStage,
-                // The roof is no place to write a song while it is waiting for a fight, or for Danny's photographs.
-                >= 17 and < 20 when rooftopReady || StoryPlan.LeadWith(state, NpcId.Danny) != null => MusicRoom.TuningOnStage,
+                >= 17 and < 20 when IsRoofTaken(state) => MusicRoom.TuningOnStage,
                 >= 17 and < 20 => new(ZoneId.Rooftop, 7.6f, 5.2f, Direction.S),
                 >= 20 and < 22 => new(ZoneId.Courtyard, 5.2f, 11.4f, Direction.E),
                 _ => OutOfSight
@@ -638,7 +648,8 @@ public static class WillowCreekWorld
                 new ZoneProp { Id = "roof_lookout", Kind = PropKind.LookoutRail, Label = "East Lookout Rail", Hint = "Scout the hedge shed (+Investigation)", TileX = 13, TileY = 1 },
                 new ZoneProp { Id = "roof_sparring", Kind = PropKind.SparringMat, Label = "Chalk Sparring Ring", Hint = "Spar & challenge Rocco (+Combat / Showdown)", TileX = 10, TileY = 7 },
                 new ZoneProp { Id = "roof_bag", Kind = PropKind.PunchingBag, Tier = 2, Label = "Heavy Bag", Hint = "Rooftop workout (+Combat)", TileX = 16, TileY = 4 },
-                new ZoneProp { Id = "roof_bench", Kind = PropKind.TrainingBench, Label = "Rooftop Bench", Hint = "Quiet breeze (-Suspicion, +Stamina)", TileX = 17, TileY = 8, Facing = Direction.W }
+                new ZoneProp { Id = "roof_bench", Kind = PropKind.TrainingBench, Label = "Rooftop Bench", Hint = "Quiet breeze (-Suspicion, +Stamina)", TileX = 17, TileY = 8, Facing = Direction.W },
+                new ZoneProp { Id = "roof_chamomile", Kind = PropKind.ChamomilePot, Label = "Drainage Experiment", Hint = "It smells a great deal like chamomile", TileX = 18, TileY = 6 }
             ]
         };
     }
