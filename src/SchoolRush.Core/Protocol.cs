@@ -61,6 +61,7 @@ public sealed class NetMessage
     public const string GardenType = "garden_request";
     public const string MusicType = "music_request";
     public const string CampusType = "campus_request";
+    public const string RomanceType = "romance_request";
 
     public string Type { get; set; } = "";
     public string? Name { get; set; }
@@ -87,6 +88,7 @@ public sealed class NetMessage
     public GardenRequest? Garden { get; set; }
     public MusicRequest? Music { get; set; }
     public CampusRequest? Campus { get; set; }
+    public RomanceRequest? Romance { get; set; }
 
     public RpgInputState ToInput() => new(
         Up == true,
@@ -155,6 +157,7 @@ public sealed class RpgSnapshot
     public MusicState Music { get; set; } = new();
     public AcademicRecordState Grades { get; set; } = new();
     public CampusState Campus { get; set; } = new();
+    public RomanceState Romance { get; set; } = new();
     public string? ToastMessage { get; set; }
     public float ToastTimer { get; set; }
     public int ZoneTransitionCounter { get; set; }
@@ -193,6 +196,7 @@ public sealed class RpgSnapshot
         Music = state.Music,
         Grades = state.Grades,
         Campus = state.Campus,
+        Romance = state.Romance,
         ToastMessage = state.ToastMessage,
         ToastTimer = state.ToastTimer,
         ZoneTransitionCounter = state.ZoneTransitionCounter,
@@ -226,7 +230,7 @@ public sealed class RpgSnapshot
         state.CurfewPatrol = CurfewPatrol;
         var open = SchoolLifeSystems.GetSession(state, 1);
         state.SchoolLife = SchoolLife;
-        (state.Garden, state.Animals, state.Music, state.Grades, state.Campus) = (Garden, Animals, Music, Grades, Campus);
+        (state.Garden, state.Animals, state.Music, state.Grades, state.Campus, state.Romance) = (Garden, Animals, Music, Grades, Campus, Romance);
         // The host decides whether these windows are open. The cursor, carried item and draft look stay on the guest's side.
         if (GuestEditingDorm)
         {

@@ -111,9 +111,10 @@ public static class CozyLife
         AnimalSystem.Repair(state);
         MusicSystem.Repair(state);
         AcademicRecordSystem.Repair(state);
+        RomanceSystem.Repair(state);
     }
 
-    /// <summary>Runs a player's garden, music or campus request on the game that decides, which in co-op is the host's.</summary>
+    /// <summary>Runs a player's garden, music, campus or romance request on the game that decides, which in co-op is the host's.</summary>
     /// <returns>Whether the message was one of these.</returns>
     public static bool Apply(GameState state, int playerId, NetMessage message, List<SimSoundEvent>? events = null)
     {
@@ -127,6 +128,9 @@ public static class CozyLife
                 return true;
             case { Type: NetMessage.CampusType, Campus: { } campus }:
                 CampusUpgrades.Apply(state, campus, events);
+                return true;
+            case { Type: NetMessage.RomanceType, Romance: { } romance }:
+                RomanceSystem.Apply(state, playerId, romance, events);
                 return true;
             default:
                 return false;

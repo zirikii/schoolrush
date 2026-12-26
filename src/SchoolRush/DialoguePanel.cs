@@ -22,7 +22,7 @@ public sealed class DialoguePanel(UiSkin skin)
     /// <summary>The answer under the mouse, or -1. Answers can be pointed at once the question is out.</summary>
     public static int ChoiceAt(GameState state, Conversation talk, int mouseX, int mouseY)
     {
-        if (state.Scene is not { } scene || scene.LeaderId != state.LocalPlayerId || !talk.IsDone || talk.Line is not { } line) return -1;
+        if (state.Scene is { } scene && scene.LeaderId != state.LocalPlayerId || !talk.IsDone || talk.Line is not { } line) return -1;
         for (var i = 0; i < line.Choices.Count; i++)
         {
             if (DialogueLayout.Choice(i, line.Choices.Count).Contains(mouseX, mouseY)) return i;

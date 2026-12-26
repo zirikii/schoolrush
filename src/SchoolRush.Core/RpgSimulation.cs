@@ -146,7 +146,7 @@ public static class RpgSimulation
             if (!player.IsConnected) continue;
             if (state.Combat is { Active: true } activeCombat && player.Zone == activeCombat.Zone) continue;
             if (player.PortalCooldown > 0f) player.PortalCooldown = Math.Max(0f, player.PortalCooldown - dt);
-            var input = inputs.TryGetValue(player.PlayerId, out var found) ? found : default;
+            var input = inputs.TryGetValue(player.PlayerId, out var found) ? found : new(HotbarSelect: -1);
             StepPlayer(state, player, input, dt, events);
         }
 
@@ -401,6 +401,10 @@ public static class RpgSimulation
             {
                 active.PageIndex++;
             }
+            else if (active.Menu != null)
+            {
+                RomanceTalk.Pick(state, playerId, active, events);
+            }
             else
             {
                 state.ActiveDialogueByPlayer[playerId] = null;
@@ -449,7 +453,9 @@ public static class RpgSimulation
         if (busy || input.InteractPressed || HasActiveDialogue(state, player.PlayerId))
         {
             player.WalkPhase = 0f;
-            if (!busy && input.InteractPressed) Interact(state, player.PlayerId, events);
+            if (busy) return;
+            if (GetDialogue(state, player.PlayerId) is { Menu: not null } talk) RomanceTalk.StepMenu(state, player.PlayerId, talk, input, events);
+            else if (input.InteractPressed) Interact(state, player.PlayerId, events);
             return;
         }
 
@@ -556,9 +562,12 @@ public static class RpgSimulation
         if (!npc.TalkedToday)
         {
             npc.TalkedToday = true;
-            SchoolLifeSystems.AddFriendship(state, id, 10, events);
+            if (!RomanceSystem.IsCandidate(id)) SchoolLifeSystems.AddFriendship(state, id, 10, events);
             SkillSystem.AwardXp(state, SkillId.Charm, 8, events);
         }
+
+        // Co-op players share their friends, but each of them has to say good morning to a sweetheart.
+        if (RomanceSystem.IsCandidate(id)) RomanceSystem.Chat(state, player.PlayerId, id, events);
 
         var alibiFirst = id == NpcId.UncleLou && !state.JanitorAlibiUsedToday && state.Suspicion > 5f;
         if (!alibiFirst && StoryPlan.TrainingWith(state, id) is { } training)
@@ -632,9 +641,10 @@ public static class RpgSimulation
                 {
                     SkillSystem.AwardXp(state, SkillId.Academics, 10, events);
                     AddCallout(state, player.Zone, player.WorldX, player.WorldY - 0.5f, "+10 Academics", "#7EC8E3");
-                    pages.Add("Keep studying at your desk and your cover will stay spotless. Honest work beats clumsy shortcuts.");
+                    RomanceTalk.Open(state, player.PlayerId, npc);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
-                break;
 
             case NpcId.Danny:
                 if (CaseBoard.CanComplete(state, MilestoneId.CoverForSidekick))
@@ -726,9 +736,17 @@ public static class RpgSimulation
                 }
                 else
                 {
-                    pages.Add("Lights out at 22:00 sharp. And keep your dorm desk tidy - I conduct surprise inspections whenever my tea runs cold.");
+                    RomanceTalk.Open(state, player.PlayerId, npc);
+                    events.Add(SimSoundEvent.Interact);
+                    return;
                 }
                 break;
+
+            case NpcId.Clara:
+            case NpcId.Julian:
+                RomanceTalk.Open(state, player.PlayerId, npc);
+                events.Add(SimSoundEvent.Interact);
+                return;
 
             case NpcId.Tessa when StoryPlan.TessaIsCross(state):
                 pages.Add("We're shut. For detectives, we're VERY shut. Come back tomorrow, and bring an apology. I accept cash.");
